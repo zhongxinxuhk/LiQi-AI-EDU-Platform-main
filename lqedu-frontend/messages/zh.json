@@ -182,12 +182,20 @@
       "ragWorkbenchDesc": "文档上传、切分、向量化、检索测试全流程",
       "agentStudio": "Agent 编排台",
       "agentStudioDesc": "可视化节点编排，构建多步骤 AI Agent 工作流",
+      "badgeHot": "热门",
+      "badgeNew": "新功能",
+      "badgeBeta": "Beta",
       "enterTool": "进入工具",
       "recentSessions": "最近会话",
       "usageStats": "使用统计",
+      "viewAll": "查看全部",
+      "thisMonth": "本月",
       "totalSessions": "总会话数",
       "totalTokens": "总 Token 消耗",
-      "modelsUsed": "使用模型数"
+      "modelsUsed": "使用模型数",
+      "statTotalSessions": "总会话数",
+      "statTotalTokens": "总 Token 消耗",
+      "statModelsUsed": "使用模型数"
     },
     "exam": {
       "title": "考试考核",
@@ -235,12 +243,16 @@
         "all": "全部",
         "registering": "报名中",
         "inProgress": "进行中",
-        "completed": "已结束"
+        "ongoing": "进行中",
+        "completed": "已结束",
+        "ended": "已结束"
       },
       "status": {
         "registering": "报名中",
         "inProgress": "进行中",
-        "completed": "已结束"
+        "ongoing": "进行中",
+        "completed": "已结束",
+        "ended": "已结束"
       },
       "teamSize": "团队规模",
       "viewDetails": "查看详情",
@@ -308,6 +320,60 @@
       "title": "应用中心",
       "subtitle": "常用开发工具和实验环境",
       "launch": "启动"
+    },
+    "settings": {
+      "title": "设置",
+      "subtitle": "管理账号安全、通知偏好和隐私设置",
+      "tabs": {
+        "account": "账号与安全",
+        "notifications": "通知偏好",
+        "privacy": "隐私设置"
+      },
+      "account": {
+        "title": "账号与安全",
+        "desc": "管理您的账号信息和安全设置",
+        "changePassword": "修改密码",
+        "currentPassword": "当前密码",
+        "newPassword": "新密码",
+        "confirmPassword": "确认新密码",
+        "twoFactor": "两步验证",
+        "twoFactorDesc": "登录时需要验证码，提升账号安全性",
+        "loginDevices": "登录设备管理",
+        "loginDevicesDesc": "查看并管理已登录的设备",
+        "deviceCount": "台设备",
+        "save": "保存设置"
+      },
+      "notifications": {
+        "title": "通知偏好",
+        "desc": "设置您希望接收的通知类型和方式",
+        "courseNotify": "课程通知",
+        "courseNotifyDesc": "课程更新、新作业、考试安排等",
+        "experimentNotify": "实验通知",
+        "experimentNotifyDesc": "实验环境就绪、截止提醒、评分完成",
+        "systemNotify": "系统通知",
+        "systemNotifyDesc": "平台维护、功能更新、安全提醒",
+        "approvalNotify": "审批通知",
+        "approvalNotifyDesc": "资源申请、环境续期等审批结果",
+        "emailNotify": "邮件通知",
+        "emailNotifyDesc": "同时发送邮件副本",
+        "browserNotify": "浏览器通知",
+        "browserNotifyDesc": "通过浏览器推送桌面通知",
+        "save": "保存设置"
+      },
+      "privacy": {
+        "title": "隐私设置",
+        "desc": "管理您的隐私偏好和数据使用",
+        "profileVisible": "个人资料可见性",
+        "profileVisibleDesc": "控制其他用户是否可以查看您的个人资料",
+        "visibleAll": "所有人可见",
+        "visibleSchool": "仅本校可见",
+        "visibleNone": "仅自己可见",
+        "learningData": "学习数据共享",
+        "learningDataDesc": "允许教师查看您的学习进度和成绩",
+        "activityStatus": "在线状态",
+        "activityStatusDesc": "显示您当前是否在线",
+        "save": "保存设置"
+      }
     }
   },
   "Teacher": {

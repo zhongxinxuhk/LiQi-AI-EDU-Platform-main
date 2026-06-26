@@ -182,12 +182,20 @@
       "ragWorkbenchDesc": "Document upload, splitting, vectorization, retrieval testing",
       "agentStudio": "Agent Studio",
       "agentStudioDesc": "Visual node orchestration for multi-step AI Agent workflows",
+      "badgeHot": "Popular",
+      "badgeNew": "New",
+      "badgeBeta": "Beta",
       "enterTool": "Open Tool",
       "recentSessions": "Recent Sessions",
       "usageStats": "Usage Stats",
+      "viewAll": "View All",
+      "thisMonth": "This Month",
       "totalSessions": "Total Sessions",
       "totalTokens": "Total Tokens",
-      "modelsUsed": "Models Used"
+      "modelsUsed": "Models Used",
+      "statTotalSessions": "Total Sessions",
+      "statTotalTokens": "Total Tokens",
+      "statModelsUsed": "Models Used"
     },
     "exam": {
       "title": "Exams",
@@ -235,12 +243,16 @@
         "all": "All",
         "registering": "Registering",
         "inProgress": "In Progress",
-        "completed": "Ended"
+        "ongoing": "In Progress",
+        "completed": "Ended",
+        "ended": "Ended"
       },
       "status": {
         "registering": "Registering",
         "inProgress": "In Progress",
-        "completed": "Ended"
+        "ongoing": "In Progress",
+        "completed": "Ended",
+        "ended": "Ended"
       },
       "teamSize": "Team Size",
       "viewDetails": "View Details",
@@ -308,6 +320,60 @@
       "title": "App Center",
       "subtitle": "Development tools and experiment environments",
       "launch": "Launch"
+    },
+    "settings": {
+      "title": "Settings",
+      "subtitle": "Manage account security, notification preferences and privacy",
+      "tabs": {
+        "account": "Account & Security",
+        "notifications": "Notifications",
+        "privacy": "Privacy"
+      },
+      "account": {
+        "title": "Account & Security",
+        "desc": "Manage your account information and security settings",
+        "changePassword": "Change Password",
+        "currentPassword": "Current Password",
+        "newPassword": "New Password",
+        "confirmPassword": "Confirm Password",
+        "twoFactor": "Two-Factor Authentication",
+        "twoFactorDesc": "Require verification code on login for better security",
+        "loginDevices": "Login Devices",
+        "loginDevicesDesc": "View and manage logged-in devices",
+        "deviceCount": "devices",
+        "save": "Save Settings"
+      },
+      "notifications": {
+        "title": "Notification Preferences",
+        "desc": "Choose the types and methods of notifications you want to receive",
+        "courseNotify": "Course Notifications",
+        "courseNotifyDesc": "Course updates, new assignments, exam schedules",
+        "experimentNotify": "Experiment Notifications",
+        "experimentNotifyDesc": "Environment ready, deadline reminders, grading complete",
+        "systemNotify": "System Notifications",
+        "systemNotifyDesc": "Platform maintenance, feature updates, security alerts",
+        "approvalNotify": "Approval Notifications",
+        "approvalNotifyDesc": "Resource requests, environment renewals and approval results",
+        "emailNotify": "Email Notifications",
+        "emailNotifyDesc": "Also send an email copy",
+        "browserNotify": "Browser Notifications",
+        "browserNotifyDesc": "Push desktop notifications via browser",
+        "save": "Save Settings"
+      },
+      "privacy": {
+        "title": "Privacy Settings",
+        "desc": "Manage your privacy preferences and data usage",
+        "profileVisible": "Profile Visibility",
+        "profileVisibleDesc": "Control whether other users can view your profile",
+        "visibleAll": "Visible to Everyone",
+        "visibleSchool": "Visible to School Only",
+        "visibleNone": "Only Visible to Me",
+        "learningData": "Learning Data Sharing",
+        "learningDataDesc": "Allow teachers to view your learning progress and grades",
+        "activityStatus": "Online Status",
+        "activityStatusDesc": "Show whether you are currently online",
+        "save": "Save Settings"
+      }
     }
   },
   "Teacher": {
