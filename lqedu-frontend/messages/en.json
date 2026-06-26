@@ -131,6 +131,183 @@
         "pending": "Pending",
         "rejected": "Rejected"
       }
+    },
+    "courses": {
+      "title": "My Courses",
+      "subtitle": "View enrolled courses and learning progress",
+      "searchPlaceholder": "Search course name...",
+      "filter": {
+        "all": "All",
+        "inProgress": "In Progress",
+        "completed": "Completed"
+      },
+      "teacher": "Instructor",
+      "progress": "Progress",
+      "chapters": "Chapters",
+      "experiments": "Experiments",
+      "enterCourse": "Enter Course",
+      "status": {
+        "inProgress": "In Progress",
+        "completed": "Completed",
+        "notStarted": "Not Started"
+      }
+    },
+    "lab": {
+      "title": "Online Lab",
+      "subtitle": "Online coding, model training, data analysis",
+      "searchPlaceholder": "Search experiments...",
+      "filter": {
+        "all": "All",
+        "coding": "Coding",
+        "training": "Model Training",
+        "data": "Data Analysis"
+      },
+      "status": {
+        "available": "Available",
+        "inProgress": "In Progress",
+        "completed": "Completed",
+        "expired": "Expired"
+      },
+      "environment": "Environment",
+      "deadline": "Deadline",
+      "enterLab": "Enter Lab",
+      "submitReport": "Submit Report"
+    },
+    "ai": {
+      "title": "AI Training",
+      "subtitle": "Prompt debugging, RAG building, Agent orchestration",
+      "promptLab": "Prompt Lab",
+      "promptLabDesc": "Multi-model comparison, real-time Prompt debugging, output analysis",
+      "ragWorkbench": "RAG Workbench",
+      "ragWorkbenchDesc": "Document upload, splitting, vectorization, retrieval testing",
+      "agentStudio": "Agent Studio",
+      "agentStudioDesc": "Visual node orchestration for multi-step AI Agent workflows",
+      "enterTool": "Open Tool",
+      "recentSessions": "Recent Sessions",
+      "usageStats": "Usage Stats",
+      "totalSessions": "Total Sessions",
+      "totalTokens": "Total Tokens",
+      "modelsUsed": "Models Used"
+    },
+    "exam": {
+      "title": "Exams",
+      "subtitle": "Online exams, assignment submission, grade inquiry",
+      "searchPlaceholder": "Search exams...",
+      "empty": "No exams found",
+      "filter": {
+        "all": "All",
+        "upcoming": "Upcoming",
+        "inProgress": "In Progress",
+        "completed": "Completed"
+      },
+      "status": {
+        "upcoming": "Upcoming",
+        "inProgress": "In Progress",
+        "completed": "Completed",
+        "grading": "Pending Grade"
+      },
+      "stats": {
+        "total": "Total",
+        "upcoming": "Upcoming",
+        "inProgress": "In Progress",
+        "completed": "Completed"
+      },
+      "duration": "Duration",
+      "totalScore": "Total Score",
+      "myScore": "My Score",
+      "score": "Score",
+      "startTime": "Start Time",
+      "endTime": "End Time",
+      "pendingReview": "Pending Review",
+      "minutes": " min",
+      "points": " pts",
+      "enterExam": "Enter Exam",
+      "viewResult": "View Result",
+      "pending": "Pending"
+    },
+    "competition": {
+      "title": "Competitions",
+      "subtitle": "AI contests, team collaboration, project practice",
+      "searchPlaceholder": "Search competitions...",
+      "empty": "No competitions found",
+      "registerDeadline": "Registration Deadline",
+      "filter": {
+        "all": "All",
+        "registering": "Registering",
+        "inProgress": "In Progress",
+        "completed": "Ended"
+      },
+      "status": {
+        "registering": "Registering",
+        "inProgress": "In Progress",
+        "completed": "Ended"
+      },
+      "teamSize": "Team Size",
+      "viewDetails": "View Details",
+      "register": "Register"
+    },
+    "profile": {
+      "title": "Profile",
+      "subtitle": "Manage personal info, view grades and learning track",
+      "basicInfo": "Basic Info",
+      "name": "Name",
+      "studentId": "Student ID",
+      "email": "Email",
+      "phone": "Phone",
+      "department": "Department",
+      "major": "Major",
+      "grade": "Grade",
+      "editProfile": "Edit Profile",
+      "myGrades": "My Grades",
+      "gpa": "GPA",
+      "totalCredits": "Total Credits",
+      "completedCourses": "Completed Courses",
+      "learningTrack": "Learning Track",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "subtitle": "View system notifications, course reminders and approval results",
+      "markAllRead": "Mark All Read",
+      "filter": {
+        "all": "All",
+        "unread": "Unread",
+        "course": "Course",
+        "system": "System",
+        "approval": "Approval"
+      },
+      "empty": "No notifications"
+    },
+    "applications": {
+      "title": "My Applications",
+      "subtitle": "View resource requests, environment renewals and other applications",
+      "newApplication": "New Application",
+      "filter": {
+        "all": "All",
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "status": {
+        "approved": "Approved",
+        "pending": "Pending",
+        "rejected": "Rejected"
+      },
+      "submitTime": "Submit Time",
+      "empty": "No applications"
+    },
+    "schedule": {
+      "title": "My Schedule",
+      "subtitle": "View this week's course schedule",
+      "thisWeek": "This Week",
+      "today": "Today",
+      "noClass": "No Class"
+    },
+    "apps": {
+      "title": "App Center",
+      "subtitle": "Development tools and experiment environments",
+      "launch": "Launch"
     }
   },
   "Teacher": {

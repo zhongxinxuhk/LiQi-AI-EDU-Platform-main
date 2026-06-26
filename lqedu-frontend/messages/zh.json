@@ -131,6 +131,183 @@
         "pending": "审批中",
         "rejected": "已驳回"
       }
+    },
+    "courses": {
+      "title": "我的课程",
+      "subtitle": "查看已选课程和学习进度",
+      "searchPlaceholder": "搜索课程名称...",
+      "filter": {
+        "all": "全部",
+        "inProgress": "进行中",
+        "completed": "已完成"
+      },
+      "teacher": "授课教师",
+      "progress": "学习进度",
+      "chapters": "章节数",
+      "experiments": "实验数",
+      "enterCourse": "进入课程",
+      "status": {
+        "inProgress": "进行中",
+        "completed": "已完成",
+        "notStarted": "未开始"
+      }
+    },
+    "lab": {
+      "title": "在线实验",
+      "subtitle": "在线编程、模型训练、数据分析",
+      "searchPlaceholder": "搜索实验...",
+      "filter": {
+        "all": "全部",
+        "coding": "编程实验",
+        "training": "模型训练",
+        "data": "数据分析"
+      },
+      "status": {
+        "available": "可开始",
+        "inProgress": "进行中",
+        "completed": "已完成",
+        "expired": "已截止"
+      },
+      "environment": "实验环境",
+      "deadline": "截止时间",
+      "enterLab": "进入实验",
+      "submitReport": "提交报告"
+    },
+    "ai": {
+      "title": "AI 实训",
+      "subtitle": "Prompt 调试、RAG 构建、Agent 编排",
+      "promptLab": "Prompt 调试台",
+      "promptLabDesc": "多模型对比，实时调试 Prompt，查看输出效果",
+      "ragWorkbench": "RAG 工作台",
+      "ragWorkbenchDesc": "文档上传、切分、向量化、检索测试全流程",
+      "agentStudio": "Agent 编排台",
+      "agentStudioDesc": "可视化节点编排，构建多步骤 AI Agent 工作流",
+      "enterTool": "进入工具",
+      "recentSessions": "最近会话",
+      "usageStats": "使用统计",
+      "totalSessions": "总会话数",
+      "totalTokens": "总 Token 消耗",
+      "modelsUsed": "使用模型数"
+    },
+    "exam": {
+      "title": "考试考核",
+      "subtitle": "在线考试、作业提交、成绩查询",
+      "searchPlaceholder": "搜索考试...",
+      "empty": "暂无考试记录",
+      "filter": {
+        "all": "全部",
+        "upcoming": "即将开始",
+        "inProgress": "进行中",
+        "completed": "已完成"
+      },
+      "status": {
+        "upcoming": "即将开始",
+        "inProgress": "进行中",
+        "completed": "已完成",
+        "grading": "待评分"
+      },
+      "stats": {
+        "total": "全部考试",
+        "upcoming": "即将开始",
+        "inProgress": "进行中",
+        "completed": "已完成"
+      },
+      "duration": "时长",
+      "totalScore": "总分",
+      "myScore": "我的成绩",
+      "score": "得分",
+      "startTime": "开始时间",
+      "endTime": "截止时间",
+      "pendingReview": "待评分",
+      "minutes": "分钟",
+      "points": "分",
+      "enterExam": "进入考试",
+      "viewResult": "查看结果",
+      "pending": "待评分"
+    },
+    "competition": {
+      "title": "竞赛项目",
+      "subtitle": "AI 竞赛、团队协作、项目实战",
+      "searchPlaceholder": "搜索竞赛...",
+      "empty": "暂无匹配的竞赛",
+      "registerDeadline": "报名截止",
+      "filter": {
+        "all": "全部",
+        "registering": "报名中",
+        "inProgress": "进行中",
+        "completed": "已结束"
+      },
+      "status": {
+        "registering": "报名中",
+        "inProgress": "进行中",
+        "completed": "已结束"
+      },
+      "teamSize": "团队规模",
+      "viewDetails": "查看详情",
+      "register": "立即报名"
+    },
+    "profile": {
+      "title": "个人中心",
+      "subtitle": "管理个人信息、查看成绩和学习轨迹",
+      "basicInfo": "基本信息",
+      "name": "姓名",
+      "studentId": "学号",
+      "email": "邮箱",
+      "phone": "手机号",
+      "department": "院系",
+      "major": "专业",
+      "grade": "年级",
+      "editProfile": "编辑信息",
+      "myGrades": "我的成绩",
+      "gpa": "GPA",
+      "totalCredits": "总学分",
+      "completedCourses": "已修课程",
+      "learningTrack": "学习轨迹",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "notifications": {
+      "title": "消息通知",
+      "subtitle": "查看系统通知、课程提醒和审批结果",
+      "markAllRead": "全部已读",
+      "filter": {
+        "all": "全部",
+        "unread": "未读",
+        "course": "课程",
+        "system": "系统",
+        "approval": "审批"
+      },
+      "empty": "暂无通知"
+    },
+    "applications": {
+      "title": "我的申请",
+      "subtitle": "查看资源申请、环境续期等申请记录",
+      "newApplication": "新建申请",
+      "filter": {
+        "all": "全部",
+        "pending": "审批中",
+        "approved": "已通过",
+        "rejected": "已驳回"
+      },
+      "status": {
+        "approved": "已通过",
+        "pending": "审批中",
+        "rejected": "已驳回"
+      },
+      "submitTime": "提交时间",
+      "empty": "暂无申请记录"
+    },
+    "schedule": {
+      "title": "我的课表",
+      "subtitle": "查看本周课程安排",
+      "thisWeek": "本周",
+      "today": "今天",
+      "noClass": "无课"
+    },
+    "apps": {
+      "title": "应用中心",
+      "subtitle": "常用开发工具和实验环境",
+      "launch": "启动"
     }
   },
   "Teacher": {
