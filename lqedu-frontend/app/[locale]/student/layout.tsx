@@ -16,7 +16,7 @@ export default async function StudentLayout({ children, params }: Props) {
       <StudentSidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <StudentHeader />
-        <main className="flex-1 overflow-auto bg-muted/30 p-6">
+        <main className="student-main flex-1 overflow-auto p-6">
           {children}
         </main>
       </div>
