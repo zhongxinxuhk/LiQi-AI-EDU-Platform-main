@@ -49,11 +49,11 @@ public class MiddlewareHealthService {
     private String checkPostgreSql() throws Exception {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement();
-             ResultSet resultSet = statement.executeQuery("select current_database(), current_user")) {
+             ResultSet resultSet = statement.executeQuery("select current_database()")) {
             if (!resultSet.next()) {
                 throw new IllegalStateException("PostgreSQL validation query returned no rows");
             }
-            return "database=" + resultSet.getString(1) + ", user=" + resultSet.getString(2);
+            return "database=" + resultSet.getString(1);
         }
     }
 
