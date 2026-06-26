@@ -1,0 +1,25 @@
+import { setRequestLocale } from "next-intl/server";
+import { TeacherSidebar } from "@/components/layouts/teacher-sidebar";
+import { TeacherHeader } from "@/components/layouts/teacher-header";
+
+type Props = {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+};
+
+export default async function TeacherLayout({ children, params }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
+  return (
+    <div className="flex h-dvh overflow-hidden">
+      <TeacherSidebar />
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <TeacherHeader />
+        <main className="flex-1 overflow-auto bg-muted/30 p-6">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

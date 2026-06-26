@@ -79,7 +79,14 @@
     "featureTeach": "教学管理",
     "featureLab": "在线实验",
     "featureAI": "AI 模型实训",
-    "featureSecurity": "安全合规"
+    "featureSecurity": "安全合规",
+    "teacherWelcome": "教师登录",
+    "teacherSubtitle": "使用工号 / 手机号 / 邮箱和密码登录教师端",
+    "studentLoginLink": "学生登录入口",
+    "adminTitle": "管理后台",
+    "adminDesc": "平台管理员专用入口，支持用户管理、资源调度、安全审计等功能。",
+    "adminWelcome": "管理员登录",
+    "adminSubtitle": "使用管理员账号和密码登录管理后台"
   },
   "Student": {
     "nav": {
@@ -124,6 +131,284 @@
         "pending": "审批中",
         "rejected": "已驳回"
       }
+    }
+  },
+  "Teacher": {
+    "nav": {
+      "home": "首页",
+      "courses": "课程管理",
+      "experiments": "实验管理",
+      "grading": "成绩管理",
+      "monitor": "学生监控",
+      "aiTools": "AI 工具"
+    },
+    "header": {
+      "accountManage": "账号管理",
+      "switchRole": "切换单位/角色",
+      "settings": "设置",
+      "logout": "退出空间"
+    },
+    "dashboard": {
+      "activeCourses": "进行中的课程",
+      "activeExperiments": "进行中的实验",
+      "totalStudents": "学生总数",
+      "avgCompletion": "平均完成率",
+      "pendingGrading": "待批改任务",
+      "studentAlerts": "学情预警",
+      "recentCourses": "最近课程",
+      "activityTrend": "本周活跃度",
+      "last7Days": "近 7 天",
+      "viewAll": "查看全部",
+      "status": {
+        "published": "已发布",
+        "draft": "草稿"
+      }
+    },
+    "courses": {
+      "title": "课程管理",
+      "subtitle": "管理您的所有课程、章节和教学资源",
+      "createCourse": "创建课程",
+      "searchPlaceholder": "搜索课程名称...",
+      "filter": {
+        "all": "全部",
+        "published": "已发布",
+        "draft": "草稿"
+      },
+      "status": {
+        "published": "已发布",
+        "draft": "草稿",
+        "archived": "已归档"
+      },
+      "updatedAt": "更新于"
+    },
+    "experiments": {
+      "title": "实验管理",
+      "subtitle": "管理实验模板、评分规则和提交记录",
+      "createExperiment": "创建实验",
+      "searchPlaceholder": "搜索实验名称...",
+      "filter": {
+        "all": "全部",
+        "active": "进行中",
+        "draft": "草稿"
+      },
+      "status": {
+        "active": "进行中",
+        "draft": "草稿"
+      },
+      "submissions": "提交数",
+      "avgScore": "平均分"
+    },
+    "grading": {
+      "title": "成绩管理",
+      "subtitle": "查看和管理所有课程的成绩数据",
+      "exportGrades": "导出成绩",
+      "graded": "已批改",
+      "pending": "待批改",
+      "avgScore": "平均分",
+      "passRate": "及格率",
+      "scoreDistribution": "成绩分布",
+      "thisSemester": "本学期",
+      "courseGrades": "课程成绩",
+      "searchStudent": "搜索学生...",
+      "filter": "筛选"
+    },
+    "monitor": {
+      "title": "学生监控",
+      "subtitle": "实时监控学生在线状态和实验进度",
+      "refresh": "刷新",
+      "online": "在线人数",
+      "activeExperiments": "进行中的实验",
+      "pendingStart": "等待启动",
+      "errors": "异常数",
+      "onlineStudents": "在线学生",
+      "realtime": "实时",
+      "alerts": "异常告警",
+      "analytics": "学情分析",
+      "viewDetails": "查看详情",
+      "completionRate": "完成率",
+      "avgScore": "平均分",
+      "avgStudyTime": "平均学习时长"
+    },
+    "aiTools": {
+      "title": "AI 工具",
+      "subtitle": "利用 AI 辅助教学，提升教学效率",
+      "smartGrading": "智能批改",
+      "smartGradingDesc": "AI 辅助批改代码作业和实验报告，自动生成评分建议和反馈",
+      "courseDesign": "课程设计",
+      "courseDesignDesc": "AI 辅助设计课程大纲、知识点关联和实验任务",
+      "examGeneration": "智能组卷",
+      "examGenerationDesc": "根据课程内容和难度要求自动生成试卷和评分标准",
+      "learningAnalytics": "学情分析",
+      "learningAnalyticsDesc": "AI 驱动的学习行为分析，识别学习困难和知识缺口",
+      "teachingAssistant": "教学助手",
+      "teachingAssistantDesc": "AI 教学问答助手，辅助解答学生常见问题",
+      "knowledgeGraph": "知识图谱",
+      "knowledgeGraphDesc": "自动构建课程知识图谱，可视化知识点关联关系",
+      "badgePopular": "热门",
+      "badgeNew": "新功能",
+      "badgeBeta": "Beta",
+      "startUsing": "开始使用",
+      "usageStats": "使用统计",
+      "thisMonth": "本月",
+      "smartGradings": "智能批改次数",
+      "coursesDesigned": "课程设计数",
+      "examsGenerated": "组卷数",
+      "satisfaction": "满意度"
+    }
+  },
+  "Admin": {
+    "nav": {
+      "dashboard": "数据看板",
+      "users": "用户管理",
+      "userList": "用户列表",
+      "roles": "角色权限",
+      "courses": "课程管理",
+      "courseList": "课程列表",
+      "templates": "课程模板",
+      "experiments": "实验管理",
+      "expList": "实验列表",
+      "expTemplates": "实验模板",
+      "resources": "资源管理",
+      "compute": "算力调度",
+      "storage": "存储管理",
+      "images": "镜像管理",
+      "monitoring": "运维监控",
+      "realtime": "实时监控",
+      "alerts": "告警中心",
+      "security": "安全审计",
+      "audit": "操作日志",
+      "compliance": "等保合规",
+      "settings": "系统设置"
+    },
+    "header": {
+      "accountManage": "账号管理",
+      "settings": "系统设置",
+      "logout": "退出管理后台"
+    },
+    "dashboard": {
+      "totalUsers": "总用户数",
+      "totalCourses": "总课程数",
+      "totalExperiments": "总实验数",
+      "onlineUsers": "在线用户",
+      "cpuUsage": "CPU 使用率",
+      "memoryUsage": "内存使用率",
+      "gpuUsage": "GPU 使用率",
+      "storageUsage": "存储使用",
+      "systemAlerts": "系统告警",
+      "last24h": "近 24 小时",
+      "recentOperations": "最近操作",
+      "serviceStatus": "服务状态",
+      "allServices": "全部服务"
+    },
+    "users": {
+      "title": "用户管理",
+      "subtitle": "管理平台所有用户账号、角色和权限",
+      "createUser": "创建用户",
+      "import": "批量导入",
+      "searchPlaceholder": "搜索用户名、学号...",
+      "filter": "筛选",
+      "totalUsers": "总用户数",
+      "students": "学生",
+      "teachers": "教师",
+      "admins": "管理员",
+      "roleStudent": "学生",
+      "roleTeacher": "教师",
+      "roleAdmin": "管理员",
+      "statusActive": "正常",
+      "statusDisabled": "已禁用",
+      "table": {
+        "id": "学号/工号",
+        "name": "姓名",
+        "role": "角色",
+        "department": "院系",
+        "status": "状态",
+        "lastLogin": "最后登录",
+        "actions": "操作"
+      }
+    },
+    "courses": {
+      "title": "课程管理",
+      "subtitle": "审核和管理平台所有课程",
+      "createCourse": "创建课程",
+      "searchPlaceholder": "搜索课程名称...",
+      "filterAll": "全部",
+      "filterPublished": "已发布",
+      "filterPending": "待审核",
+      "teacher": "教师",
+      "students": "学生",
+      "experiments": "实验",
+      "statusPublished": "已发布",
+      "statusDraft": "草稿",
+      "statusPending": "待审核"
+    },
+    "experiments": {
+      "title": "实验管理",
+      "subtitle": "查看和管理平台所有实验任务",
+      "createExperiment": "创建实验",
+      "searchPlaceholder": "搜索实验名称...",
+      "teacher": "教师",
+      "submissions": "提交数",
+      "avgScore": "平均分",
+      "statusActive": "进行中",
+      "statusDraft": "草稿"
+    },
+    "compute": {
+      "title": "算力调度",
+      "subtitle": "管理 GPU 资源、任务队列和算力分配",
+      "refresh": "刷新",
+      "totalGpus": "总 GPU 数",
+      "onlineNodes": "在线节点",
+      "avgUtilization": "平均利用率",
+      "pendingTasks": "排队任务",
+      "gpuNodes": "GPU 节点",
+      "online": "在线",
+      "offline": "离线",
+      "memory": "显存",
+      "tasks": "任务数"
+    },
+    "monitoring": {
+      "title": "运维监控",
+      "subtitle": "实时监控平台服务状态和性能指标",
+      "refresh": "刷新",
+      "healthyServices": "健康服务",
+      "warnings": "告警数",
+      "avgResponseTime": "平均响应",
+      "requestsPerSec": "每秒请求",
+      "serviceStatus": "服务状态",
+      "healthy": "健康",
+      "warning": "告警",
+      "uptime": "可用性",
+      "responseTime": "响应时间"
+    },
+    "settings": {
+      "title": "系统设置",
+      "subtitle": "管理平台基础配置、通知、安全和外观",
+      "save": "保存设置",
+      "basic": "基础设置",
+      "platformName": "平台名称",
+      "platformUrl": "平台地址",
+      "adminEmail": "管理员邮箱",
+      "icpNumber": "ICP 备案号",
+      "notifications": "通知设置",
+      "emailNotify": "邮件通知",
+      "emailNotifyDesc": "向用户发送邮件通知（作业、考试、系统维护）",
+      "smsNotify": "短信通知",
+      "smsNotifyDesc": "向用户发送短信通知（紧急告警）",
+      "systemNotify": "站内通知",
+      "systemNotifyDesc": "在平台内显示通知消息",
+      "security": "安全设置",
+      "sessionTimeout": "会话超时（分钟）",
+      "sessionTimeoutDesc": "用户无操作后自动退出的时间",
+      "maxLoginAttempts": "最大登录尝试次数",
+      "maxLoginAttemptsDesc": "超过后锁定账号 30 分钟",
+      "twoFactor": "双因素认证",
+      "twoFactorDesc": "启用后管理员登录需要验证码",
+      "appearance": "外观设置",
+      "defaultTheme": "默认主题",
+      "themeLight": "浅色",
+      "themeDark": "深色",
+      "themeSystem": "跟随系统",
+      "primaryColor": "主题色"
     }
   }
 }

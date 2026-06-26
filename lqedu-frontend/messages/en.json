@@ -79,7 +79,14 @@
     "featureTeach": "Teaching",
     "featureLab": "Online Lab",
     "featureAI": "AI Model Training",
-    "featureSecurity": "Security & Compliance"
+    "featureSecurity": "Security & Compliance",
+    "teacherWelcome": "Teacher Login",
+    "teacherSubtitle": "Sign in with your staff ID, phone number, or email",
+    "studentLoginLink": "Student Login",
+    "adminTitle": "Admin Console",
+    "adminDesc": "Administrator portal for user management, resource orchestration, and security auditing.",
+    "adminWelcome": "Admin Login",
+    "adminSubtitle": "Sign in with your admin credentials"
   },
   "Student": {
     "nav": {
@@ -124,6 +131,284 @@
         "pending": "Pending",
         "rejected": "Rejected"
       }
+    }
+  },
+  "Teacher": {
+    "nav": {
+      "home": "Home",
+      "courses": "Courses",
+      "experiments": "Experiments",
+      "grading": "Grades",
+      "monitor": "Monitor",
+      "aiTools": "AI Tools"
+    },
+    "header": {
+      "accountManage": "Account Settings",
+      "switchRole": "Switch Unit / Role",
+      "settings": "Settings",
+      "logout": "Sign Out"
+    },
+    "dashboard": {
+      "activeCourses": "Active Courses",
+      "activeExperiments": "Active Experiments",
+      "totalStudents": "Total Students",
+      "avgCompletion": "Avg Completion",
+      "pendingGrading": "Pending Grading",
+      "studentAlerts": "Student Alerts",
+      "recentCourses": "Recent Courses",
+      "activityTrend": "Activity Trend",
+      "last7Days": "Last 7 Days",
+      "viewAll": "View All",
+      "status": {
+        "published": "Published",
+        "draft": "Draft"
+      }
+    },
+    "courses": {
+      "title": "Course Management",
+      "subtitle": "Manage all your courses, chapters, and teaching resources",
+      "createCourse": "Create Course",
+      "searchPlaceholder": "Search course name...",
+      "filter": {
+        "all": "All",
+        "published": "Published",
+        "draft": "Draft"
+      },
+      "status": {
+        "published": "Published",
+        "draft": "Draft",
+        "archived": "Archived"
+      },
+      "updatedAt": "Updated"
+    },
+    "experiments": {
+      "title": "Experiment Management",
+      "subtitle": "Manage experiment templates, grading rules, and submissions",
+      "createExperiment": "Create Experiment",
+      "searchPlaceholder": "Search experiment name...",
+      "filter": {
+        "all": "All",
+        "active": "Active",
+        "draft": "Draft"
+      },
+      "status": {
+        "active": "Active",
+        "draft": "Draft"
+      },
+      "submissions": "Submissions",
+      "avgScore": "Avg Score"
+    },
+    "grading": {
+      "title": "Grade Management",
+      "subtitle": "View and manage grade data for all courses",
+      "exportGrades": "Export Grades",
+      "graded": "Graded",
+      "pending": "Pending",
+      "avgScore": "Avg Score",
+      "passRate": "Pass Rate",
+      "scoreDistribution": "Score Distribution",
+      "thisSemester": "This Semester",
+      "courseGrades": "Course Grades",
+      "searchStudent": "Search student...",
+      "filter": "Filter"
+    },
+    "monitor": {
+      "title": "Student Monitor",
+      "subtitle": "Real-time monitoring of student online status and experiment progress",
+      "refresh": "Refresh",
+      "online": "Online",
+      "activeExperiments": "Active Experiments",
+      "pendingStart": "Pending Start",
+      "errors": "Errors",
+      "onlineStudents": "Online Students",
+      "realtime": "Real-time",
+      "alerts": "Alerts",
+      "analytics": "Learning Analytics",
+      "viewDetails": "View Details",
+      "completionRate": "Completion Rate",
+      "avgScore": "Avg Score",
+      "avgStudyTime": "Avg Study Time"
+    },
+    "aiTools": {
+      "title": "AI Tools",
+      "subtitle": "Use AI to assist teaching and improve efficiency",
+      "smartGrading": "Smart Grading",
+      "smartGradingDesc": "AI-assisted grading for code assignments and lab reports with auto-generated feedback",
+      "courseDesign": "Course Design",
+      "courseDesignDesc": "AI-assisted course outline design, knowledge mapping, and experiment task creation",
+      "examGeneration": "Exam Generation",
+      "examGenerationDesc": "Auto-generate exam papers and rubrics based on course content and difficulty",
+      "learningAnalytics": "Learning Analytics",
+      "learningAnalyticsDesc": "AI-driven learning behavior analysis to identify learning gaps and difficulties",
+      "teachingAssistant": "Teaching Assistant",
+      "teachingAssistantDesc": "AI teaching Q&A assistant to help answer common student questions",
+      "knowledgeGraph": "Knowledge Graph",
+      "knowledgeGraphDesc": "Auto-build course knowledge graphs with visualized concept relationships",
+      "badgePopular": "Popular",
+      "badgeNew": "New",
+      "badgeBeta": "Beta",
+      "startUsing": "Start Using",
+      "usageStats": "Usage Statistics",
+      "thisMonth": "This Month",
+      "smartGradings": "Smart Gradings",
+      "coursesDesigned": "Courses Designed",
+      "examsGenerated": "Exams Generated",
+      "satisfaction": "Satisfaction"
+    }
+  },
+  "Admin": {
+    "nav": {
+      "dashboard": "Dashboard",
+      "users": "Users",
+      "userList": "User List",
+      "roles": "Roles",
+      "courses": "Courses",
+      "courseList": "Course List",
+      "templates": "Templates",
+      "experiments": "Experiments",
+      "expList": "Experiment List",
+      "expTemplates": "Experiment Templates",
+      "resources": "Resources",
+      "compute": "Compute",
+      "storage": "Storage",
+      "images": "Images",
+      "monitoring": "Monitoring",
+      "realtime": "Realtime",
+      "alerts": "Alerts",
+      "security": "Security",
+      "audit": "Audit Log",
+      "compliance": "Compliance",
+      "settings": "Settings"
+    },
+    "header": {
+      "accountManage": "Account Settings",
+      "settings": "Settings",
+      "logout": "Sign Out"
+    },
+    "dashboard": {
+      "totalUsers": "Total Users",
+      "totalCourses": "Total Courses",
+      "totalExperiments": "Total Experiments",
+      "onlineUsers": "Online Users",
+      "cpuUsage": "CPU Usage",
+      "memoryUsage": "Memory Usage",
+      "gpuUsage": "GPU Usage",
+      "storageUsage": "Storage Usage",
+      "systemAlerts": "System Alerts",
+      "last24h": "Last 24h",
+      "recentOperations": "Recent Operations",
+      "serviceStatus": "Service Status",
+      "allServices": "All Services"
+    },
+    "users": {
+      "title": "User Management",
+      "subtitle": "Manage all platform user accounts, roles, and permissions",
+      "createUser": "Create User",
+      "import": "Bulk Import",
+      "searchPlaceholder": "Search by name, ID...",
+      "filter": "Filter",
+      "totalUsers": "Total Users",
+      "students": "Students",
+      "teachers": "Teachers",
+      "admins": "Admins",
+      "roleStudent": "Student",
+      "roleTeacher": "Teacher",
+      "roleAdmin": "Admin",
+      "statusActive": "Active",
+      "statusDisabled": "Disabled",
+      "table": {
+        "id": "ID",
+        "name": "Name",
+        "role": "Role",
+        "department": "Department",
+        "status": "Status",
+        "lastLogin": "Last Login",
+        "actions": "Actions"
+      }
+    },
+    "courses": {
+      "title": "Course Management",
+      "subtitle": "Review and manage all platform courses",
+      "createCourse": "Create Course",
+      "searchPlaceholder": "Search course name...",
+      "filterAll": "All",
+      "filterPublished": "Published",
+      "filterPending": "Pending",
+      "teacher": "Teacher",
+      "students": "Students",
+      "experiments": "Experiments",
+      "statusPublished": "Published",
+      "statusDraft": "Draft",
+      "statusPending": "Pending"
+    },
+    "experiments": {
+      "title": "Experiment Management",
+      "subtitle": "View and manage all platform experiments",
+      "createExperiment": "Create Experiment",
+      "searchPlaceholder": "Search experiment name...",
+      "teacher": "Teacher",
+      "submissions": "Submissions",
+      "avgScore": "Avg Score",
+      "statusActive": "Active",
+      "statusDraft": "Draft"
+    },
+    "compute": {
+      "title": "Compute Orchestration",
+      "subtitle": "Manage GPU resources, task queues, and compute allocation",
+      "refresh": "Refresh",
+      "totalGpus": "Total GPUs",
+      "onlineNodes": "Online Nodes",
+      "avgUtilization": "Avg Utilization",
+      "pendingTasks": "Pending Tasks",
+      "gpuNodes": "GPU Nodes",
+      "online": "Online",
+      "offline": "Offline",
+      "memory": "Memory",
+      "tasks": "Tasks"
+    },
+    "monitoring": {
+      "title": "Operations Monitoring",
+      "subtitle": "Real-time monitoring of platform service status and performance",
+      "refresh": "Refresh",
+      "healthyServices": "Healthy Services",
+      "warnings": "Warnings",
+      "avgResponseTime": "Avg Response",
+      "requestsPerSec": "Requests/sec",
+      "serviceStatus": "Service Status",
+      "healthy": "Healthy",
+      "warning": "Warning",
+      "uptime": "Uptime",
+      "responseTime": "Response Time"
+    },
+    "settings": {
+      "title": "System Settings",
+      "subtitle": "Manage platform configuration, notifications, security, and appearance",
+      "save": "Save Settings",
+      "basic": "Basic Settings",
+      "platformName": "Platform Name",
+      "platformUrl": "Platform URL",
+      "adminEmail": "Admin Email",
+      "icpNumber": "ICP Number",
+      "notifications": "Notification Settings",
+      "emailNotify": "Email Notifications",
+      "emailNotifyDesc": "Send email notifications to users (assignments, exams, maintenance)",
+      "smsNotify": "SMS Notifications",
+      "smsNotifyDesc": "Send SMS notifications to users (critical alerts)",
+      "systemNotify": "In-App Notifications",
+      "systemNotifyDesc": "Display notification messages within the platform",
+      "security": "Security Settings",
+      "sessionTimeout": "Session Timeout (minutes)",
+      "sessionTimeoutDesc": "Auto-logout time after user inactivity",
+      "maxLoginAttempts": "Max Login Attempts",
+      "maxLoginAttemptsDesc": "Lock account for 30 minutes after exceeding",
+      "twoFactor": "Two-Factor Authentication",
+      "twoFactorDesc": "Require verification code for admin login",
+      "appearance": "Appearance Settings",
+      "defaultTheme": "Default Theme",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeSystem": "System",
+      "primaryColor": "Primary Color"
     }
   }
 }
