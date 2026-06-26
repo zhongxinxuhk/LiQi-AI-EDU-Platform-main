@@ -1,0 +1,129 @@
+{
+  "Metadata": {
+    "title": "LiQi AI EDU Platform",
+    "description": "AI-powered teaching demo and hands-on training platform for universities"
+  },
+  "Common": {
+    "appName": "LiQi AI EDU Platform",
+    "darkMode": "Dark Mode",
+    "lightMode": "Light Mode",
+    "systemMode": "System",
+    "language": "Language",
+    "chinese": "中文",
+    "english": "English"
+  },
+  "Home": {
+    "badge": "Frontend UI Initialized",
+    "title": "LiQi AI EDU Platform",
+    "description": "A Vercel-style frontend architecture built with Next.js App Router, Tailwind CSS v4, and shadcn/ui. Internationalization (ZH/EN) and dark/light theme switching are integrated.",
+    "startBtn": "Start Building",
+    "componentsBtn": "View Components",
+    "docsBtn": "Open Docs",
+    "loginBtn": "Student Login",
+    "teacherLoginBtn": "Teacher Login",
+    "framework": "Framework",
+    "frameworkDesc": "Next.js App Router",
+    "styling": "Styling",
+    "stylingDesc": "Tailwind CSS v4",
+    "uiLib": "UI Library",
+    "uiLibDesc": "shadcn/ui + Lucide",
+    "i18n": "i18n",
+    "i18nDesc": "next-intl (ZH/EN)",
+    "featureTeach": "Teaching",
+    "featureTeachDesc": "Courses, assignments, exams, analytics",
+    "featureLab": "Online Lab",
+    "featureLabDesc": "JupyterLab, VSCode, Terminal",
+    "featureAI": "AI Training",
+    "featureAIDesc": "Prompt, RAG, Agent",
+    "featureSecurity": "Secure",
+    "featureSecurityDesc": "Compliance, localization"
+  },
+  "Login": {
+    "welcome": "Welcome Back",
+    "subtitle": "Sign in with your student ID, phone number, or email",
+    "tabAccount": "Account Login",
+    "tabQR": "QR Code Login",
+    "accountLabel": "Student ID / Phone / Email",
+    "accountPlaceholder": "Enter your student ID, phone, or email",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "forgotPassword": "Forgot password?",
+    "rememberMe": "Remember me for 7 days",
+    "loginBtn": "Sign In",
+    "loggingIn": "Signing in...",
+    "qrHint": "Scan with App",
+    "qrDesc": "Open Chaoxing / WeChat to scan QR code",
+    "otherMethods": "Other ways to sign in",
+    "socialAccounts": "Social Accounts",
+    "educationAccounts": "Education / Enterprise",
+    "enterpriseProtocols": "Enterprise Protocols",
+    "agreement": "By signing in, you agree to",
+    "terms": "Terms of Service",
+    "and": "and",
+    "privacy": "Privacy Policy",
+    "providers": {
+      "wechat": "WeChat",
+      "qq": "QQ",
+      "douyin": "Douyin",
+      "chaoxing": "Chaoxing",
+      "feishu": "Feishu",
+      "national": "National ID",
+      "ldap": "LDAP",
+      "sso": "SSO",
+      "saml": "SAML",
+      "oidc": "OIDC",
+      "oauth": "OAuth 2.0"
+    },
+    "leftTitle": "Next-Generation\nAI Training Platform",
+    "leftDesc": "An integrated platform for AI teaching, experimentation, and research in universities. Supports online coding, LLM training, intelligent assessment, and compute orchestration.",
+    "featureTeach": "Teaching",
+    "featureLab": "Online Lab",
+    "featureAI": "AI Model Training",
+    "featureSecurity": "Security & Compliance"
+  },
+  "Student": {
+    "nav": {
+      "home": "Home",
+      "courses": "My Courses",
+      "lab": "Online Lab",
+      "ai": "AI Training",
+      "exam": "Exams",
+      "competition": "Competitions",
+      "profile": "Profile",
+      "notifications": "Notifications",
+      "applications": "My Applications",
+      "schedule": "My Schedule",
+      "apps": "App Center"
+    },
+    "header": {
+      "accountManage": "Account Settings",
+      "switchRole": "Switch Unit / Role",
+      "settings": "Settings",
+      "logout": "Sign Out"
+    },
+    "dashboard": {
+      "favorites": "Favorites",
+      "edit": "Edit",
+      "appCenter": "App Center",
+      "viewAll": "View All",
+      "myCourses": "My Courses",
+      "mySchedule": "My Schedule",
+      "today": "Today",
+      "notifications": "Notifications",
+      "myApplications": "My Applications",
+      "quick": {
+        "courses": "Courses",
+        "lab": "Lab",
+        "ai": "AI",
+        "exam": "Exams",
+        "competition": "Contest",
+        "schedule": "Schedule"
+      },
+      "status": {
+        "approved": "Approved",
+        "pending": "Pending",
+        "rejected": "Rejected"
+      }
+    }
+  }
+}

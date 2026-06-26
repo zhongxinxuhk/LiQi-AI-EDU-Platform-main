@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
-    <data-source source="LOCAL" name="lqedu" uuid="c56333b9-7041-4040-8e52-73b0098f99e1">
+    <data-source source="LOCAL" name="lqedu_redis" uuid="c56333b9-7041-4040-8e52-73b0098f99e1">
       <driver-ref>redis</driver-ref>
       <synchronize>true</synchronize>
       <imported>true</imported>
@@ -14,7 +14,7 @@
       </jdbc-additional-properties>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
-    <data-source source="LOCAL" name="lqedu" uuid="abfa5324-ad6c-4006-beba-aec176c4ddab">
+    <data-source source="LOCAL" name="lqedu_postgresql" uuid="abfa5324-ad6c-4006-beba-aec176c4ddab">
       <driver-ref>postgresql</driver-ref>
       <synchronize>true</synchronize>
       <imported>true</imported>

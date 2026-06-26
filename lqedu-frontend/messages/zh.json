@@ -1,0 +1,129 @@
+{
+  "Metadata": {
+    "title": "LiQi AI 教育平台",
+    "description": "面向高校的 AI 教学演示与实训平台"
+  },
+  "Common": {
+    "appName": "LiQi AI 教育平台",
+    "darkMode": "深色模式",
+    "lightMode": "浅色模式",
+    "systemMode": "跟随系统",
+    "language": "语言",
+    "chinese": "中文",
+    "english": "English"
+  },
+  "Home": {
+    "badge": "前端 UI 已初始化",
+    "title": "LiQi AI 教育平台",
+    "description": "基于 Next.js App Router + Tailwind CSS v4 + shadcn/ui 构建的 Vercel 风格前端架构。已集成国际化（中/英）与深色/浅色主题切换。",
+    "startBtn": "开始开发",
+    "componentsBtn": "查看组件",
+    "docsBtn": "打开文档",
+    "loginBtn": "学生登录",
+    "teacherLoginBtn": "教师登录",
+    "framework": "框架",
+    "frameworkDesc": "Next.js App Router",
+    "styling": "样式",
+    "stylingDesc": "Tailwind CSS v4",
+    "uiLib": "组件库",
+    "uiLibDesc": "shadcn/ui + Lucide",
+    "i18n": "国际化",
+    "i18nDesc": "next-intl (中/英)",
+    "featureTeach": "教学管理",
+    "featureTeachDesc": "课程、作业、考试、学情分析",
+    "featureLab": "在线实验",
+    "featureLabDesc": "JupyterLab、VSCode、终端",
+    "featureAI": "AI 实训",
+    "featureAIDesc": "Prompt、RAG、Agent 编排",
+    "featureSecurity": "安全可靠",
+    "featureSecurityDesc": "等保合规、国产化适配"
+  },
+  "Login": {
+    "welcome": "欢迎登录",
+    "subtitle": "使用学号 / 手机号 / 邮箱和密码登录",
+    "tabAccount": "账号登录",
+    "tabQR": "扫码登录",
+    "accountLabel": "学号 / 手机号 / 邮箱",
+    "accountPlaceholder": "请输入学号、手机号或邮箱",
+    "passwordLabel": "密码",
+    "passwordPlaceholder": "请输入密码",
+    "forgotPassword": "忘记密码？",
+    "rememberMe": "7 天内免登录",
+    "loginBtn": "登录",
+    "loggingIn": "登录中...",
+    "qrHint": "请使用 App 扫码",
+    "qrDesc": "打开学习通 / 企业微信扫描二维码登录",
+    "otherMethods": "其他方式登录",
+    "socialAccounts": "社交账号",
+    "educationAccounts": "教育 / 企业",
+    "enterpriseProtocols": "企业级协议",
+    "agreement": "登录即代表同意",
+    "terms": "《用户服务协议》",
+    "and": "和",
+    "privacy": "《隐私政策》",
+    "providers": {
+      "wechat": "微信",
+      "qq": "QQ",
+      "douyin": "抖音",
+      "chaoxing": "学习通",
+      "feishu": "飞书",
+      "national": "国家网络身份认证",
+      "ldap": "LDAP",
+      "sso": "SSO",
+      "saml": "SAML",
+      "oidc": "OIDC",
+      "oauth": "OAuth 2.0"
+    },
+    "leftTitle": "下一代\n人工智能实训平台",
+    "leftDesc": "面向高校的 AI 教学、实验、科研一体化平台。支持在线编程、大模型实训、智能评测、算力调度。",
+    "featureTeach": "教学管理",
+    "featureLab": "在线实验",
+    "featureAI": "AI 模型实训",
+    "featureSecurity": "安全合规"
+  },
+  "Student": {
+    "nav": {
+      "home": "首页",
+      "courses": "我的课程",
+      "lab": "在线实验",
+      "ai": "AI 实训",
+      "exam": "考试考核",
+      "competition": "竞赛项目",
+      "profile": "个人中心",
+      "notifications": "消息通知",
+      "applications": "我的申请",
+      "schedule": "我的课表",
+      "apps": "应用中心"
+    },
+    "header": {
+      "accountManage": "账号管理",
+      "switchRole": "切换单位/角色",
+      "settings": "设置",
+      "logout": "退出空间"
+    },
+    "dashboard": {
+      "favorites": "常用",
+      "edit": "编辑",
+      "appCenter": "应用中心",
+      "viewAll": "查看全部",
+      "myCourses": "我的课程",
+      "mySchedule": "我的课表",
+      "today": "今天",
+      "notifications": "通知",
+      "myApplications": "我的申请",
+      "quick": {
+        "courses": "课程",
+        "lab": "实验",
+        "ai": "AI 实训",
+        "exam": "考试",
+        "competition": "竞赛",
+        "schedule": "课表"
+      },
+      "status": {
+        "approved": "已通过",
+        "pending": "审批中",
+        "rejected": "已驳回"
+      }
+    }
+  }
+}
