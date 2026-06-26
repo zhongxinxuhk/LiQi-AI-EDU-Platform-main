@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import {
   DropdownMenu,
@@ -30,8 +30,22 @@ import {
   Check,
   ChevronRight,
   Shield,
+  Bell,
+  Clock,
+  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/* ── Recent messages preview data ── */
+const RECENT_MESSAGES = [
+  { id: "1", title: "GPU 资源计费扣款通知", categoryLabel: "账户资金消息", time: "10分钟前", unread: true },
+  { id: "2", title: "深度学习课程新增实验任务", categoryLabel: "课程消息", time: "30分钟前", unread: true },
+  { id: "3", title: "账号异地登录安全提醒", categoryLabel: "安全消息", time: "1小时前", unread: true },
+  { id: "4", title: "实验环境 JupyterLab 连接超时", categoryLabel: "异常通知", time: "2小时前", unread: true },
+  { id: "5", title: "Python 机器学习作业截止提醒", categoryLabel: "课程消息", time: "3小时前", unread: true },
+];
+
+const UNREAD_COUNT = RECENT_MESSAGES.filter((m) => m.unread).length;
 
 /* ── Role data ── */
 const ROLES = [
@@ -71,11 +85,22 @@ export function StudentHeader() {
   const t = useTranslations("Student");
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [currentRole, setCurrentRole] = useState("student");
+  const [bellOpen, setBellOpen] = useState(false);
+  const bellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRole = ROLES.find((r) => r.id === currentRole) ?? ROLES[0];
+
+  const handleBellEnter = () => {
+    if (bellTimerRef.current) clearTimeout(bellTimerRef.current);
+    setBellOpen(true);
+  };
+
+  const handleBellLeave = () => {
+    bellTimerRef.current = setTimeout(() => setBellOpen(false), 200);
+  };
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
+      <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
         {/* ── Left ── */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="hidden font-medium text-foreground sm:inline">北京大学</span>
@@ -87,6 +112,78 @@ export function StudentHeader() {
         <div className="flex items-center gap-0.5">
           <LocaleSwitcher />
           <ThemeToggle />
+
+          {/* ── Bell Notification ── */}
+          <DropdownMenu open={bellOpen} onOpenChange={setBellOpen}>
+            <DropdownMenuTrigger
+              className="relative ml-1 flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-accent focus:outline-none"
+              onMouseEnter={handleBellEnter}
+              onMouseLeave={handleBellLeave}
+              onClick={() => { window.location.href = "/student/notifications"; }}
+            >
+              <Bell className="size-4.5 text-muted-foreground" />
+              {UNREAD_COUNT > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex size-4.5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                  {UNREAD_COUNT}
+                </span>
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="w-80 p-0"
+              onMouseEnter={handleBellEnter}
+              onMouseLeave={handleBellLeave}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between border-b px-4 py-2.5">
+                <span className="text-sm font-semibold">最近消息</span>
+                <button
+                  className="flex items-center gap-1 text-xs text-primary hover:underline"
+                  onClick={() => { window.location.href = "/student/notifications"; }}
+                >
+                  查看全部
+                  <ArrowRight className="size-3" />
+                </button>
+              </div>
+
+              {/* Message List */}
+              <div className="max-h-72 overflow-y-auto">
+                {RECENT_MESSAGES.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={cn(
+                      "flex items-start gap-3 border-b px-4 py-3 transition-colors last:border-0 hover:bg-accent/50",
+                      msg.unread && "bg-primary/[0.03]"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "mt-1.5 size-2 shrink-0 rounded-full",
+                        msg.unread ? "bg-red-500" : "bg-muted-foreground/20"
+                      )}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className={cn(
+                          "text-xs leading-relaxed",
+                          msg.unread ? "font-medium text-foreground" : "text-muted-foreground"
+                        )}
+                      >
+                        {msg.title}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <Clock className="size-3 text-muted-foreground/60" />
+                        <span className="text-[11px] text-muted-foreground/60">{msg.time}</span>
+                        <Badge variant="outline" className="text-[10px] px-1 py-0">
+                          {msg.categoryLabel}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {/* ── User Menu ── */}
           <DropdownMenu>

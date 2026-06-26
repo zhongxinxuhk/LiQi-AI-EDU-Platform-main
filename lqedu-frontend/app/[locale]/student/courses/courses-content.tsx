@@ -137,18 +137,7 @@ export default function CoursesContent() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* ── 页面标题 ── */}
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <BookOpen className="size-6 text-primary" />
-          {t("courses.title")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("courses.subtitle")}
-        </p>
-      </div>
-
+    <div className="space-y-6">
       {/* ── 搜索与筛选 ── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">

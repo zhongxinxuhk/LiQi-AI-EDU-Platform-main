@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   DropdownMenu,
@@ -12,7 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import {
-  User,
+  ChevronRight,
   Settings,
   RefreshCw,
   LogOut,
@@ -21,13 +22,15 @@ import {
 
 export function TeacherHeader() {
   const t = useTranslations("Teacher");
+  const router = useRouter();
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-4">
-      <div className="flex items-center gap-2">
-        <span className="text-base font-semibold text-foreground">
-          LiQi AI 教师端
-        </span>
+    <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 backdrop-blur-sm px-5">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-1.5 text-sm">
+        <span className="text-muted-foreground">北京大学</span>
+        <ChevronRight className="size-3.5 text-muted-foreground/60" />
+        <span className="text-foreground font-medium">计算机科学与技术学院</span>
       </div>
 
       <div className="flex items-center gap-1">
@@ -47,18 +50,30 @@ export function TeacherHeader() {
             </span>
             <ChevronDown className="size-3.5 text-muted-foreground" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem className="gap-2">
-              <User className="size-4" />
-              {t("header.accountManage")}
+          <DropdownMenuContent align="end" className="w-56">
+            {/* User info header */}
+            <div className="px-3 py-2.5">
+              <p className="text-sm font-medium text-foreground">李教授</p>
+              <p className="text-xs text-muted-foreground">teacher@pku.edu.cn</p>
+            </div>
+            <DropdownMenuSeparator />
+            {/* Role indicator */}
+            <div className="px-3 py-1.5">
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                教师
+              </span>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="gap-2"
+              onClick={() => router.push("/teacher/settings")}
+            >
+              <Settings className="size-4" />
+              {t("header.settings")}
             </DropdownMenuItem>
             <DropdownMenuItem className="gap-2">
               <RefreshCw className="size-4" />
               {t("header.switchRole")}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2">
-              <Settings className="size-4" />
-              {t("header.settings")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive">

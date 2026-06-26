@@ -61,7 +61,7 @@ function ProfileContent() {
   const t = useTranslations("Student");
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-3">
         {/* ════════════ 左列：个人资料卡 ════════════ */}
         <Card>

@@ -16,7 +16,7 @@ export default async function AdminLayout({ children, params }: Props) {
       <AdminSidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <AdminHeader />
-        <main className="flex-1 overflow-auto bg-muted/30 p-6">
+        <main className="student-main flex-1 overflow-auto p-6">
           {children}
         </main>
       </div>

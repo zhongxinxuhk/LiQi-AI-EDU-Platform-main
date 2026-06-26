@@ -220,18 +220,27 @@
         "inProgress": "In Progress",
         "completed": "Completed"
       },
+      "unit": {
+        "minutes": " min",
+        "points": " pts"
+      },
+      "label": {
+        "totalScore": "Total Score",
+        "score": "Score",
+        "startTime": "Start Time",
+        "endTime": "End Time",
+        "pendingReview": "Pending Review"
+      },
+      "action": {
+        "enter": "Enter Exam",
+        "viewResult": "View Result",
+        "pending": "Pending"
+      },
       "duration": "Duration",
       "totalScore": "Total Score",
       "myScore": "My Score",
-      "score": "Score",
-      "startTime": "Start Time",
-      "endTime": "End Time",
-      "pendingReview": "Pending Review",
-      "minutes": " min",
-      "points": " pts",
       "enterExam": "Enter Exam",
-      "viewResult": "View Result",
-      "pending": "Pending"
+      "viewResult": "View Result"
     },
     "competition": {
       "title": "Competitions",

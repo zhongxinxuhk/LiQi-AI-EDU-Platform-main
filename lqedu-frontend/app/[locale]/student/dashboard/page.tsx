@@ -69,7 +69,7 @@ function DashboardContent() {
   const t = useTranslations("Student");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="space-y-6">
       {/* ── 第一行：常用 + 应用中心 ── */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* 常用 */}

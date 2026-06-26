@@ -1,9 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Calendar } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /* ── 时间段 ── */
@@ -110,20 +108,7 @@ export function ScheduleContent() {
   const todayIndex = jsDay === 0 ? 6 : jsDay - 1;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      {/* ── 页头 ── */}
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
-          <Calendar className="size-5 text-primary" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{t("schedule.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("schedule.subtitle")}</p>
-        </div>
-        <Badge variant="secondary" className="ml-auto text-xs">
-          {t("schedule.thisWeek")}
-        </Badge>
-      </div>
+    <div className="space-y-6">
 
       {/* ── 课表卡片 ── */}
       <Card>

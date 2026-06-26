@@ -11,13 +11,12 @@ import {
   ClipboardCheck,
   Trophy,
   User,
-  Bell,
   FileText,
   Calendar,
   LayoutGrid,
   GraduationCap,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +35,6 @@ const NAV_ITEMS = [
 
 const SECONDARY_ITEMS = [
   { key: "profile", href: "/student/profile", icon: User, labelKey: "nav.profile" },
-  { key: "notifications", href: "/student/notifications", icon: Bell, labelKey: "nav.notifications", badge: 3 },
   { key: "applications", href: "/student/applications", icon: FileText, labelKey: "nav.applications" },
   { key: "schedule", href: "/student/schedule", icon: Calendar, labelKey: "nav.schedule" },
   { key: "apps", href: "/student/apps", icon: LayoutGrid, labelKey: "nav.apps" },
@@ -54,7 +52,7 @@ export function StudentSidebar({ className }: StudentSidebarProps) {
   return (
     <aside
       className={cn(
-        "flex h-screen w-[240px] flex-col border-r bg-card",
+        "student-sidebar flex h-screen w-[240px] flex-col border-r bg-card",
         className
       )}
     >
@@ -66,6 +64,25 @@ export function StudentSidebar({ className }: StudentSidebarProps) {
         <div className="flex flex-col">
           <span className="text-sm font-semibold leading-tight text-foreground">LiQi</span>
           <span className="text-[10px] leading-tight text-muted-foreground">AI 实训平台</span>
+        </div>
+      </div>
+
+      {/* ── Student Info ── */}
+      <div className="flex flex-col items-center gap-2.5 border-b px-4 py-4">
+        <Avatar className="size-14 shrink-0 ring-2 ring-primary/10">
+          <AvatarImage src="/avatar-placeholder.png" alt="Student" />
+          <AvatarFallback className="bg-primary/10 text-base font-semibold text-primary">
+            张
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex flex-col items-center gap-0.5 text-center">
+          <span className="text-sm font-semibold leading-tight text-foreground">张明远</span>
+          <span className="text-[11px] leading-tight text-muted-foreground">
+            2024010001
+          </span>
+          <span className="text-[11px] leading-tight text-muted-foreground">
+            计算机科学与技术
+          </span>
         </div>
       </div>
 
@@ -87,7 +104,7 @@ export function StudentSidebar({ className }: StudentSidebarProps) {
                 )}
               >
                 {active && (
-                  <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                  <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
                 )}
                 <Icon className="size-4 shrink-0" />
                 <span>{t(item.labelKey)}</span>
@@ -113,18 +130,10 @@ export function StudentSidebar({ className }: StudentSidebarProps) {
                 )}
               >
                 {active && (
-                  <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                  <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
                 )}
                 <Icon className="size-4 shrink-0" />
-                <span className="flex-1">{t(item.labelKey)}</span>
-                {"badge" in item && item.badge ? (
-                  <Badge
-                    variant="destructive"
-                    className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px]"
-                  >
-                    {item.badge}
-                  </Badge>
-                ) : null}
+                <span>{t(item.labelKey)}</span>
               </Link>
             );
           })}

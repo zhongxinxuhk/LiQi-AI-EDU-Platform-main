@@ -13,8 +13,8 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
+  GraduationCap,
 } from "lucide-react";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
 interface TeacherSidebarProps {
@@ -43,16 +43,16 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
   return (
     <aside
       className={cn(
-        "flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
-        collapsed ? "w-[64px]" : "w-[220px]",
+        "student-sidebar flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
+        collapsed ? "w-[64px]" : "w-[240px]",
         className
       )}
     >
       {/* Logo */}
       <div className="flex h-14 items-center justify-between px-4">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-xs font-bold text-white">
-            LQ
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <GraduationCap className="size-5" />
           </div>
           {!collapsed && (
             <span className="text-sm font-semibold whitespace-nowrap">LiQi AI 教师端</span>
@@ -66,7 +66,7 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
         </button>
       </div>
 
-      <Separator />
+      <div className="mx-4 h-px bg-border" />
 
       {/* Navigation */}
       <nav className="flex flex-1 flex-col gap-1 p-2">
@@ -79,14 +79,16 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
               href={item.href}
               title={collapsed ? t(item.labelKey) : undefined}
               className={cn(
-                "flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-                "hover:bg-accent hover:text-accent-foreground",
+                "relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
                 active
-                  ? "bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white"
-                  : "text-muted-foreground",
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 collapsed && "justify-center px-0"
               )}
             >
+              {active && (
+                <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+              )}
               <Icon className="size-4 shrink-0" />
               {!collapsed && <span>{t(item.labelKey)}</span>}
             </Link>
@@ -94,11 +96,11 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
         })}
       </nav>
 
-      <Separator />
+      <div className="mx-4 h-px bg-border" />
 
       {/* Footer */}
       <div className="px-4 py-3 text-center text-[11px] text-muted-foreground">
-        {collapsed ? "v1.0" : "LiQi AI 实训平台 v1.0"}
+        v1.0
       </div>
     </aside>
   );

@@ -120,20 +120,12 @@ function EnvironmentIcon({ env }: { env: string }) {
   return <FlaskConical className="size-3.5" />;
 }
 
-/* ── 状态 → Badge variant 映射 ── */
-const STATUS_VARIANT: Record<LabStatus, "default" | "secondary" | "outline" | "destructive"> = {
-  available: "secondary",
-  inProgress: "default",
-  completed: "outline",
-  expired: "destructive",
-};
-
-/* ── 状态 → 颜色 class 映射 ── */
-const STATUS_COLOR: Record<LabStatus, string> = {
-  available: "text-blue-600 dark:text-blue-400",
-  inProgress: "text-green-600 dark:text-green-400",
-  completed: "text-muted-foreground",
-  expired: "text-destructive",
+/* ── 状态 → Badge 样式映射 ── */
+const STATUS_STYLE: Record<LabStatus, string> = {
+  available: "bg-blue-500 text-white dark:bg-blue-600",
+  inProgress: "bg-emerald-500 text-white dark:bg-emerald-600",
+  completed: "bg-slate-500 text-white dark:bg-slate-600",
+  expired: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
 };
 
 export default function LabContent() {
@@ -148,18 +140,7 @@ export default function LabContent() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* ── 页面标题 ── */}
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <FlaskConical className="size-6 text-primary" />
-          {t("lab.title")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("lab.subtitle")}
-        </p>
-      </div>
-
+    <div className="space-y-6">
       {/* ── 搜索 + 筛选 ── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full max-w-sm">
@@ -207,8 +188,7 @@ export default function LabContent() {
                     </CardTitle>
                   </div>
                   <Badge
-                    variant={STATUS_VARIANT[exp.status]}
-                    className={cn("shrink-0 text-[11px]", STATUS_COLOR[exp.status])}
+                    className={cn("shrink-0 text-[11px] font-medium border-0", STATUS_STYLE[exp.status])}
                   >
                     {t(`lab.status.${exp.status}`)}
                   </Badge>

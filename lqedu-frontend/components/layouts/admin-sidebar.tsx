@@ -15,17 +15,7 @@ import {
   Shield,
   Activity,
   Server,
-  HardDrive,
-  Cpu,
-  BarChart3,
-  UserPlus,
   GraduationCap,
-  FileText,
-  Database,
-  Network,
-  Key,
-  Lock,
-  LogOut,
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -115,6 +105,9 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
     return stripped === href || stripped.startsWith(href + "/");
   };
 
+  const isGroupActive = (children: readonly { href: string }[]) =>
+    children.some((child) => isActive(child.href));
+
   const toggleGroup = (key: string) => {
     setOpenGroups((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
@@ -124,7 +117,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
   return (
     <aside
       className={cn(
-        "flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
+        "student-sidebar flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
         collapsed ? "w-[64px]" : "w-[240px]",
         className
       )}
@@ -132,18 +125,24 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
       {/* Logo */}
       <div className="flex h-14 items-center justify-between px-4">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-purple-600 text-xs font-bold text-white">
-            LQ
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <GraduationCap className="size-4" />
           </div>
           {!collapsed && (
-            <span className="text-sm font-semibold whitespace-nowrap">LiQi AI 管理后台</span>
+            <span className="text-sm font-semibold whitespace-nowrap">
+              LiQi AI 管理后台
+            </span>
           )}
         </div>
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+          {collapsed ? (
+            <ChevronRight className="size-4" />
+          ) : (
+            <ChevronDown className="size-4" />
+          )}
         </button>
       </div>
 
@@ -156,7 +155,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
           const hasChildren = "children" in item && item.children;
           const isGroupOpen = openGroups.includes(item.key);
 
-          if (!hasChildren && 'href' in item) {
+          if (!hasChildren && "href" in item) {
             const active = isActive(item.href);
             return (
               <Link
@@ -164,74 +163,90 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                 href={item.href}
                 title={collapsed ? t(item.labelKey) : undefined}
                 className={cn(
-                  "flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-                  "hover:bg-accent hover:text-accent-foreground",
+                  "relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
                   active
-                    ? "bg-purple-600 text-white hover:bg-purple-700 hover:text-white"
-                    : "text-muted-foreground",
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                   collapsed && "justify-center px-0"
                 )}
               >
+                {active && (
+                  <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                )}
                 <Icon className="size-4 shrink-0" />
                 {!collapsed && <span>{t(item.labelKey)}</span>}
               </Link>
             );
           }
 
-          return (
-            <div key={item.key}>
-              <button
-                onClick={() => toggleGroup(item.key)}
-                className={cn(
-                  "flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-                  "hover:bg-accent hover:text-accent-foreground text-muted-foreground",
-                  collapsed && "justify-center px-0"
-                )}
-              >
-                <Icon className="size-4 shrink-0" />
-                {!collapsed && (
-                  <>
-                    <span className="flex-1 text-left">{t(item.labelKey)}</span>
-                    <ChevronDown
-                      className={cn(
-                        "size-3.5 transition-transform",
-                        isGroupOpen && "rotate-180"
-                      )}
-                    />
-                  </>
-                )}
-              </button>
-              {isGroupOpen && !collapsed && (
-                <div className="ml-4 mt-0.5 flex flex-col gap-0.5">
-                  {item.children.map((child) => {
-                    const active = isActive(child.href);
-                    return (
-                      <Link
-                        key={child.key}
-                        href={child.href}
+          if (hasChildren) {
+            const groupActive = isGroupActive(item.children);
+            return (
+              <div key={item.key}>
+                <button
+                  onClick={() => toggleGroup(item.key)}
+                  className={cn(
+                    "relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                    groupActive
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    collapsed && "justify-center px-0"
+                  )}
+                >
+                  {groupActive && (
+                    <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                  )}
+                  <Icon className="size-4 shrink-0" />
+                  {!collapsed && (
+                    <>
+                      <span className="flex-1 text-left">
+                        {t(item.labelKey)}
+                      </span>
+                      <ChevronDown
                         className={cn(
-                          "flex h-8 items-center rounded-lg px-3 text-sm transition-colors",
-                          "hover:bg-accent hover:text-accent-foreground",
-                          active
-                            ? "bg-purple-600 text-white hover:bg-purple-700 hover:text-white"
-                            : "text-muted-foreground"
+                          "size-3.5 transition-transform",
+                          isGroupOpen && "rotate-180"
                         )}
-                      >
-                        {t(child.labelKey)}
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
+                      />
+                    </>
+                  )}
+                </button>
+                {isGroupOpen && !collapsed && (
+                  <div className="ml-4 mt-0.5 flex flex-col gap-0.5">
+                    {item.children.map((child) => {
+                      const active = isActive(child.href);
+                      return (
+                        <Link
+                          key={child.key}
+                          href={child.href}
+                          className={cn(
+                            "relative flex h-8 items-center rounded-lg px-3 text-sm transition-colors",
+                            active
+                              ? "text-foreground"
+                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                          )}
+                        >
+                          {active && (
+                            <span className="sidebar-active-bar absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-primary" />
+                          )}
+                          {t(child.labelKey)}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          return null;
         })}
       </nav>
 
       <Separator />
 
       <div className="px-4 py-3 text-center text-[11px] text-muted-foreground">
-        {collapsed ? "v1.0" : "LiQi AI 管理后台 v1.0"}
+        v1.0
       </div>
     </aside>
   );

@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
-  Settings,
   Shield,
   Bell,
   Lock,
@@ -33,18 +32,7 @@ export default function SettingsContent() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      {/* Page Header */}
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
-          <Settings className="size-5 text-primary" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-        </div>
-      </div>
-
+    <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
         {/* Tab Sidebar */}
         <nav className="flex flex-col gap-1">

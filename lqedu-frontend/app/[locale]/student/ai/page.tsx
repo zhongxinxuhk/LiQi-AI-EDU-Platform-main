@@ -1,7 +1,6 @@
 import { setRequestLocale } from "next-intl/server";
 import { useTranslations } from "next-intl";
 import {
-  Brain,
   MessageSquare,
   Database,
   GitBranch,
@@ -87,18 +86,7 @@ function AITrainingContent() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* ── 页面标题 ── */}
-      <div>
-        <div className="flex items-center gap-2">
-          <Brain className="size-6 text-primary" />
-          <h1 className="text-2xl font-bold">{t("ai.title")}</h1>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("ai.subtitle")}
-        </p>
-      </div>
-
+    <div className="space-y-6">
       {/* ── 三大工具卡片 ── */}
       <div className="grid gap-5 lg:grid-cols-3">
         {tools.map((tool) => {

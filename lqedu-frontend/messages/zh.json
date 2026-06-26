@@ -220,18 +220,27 @@
         "inProgress": "进行中",
         "completed": "已完成"
       },
+      "unit": {
+        "minutes": "分钟",
+        "points": "分"
+      },
+      "label": {
+        "totalScore": "总分",
+        "score": "得分",
+        "startTime": "开始时间",
+        "endTime": "截止时间",
+        "pendingReview": "待评分"
+      },
+      "action": {
+        "enter": "进入考试",
+        "viewResult": "查看结果",
+        "pending": "待评分"
+      },
       "duration": "时长",
       "totalScore": "总分",
       "myScore": "我的成绩",
-      "score": "得分",
-      "startTime": "开始时间",
-      "endTime": "截止时间",
-      "pendingReview": "待评分",
-      "minutes": "分钟",
-      "points": "分",
       "enterExam": "进入考试",
-      "viewResult": "查看结果",
-      "pending": "待评分"
+      "viewResult": "查看结果"
     },
     "competition": {
       "title": "竞赛项目",

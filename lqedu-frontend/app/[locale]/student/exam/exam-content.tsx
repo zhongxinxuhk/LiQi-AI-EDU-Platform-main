@@ -129,20 +129,7 @@ export function ExamContent() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* ── 页头 ── */}
-      <div className="flex flex-col gap-1">
-        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
-            <ClipboardCheck className="size-5 text-primary" />
-          </div>
-          {t("exam.title")}
-        </h1>
-        <p className="ml-[52px] text-sm text-muted-foreground">
-          {t("exam.subtitle")}
-        </p>
-      </div>
-
+    <div className="space-y-6">
       {/* ── 统计概览 ── */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[

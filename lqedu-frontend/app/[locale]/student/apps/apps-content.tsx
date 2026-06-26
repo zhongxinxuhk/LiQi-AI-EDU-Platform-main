@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import {
-  LayoutGrid,
   Code,
   FileCode,
   Terminal,
@@ -98,20 +97,7 @@ export function AppsContent() {
   const t = useTranslations("Student");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* ── 页头 ── */}
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
-          <LayoutGrid className="size-5 text-primary" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{t("apps.title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("apps.subtitle")}
-          </p>
-        </div>
-      </div>
-
+    <div className="space-y-6">
       {/* ── 应用网格 ── */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {APPS.map((app) => {
