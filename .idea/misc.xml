@@ -5,6 +5,7 @@
     <option name="originalFiles">
       <list>
         <option value="$PROJECT_DIR$/lqedu/pom.xml" />
+        <option value="$PROJECT_DIR$/lqeduBack/pom.xml" />
       </list>
     </option>
   </component>
