@@ -1,0 +1,97 @@
+name: lqedu-infra
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    container_name: lqedu-postgres
+    restart: always
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: "REDACTED_ARCHIVE"
+      POSTGRES_DB: lqedu_main
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - lqedu_postgres_data:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U root -d lqedu_main"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "10"
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: lqedu-redis
+    restart: always
+    stop_grace_period: 30s
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --requirepass
+      - REDACTED_ARCHIVE
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - lqedu_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a 'REDACTED_ARCHIVE' ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "10"
+
+  rabbitmq:
+    image: rabbitmq:3.13.7-management-alpine
+    container_name: lqedu-rabbitmq
+    restart: always
+    stop_grace_period: 60s
+    hostname: lqedu-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: "REDACTED_ARCHIVE"
+      RABBITMQ_DEFAULT_VHOST: /
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - lqedu_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "10"
+
+volumes:
+  lqedu_postgres_data:
+    name: lqedu_postgres_data
+  lqedu_redis_data:
+    name: lqedu_redis_data
+  lqedu_rabbitmq_data:
+    name: lqedu_rabbitmq_data
