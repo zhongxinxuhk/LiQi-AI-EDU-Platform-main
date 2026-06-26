@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/.idea/LiQi-AI-EDU-Platform.iml" filepath="$PROJECT_DIR$/.idea/LiQi-AI-EDU-Platform.iml" />
+      <module fileurl="file://$PROJECT_DIR$/admin-frontend/admin-frontend.iml" filepath="$PROJECT_DIR$/admin-frontend/admin-frontend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/student-frontend/student-frontend.iml" filepath="$PROJECT_DIR$/student-frontend/student-frontend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/teacher-frontend/teacher-frontend.iml" filepath="$PROJECT_DIR$/teacher-frontend/teacher-frontend.iml" />
+    </modules>
+  </component>
+</project>
