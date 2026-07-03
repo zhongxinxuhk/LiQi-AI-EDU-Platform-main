@@ -5,11 +5,8 @@ import {
   FlaskConical,
   Users,
   AlertTriangle,
-  CheckCircle,
-  Clock,
   TrendingUp,
-  ChevronRight,
-} from "lucide-react";
+  ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

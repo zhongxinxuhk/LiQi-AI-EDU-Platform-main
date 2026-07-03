@@ -1,4 +1,3 @@
-import { useTranslations } from "@/lib/static-translations";
 import {
   User,
   Mail,
@@ -54,7 +53,6 @@ function scoreBadgeVariant(score: number): "default" | "secondary" | "outline" {
 }
 
 function ProfileContent() {
-  const t = useTranslations("Student");
 
   return (
     <div className="space-y-6">

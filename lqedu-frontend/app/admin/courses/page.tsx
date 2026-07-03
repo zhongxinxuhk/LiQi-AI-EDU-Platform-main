@@ -1,5 +1,5 @@
 import { useTranslations } from "@/lib/static-translations";
-import { BookOpen, Search, Plus, Eye, Edit, Archive, CheckCircle, Clock } from "lucide-react";
+import { BookOpen, Search, Plus, Eye, Edit, CheckCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

@@ -1,5 +1,5 @@
-import { useTranslations } from "@/lib/static-translations";
-import { FileText, Plus, Eye, Edit, Copy, Trash2 } from "lucide-react";
+
+import { FileText, Plus, Eye, Edit, Copy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

@@ -1,4 +1,4 @@
-import { HardDrive, Database, FileText, Users, RefreshCw, Trash2, Settings } from "lucide-react";
+import { HardDrive, RefreshCw, Settings } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

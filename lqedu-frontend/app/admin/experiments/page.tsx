@@ -1,5 +1,5 @@
 import { useTranslations } from "@/lib/static-translations";
-import { FlaskConical, Search, Plus, Eye, Edit, Copy, Users, BarChart3 } from "lucide-react";
+import { FlaskConical, Search, Plus, Eye, Edit, Copy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

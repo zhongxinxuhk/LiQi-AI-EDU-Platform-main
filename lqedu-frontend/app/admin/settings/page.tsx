@@ -1,5 +1,5 @@
 import { useTranslations } from "@/lib/static-translations";
-import { Settings, Save, Globe, Bell, Shield, Database, Mail, Palette } from "lucide-react";
+import { Save, Globe, Bell, Shield, Palette } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

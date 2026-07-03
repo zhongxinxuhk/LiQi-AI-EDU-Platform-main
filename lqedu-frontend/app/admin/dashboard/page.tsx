@@ -6,13 +6,9 @@ import {
   Activity,
   Cpu,
   HardDrive,
-  Shield,
-  TrendingUp,
   AlertTriangle,
-  CheckCircle,
   Clock,
-  Server,
-} from "lucide-react";
+  Server } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 

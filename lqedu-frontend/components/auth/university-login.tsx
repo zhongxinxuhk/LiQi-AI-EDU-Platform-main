@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { Link, useRouter } from "@/lib/navigation";
 import { useSearchParams } from "next/navigation";
-import { Eye, EyeOff, LoaderCircle, Monitor, QrCode, ShieldCheck } from "lucide-react";
+import { QRCode } from "antd";
+import { Eye, EyeOff, LoaderCircle, Monitor, QrCode, ShieldCheck, UserRound } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
 import {
   createSecureLoginEnvelope,
@@ -13,8 +14,9 @@ import {
 } from "@/lib/auth/secure-login";
 import styles from "./university-login.module.css";
 
-type LoginView = "account" | "qrcode" | "feishu";
-type LoginMethodKey = "feishu" | "chaoxing" | "today-campus";
+type LoginView = "account" | "qrcode" | "feishu" | "today-campus";
+type OAuthLoginMethodKey = "feishu" | "chaoxing";
+type LoginMethodKey = OAuthLoginMethodKey | "today-campus" | "account";
 
 interface UniversityLoginProps {
   title: string;
@@ -26,15 +28,18 @@ const METHOD_ICON: Record<LoginMethodKey, React.ElementType> = {
   feishu: FeishuIcon,
   chaoxing: ChaoxingIcon,
   "today-campus": TodayCampusIcon,
+  account: UserRound,
 };
 
 const METHOD_LABEL: Record<LoginMethodKey, string> = {
   feishu: "飞书",
-  chaoxing: "学习通",
+  chaoxing: "超星学习通",
   "today-campus": "今日校园",
+  account: "账号密码",
 };
 
-const LOGIN_METHODS: LoginMethodKey[] = ["feishu", "chaoxing", "today-campus"];
+const LOGIN_METHODS: LoginMethodKey[] = ["feishu", "chaoxing", "today-campus", "account"];
+const TODAY_CAMPUS_OAUTH_PATH = "/api/auth/oauth/today-campus?role=unified";
 
 export function UniversityLogin({
   title,
@@ -43,7 +48,7 @@ export function UniversityLogin({
 }: UniversityLoginProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [view, setView] = useState<LoginView>("account");
+  const [view, setView] = useState<LoginView>("feishu");
   const [activeTab, setActiveTab] = useState<"account" | "email" | "sms">("account");
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
@@ -53,13 +58,20 @@ export function UniversityLogin({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(searchParams.get("error") ?? "");
   const [conflict, setConflict] = useState<LoginConflict | null>(null);
+  const [todayCampusLoginUrl] = useState(() =>
+    typeof window === "undefined"
+      ? TODAY_CAMPUS_OAUTH_PATH
+      : new URL(TODAY_CAMPUS_OAUTH_PATH, window.location.origin).toString()
+  );
 
-  const cornerIcon = view === "qrcode" ? <Monitor size={34} /> : <QrCode size={36} />;
-  const cornerLabel = view === "qrcode" ? "切换到账号密码登录" : "切换到扫码登录";
+  const isQrView = view === "qrcode" || view === "today-campus";
+  const cornerIcon = isQrView ? <Monitor size={34} /> : <QrCode size={36} />;
+  const cornerLabel = isQrView ? "切换到账号密码登录" : "切换到扫码登录";
 
   const heading = useMemo(() => {
     if (view === "qrcode") return "扫码登录";
     if (view === "feishu") return "飞书快捷登录";
+    if (view === "today-campus") return "今日校园扫码登录";
     return title;
   }, [title, view]);
 
@@ -102,13 +114,35 @@ export function UniversityLogin({
     }
   }
 
-  function startProviderLogin(method: LoginMethodKey) {
+  function startProviderLogin(method: OAuthLoginMethodKey) {
     if (!agreed) {
       setError("请先阅读并同意用户协议和隐私政策。");
       return;
     }
 
     window.location.href = `/api/auth/oauth/${method}?role=unified`;
+  }
+
+  function selectLoginMethod(method: LoginMethodKey) {
+    setError("");
+    setConflict(null);
+
+    if (method === "account") {
+      setView("account");
+      return;
+    }
+
+    if (method === "feishu") {
+      setView("feishu");
+      return;
+    }
+
+    if (method === "today-campus") {
+      setView("today-campus");
+      return;
+    }
+
+    startProviderLogin(method);
   }
 
   return (
@@ -135,7 +169,7 @@ export function UniversityLogin({
             className={styles.cornerSwitch}
             aria-label={cornerLabel}
             onClick={() => {
-              setView((current) => current === "qrcode" ? "account" : "qrcode");
+              setView((current) => current === "qrcode" || current === "today-campus" ? "account" : "qrcode");
               setError("");
               setConflict(null);
             }}
@@ -227,7 +261,7 @@ export function UniversityLogin({
               )}
 
               <Consent agreed={agreed} remember={remember} onAgreedChange={setAgreed} onRememberChange={setRemember} />
-              <MoreMethods onSelect={(method) => method === "feishu" ? setView("feishu") : startProviderLogin(method)} />
+              <MoreMethods onSelect={selectLoginMethod} />
             </div>
           )}
 
@@ -239,15 +273,37 @@ export function UniversityLogin({
               </div>
               <DividerText>支持以下扫码方式</DividerText>
               <div className={styles.scanMethods}>
-                {(["feishu", "chaoxing"] as LoginMethodKey[]).map((method) => {
+                {(["feishu", "chaoxing", "today-campus"] as LoginMethodKey[]).map((method) => {
                   const Icon = METHOD_ICON[method];
                   return (
-                    <button key={method} type="button" onClick={() => startProviderLogin(method)} aria-label={`${METHOD_LABEL[method]}扫码`}>
+                    <button key={method} type="button" onClick={() => selectLoginMethod(method)} aria-label={`${METHOD_LABEL[method]}扫码`}>
                       <Icon />
                     </button>
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {view === "today-campus" && (
+            <div className={`${styles.qrPanel} ${styles.todayCampusPanel}`}>
+              <div className={styles.bigProviderIcon}>
+                <TodayCampusIcon />
+              </div>
+              <h2>今日校园扫码登录</h2>
+              <div className={styles.realQrCode} aria-label="今日校园登录二维码">
+                <QRCode
+                  type="svg"
+                  value={todayCampusLoginUrl}
+                  icon="/today-campus-logo.png"
+                  iconSize={54}
+                  size={236}
+                  errorLevel="H"
+                  bordered={false}
+                />
+              </div>
+              <p className={styles.qrDescription}>打开今日校园 App 扫码登录</p>
+              <MoreMethods onSelect={selectLoginMethod} compact />
             </div>
           )}
 
@@ -263,7 +319,7 @@ export function UniversityLogin({
                 一键登录
               </button>
               <Consent agreed={agreed} remember={remember} onAgreedChange={setAgreed} onRememberChange={setRemember} compact />
-              <MoreMethods onSelect={(method) => method === "feishu" ? undefined : startProviderLogin(method)} compact />
+              <MoreMethods onSelect={selectLoginMethod} compact />
             </div>
           )}
         </section>

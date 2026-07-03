@@ -1,15 +1,12 @@
 import { useTranslations } from "@/lib/static-translations";
-import {
-  Brain,
-  Sparkles,
+import { Sparkles,
   FileText,
   BookOpen,
   Wand2,
   MessageSquare,
   BarChart3,
   Lightbulb,
-  ArrowRight,
-} from "lucide-react";
+  ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

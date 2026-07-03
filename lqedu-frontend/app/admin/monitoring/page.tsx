@@ -1,5 +1,5 @@
 import { useTranslations } from "@/lib/static-translations";
-import { Activity, Server, Database, Wifi, AlertTriangle, CheckCircle, Clock, RefreshCw } from "lucide-react";
+import { Activity, Server, AlertTriangle, CheckCircle, Clock, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

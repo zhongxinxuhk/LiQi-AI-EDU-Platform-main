@@ -5,11 +5,8 @@ import {
   Search,
   Users,
   FlaskConical,
-  MoreHorizontal,
   Eye,
-  Edit,
-  Archive,
-} from "lucide-react";
+  Edit } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

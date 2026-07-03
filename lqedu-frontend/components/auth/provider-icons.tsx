@@ -1,11 +1,16 @@
 /**
- * 外部身份认证服务商 SVG 图标组件
- * 所有图标 24x24，viewBox="0 0 24 24"
+ * 外部身份认证服务商图标组件
+ * SVG 图标使用 24x24，飞书和学习通使用官方图片资源。
  */
 
+import Image, { type ImageProps } from "next/image";
 import type { SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
+type ImageIconProps = Omit<ImageProps, "alt" | "height" | "src" | "width"> & {
+  alt?: string;
+  size?: number;
+};
 
 /** 微信 */
 export function WeChatIcon(props: IconProps) {
@@ -70,43 +75,18 @@ export function DouyinIcon(props: IconProps) {
 }
 
 /** 飞书 */
-export function FeishuIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" {...props}>
-      <path
-        d="M2.01 6.18C3.1 9.05 5.66 12.8 10 14.2V20c0 .73.84 1.15 1.41.68L15.6 16.8c.2-.18.48-.2.7-.04a8.07 8.07 0 0 0 4.53 1.4c.4 0 .72-.34.65-.74a6.14 6.14 0 0 1 1.27-4.57c.24-.31.1-.76-.27-.85a8.07 8.07 0 0 0-3.2-.48c-.38.03-.7-.22-.76-.6a6.2 6.2 0 0 1 .6-3.8c.18-.3-.02-.68-.36-.72a8.07 8.07 0 0 0-4.27.96c-.26.14-.56.12-.8-.05L10.6 5.3C10.1 4.88 9.16 5.07 9.16 5.72v2.26C5.6 7 3.13 4.1 2.23 2.68c-.16-.25-.5-.14-.52.14-.07 1.1.02 2.24.3 3.36Z"
-        fill="#3370FF"
-      />
-    </svg>
-  );
+export function FeishuIcon({ alt = "飞书", size = 64, ...props }: ImageIconProps) {
+  return <Image src="/feishu-logo.png" alt={alt} width={size} height={size} {...props} />;
 }
 
 /** 学习通 */
-export function ChaoxingIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" {...props}>
-      <rect x="2" y="2" width="20" height="20" rx="4" fill="#F5222D" />
-      <path
-        d="M12 5.5c-3.59 0-6.5 2.46-6.5 5.5s2.91 5.5 6.5 5.5c.89 0 1.73-.16 2.49-.46L17 17.5l-.74-2.08c1.36-.96 2.24-2.4 2.24-4.02 0-3.04-2.91-5.4-6.5-5.4Z"
-        fill="white"
-      />
-      <circle cx="9.5" cy="10.5" r="0.8" fill="#F5222D" />
-      <circle cx="12.5" cy="10.5" r="0.8" fill="#F5222D" />
-      <circle cx="15.5" cy="10.5" r="0.8" fill="#F5222D" />
-    </svg>
-  );
+export function ChaoxingIcon({ alt = "超星学习通", size = 64, ...props }: ImageIconProps) {
+  return <Image src="/chaoxing-logo.png" alt={alt} width={size} height={size} {...props} />;
 }
 
 /** 今日校园 */
-export function TodayCampusIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" {...props}>
-      <rect x="2" y="2" width="20" height="20" rx="5" fill="#8B0A6B" />
-      <path d="M6.5 10.4 12 6l5.5 4.4v6.1a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-6.1Z" fill="white" />
-      <path d="M10 17.5v-4h4v4" stroke="#8B0A6B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M5.8 11 12 6l6.2 5" stroke="#F5D4EA" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+export function TodayCampusIcon({ alt = "今日校园", size = 64, ...props }: ImageIconProps) {
+  return <Image src="/today-campus-logo.png" alt={alt} width={size} height={size} {...props} />;
 }
 
 /** 国家网络身份认证 */

@@ -28,6 +28,12 @@ export function FeishuIdpSettings() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [currentCallbackUrl] = useState(() => {
+    if (typeof window === "undefined") {
+      return "http://localhost:3000/api/auth/oauth/feishu";
+    }
+    return `${window.location.origin}/api/auth/oauth/feishu`;
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -128,12 +134,26 @@ export function FeishuIdpSettings() {
             />
           </Field>
           <Field label="回调地址">
-            <Input
-              value={config.redirectUri ?? ""}
-              onChange={(event) => setConfig({ ...config, redirectUri: event.target.value })}
-              placeholder="https://your-domain/api/auth/oauth/feishu"
-              disabled={loading}
-            />
+            <div className="flex gap-2">
+              <Input
+                value={config.redirectUri ?? ""}
+                onChange={(event) => setConfig({ ...config, redirectUri: event.target.value })}
+                placeholder={currentCallbackUrl}
+                disabled={loading}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfig((current) => ({ ...current, redirectUri: currentCallbackUrl }))}
+                disabled={loading}
+              >
+                使用当前地址
+              </Button>
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+              飞书开放平台「重定向 URL」请填写 <code className="rounded bg-muted px-1.5 py-0.5">{currentCallbackUrl}</code>，
+              不要填写 /login/roles。
+            </p>
           </Field>
         </div>
 
@@ -151,9 +171,9 @@ export function FeishuIdpSettings() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="space-y-1.5">
+    <div className="space-y-1.5">
       <span className="text-sm font-medium">{label}</span>
       {children}
-    </label>
+    </div>
   );
 }

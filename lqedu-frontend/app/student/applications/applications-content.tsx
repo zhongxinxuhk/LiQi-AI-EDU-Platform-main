@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
 import { FileText, Plus, Calendar, Tag } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +65,6 @@ const STATUS_CONFIG: Record<
 };
 
 export function ApplicationsContent() {
-  const t = useTranslations("Student");
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
 
   const filters: { key: FilterKey; label: string }[] = [

@@ -1,18 +1,15 @@
 import { useTranslations } from "@/lib/static-translations";
 import {
-  Monitor as MonitorIcon,
   Users,
   Wifi,
-  WifiOff,
   AlertTriangle,
   Clock,
   Activity,
-  RefreshCw,
-} from "lucide-react";
+  RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+
 
 
 export default async function TeacherMonitorPage() {

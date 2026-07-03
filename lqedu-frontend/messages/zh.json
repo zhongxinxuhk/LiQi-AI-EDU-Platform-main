@@ -7,15 +7,12 @@
     "appName": "LiQi AI 教育平台",
     "darkMode": "深色模式",
     "lightMode": "浅色模式",
-    "systemMode": "跟随系统",
-    "language": "语言",
-    "chinese": "中文",
-    "english": "English"
+    "systemMode": "跟随系统"
   },
   "Home": {
     "badge": "前端 UI 已初始化",
     "title": "LiQi AI 教育平台",
-    "description": "基于 Next.js App Router + Tailwind CSS v4 + shadcn/ui 构建的 Vercel 风格前端架构。已集成国际化（中/英）与深色/浅色主题切换。",
+    "description": "基于 Next.js App Router + Tailwind CSS v4 + shadcn/ui 构建的中文前端架构。已集成统一登录、三端工作台与深色/浅色主题切换。",
     "startBtn": "开始开发",
     "componentsBtn": "查看组件",
     "docsBtn": "打开文档",
@@ -27,8 +24,8 @@
     "stylingDesc": "Tailwind CSS v4",
     "uiLib": "组件库",
     "uiLibDesc": "shadcn/ui + Lucide",
-    "i18n": "国际化",
-    "i18nDesc": "next-intl (中/英)",
+    "platform": "平台体验",
+    "platformDesc": "单语言中文工作台",
     "featureTeach": "教学管理",
     "featureTeachDesc": "课程、作业、考试、学情分析",
     "featureLab": "在线实验",
