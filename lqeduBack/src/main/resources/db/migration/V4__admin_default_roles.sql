@@ -1,0 +1,6 @@
+INSERT INTO app_user_role (user_id, role)
+VALUES
+    ('00000000-0000-0000-0000-000000000001', 'student'),
+    ('00000000-0000-0000-0000-000000000001', 'teacher'),
+    ('00000000-0000-0000-0000-000000000001', 'admin')
+ON CONFLICT (user_id, role) DO NOTHING;

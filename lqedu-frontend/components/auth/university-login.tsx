@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Monitor, QrCode, ShieldCheck } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
 import {
@@ -41,6 +42,7 @@ export function UniversityLogin({
   accountPlaceholder,
 }: UniversityLoginProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [view, setView] = useState<LoginView>("account");
   const [activeTab, setActiveTab] = useState<"account" | "email" | "sms">("account");
   const [account, setAccount] = useState("");
@@ -49,7 +51,7 @@ export function UniversityLogin({
   const [agreed, setAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(searchParams.get("error") ?? "");
   const [conflict, setConflict] = useState<LoginConflict | null>(null);
 
   const cornerIcon = view === "qrcode" ? <Monitor size={34} /> : <QrCode size={36} />;
@@ -189,7 +191,7 @@ export function UniversityLogin({
 
                   <div className={styles.rowBetween}>
                     <span>
-                      首次登录请点击<Link href="#">账号激活</Link>
+                      首次使用请点击<Link href="/login/register">注册账号</Link>
                     </span>
                     <Link href="#">忘记密码</Link>
                   </div>

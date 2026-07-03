@@ -1,0 +1,86 @@
+package cn.sec.hn.lqedu.iam;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api")
+public class IamController {
+    private final IamService iamService;
+    private final FeishuService feishuService;
+
+    public IamController(IamService iamService, FeishuService feishuService) {
+        this.iamService = iamService;
+        this.feishuService = feishuService;
+    }
+
+    @PostMapping("/auth/password-login")
+    public IdentityResponse passwordLogin(@RequestBody PasswordLoginRequest request) {
+        return iamService.passwordLogin(request);
+    }
+
+    @PostMapping("/auth/register")
+    public IdentityResponse register(@RequestBody RegisterRequest request) {
+        return iamService.register(request);
+    }
+
+    @GetMapping("/admin/iam/users")
+    public List<IdentityResponse> listUsers() {
+        return iamService.listUsers();
+    }
+
+    @PostMapping("/admin/iam/users/{id}/freeze")
+    public IdentityResponse freezeUser(@PathVariable UUID id) {
+        return iamService.freezeUser(id);
+    }
+
+    @PostMapping("/admin/iam/users/{id}/unfreeze")
+    public IdentityResponse unfreezeUser(@PathVariable UUID id) {
+        return iamService.unfreezeUser(id);
+    }
+
+    @PutMapping("/admin/iam/users/{id}")
+    public IdentityResponse updateUser(@PathVariable UUID id, @RequestBody UpdateUserRequest request) {
+        return iamService.updateUser(id, request);
+    }
+
+    @DeleteMapping("/admin/iam/users/{id}/external-identities/{identityId}")
+    public IdentityResponse unbindExternalIdentity(@PathVariable UUID id, @PathVariable UUID identityId) {
+        return iamService.unbindExternalIdentity(id, identityId);
+    }
+
+    @PostMapping("/auth/feishu/authorization")
+    public FeishuAuthorizationResponse feishuAuthorization(@RequestBody FeishuAuthorizationRequest request) {
+        return feishuService.buildAuthorizationUrl(request);
+    }
+
+    @PostMapping("/auth/feishu/callback")
+    public IdentityResponse feishuCallback(@RequestBody FeishuCallbackRequest request) {
+        return feishuService.loginWithCode(request);
+    }
+
+    @GetMapping("/admin/iam/idp/feishu")
+    public FeishuConfigResponse getFeishuConfig() {
+        return feishuService.getConfig();
+    }
+
+    @PutMapping("/admin/iam/idp/feishu")
+    public FeishuConfigResponse saveFeishuConfig(@RequestBody FeishuConfigRequest request) {
+        return feishuService.saveConfig(request);
+    }
+
+    @GetMapping("/auth/health")
+    public ResponseEntity<Void> health() {
+        return ResponseEntity.noContent().build();
+    }
+}

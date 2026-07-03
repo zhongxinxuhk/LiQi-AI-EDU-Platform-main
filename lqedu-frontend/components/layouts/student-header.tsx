@@ -21,6 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { logoutAndRedirect } from "@/lib/auth/logout-client";
 import {
   Settings,
   RefreshCw,
@@ -235,7 +236,13 @@ export function StudentHeader() {
                 {t("header.settings")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive">
+              <DropdownMenuItem
+                className="gap-2 text-destructive focus:text-destructive"
+                onSelect={(event) => {
+                  event.preventDefault();
+                  void logoutAndRedirect(router);
+                }}
+              >
                 <LogOut className="size-4" />
                 {t("header.logout")}
               </DropdownMenuItem>

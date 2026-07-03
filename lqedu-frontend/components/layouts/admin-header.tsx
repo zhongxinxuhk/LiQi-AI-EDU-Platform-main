@@ -1,19 +1,19 @@
 "use client";
 
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { logoutAndRedirect } from "@/lib/auth/logout-client";
 import {
-  User,
   Settings,
   RefreshCw,
   LogOut,
@@ -24,6 +24,7 @@ import {
 
 export function AdminHeader() {
   const t = useTranslations("Admin");
+  const router = useRouter();
 
   return (
     <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
@@ -54,23 +55,26 @@ export function AdminHeader() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             {/* User info */}
-            <DropdownMenuLabel className="font-normal">
+            <div className="px-3 py-2.5">
               <div className="flex flex-col gap-1">
                 <p className="text-sm font-medium text-foreground">管理员</p>
                 <p className="text-xs text-muted-foreground">
                   admin@pku.edu.cn
                 </p>
               </div>
-            </DropdownMenuLabel>
+            </div>
             <DropdownMenuSeparator />
             {/* Role indicator */}
-            <DropdownMenuItem className="gap-2">
-              <Shield className="size-4 text-primary" />
-              <div className="flex flex-col">
-                <span>{t("header.accountManage")}</span>
-                <span className="text-xs text-muted-foreground">超级管理员</span>
+            <div className="px-3 py-1.5">
+              <div className="flex items-center gap-2">
+                <Shield className="size-4 text-purple-500" />
+                <div className="flex-1">
+                  <p className="text-xs font-medium">{t("header.accountManage")}</p>
+                  <p className="text-[11px] text-muted-foreground">超级管理员</p>
+                </div>
               </div>
-            </DropdownMenuItem>
+            </div>
+            <DropdownMenuSeparator />
             <DropdownMenuItem className="gap-2">
               <Settings className="size-4" />
               {t("header.settings")}
@@ -80,7 +84,13 @@ export function AdminHeader() {
               切换角色
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive">
+            <DropdownMenuItem
+              className="gap-2 text-destructive focus:text-destructive"
+              onSelect={(event) => {
+                event.preventDefault();
+                void logoutAndRedirect(router);
+              }}
+            >
               <LogOut className="size-4" />
               {t("header.logout")}
             </DropdownMenuItem>

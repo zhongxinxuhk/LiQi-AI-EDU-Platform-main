@@ -1,0 +1,364 @@
+package cn.sec.hn.lqedu.iam;
+
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public class IamRepository {
+    private final JdbcTemplate jdbcTemplate;
+
+    public IamRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public Optional<UserRecord> findUserByUsername(String username) {
+        return queryUser("""
+                SELECT id, username, password_hash, password_salt, password_algo, password_subject,
+                       display_name_zh, display_name_en, avatar_url, mobile, email,
+                       department_info, status
+                  FROM app_user
+                 WHERE lower(username) = lower(?)
+                """, username);
+    }
+
+    public Optional<UserRecord> findUserByFeishuOpenId(String openId) {
+        return queryUser("""
+                SELECT u.id, u.username, u.password_hash, u.password_salt, u.password_algo, u.password_subject,
+                       u.display_name_zh, u.display_name_en, u.avatar_url, u.mobile, u.email,
+                       u.department_info, u.status
+                  FROM app_user u
+                  JOIN feishu_identity f ON f.user_id = u.id
+                 WHERE f.open_id = ?
+                """, openId);
+    }
+
+    public Optional<UserRecord> findUserByExternalIdentity(
+            String provider,
+            String externalSubjectId,
+            String providerUserId,
+            String openId,
+            String unionId
+    ) {
+        return queryUser("""
+                SELECT u.id, u.username, u.password_hash, u.password_salt, u.password_algo, u.password_subject,
+                       u.display_name_zh, u.display_name_en, u.avatar_url, u.mobile, u.email,
+                       u.department_info, u.status
+                  FROM app_user u
+                  JOIN external_identity e ON e.user_id = u.id
+                 WHERE e.provider = ?
+                   AND e.status = 'BOUND'
+                   AND (
+                       (? IS NOT NULL AND e.external_subject_id = ?)
+                    OR (? IS NOT NULL AND e.provider_user_id = ?)
+                    OR (? IS NOT NULL AND e.open_id = ?)
+                    OR (? IS NOT NULL AND e.union_id = ?)
+                   )
+                 ORDER BY CASE
+                      WHEN ? IS NOT NULL AND e.external_subject_id = ? THEN 1
+                      WHEN ? IS NOT NULL AND e.provider_user_id = ? THEN 2
+                      WHEN ? IS NOT NULL AND e.open_id = ? THEN 3
+                      ELSE 4
+                 END
+                 LIMIT 1
+                """, provider,
+                externalSubjectId, externalSubjectId,
+                providerUserId, providerUserId,
+                openId, openId,
+                unionId, unionId,
+                externalSubjectId, externalSubjectId,
+                providerUserId, providerUserId,
+                openId, openId);
+    }
+
+    public UserRecord createUser(
+            String username,
+            String passwordHash,
+            String passwordSalt,
+            String passwordAlgo,
+            String displayNameZh,
+            String displayNameEn,
+            String avatarUrl,
+            String mobile,
+            String email,
+            String departmentInfo
+    ) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO app_user (
+                    id, username, password_hash, password_salt, password_algo, password_subject,
+                    display_name_zh, display_name_en, avatar_url, mobile, email, department_info
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, username, passwordHash, passwordSalt, passwordAlgo, null, displayNameZh, displayNameEn,
+                avatarUrl, mobile, email, departmentInfo);
+        return new UserRecord(id, username, passwordHash, passwordSalt, passwordAlgo, null, displayNameZh, displayNameEn,
+                avatarUrl, mobile, email, departmentInfo, "ACTIVE");
+    }
+
+    public UserRecord updateUserProfile(
+            UUID id,
+            String displayNameZh,
+            String displayNameEn,
+            String avatarUrl,
+            String mobile,
+            String email,
+            String departmentInfo
+    ) {
+        jdbcTemplate.update("""
+                UPDATE app_user
+                   SET display_name_zh = ?,
+                       display_name_en = ?,
+                       avatar_url = ?,
+                       mobile = ?,
+                       email = ?,
+                       department_info = ?,
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, displayNameZh, displayNameEn, avatarUrl, mobile, email, departmentInfo, id);
+        return findUserById(id).orElseThrow();
+    }
+
+    public Optional<UserRecord> updateUserAccount(
+            UUID id,
+            String username,
+            String displayNameZh,
+            String displayNameEn,
+            String avatarUrl,
+            String mobile,
+            String email,
+            String departmentInfo
+    ) {
+        int updated = jdbcTemplate.update("""
+                UPDATE app_user
+                   SET username = ?,
+                       display_name_zh = ?,
+                       display_name_en = ?,
+                       avatar_url = ?,
+                       mobile = ?,
+                       email = ?,
+                       department_info = ?,
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, username, displayNameZh, displayNameEn, avatarUrl, mobile, email, departmentInfo, id);
+        return updated > 0 ? findUserById(id) : Optional.empty();
+    }
+
+    public Optional<UserRecord> findUserById(UUID id) {
+        return queryUser("""
+                SELECT id, username, password_hash, password_salt, password_algo, password_subject,
+                       display_name_zh, display_name_en, avatar_url, mobile, email,
+                       department_info, status
+                  FROM app_user
+                 WHERE id = ?
+                """, id);
+    }
+
+    public List<UserRecord> listUsers() {
+        return jdbcTemplate.query("""
+                SELECT id, username, password_hash, password_salt, password_algo, password_subject,
+                       display_name_zh, display_name_en, avatar_url, mobile, email,
+                       department_info, status
+                  FROM app_user
+                 ORDER BY created_at DESC
+                """, this::mapUser);
+    }
+
+    public Optional<UserRecord> updateUserStatus(UUID id, String status) {
+        jdbcTemplate.update("""
+                UPDATE app_user
+                   SET status = ?,
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, status, id);
+        return findUserById(id);
+    }
+
+    public void ensureRole(UUID userId, AuthRole role) {
+        jdbcTemplate.update("""
+                INSERT INTO app_user_role (user_id, role)
+                VALUES (?, ?)
+                ON CONFLICT (user_id, role) DO NOTHING
+                """, userId, role.name());
+    }
+
+    public List<AuthRole> findRoles(UUID userId) {
+        return jdbcTemplate.query("""
+                SELECT role
+                  FROM app_user_role
+                 WHERE user_id = ?
+                 ORDER BY CASE role WHEN 'student' THEN 1 WHEN 'teacher' THEN 2 WHEN 'admin' THEN 3 ELSE 9 END
+                """, (rs, rowNum) -> AuthRole.valueOf(rs.getString("role")), userId);
+    }
+
+    public List<ExternalIdentityRecord> findExternalIdentities(UUID userId) {
+        return jdbcTemplate.query("""
+                SELECT id, user_id, provider, external_subject_id, provider_user_id,
+                       open_id, union_id, tenant_key, employee_no, display_label, status
+                  FROM external_identity
+                 WHERE user_id = ?
+                 ORDER BY provider, created_at
+                """, this::mapExternalIdentity, userId);
+    }
+
+    public Optional<FeishuConfigRecord> findFeishuConfig() {
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject("""
+                    SELECT enabled, app_id, app_secret, scopes, redirect_uri
+                      FROM iam_idp_provider_config
+                     WHERE provider = 'feishu'
+                    """, (rs, rowNum) -> new FeishuConfigRecord(
+                    rs.getBoolean("enabled"),
+                    rs.getString("app_id"),
+                    rs.getString("app_secret"),
+                    rs.getString("scopes"),
+                    rs.getString("redirect_uri")
+            )));
+        } catch (EmptyResultDataAccessException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    public FeishuConfigRecord saveFeishuConfig(FeishuConfigRequest request, String appSecret) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO iam_idp_provider_config (id, provider, enabled, app_id, app_secret, scopes, redirect_uri)
+                VALUES (?, 'feishu', ?, ?, ?, ?, ?)
+                ON CONFLICT (provider) DO UPDATE
+                   SET enabled = EXCLUDED.enabled,
+                       app_id = EXCLUDED.app_id,
+                       app_secret = EXCLUDED.app_secret,
+                       scopes = EXCLUDED.scopes,
+                       redirect_uri = EXCLUDED.redirect_uri,
+                       updated_at = NOW()
+                """, id,
+                Boolean.TRUE.equals(request.enabled()),
+                blankToNull(request.appId()),
+                appSecret,
+                blankToNull(request.scopes()),
+                blankToNull(request.redirectUri()));
+        return findFeishuConfig().orElseThrow();
+    }
+
+    public void upsertFeishuIdentity(
+            UUID userId,
+            String openId,
+            String unionId,
+            String feishuUserId,
+            String tenantKey,
+            String employeeNo,
+            String rawProfileJson
+    ) {
+        jdbcTemplate.update("""
+                INSERT INTO feishu_identity (
+                    user_id, open_id, union_id, feishu_user_id, tenant_key, employee_no, raw_profile
+                ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)
+                ON CONFLICT (user_id) DO UPDATE
+                   SET open_id = EXCLUDED.open_id,
+                       union_id = EXCLUDED.union_id,
+                       feishu_user_id = EXCLUDED.feishu_user_id,
+                       tenant_key = EXCLUDED.tenant_key,
+                       employee_no = EXCLUDED.employee_no,
+                       raw_profile = EXCLUDED.raw_profile,
+                       updated_at = NOW()
+                """, userId, openId, unionId, feishuUserId, tenantKey, employeeNo, rawProfileJson);
+    }
+
+    public void upsertExternalIdentity(
+            UUID userId,
+            String provider,
+            String externalSubjectId,
+            String providerUserId,
+            String openId,
+            String unionId,
+            String tenantKey,
+            String employeeNo,
+            String displayLabel,
+            String rawProfileJson
+    ) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO external_identity (
+                    id, user_id, provider, external_subject_id, provider_user_id,
+                    open_id, union_id, tenant_key, employee_no, display_label, raw_profile, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 'BOUND')
+                ON CONFLICT (provider, external_subject_id) DO UPDATE
+                   SET user_id = EXCLUDED.user_id,
+                       provider_user_id = EXCLUDED.provider_user_id,
+                       open_id = EXCLUDED.open_id,
+                       union_id = EXCLUDED.union_id,
+                       tenant_key = EXCLUDED.tenant_key,
+                       employee_no = EXCLUDED.employee_no,
+                       display_label = EXCLUDED.display_label,
+                       raw_profile = EXCLUDED.raw_profile,
+                       status = 'BOUND',
+                       updated_at = NOW()
+                """, id, userId, provider, externalSubjectId, providerUserId, openId, unionId, tenantKey,
+                employeeNo, displayLabel, rawProfileJson);
+    }
+
+    public boolean unbindExternalIdentity(UUID userId, UUID identityId) {
+        int updated = jdbcTemplate.update("""
+                UPDATE external_identity
+                   SET status = 'UNBOUND',
+                       updated_at = NOW()
+                 WHERE id = ?
+                   AND user_id = ?
+                """, identityId, userId);
+        return updated > 0;
+    }
+
+    private Optional<UserRecord> queryUser(String sql, Object... args) {
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject(sql, this::mapUser, args));
+        } catch (EmptyResultDataAccessException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private UserRecord mapUser(ResultSet rs, int rowNum) throws SQLException {
+        return new UserRecord(
+                rs.getObject("id", UUID.class),
+                rs.getString("username"),
+                rs.getString("password_hash"),
+                rs.getString("password_salt"),
+                rs.getString("password_algo"),
+                rs.getString("password_subject"),
+                rs.getString("display_name_zh"),
+                rs.getString("display_name_en"),
+                rs.getString("avatar_url"),
+                rs.getString("mobile"),
+                rs.getString("email"),
+                rs.getString("department_info"),
+                rs.getString("status")
+        );
+    }
+
+    private ExternalIdentityRecord mapExternalIdentity(ResultSet rs, int rowNum) throws SQLException {
+        return new ExternalIdentityRecord(
+                rs.getObject("id", UUID.class),
+                rs.getObject("user_id", UUID.class),
+                rs.getString("provider"),
+                rs.getString("external_subject_id"),
+                rs.getString("provider_user_id"),
+                rs.getString("open_id"),
+                rs.getString("union_id"),
+                rs.getString("tenant_key"),
+                rs.getString("employee_no"),
+                rs.getString("display_label"),
+                rs.getString("status")
+        );
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+}

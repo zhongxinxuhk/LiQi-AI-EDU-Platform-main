@@ -1,21 +1,37 @@
 import "server-only";
+import { backendJson } from "@/lib/backend-api";
 import type { UserRole } from "@/shared/types/auth";
 
 export type AuthRole = Extract<UserRole, "student" | "teacher" | "admin">;
 
 export interface AuthenticatedIdentity {
   userId: string;
+  username: string;
   roles: AuthRole[];
+  status: string;
+  externalIdentities?: Array<{
+    id: string;
+    provider: string;
+    externalSubjectId?: string;
+    providerUserId?: string;
+    openId?: string;
+    unionId?: string;
+    tenantKey?: string;
+    employeeNo?: string;
+    displayLabel?: string;
+    status?: string;
+  }>;
+  profile?: {
+    displayNameZh?: string;
+    displayNameEn?: string;
+    avatarUrl?: string;
+    mobile?: string;
+    email?: string;
+    departmentInfo?: string;
+  };
 }
 
 const AUTH_ROLES: AuthRole[] = ["student", "teacher", "admin"];
-
-const DEV_ROLE_DIRECTORY: Record<string, AuthRole[]> = {
-  multi: ["student", "teacher"],
-  "all-role": ["student", "teacher", "admin"],
-  "teacher-admin": ["teacher", "admin"],
-  "student-teacher": ["student", "teacher"],
-};
 
 export function getDefaultRole(roles: AuthRole[]): AuthRole {
   return roles[0] ?? "student";
@@ -32,35 +48,15 @@ export async function authenticateIdentity({
   username: string;
   password: string;
 }): Promise<AuthenticatedIdentity> {
-  const normalized = username.trim().toLowerCase();
-
-  if (!normalized || !password) {
+  if (!username.trim() || !password) {
     throw new Error("账号和密码不能为空。");
   }
 
-  return {
-    userId: username.trim(),
-    roles: resolveRoles(normalized),
-  };
-}
-
-function resolveRoles(normalizedUsername: string): AuthRole[] {
-  const devRoles = DEV_ROLE_DIRECTORY[normalizedUsername];
-  if (devRoles) {
-    return devRoles;
-  }
-
-  if (normalizedUsername.startsWith("a") || normalizedUsername.includes("admin")) {
-    return ["admin"];
-  }
-
-  if (
-    normalizedUsername.startsWith("t") ||
-    normalizedUsername.includes("teacher") ||
-    normalizedUsername.includes("staff")
-  ) {
-    return ["teacher"];
-  }
-
-  return ["student"];
+  return backendJson<AuthenticatedIdentity>("/api/auth/password-login", {
+    method: "POST",
+    body: JSON.stringify({
+      username: username.trim(),
+      password,
+    }),
+  });
 }
