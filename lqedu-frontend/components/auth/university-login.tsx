@@ -169,7 +169,7 @@ export function UniversityLogin({
             className={styles.cornerSwitch}
             aria-label={cornerLabel}
             onClick={() => {
-              setView((current) => current === "qrcode" || current === "today-campus" ? "account" : "qrcode");
+              setView((current) => current === "today-campus" ? "account" : "today-campus");
               setError("");
               setConflict(null);
             }}

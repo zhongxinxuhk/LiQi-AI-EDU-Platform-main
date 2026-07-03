@@ -51,9 +51,8 @@ public class IamRepository {
                        u.display_name_zh, u.display_name_en, u.avatar_url, u.mobile, u.email,
                        u.department_info, u.status
                   FROM app_user u
-                  JOIN external_identity e ON e.user_id = u.id
+                 JOIN external_identity e ON e.user_id = u.id
                  WHERE e.provider = ?
-                   AND e.status = 'BOUND'
                    AND (
                        (? IS NOT NULL AND e.external_subject_id = ?)
                     OR (? IS NOT NULL AND e.provider_user_id = ?)
@@ -61,6 +60,7 @@ public class IamRepository {
                     OR (? IS NOT NULL AND e.union_id = ?)
                    )
                  ORDER BY CASE
+                     WHEN e.status = 'BOUND' THEN 0
                       WHEN ? IS NOT NULL AND e.external_subject_id = ? THEN 1
                       WHEN ? IS NOT NULL AND e.provider_user_id = ? THEN 2
                       WHEN ? IS NOT NULL AND e.open_id = ? THEN 3

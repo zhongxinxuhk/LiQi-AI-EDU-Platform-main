@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.iam;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -92,67 +93,71 @@ public class FeishuService {
         JsonNode userInfo = fetchUserInfo(accessToken);
         JsonNode contactUser = fetchContactUser(accessToken, userInfo.path("open_id").asText(null));
 
-        FeishuProfile profile = mergeProfile(userInfo, contactUser);
-        UserRecord user = repository.findUserByExternalIdentity(
-                        "feishu",
-                        profile.openId(),
-                        profile.userId(),
-                        profile.openId(),
-                        profile.unionId()
-                )
-                .or(() -> repository.findUserByFeishuOpenId(profile.openId()))
-                .orElseGet(() -> repository.createUser(
-                        buildFeishuUsername(profile),
-                        null,
-                        null,
-                        null,
-                        profile.name(),
-                        profile.enName(),
-                        profile.avatarUrl(),
-                        profile.mobile(),
-                        profile.email(),
-                        profile.departmentInfo()
-                ));
-        if ("FROZEN".equals(user.status())) {
-            throw new ApiException(HttpStatus.LOCKED, "账号已被冻结，请联系管理员。");
-        }
-        if (!"ACTIVE".equals(user.status())) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "账号状态不可用。");
-        }
+        try {
+            FeishuProfile profile = mergeProfile(userInfo, contactUser);
+            UserRecord user = repository.findUserByExternalIdentity(
+                            "feishu",
+                            profile.openId(),
+                            profile.userId(),
+                            profile.openId(),
+                            profile.unionId()
+                    )
+                    .or(() -> repository.findUserByFeishuOpenId(profile.openId()))
+                    .orElseGet(() -> repository.createUser(
+                            buildFeishuUsername(profile),
+                            null,
+                            null,
+                            null,
+                            profile.name(),
+                            profile.enName(),
+                            profile.avatarUrl(),
+                            profile.mobile(),
+                            profile.email(),
+                            profile.departmentInfo()
+                    ));
+            if ("FROZEN".equals(user.status())) {
+                throw new ApiException(HttpStatus.LOCKED, "账号已被冻结，请联系管理员。");
+            }
+            if (!"ACTIVE".equals(user.status())) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "账号状态不可用。");
+            }
 
-        user = repository.updateUserProfile(
-                user.id(),
-                profile.name(),
-                profile.enName(),
-                profile.avatarUrl(),
-                profile.mobile(),
-                profile.email(),
-                profile.departmentInfo()
-        );
-        repository.ensureRole(user.id(), AuthRole.student);
-        repository.upsertFeishuIdentity(
-                user.id(),
-                profile.openId(),
-                profile.unionId(),
-                profile.userId(),
-                profile.tenantKey(),
-                profile.employeeNo(),
-                toJson(profile.rawProfile())
-        );
-        repository.upsertExternalIdentity(
-                user.id(),
-                "feishu",
-                profile.openId(),
-                profile.userId(),
-                profile.openId(),
-                profile.unionId(),
-                profile.tenantKey(),
-                profile.employeeNo(),
-                "飞书",
-                toJson(profile.rawProfile())
-        );
+            user = repository.updateUserProfile(
+                    user.id(),
+                    profile.name(),
+                    profile.enName(),
+                    profile.avatarUrl(),
+                    profile.mobile(),
+                    profile.email(),
+                    profile.departmentInfo()
+            );
+            repository.ensureRole(user.id(), AuthRole.student);
+            repository.upsertFeishuIdentity(
+                    user.id(),
+                    profile.openId(),
+                    profile.unionId(),
+                    profile.userId(),
+                    profile.tenantKey(),
+                    profile.employeeNo(),
+                    toJson(profile.rawProfile())
+            );
+            repository.upsertExternalIdentity(
+                    user.id(),
+                    "feishu",
+                    profile.openId(),
+                    profile.userId(),
+                    profile.openId(),
+                    profile.unionId(),
+                    profile.tenantKey(),
+                    profile.employeeNo(),
+                    "飞书",
+                    toJson(profile.rawProfile())
+            );
 
-        return iamService.toIdentity(user);
+            return iamService.toIdentity(user);
+        } catch (DataAccessException exception) {
+            throw new ApiException(HttpStatus.CONFLICT, "飞书身份写入失败，请检查是否存在重复或已解绑的飞书身份。");
+        }
     }
 
     private JsonNode exchangeToken(FeishuConfigRecord config, String code, String redirectUri) {
