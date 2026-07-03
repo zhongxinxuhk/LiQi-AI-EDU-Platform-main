@@ -7,6 +7,8 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -17,7 +19,7 @@ import java.util.UUID;
 @Service
 public class FeishuService {
     private static final String AUTHORIZE_URL = "https://accounts.feishu.cn/open-apis/authen/v1/authorize";
-    private static final String TOKEN_URL = "https://accounts.feishu.cn/oauth/v3/token";
+    private static final String TOKEN_URL = "https://open.feishu.cn/open-apis/authen/v2/oauth/token";
     private static final String USER_INFO_URL = "https://open.feishu.cn/open-apis/authen/v1/user_info";
     private static final String CONTACT_USER_URL = "https://open.feishu.cn/open-apis/contact/v3/users/";
     private static final String DEFAULT_SCOPES = "contact:user.base:readonly contact:user.email:readonly contact:user.phone:readonly contact:user.employee:readonly contact:user.department:readonly";
@@ -86,7 +88,7 @@ public class FeishuService {
         String redirectUri = firstText(request.redirectUri(), config.redirectUri());
 
         JsonNode token = exchangeToken(config, code, redirectUri);
-        String accessToken = requireText(token.path("access_token").asText(null), "飞书未返回 user_access_token。");
+        String accessToken = requireText(jsonText(token, "access_token"), "飞书未返回 user_access_token。");
         JsonNode userInfo = fetchUserInfo(accessToken);
         JsonNode contactUser = fetchContactUser(accessToken, userInfo.path("open_id").asText(null));
 
@@ -163,25 +165,45 @@ public class FeishuService {
             body.put("redirect_uri", redirectUri);
         }
 
-        JsonNode response = restClient.post()
-                .uri(TOKEN_URL)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class);
+        JsonNode response;
+        try {
+            response = restClient.post()
+                    .uri(TOKEN_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
+        } catch (RestClientResponseException exception) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书 token 换取失败：" + feishuMessage(exception));
+        } catch (RestClientException exception) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书 token 服务连接失败，请稍后重试。");
+        }
 
-        if (response == null || response.path("code").asInt(-1) != 0) {
+        if (response == null) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书 token 换取失败：空响应");
+        }
+        if (jsonText(response, "access_token") != null) {
+            return response;
+        }
+        if (response.path("code").asInt(0) != 0) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书 token 换取失败：" + feishuMessage(response));
         }
         return response;
     }
 
     private JsonNode fetchUserInfo(String accessToken) {
-        JsonNode response = restClient.get()
-                .uri(USER_INFO_URL)
-                .headers(headers -> headers.setBearerAuth(accessToken))
-                .retrieve()
-                .body(JsonNode.class);
+        JsonNode response;
+        try {
+            response = restClient.get()
+                    .uri(USER_INFO_URL)
+                    .headers(headers -> headers.setBearerAuth(accessToken))
+                    .retrieve()
+                    .body(JsonNode.class);
+        } catch (RestClientResponseException exception) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书用户信息获取失败：" + feishuMessage(exception));
+        } catch (RestClientException exception) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书用户信息服务连接失败，请稍后重试。");
+        }
 
         if (response == null || response.path("code").asInt(-1) != 0) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书用户信息获取失败：" + feishuMessage(response));
@@ -318,6 +340,18 @@ public class FeishuService {
         return firstText(node.path("msg").asText(null), node.path("error_description").asText(null), node.toString());
     }
 
+    private String feishuMessage(RestClientResponseException exception) {
+        String responseBody = exception.getResponseBodyAsString(StandardCharsets.UTF_8);
+        if (responseBody == null || responseBody.isBlank()) {
+            return exception.getStatusCode() + " " + exception.getStatusText();
+        }
+        try {
+            return feishuMessage(objectMapper.readTree(responseBody));
+        } catch (Exception ignored) {
+            return responseBody;
+        }
+    }
+
     private static String requireText(String value, String message) {
         String text = clean(value);
         if (text == null) {
@@ -334,6 +368,16 @@ public class FeishuService {
             }
         }
         return null;
+    }
+
+    private static String jsonText(JsonNode node, String fieldName) {
+        if (node == null) {
+            return null;
+        }
+        return firstText(
+                node.path(fieldName).asText(null),
+                node.path("data").path(fieldName).asText(null)
+        );
     }
 
     private static String clean(String value) {
