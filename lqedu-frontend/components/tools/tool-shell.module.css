@@ -96,14 +96,14 @@
 }
 
 .tabs :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-  color: #111111;
+  color: #c96442;
   font-weight: 560;
 }
 
 .tabs :global(.ant-tabs-ink-bar) {
   height: 2px;
   border-radius: 999px;
-  background: #111111;
+  background: #c96442;
 }
 
 .actions {

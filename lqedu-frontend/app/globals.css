@@ -55,8 +55,8 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.18 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: #c96442;
+  --primary-foreground: #fffaf3;
   --secondary: oklch(0.965 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.965 0 0);
@@ -66,21 +66,21 @@
   --destructive: oklch(0.48 0.16 27);
   --border: oklch(0.92 0 0);
   --input: oklch(0.92 0 0);
-  --ring: oklch(0.42 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
+  --ring: #d97757;
+  --chart-1: #d97757;
+  --chart-2: #8f4d2f;
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.5rem;
   --sidebar: oklch(0.995 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary: #c96442;
+  --sidebar-primary-foreground: #fffaf3;
   --sidebar-accent: oklch(0.955 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-ring: #d97757;
 }
 
 .dark {
@@ -90,8 +90,8 @@
   --card-foreground: oklch(0.88 0.004 260);
   --popover: oklch(0.20 0.008 260);
   --popover-foreground: oklch(0.88 0.004 260);
-  --primary: oklch(0.70 0.12 264);
-  --primary-foreground: oklch(0.16 0.006 260);
+  --primary: #f0a37a;
+  --primary-foreground: #21130c;
   --secondary: oklch(0.23 0.008 260);
   --secondary-foreground: oklch(0.82 0.008 260);
   --muted: oklch(0.22 0.008 260);
@@ -101,20 +101,20 @@
   --destructive: oklch(0.60 0.16 25);
   --border: oklch(0.26 0.008 260);
   --input: oklch(0.24 0.008 260);
-  --ring: oklch(0.60 0.10 264);
-  --chart-1: oklch(0.70 0.12 264);
+  --ring: #d97757;
+  --chart-1: #f0a37a;
   --chart-2: oklch(0.65 0.10 200);
   --chart-3: oklch(0.60 0.08 170);
   --chart-4: oklch(0.55 0.07 300);
   --chart-5: oklch(0.50 0.06 330);
   --sidebar: oklch(0.175 0.008 260);
   --sidebar-foreground: oklch(0.88 0.004 260);
-  --sidebar-primary: oklch(0.70 0.12 264);
-  --sidebar-primary-foreground: oklch(0.16 0.006 260);
+  --sidebar-primary: #f0a37a;
+  --sidebar-primary-foreground: #21130c;
   --sidebar-accent: oklch(0.23 0.008 260);
   --sidebar-accent-foreground: oklch(0.82 0.008 260);
   --sidebar-border: oklch(0.26 0.008 260);
-  --sidebar-ring: oklch(0.60 0.10 264);
+  --sidebar-ring: #d97757;
 }
 
 @layer base {
@@ -159,7 +159,7 @@
   width: 100%;
   pointer-events: none;
   transform-origin: left;
-  background: #111111;
+  background: #d97757;
   box-shadow: none;
   animation: navigation-progress-run 5s cubic-bezier(0.2, 0, 0, 1) both;
 }
@@ -263,13 +263,13 @@
 
 /* ── Dark mode sidebar active glow ── */
 .dark .sidebar-active-bar {
-  background: oklch(0.70 0.12 264);
-  box-shadow: 0 0 4px oklch(0.70 0.12 264 / 25%);
+  background: var(--primary);
+  box-shadow: 0 0 4px color-mix(in oklch, var(--primary) 28%, transparent);
 }
 
 /* ── Dark mode subtle card glow on hover ── */
 .dark .card-hover-glow:hover {
-  box-shadow: 0 0 0 1px oklch(0.70 0.12 264 / 8%), 0 4px 12px oklch(0 0 0 / 20%);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--primary) 10%, transparent), 0 4px 12px oklch(0 0 0 / 20%);
 }
 
 /* ── Dark mode sidebar depth ── */

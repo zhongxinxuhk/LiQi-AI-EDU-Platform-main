@@ -107,7 +107,7 @@ export function ToolShell({
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: "#111111",
+          colorPrimary: "#c96442",
           colorSuccess: "#2f7d4f",
           colorWarning: "#a16207",
           colorError: "#b42318",
