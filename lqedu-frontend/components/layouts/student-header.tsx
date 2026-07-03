@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -83,6 +84,7 @@ const ROLES = [
 
 export function StudentHeader() {
   const t = useTranslations("Student");
+  const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [currentRole, setCurrentRole] = useState("student");
   const [bellOpen, setBellOpen] = useState(false);
@@ -119,7 +121,7 @@ export function StudentHeader() {
               className="relative ml-1 flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-accent focus:outline-none"
               onMouseEnter={handleBellEnter}
               onMouseLeave={handleBellLeave}
-              onClick={() => { window.location.href = "/student/notifications"; }}
+              onClick={() => router.push("/student/notifications")}
             >
               <Bell className="size-4.5 text-muted-foreground" />
               {UNREAD_COUNT > 0 && (
@@ -139,7 +141,7 @@ export function StudentHeader() {
                 <span className="text-sm font-semibold">最近消息</span>
                 <button
                   className="flex items-center gap-1 text-xs text-primary hover:underline"
-                  onClick={() => { window.location.href = "/student/notifications"; }}
+                  onClick={() => router.push("/student/notifications")}
                 >
                   查看全部
                   <ArrowRight className="size-3" />
@@ -227,7 +229,7 @@ export function StudentHeader() {
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="gap-2"
-                onClick={() => { window.location.href = "/student/settings"; }}
+                onClick={() => router.push("/student/settings")}
               >
                 <Settings className="size-4" />
                 {t("header.settings")}

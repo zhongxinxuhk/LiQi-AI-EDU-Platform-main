@@ -128,26 +128,125 @@
     @apply bg-background text-foreground;
     transition: background-color 0.3s ease, color 0.3s ease;
   }
-  /* Smooth theme transitions for all themed elements */
-  *, *::before, *::after {
+  a,
+  button,
+  input,
+  textarea,
+  select,
+  [role="button"],
+  [data-slot="card"],
+  [data-slot="dropdown-menu-content"] {
     transition-property: background-color, border-color, color, fill, stroke, box-shadow, opacity;
-    transition-duration: 0.25s;
-    transition-timing-function: ease;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
-  /* Exclude elements that already have their own transitions */
+
   [data-slot="button"],
   [data-slot="dropdown-menu-trigger"],
   .student-sidebar a,
   .student-sidebar button {
     transition-property: background-color, border-color, color, fill, stroke, box-shadow, opacity, transform;
-    transition-duration: 0.15s;
+    transition-duration: 150ms;
+  }
+}
+
+.navigation-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  height: 2px;
+  width: 100%;
+  pointer-events: none;
+  transform-origin: left;
+  background: linear-gradient(90deg, #2563eb 0%, #7c3aed 45%, #06b6d4 100%);
+  box-shadow: 0 0 18px rgba(37, 99, 235, 0.28);
+  animation: navigation-progress-run 5s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.navigation-progress.is-settling {
+  animation: navigation-progress-done 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.page-transition-shell {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  animation: page-enter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.loading-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.loading-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklch, var(--foreground) 8%, transparent),
+    transparent
+  );
+  animation: shimmer 1.15s linear infinite;
+}
+
+@keyframes navigation-progress-run {
+  0% {
+    transform: scaleX(0.06);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  65% {
+    transform: scaleX(0.72);
+  }
+  100% {
+    transform: scaleX(0.92);
+  }
+}
+
+@keyframes navigation-progress-done {
+  from {
+    transform: scaleX(0.92);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
   }
 }
 
 /* ── Aliyun Console-style subtle gradient background ── */
 .student-main {
   position: relative;
-  background: hsl(220 20% 97%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(248, 250, 252, 0.94)),
+    hsl(220 20% 97%);
+  scroll-padding-top: 76px;
 }
 
 .student-main::before {
@@ -156,7 +255,8 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 200px;
+  z-index: 0;
+  height: 220px;
   pointer-events: none;
   background: linear-gradient(
     135deg,
@@ -175,7 +275,9 @@
 }
 
 .dark .student-main {
-  background: oklch(0.155 0.006 260);
+  background:
+    linear-gradient(180deg, oklch(0.18 0.008 260 / 88%), oklch(0.145 0.006 260 / 96%)),
+    oklch(0.155 0.006 260);
 }
 
 .dark .student-main::before {
@@ -212,4 +314,28 @@
 .dark .student-header {
   background: oklch(0.185 0.007 260 / 80%);
   border-color: oklch(0.26 0.008 260);
+}
+
+.student-sidebar a:hover,
+.student-sidebar button:hover {
+  transform: translateX(1px);
+}
+
+.student-header {
+  box-shadow: 0 1px 0 color-mix(in oklch, var(--border) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
+
+  .navigation-progress {
+    display: none;
+  }
 }

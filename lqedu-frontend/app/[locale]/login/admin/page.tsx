@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
 export default function AdminLoginPage() {
   const t = useTranslations("Login");
   const tCommon = useTranslations("Common");
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
@@ -29,7 +30,7 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setLoading(true);
     setTimeout(() => {
-      window.location.href = "/zh/admin/dashboard";
+      router.push("/admin/dashboard");
     }, 1000);
   };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +61,7 @@ const LEFT_FEATURE_ICONS = [BookOpen, FlaskConical, Cpu, Shield];
 export default function LoginPage() {
   const t = useTranslations("Login");
   const tCommon = useTranslations("Common");
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
@@ -72,7 +73,7 @@ export default function LoginPage() {
     setLoading(true);
     // TODO: 接入后端登录 API
     setTimeout(() => {
-      window.location.href = "/zh/student/dashboard";
+      router.push("/student/dashboard");
     }, 1000);
   };
 
