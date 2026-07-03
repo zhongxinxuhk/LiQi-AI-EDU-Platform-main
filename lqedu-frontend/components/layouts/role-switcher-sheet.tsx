@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ElementType } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/lib/navigation";
 import {
   Sheet,
   SheetContent,
@@ -41,9 +41,9 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     unit: "人工智能学院",
     detail: "2024级 · 计算机科学与技术",
     icon: GraduationCap,
-    color: "text-blue-500",
-    bg: "bg-blue-50 dark:bg-blue-950/40",
-    border: "border-blue-200 dark:border-blue-800",
+    color: "text-purple-600 dark:text-purple-300",
+    bg: "bg-purple-50 dark:bg-purple-950/40",
+    border: "border-purple-200 dark:border-purple-800",
   },
   teacher: {
     id: "teacher",
@@ -51,9 +51,9 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     unit: "计算机科学与技术学院",
     detail: "讲师 · 硕士生导师",
     icon: Building2,
-    color: "text-emerald-500",
-    bg: "bg-emerald-50 dark:bg-emerald-950/40",
-    border: "border-emerald-200 dark:border-emerald-800",
+    color: "text-violet-600 dark:text-violet-300",
+    bg: "bg-violet-50 dark:bg-violet-950/40",
+    border: "border-violet-200 dark:border-violet-800",
   },
   admin: {
     id: "admin",
@@ -61,9 +61,9 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     unit: "系统管理",
     detail: "平台运维 · 超级管理员",
     icon: Shield,
-    color: "text-purple-500",
-    bg: "bg-purple-50 dark:bg-purple-950/40",
-    border: "border-purple-200 dark:border-purple-800",
+    color: "text-fuchsia-600 dark:text-fuchsia-300",
+    bg: "bg-fuchsia-50 dark:bg-fuchsia-950/40",
+    border: "border-fuchsia-200 dark:border-fuchsia-800",
   },
 };
 
@@ -209,8 +209,8 @@ export function RoleSwitcherSheet({
             </p>
           )}
 
-          <div className="flex items-start gap-2 rounded-lg bg-blue-50/50 p-3 dark:bg-blue-950/20">
-            <div className="mt-0.5 size-1.5 shrink-0 rounded-full bg-blue-500" />
+          <div className="flex items-start gap-2 rounded-lg bg-purple-50/60 p-3 dark:bg-purple-950/20">
+            <div className="mt-0.5 size-1.5 shrink-0 rounded-full bg-primary" />
             <p className="text-xs text-muted-foreground">
               切换角色后将进入对应身份的工作空间。不同角色拥有不同的功能权限和数据视图。
             </p>

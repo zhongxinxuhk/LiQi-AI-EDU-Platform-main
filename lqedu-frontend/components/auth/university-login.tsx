@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/lib/navigation";
 import { useSearchParams } from "next/navigation";
-import { Eye, EyeOff, Monitor, QrCode, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, Monitor, QrCode, ShieldCheck } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
 import {
   createSecureLoginEnvelope,
@@ -129,7 +129,7 @@ export function UniversityLogin({
       </section>
 
       <main className={styles.loginStage}>
-        <section className={styles.card} aria-label={`${heading} · ${subtitle}`}>
+        <section className={styles.card} aria-label={`${heading} · ${subtitle}`} data-loading={loading}>
           <button
             type="button"
             className={styles.cornerSwitch}
@@ -196,7 +196,7 @@ export function UniversityLogin({
                     <Link href="#">忘记密码</Link>
                   </div>
 
-                  {error && <p className={styles.error}>{error}</p>}
+                  {error && <p className={styles.error} role="alert">{error}</p>}
 
                   {conflict && (
                     <div className={styles.conflict}>
@@ -209,7 +209,12 @@ export function UniversityLogin({
                   )}
 
                   <button className={styles.primaryButton} type="submit" disabled={loading}>
-                    {loading ? "登录中..." : "登 录"}
+                    {loading ? (
+                      <span className={styles.buttonBusy}>
+                        <LoaderCircle size={20} />
+                        正在校验身份
+                      </span>
+                    ) : "登 录"}
                   </button>
                 </form>
               ) : (
@@ -253,7 +258,7 @@ export function UniversityLogin({
               </div>
               <h2>飞书快捷登录</h2>
               <p>点击一键登录可快速授权登录统一身份认证平台</p>
-              {error && <p className={styles.error}>{error}</p>}
+              {error && <p className={styles.error} role="alert">{error}</p>}
               <button className={styles.primaryButton} type="button" onClick={() => startProviderLogin("feishu")}>
                 一键登录
               </button>

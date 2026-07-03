@@ -1,6 +1,6 @@
 "use client";
 
-import { Link, usePathname } from "@/i18n/navigation";
+import { Link, usePathname } from "@/lib/navigation";
 import {
   MessageSquare,
   Settings,

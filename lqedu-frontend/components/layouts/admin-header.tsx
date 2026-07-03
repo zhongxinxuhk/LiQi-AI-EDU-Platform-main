@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useRouter } from "@/lib/navigation";
+import { useTranslations } from "@/lib/static-translations";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { LocaleSwitcher } from "@/components/locale-switcher";
 import { logoutAndRedirect } from "@/lib/auth/logout-client";
+import { LogoutOverlay } from "@/components/auth/logout-overlay";
 import { RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
 import {
   Settings,
@@ -28,6 +28,7 @@ export function AdminHeader() {
   const t = useTranslations("Admin");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   return (
     <>
@@ -41,7 +42,6 @@ export function AdminHeader() {
 
         {/* Right side actions */}
         <div className="flex items-center gap-1">
-          <LocaleSwitcher />
           <ThemeToggle />
 
           <DropdownMenu>
@@ -94,6 +94,7 @@ export function AdminHeader() {
               <DropdownMenuItem
                 className="gap-2 text-destructive focus:text-destructive"
                 onClick={() => {
+                  setLoggingOut(true);
                   void logoutAndRedirect(router);
                 }}
               >
@@ -110,6 +111,7 @@ export function AdminHeader() {
         onOpenChange={setSwitcherOpen}
         currentRole="admin"
       />
+      <LogoutOverlay show={loggingOut} />
     </>
   );
 }

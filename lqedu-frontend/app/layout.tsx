@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
 import "antd/dist/reset.css";
 import "./globals.css";
+import { ThemeProvider } from "@/components/providers/theme-provider";
+import { NavigationProgress } from "@/components/navigation/navigation-progress";
 
 const geistSans = Geist({
   variable: "--font-sans",
@@ -14,9 +17,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LiQi AI EDU Platform",
-  description:
-    "AI-powered teaching demo and hands-on training platform for universities.",
+  title: "LiQi AI 教育平台",
+  description: "面向高校的 AI 教学演示与实训平台",
 };
 
 // Anti-flash theme script: runs in <head> during SSR, before React hydrates.
@@ -31,6 +33,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
+      lang="zh-CN"
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
@@ -38,7 +41,12 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body suppressHydrationWarning className="min-h-full flex flex-col">
-        {children}
+        <AntdRegistry>
+          <ThemeProvider>
+            <NavigationProgress />
+            {children}
+          </ThemeProvider>
+        </AntdRegistry>
       </body>
     </html>
   );

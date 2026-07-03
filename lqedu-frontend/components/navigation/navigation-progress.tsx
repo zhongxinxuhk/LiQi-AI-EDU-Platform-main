@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "@/i18n/navigation";
+import { usePathname } from "@/lib/navigation";
 
 export function NavigationProgress() {
   const pathname = usePathname();

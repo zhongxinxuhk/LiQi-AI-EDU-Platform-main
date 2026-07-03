@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, ConfigProvider, Result, Skeleton, Tabs, Tooltip } from "antd";
 import type { BadgeProps, TabsProps } from "antd";
 import { ArrowLeft, Expand, Minimize2, RefreshCw } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link } from "@/lib/navigation";
 import styles from "./tool-shell.module.css";
 
 type ToolStatusTone = "success" | "processing" | "warning" | "error" | "default";
@@ -107,14 +107,14 @@ export function ToolShell({
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: "#c96442",
+          colorPrimary: "#6f2a7e",
           colorSuccess: "#2f7d4f",
           colorWarning: "#a16207",
           colorError: "#b42318",
-          colorText: "#111111",
-          colorTextSecondary: "#5f6368",
-          colorBorder: "#eaeaea",
-          colorBgContainer: "#ffffff",
+          colorText: "#2d211b",
+          colorTextSecondary: "#6f6258",
+          colorBorder: "#e8ded2",
+          colorBgContainer: "#fffdfa",
           borderRadius: 6,
           fontFamily: "var(--font-sans), ui-sans-serif, system-ui, sans-serif",
           fontFamilyCode: "var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace",

@@ -4,13 +4,17 @@ type LogoutRouter = {
 };
 
 export async function logoutAndRedirect(router: LogoutRouter) {
+  let redirectTo = "/login";
+
   try {
-    await fetch("/api/auth/logout", {
+    const response = await fetch("/api/auth/logout", {
       method: "POST",
       credentials: "include",
     });
+    const body = await response.json().catch(() => null) as { redirectTo?: string } | null;
+    redirectTo = body?.redirectTo ?? redirectTo;
   } finally {
-    router.replace("/login");
+    router.replace(redirectTo);
     router.refresh?.();
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "@/i18n/navigation";
+import { usePathname } from "@/lib/navigation";
 import { StudentSidebar } from "@/components/layouts/student-sidebar";
 import { StudentHeader } from "@/components/layouts/student-header";
 import { NotificationSidebar } from "@/components/layouts/notification-sidebar";

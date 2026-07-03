@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ElementType } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/lib/navigation";
 import { BookOpen, GraduationCap, ShieldCheck } from "lucide-react";
 import type { UserRole } from "@/shared/types/auth";
 
@@ -18,19 +18,19 @@ const ROLE_META: Record<SelectableRole, {
     title: "学生端",
     description: "进入课程学习、实验实训、考试和个人学习空间。",
     icon: GraduationCap,
-    accent: "text-emerald-600 bg-emerald-50 border-emerald-200",
+    accent: "text-purple-700 bg-purple-50 border-purple-200",
   },
   teacher: {
     title: "教师端",
     description: "进入课程建设、实验管理、作业批阅和学情监控。",
     icon: BookOpen,
-    accent: "text-blue-600 bg-blue-50 border-blue-200",
+    accent: "text-violet-700 bg-violet-50 border-violet-200",
   },
   admin: {
     title: "管理端",
     description: "进入用户、课程、资源、监控和安全审计后台。",
     icon: ShieldCheck,
-    accent: "text-rose-600 bg-rose-50 border-rose-200",
+    accent: "text-fuchsia-700 bg-fuchsia-50 border-fuchsia-200",
   },
 };
 
@@ -64,7 +64,7 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#f7f8fb] px-6 py-10">
+    <main className="flex min-h-dvh items-center justify-center bg-[#fbfaf7] px-6 py-10">
       <section className="w-full max-w-3xl">
         <div className="mb-8">
           <p className="text-sm font-semibold text-muted-foreground">LiQi AI EDU Platform</p>
@@ -86,7 +86,7 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
                 type="button"
                 disabled={pendingRole !== null}
                 onClick={() => void selectRole(role)}
-                className="group flex min-h-52 flex-col rounded-lg border bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70"
+                className="group flex min-h-52 flex-col rounded-lg border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70"
               >
                 <span className={`flex size-12 items-center justify-center rounded-lg border ${meta.accent}`}>
                   <Icon className="size-6" />
