@@ -19,7 +19,7 @@
     "startBtn": "Start Building",
     "componentsBtn": "View Components",
     "docsBtn": "Open Docs",
-    "loginBtn": "Student Login",
+    "loginBtn": "Unified Login",
     "teacherLoginBtn": "Teacher Login",
     "framework": "Framework",
     "frameworkDesc": "Next.js App Router",

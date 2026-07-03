@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -34,11 +35,13 @@ export default async function LocaleLayout({ children, params }: Props) {
   setRequestLocale(locale);
 
   return (
-    <ThemeProvider>
-      <NextIntlClientProvider locale={locale}>
-        <NavigationProgress />
-        {children}
-      </NextIntlClientProvider>
-    </ThemeProvider>
+    <AntdRegistry>
+      <ThemeProvider>
+        <NextIntlClientProvider locale={locale}>
+          <NavigationProgress />
+          {children}
+        </NextIntlClientProvider>
+      </ThemeProvider>
+    </AntdRegistry>
   );
 }

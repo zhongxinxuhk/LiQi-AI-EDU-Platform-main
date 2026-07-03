@@ -97,6 +97,18 @@ export function ChaoxingIcon(props: IconProps) {
   );
 }
 
+/** 今日校园 */
+export function TodayCampusIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" {...props}>
+      <rect x="2" y="2" width="20" height="20" rx="5" fill="#8B0A6B" />
+      <path d="M6.5 10.4 12 6l5.5 4.4v6.1a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-6.1Z" fill="white" />
+      <path d="M10 17.5v-4h4v4" stroke="#8B0A6B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5.8 11 12 6l6.2 5" stroke="#F5D4EA" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** 国家网络身份认证 */
 export function NationalAuthIcon(props: IconProps) {
   return (

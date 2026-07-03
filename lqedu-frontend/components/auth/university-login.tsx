@@ -1,0 +1,331 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Link, useRouter } from "@/i18n/navigation";
+import { Eye, EyeOff, Monitor, QrCode, ShieldCheck } from "lucide-react";
+import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
+import {
+  createSecureLoginEnvelope,
+  fetchAuthChallenge,
+  submitSecureLogin,
+  type LoginConflict,
+} from "@/lib/auth/secure-login";
+import styles from "./university-login.module.css";
+
+type LoginView = "account" | "qrcode" | "feishu";
+type LoginMethodKey = "feishu" | "chaoxing" | "today-campus";
+
+interface UniversityLoginProps {
+  title: string;
+  subtitle: string;
+  accountPlaceholder: string;
+}
+
+const METHOD_ICON: Record<LoginMethodKey, React.ElementType> = {
+  feishu: FeishuIcon,
+  chaoxing: ChaoxingIcon,
+  "today-campus": TodayCampusIcon,
+};
+
+const METHOD_LABEL: Record<LoginMethodKey, string> = {
+  feishu: "飞书",
+  chaoxing: "学习通",
+  "today-campus": "今日校园",
+};
+
+const LOGIN_METHODS: LoginMethodKey[] = ["feishu", "chaoxing", "today-campus"];
+
+export function UniversityLogin({
+  title,
+  subtitle,
+  accountPlaceholder,
+}: UniversityLoginProps) {
+  const router = useRouter();
+  const [view, setView] = useState<LoginView>("account");
+  const [activeTab, setActiveTab] = useState<"account" | "email" | "sms">("account");
+  const [account, setAccount] = useState("");
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
+  const [agreed, setAgreed] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [conflict, setConflict] = useState<LoginConflict | null>(null);
+
+  const cornerIcon = view === "qrcode" ? <Monitor size={34} /> : <QrCode size={36} />;
+  const cornerLabel = view === "qrcode" ? "切换到账号密码登录" : "切换到扫码登录";
+
+  const heading = useMemo(() => {
+    if (view === "qrcode") return "扫码登录";
+    if (view === "feishu") return "飞书快捷登录";
+    return title;
+  }, [title, view]);
+
+  async function loginWithPassword(replaceExisting = false) {
+    if (!agreed) {
+      setError("请先阅读并同意用户协议和隐私政策。");
+      return;
+    }
+
+    if (!account.trim() || !password) {
+      setError("请输入账号和密码。");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setConflict(null);
+
+    try {
+      const challenge = await fetchAuthChallenge("student");
+      const envelope = await createSecureLoginEnvelope({
+        username: account.trim(),
+        password,
+        role: "student",
+        remember,
+        challenge,
+      });
+      const result = await submitSecureLogin({ envelope, replaceExisting });
+
+      if (!result.ok) {
+        setConflict(result.conflict);
+        return;
+      }
+
+      router.push(result.data.redirectTo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "登录失败，请稍后重试。");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function startProviderLogin(method: LoginMethodKey) {
+    if (!agreed) {
+      setError("请先阅读并同意用户协议和隐私政策。");
+      return;
+    }
+
+    window.location.href = `/api/auth/oauth/${method}?role=unified`;
+  }
+
+  return (
+    <div className={styles.page}>
+      <section className={styles.brandPanel} aria-label="平台介绍">
+        <div className={styles.brandMark}>LiQi</div>
+        <div>
+          <p className={styles.eyebrow}>AI Training Platform</p>
+          <h1>面向高校的 AI 实训统一身份认证</h1>
+          <p className={styles.brandText}>
+            统一接入课程、实验、模型训练和算力资源。登录采用国密混合加密信封，并在服务端识别会话状态，限制账号多地并发登录。
+          </p>
+        </div>
+        <div className={styles.securityLine}>
+          <ShieldCheck size={16} />
+          <span>SM2 + SM4 混合加密 / 单设备会话策略</span>
+        </div>
+      </section>
+
+      <main className={styles.loginStage}>
+        <section className={styles.card} aria-label={`${heading} · ${subtitle}`}>
+          <button
+            type="button"
+            className={styles.cornerSwitch}
+            aria-label={cornerLabel}
+            onClick={() => {
+              setView((current) => current === "qrcode" ? "account" : "qrcode");
+              setError("");
+              setConflict(null);
+            }}
+          >
+            {cornerIcon}
+          </button>
+
+          {view === "account" && (
+            <div className={styles.accountPanel}>
+              <div className={styles.tabs}>
+                {[
+                  ["account", "账号密码"],
+                  ["email", "邮件验证"],
+                  ["sms", "短信验证"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    data-active={activeTab === key}
+                    onClick={() => setActiveTab(key as typeof activeTab)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {activeTab === "account" ? (
+                <form
+                  className={styles.form}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void loginWithPassword();
+                  }}
+                >
+                  <input
+                    value={account}
+                    onChange={(event) => setAccount(event.target.value)}
+                    placeholder={accountPlaceholder}
+                    autoComplete="username"
+                  />
+                  <div className={styles.passwordField}>
+                    <input
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      type={showPassword ? "text" : "password"}
+                      placeholder="请输入密码"
+                      autoComplete="current-password"
+                    />
+                    <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label="显示或隐藏密码">
+                      {showPassword ? <Eye size={24} /> : <EyeOff size={24} />}
+                    </button>
+                  </div>
+
+                  <div className={styles.rowBetween}>
+                    <span>
+                      首次登录请点击<Link href="#">账号激活</Link>
+                    </span>
+                    <Link href="#">忘记密码</Link>
+                  </div>
+
+                  {error && <p className={styles.error}>{error}</p>}
+
+                  {conflict && (
+                    <div className={styles.conflict}>
+                      <strong>检测到账号已在其他设备登录</strong>
+                      <span>{conflict.deviceLabel ? `当前在线设备：${conflict.deviceLabel}` : conflict.message}</span>
+                      <button type="button" onClick={() => void loginWithPassword(true)}>
+                        替换原会话并登录
+                      </button>
+                    </div>
+                  )}
+
+                  <button className={styles.primaryButton} type="submit" disabled={loading}>
+                    {loading ? "登录中..." : "登 录"}
+                  </button>
+                </form>
+              ) : (
+                <div className={styles.placeholderPanel}>
+                  <h2>{activeTab === "email" ? "邮件验证登录" : "短信验证登录"}</h2>
+                  <p>{activeTab === "email" ? "请输入学校邮箱获取验证码。" : "请输入绑定手机号获取验证码。"}</p>
+                  <input placeholder={activeTab === "email" ? "请输入邮箱" : "请输入手机号"} />
+                  <button className={styles.primaryButton} type="button">获取验证码</button>
+                </div>
+              )}
+
+              <Consent agreed={agreed} remember={remember} onAgreedChange={setAgreed} onRememberChange={setRemember} />
+              <MoreMethods onSelect={(method) => method === "feishu" ? setView("feishu") : startProviderLogin(method)} />
+            </div>
+          )}
+
+          {view === "qrcode" && (
+            <div className={styles.qrPanel}>
+              <h2>扫码登录</h2>
+              <div className={styles.qrCode} aria-label="登录二维码">
+                <span />
+              </div>
+              <DividerText>支持以下扫码方式</DividerText>
+              <div className={styles.scanMethods}>
+                {(["feishu", "chaoxing"] as LoginMethodKey[]).map((method) => {
+                  const Icon = METHOD_ICON[method];
+                  return (
+                    <button key={method} type="button" onClick={() => startProviderLogin(method)} aria-label={`${METHOD_LABEL[method]}扫码`}>
+                      <Icon />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {view === "feishu" && (
+            <div className={styles.feishuPanel}>
+              <div className={styles.bigProviderIcon}>
+                <FeishuIcon />
+              </div>
+              <h2>飞书快捷登录</h2>
+              <p>点击一键登录可快速授权登录统一身份认证平台</p>
+              {error && <p className={styles.error}>{error}</p>}
+              <button className={styles.primaryButton} type="button" onClick={() => startProviderLogin("feishu")}>
+                一键登录
+              </button>
+              <Consent agreed={agreed} remember={remember} onAgreedChange={setAgreed} onRememberChange={setRemember} compact />
+              <MoreMethods onSelect={(method) => method === "feishu" ? undefined : startProviderLogin(method)} compact />
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function Consent({
+  agreed,
+  remember,
+  compact,
+  onAgreedChange,
+  onRememberChange,
+}: {
+  agreed: boolean;
+  remember: boolean;
+  compact?: boolean;
+  onAgreedChange: (value: boolean) => void;
+  onRememberChange: (value: boolean) => void;
+}) {
+  return (
+    <div className={compact ? styles.compactConsent : styles.consent}>
+      <label>
+        <input type="checkbox" checked={agreed} onChange={(event) => onAgreedChange(event.target.checked)} />
+        <span>
+          我已阅读并同意 <Link href="#">用户协议</Link> 和 <Link href="#">隐私政策</Link>
+        </span>
+      </label>
+      {!compact && (
+        <label>
+          <input type="checkbox" checked={remember} onChange={(event) => onRememberChange(event.target.checked)} />
+          <span>记住我的登录账号</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+function MoreMethods({
+  compact,
+  onSelect,
+}: {
+  compact?: boolean;
+  onSelect: (method: LoginMethodKey) => void;
+}) {
+  return (
+    <div className={compact ? styles.compactMethods : styles.moreMethods}>
+      <DividerText>更多登录方式</DividerText>
+      <div className={styles.methodList}>
+        {LOGIN_METHODS.map((method) => {
+          const Icon = METHOD_ICON[method];
+          return (
+            <button key={method} type="button" onClick={() => onSelect(method)} title={METHOD_LABEL[method]}>
+              <Icon />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DividerText({ children }: { children: React.ReactNode }) {
+  return (
+    <div className={styles.dividerText}>
+      <span />
+      <strong>{children}</strong>
+      <span />
+    </div>
+  );
+}

@@ -15,7 +15,8 @@ export interface User {
 // 会话载荷类型
 export interface SessionPayload {
   userId: string;
-  role: UserRole;
+  role: UserRole | null;
+  roles: UserRole[];
   expiresAt: Date;
 }
 

@@ -19,7 +19,7 @@
     "startBtn": "开始开发",
     "componentsBtn": "查看组件",
     "docsBtn": "打开文档",
-    "loginBtn": "学生登录",
+    "loginBtn": "统一登录",
     "teacherLoginBtn": "教师登录",
     "framework": "框架",
     "frameworkDesc": "Next.js App Router",

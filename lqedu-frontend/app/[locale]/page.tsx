@@ -65,11 +65,6 @@ function HomeContent() {
                 {t("loginBtn")} <ArrowRight className="size-4" />
               </Button>
             </Link>
-            <Link href="/login/teacher">
-              <Button size="lg" variant="outline">
-                {t("teacherLoginBtn")}
-              </Button>
-            </Link>
           </div>
         </div>
 

@@ -8,7 +8,17 @@ import { PageTransition } from "@/components/navigation/page-transition";
 
 export function StudentShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isNotifications = pathname.replace(/^\/(zh|en)/, "").startsWith("/student/notifications");
+  const strippedPath = pathname.replace(/^\/(zh|en)/, "");
+  const isNotifications = strippedPath.startsWith("/student/notifications");
+  const isWorkspace = /^\/student\/lab\/[^/]+\/workspace/.test(strippedPath);
+
+  if (isWorkspace) {
+    return (
+      <div className="h-dvh overflow-hidden bg-background">
+        <PageTransition className="h-full">{children}</PageTransition>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-dvh overflow-hidden">

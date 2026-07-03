@@ -41,9 +41,9 @@ export async function decrypt(session: string | undefined = ""): Promise<Session
 /**
  * 创建会话并设置 cookie
  */
-export async function createSession(userId: string, role: UserRole): Promise<void> {
+export async function createSession(userId: string, roles: UserRole[], role: UserRole | null): Promise<void> {
   const expiresAt = new Date(Date.now() + SESSION_EXPIRY);
-  const session = await encrypt({ userId, role, expiresAt });
+  const session = await encrypt({ userId, role, roles, expiresAt });
   const cookieStore = await cookies();
 
   cookieStore.set("session", session, {
@@ -53,6 +53,23 @@ export async function createSession(userId: string, role: UserRole): Promise<voi
     sameSite: "lax",
     path: "/",
   });
+}
+
+/**
+ * 激活当前会话中的一个角色
+ */
+export async function activateSessionRole(role: UserRole): Promise<SessionPayload | null> {
+  const current = await getSession();
+
+  if (!current || !current.roles.includes(role)) {
+    return null;
+  }
+
+  await createSession(current.userId, current.roles, role);
+  return {
+    ...current,
+    role,
+  };
 }
 
 /**
