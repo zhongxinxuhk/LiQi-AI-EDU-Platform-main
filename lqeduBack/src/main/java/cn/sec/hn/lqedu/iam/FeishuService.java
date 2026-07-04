@@ -3,6 +3,8 @@ package cn.sec.hn.lqedu.iam;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.dao.DataAccessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 @Service
 public class FeishuService {
+    private static final Logger log = LoggerFactory.getLogger(FeishuService.class);
     private static final String AUTHORIZE_URL = "https://accounts.feishu.cn/open-apis/authen/v1/authorize";
     private static final String TOKEN_URL = "https://open.feishu.cn/open-apis/authen/v2/oauth/token";
     private static final String USER_INFO_URL = "https://open.feishu.cn/open-apis/authen/v1/user_info";
@@ -89,7 +92,10 @@ public class FeishuService {
         String redirectUri = firstText(request.redirectUri(), config.redirectUri());
 
         JsonNode token = exchangeToken(config, code, redirectUri);
-        String accessToken = requireText(jsonText(token, "access_token"), "飞书未返回 user_access_token。");
+        String accessToken = requireText(
+                firstText(jsonText(token, "access_token"), jsonText(token, "user_access_token")),
+                "飞书未返回 user_access_token。"
+        );
         JsonNode userInfo = fetchUserInfo(accessToken);
         JsonNode contactUser = fetchContactUser(accessToken, userInfo.path("open_id").asText(null));
 
@@ -155,8 +161,14 @@ public class FeishuService {
             );
 
             return iamService.toIdentity(user);
+        } catch (ApiException exception) {
+            throw exception;
         } catch (DataAccessException exception) {
+            log.error("Feishu identity persistence failed", exception);
             throw new ApiException(HttpStatus.CONFLICT, "飞书身份写入失败，请检查是否存在重复或已解绑的飞书身份。");
+        } catch (RuntimeException exception) {
+            log.error("Feishu login processing failed", exception);
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "飞书登录处理失败：" + exception.getClass().getSimpleName());
         }
     }
 
@@ -187,7 +199,7 @@ public class FeishuService {
         if (response == null) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书 token 换取失败：空响应");
         }
-        if (jsonText(response, "access_token") != null) {
+        if (firstText(jsonText(response, "access_token"), jsonText(response, "user_access_token")) != null) {
             return response;
         }
         if (response.path("code").asInt(0) != 0) {

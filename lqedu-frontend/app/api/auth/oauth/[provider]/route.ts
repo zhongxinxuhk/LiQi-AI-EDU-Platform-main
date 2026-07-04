@@ -48,6 +48,7 @@ export async function GET(
         return response;
       } catch (err) {
         const message = err instanceof Error ? err.message : "飞书登录失败。";
+        console.error("Feishu OAuth callback failed", err);
         return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, request.url));
       }
     }
@@ -72,6 +73,7 @@ export async function GET(
       return response;
     } catch (err) {
       const message = err instanceof Error ? err.message : "飞书登录尚未配置。";
+      console.error("Feishu OAuth authorization failed", err);
       return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, request.url));
     }
   }
