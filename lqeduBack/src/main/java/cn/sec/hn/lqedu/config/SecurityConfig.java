@@ -27,20 +27,13 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/webjars/**").permitAll()
                         .requestMatchers("/api/system/middleware/health").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("BACKEND_ADMIN")
                         .anyRequest().authenticated()
                 )
                 .httpBasic(httpBasic -> {
                 })
-                .formLogin(formLogin -> formLogin
-                        .loginPage("/login")
-                        .defaultSuccessUrl("/api/auth/health")
-                )
-                .logout(logout -> logout
-                        .logoutSuccessUrl("/login?logout")
-                )
                 .build();
     }
 
