@@ -1,20 +1,10 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { JWTPayload } from "jose";
+import { requiredServerEnv } from "@/lib/server-env";
 import type { SessionPayload, UserRole } from "@/shared/types/auth";
 
-function serverSecret(name: string, developmentFallback: string) {
-  const value = process.env[name];
-  if (value) {
-    return value;
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(`Missing required frontend server secret: ${name}`);
-  }
-  return developmentFallback;
-}
-
-const secretKey = serverSecret("SESSION_SECRET", "lqedu-dev-secret-key-change-in-production");
-const encodedKey = new TextEncoder().encode(secretKey);
+const SESSION_SECRET = process.env.SESSION_SECRET;
+let encodedKey: Uint8Array | undefined;
 
 export const SESSION_COOKIE_NAME = "session";
 export const SESSION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
@@ -73,6 +63,13 @@ function normalizePayload(payload: RawSessionPayload): SessionPayload | null {
   };
 }
 
+function getEncodedKey() {
+  encodedKey ??= new TextEncoder().encode(
+    requiredServerEnv(SESSION_SECRET, "SESSION_SECRET", "lqedu-dev-secret-key-change-in-production"),
+  );
+  return encodedKey;
+}
+
 export async function signSessionToken(payload: SessionPayload): Promise<string> {
   return new SignJWT({
     userId: payload.userId,
@@ -83,7 +80,7 @@ export async function signSessionToken(payload: SessionPayload): Promise<string>
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(encodedKey);
+    .sign(getEncodedKey());
 }
 
 export async function verifySessionToken(session: string | undefined = ""): Promise<SessionPayload | null> {
@@ -92,7 +89,7 @@ export async function verifySessionToken(session: string | undefined = ""): Prom
   }
 
   try {
-    const { payload } = await jwtVerify(session, encodedKey, {
+    const { payload } = await jwtVerify(session, getEncodedKey(), {
       algorithms: ["HS256"],
     });
     return normalizePayload(payload as RawSessionPayload);

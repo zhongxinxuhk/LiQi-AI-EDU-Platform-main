@@ -4,8 +4,10 @@ import { createSession } from "@/lib/session";
 import { backendJson } from "@/lib/backend-api";
 import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
 
+const CHAOXING_OAUTH_URL = process.env.CHAOXING_OAUTH_URL;
+
 const PROVIDER_AUTH_URL: Record<string, string | undefined> = {
-  chaoxing: process.env.CHAOXING_OAUTH_URL,
+  chaoxing: CHAOXING_OAUTH_URL,
 };
 
 const MANAGED_OAUTH_PROVIDERS = {

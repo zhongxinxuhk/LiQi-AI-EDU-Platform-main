@@ -1,4 +1,5 @@
 import { sm2, sm3, sm4 } from "sm-crypto";
+import { requiredServerEnv } from "@/lib/server-env";
 import type { LoginRole, SecureLoginEnvelope } from "@/lib/auth/secure-login";
 
 interface ChallengeRecord {
@@ -20,19 +21,16 @@ export interface DecryptedCredentialPayload {
   issuedAt: string;
 }
 
-function serverSecret(name: string, developmentFallback: string) {
-  const value = process.env[name];
-  if (value) {
-    return value;
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(`Missing required frontend server secret: ${name}`);
-  }
-  return developmentFallback;
-}
-
-const keypair = sm2.generateKeyPairHex(serverSecret("AUTH_SM2_SEED", "lqedu-auth-dev-sm2-seed"));
+const AUTH_SM2_SEED = process.env.AUTH_SM2_SEED;
+let keypair: { publicKey: string; privateKey: string } | undefined;
 const challenges = new Map<string, ChallengeRecord>();
+
+function getKeypair() {
+  keypair ??= sm2.generateKeyPairHex(
+    requiredServerEnv(AUTH_SM2_SEED, "AUTH_SM2_SEED", "lqedu-auth-dev-sm2-seed"),
+  );
+  return keypair;
+}
 
 function randomHex(bytes: number) {
   const values = new Uint8Array(bytes);
@@ -55,7 +53,7 @@ export function createAuthChallenge(role: LoginRole) {
   return {
     challengeId,
     nonce,
-    publicKey: keypair.publicKey,
+    publicKey: getKeypair().publicKey,
     expiresAt: new Date(expiresAt).toISOString(),
     sessionPolicy: "single-device" as const,
   };
@@ -71,7 +69,7 @@ export function decryptLoginEnvelope(envelope: SecureLoginEnvelope): DecryptedCr
     throw new Error("认证挑战已过期，请刷新后重试。");
   }
 
-  const keyMaterialText = sm2.doDecrypt(envelope.encryptedKey, keypair.privateKey, 1);
+  const keyMaterialText = sm2.doDecrypt(envelope.encryptedKey, getKeypair().privateKey, 1);
   const keyMaterial = JSON.parse(String(keyMaterialText)) as { key: string; iv: string };
   const payloadText = sm4.decrypt(envelope.encryptedPayload, keyMaterial.key, {
     mode: "cbc",

@@ -19,8 +19,11 @@
 - `SESSION_SECRET`：Next.js 会话 JWT 签名密钥
 - `AUTH_SM2_SEED`：登录挑战 SM2 密钥派生种子
 - `BACKEND_ADMIN_USERNAME` / `BACKEND_ADMIN_PASSWORD`：前端 Route Handler 访问后端管理接口的 Basic 账号
+- `CHAOXING_OAUTH_URL`：可选，未纳入后端统一托管的超星 OAuth 授权地址
 
 生产环境如果缺少 `SESSION_SECRET`、`AUTH_SM2_SEED`、`BACKEND_ADMIN_USERNAME` 或 `BACKEND_ADMIN_PASSWORD`，前端服务端代码会直接报错，避免弱默认值上线。
+
+腾讯云 Makers / EdgeOne 部署时，这些服务端变量会在 `next build` 阶段写入 Next.js server/edge bundle；修改控制台变量后必须重新构建部署才会生效。
 
 后端 CORS 白名单在 `lqeduBack/src/main/resources/application.properties` 的
 `lqedu.cors.allowed-origins` 配置。上线时需要把 EdgeOne 前端实际域名加入后端环境变量：

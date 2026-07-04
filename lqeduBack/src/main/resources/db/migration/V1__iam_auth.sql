@@ -80,6 +80,49 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_external_identity_provider_union_id
     ON external_identity (provider, union_id)
     WHERE union_id IS NOT NULL;
 
+CREATE TABLE IF NOT EXISTS app_user_profile (
+    user_id UUID PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,
+    identity_number VARCHAR(120),
+    school_name TEXT,
+    college_name TEXT,
+    major_name TEXT,
+    active_identity_id VARCHAR(120) NOT NULL DEFAULT 'profile',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_app_user_profile_active_identity
+    ON app_user_profile (active_identity_id);
+
+CREATE TABLE IF NOT EXISTS external_identity_profile (
+    identity_id UUID PRIMARY KEY REFERENCES external_identity(id) ON DELETE CASCADE,
+    identity_number VARCHAR(120),
+    school_name TEXT,
+    college_name TEXT,
+    major_name TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS lab_workspace_session (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    lab_id VARCHAR(160) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'STARTING',
+    proxy_base_path TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    UNIQUE (user_id, lab_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_lab_workspace_session_user
+    ON lab_workspace_session (user_id, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_lab_workspace_session_status_expires
+    ON lab_workspace_session (status, expires_at);
+
 INSERT INTO app_user (
     id, username, password_hash, password_salt, password_algo, password_subject,
     display_name_zh, display_name_en, status

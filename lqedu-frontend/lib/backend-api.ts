@@ -1,26 +1,21 @@
 import "server-only";
+import { requiredServerEnv } from "@/lib/server-env";
 
 const DEV_BACKEND_API_URL = "http://127.0.0.1:8080";
 const PROD_BACKEND_API_URL = "https://edu-api.sec.hn.cn";
+const BACKEND_API_URL = process.env.BACKEND_API_URL;
+const BACKEND_API_INTERNAL_URL = process.env.BACKEND_API_INTERNAL_URL;
+const BACKEND_API_PUBLIC_URL = process.env.BACKEND_API_PUBLIC_URL;
+const BACKEND_ADMIN_USERNAME = process.env.BACKEND_ADMIN_USERNAME;
+const BACKEND_ADMIN_PASSWORD = process.env.BACKEND_ADMIN_PASSWORD;
 
 function backendBaseUrl() {
-  const configured = process.env.BACKEND_API_URL
+  const configured = BACKEND_API_URL
     ?? (process.env.NODE_ENV === "production"
-      ? process.env.BACKEND_API_PUBLIC_URL
-      : process.env.BACKEND_API_INTERNAL_URL);
+      ? BACKEND_API_PUBLIC_URL
+      : BACKEND_API_INTERNAL_URL);
 
   return configured ?? (process.env.NODE_ENV === "production" ? PROD_BACKEND_API_URL : DEV_BACKEND_API_URL);
-}
-
-function serverEnv(name: string, developmentFallback: string) {
-  const value = process.env[name];
-  if (value) {
-    return value;
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(`Missing required frontend server environment variable: ${name}`);
-  }
-  return developmentFallback;
 }
 
 export function backendUrl(path: string) {
@@ -60,8 +55,8 @@ export async function backendAdminJson<T>(path: string, init?: RequestInit): Pro
 }
 
 export async function backendAdminFetch(path: string, init?: RequestInit): Promise<Response> {
-  const username = serverEnv("BACKEND_ADMIN_USERNAME", "admin");
-  const password = serverEnv("BACKEND_ADMIN_PASSWORD", "admin");
+  const username = requiredServerEnv(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME", "admin");
+  const password = requiredServerEnv(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD", "admin");
   const token = Buffer.from(`${username}:${password}`).toString("base64");
 
   return fetch(backendUrl(path), {
