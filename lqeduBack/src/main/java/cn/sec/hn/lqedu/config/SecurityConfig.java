@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,13 +28,20 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/", "/error").permitAll()
                         .requestMatchers("/api/system/middleware/health").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/workspaces/**").hasRole("BACKEND_ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("BACKEND_ADMIN")
                         .anyRequest().authenticated()
                 )
-                .httpBasic(httpBasic -> {
-                })
+                .httpBasic(httpBasic -> httpBasic
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.getWriter().write("{\"message\":\"未授权访问。\"}");
+                        })
+                )
                 .build();
     }
 
