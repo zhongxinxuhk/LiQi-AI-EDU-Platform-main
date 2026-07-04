@@ -329,6 +329,49 @@ public class IamRepository {
         return findFeishuConfig().orElseThrow();
     }
 
+    public Optional<TodayCampusConfigRecord> findTodayCampusConfig() {
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject("""
+                    SELECT enabled, app_id, app_secret, scopes, redirect_uri
+                      FROM iam_idp_provider_config
+                     WHERE provider = 'today-campus'
+                    """, (rs, rowNum) -> new TodayCampusConfigRecord(
+                    rs.getBoolean("enabled"),
+                    rs.getString("app_id"),
+                    rs.getString("app_secret"),
+                    rs.getString("scopes"),
+                    rs.getString("redirect_uri")
+            )));
+        } catch (EmptyResultDataAccessException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    public TodayCampusConfigRecord saveTodayCampusConfig(
+            TodayCampusConfigRequest request,
+            String appSecret,
+            String scopes
+    ) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO iam_idp_provider_config (id, provider, enabled, app_id, app_secret, scopes, redirect_uri)
+                VALUES (?, 'today-campus', ?, ?, ?, ?, ?)
+                ON CONFLICT (provider) DO UPDATE
+                   SET enabled = EXCLUDED.enabled,
+                       app_id = EXCLUDED.app_id,
+                       app_secret = EXCLUDED.app_secret,
+                       scopes = EXCLUDED.scopes,
+                       redirect_uri = EXCLUDED.redirect_uri,
+                       updated_at = NOW()
+                """, id,
+                Boolean.TRUE.equals(request.enabled()),
+                blankToNull(request.appId()),
+                appSecret,
+                blankToNull(scopes),
+                blankToNull(request.redirectUri()));
+        return findTodayCampusConfig().orElseThrow();
+    }
+
     public void upsertFeishuIdentity(
             UUID userId,
             String openId,

@@ -6,8 +6,26 @@ import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity"
 
 const PROVIDER_AUTH_URL: Record<string, string | undefined> = {
   chaoxing: process.env.CHAOXING_OAUTH_URL,
-  "today-campus": process.env.TODAY_CAMPUS_OAUTH_URL,
 };
+
+const MANAGED_OAUTH_PROVIDERS = {
+  feishu: {
+    stateCookie: "feishu_oauth_state",
+    authorizationPath: "/api/auth/feishu/authorization",
+    callbackPath: "/api/auth/feishu/callback",
+    cancelMessage: "用户取消飞书授权。",
+    unconfiguredMessage: "飞书登录尚未配置。",
+    failureMessage: "飞书登录失败。",
+  },
+  "today-campus": {
+    stateCookie: "today_campus_oauth_state",
+    authorizationPath: "/api/auth/today-campus/authorization",
+    callbackPath: "/api/auth/today-campus/callback",
+    cancelMessage: "用户取消今日校园授权。",
+    unconfiguredMessage: "今日校园登录尚未配置。",
+    failureMessage: "今日校园登录失败。",
+  },
+} as const;
 
 export async function GET(
   request: Request,
@@ -21,41 +39,43 @@ export async function GET(
   const state = searchParams.get("state");
   const role = searchParams.get("role") ?? "student";
 
-  if (provider === "feishu") {
+  const managedProvider = MANAGED_OAUTH_PROVIDERS[provider as keyof typeof MANAGED_OAUTH_PROVIDERS];
+
+  if (managedProvider) {
     if (error) {
-      return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent("用户取消飞书授权。")}`, request.url));
+      return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(managedProvider.cancelMessage)}`, request.url));
     }
 
     const redirectUri = `${requestUrl.origin}${requestUrl.pathname}`;
 
     if (code) {
       const cookieStore = await cookies();
-      const expectedState = cookieStore.get("feishu_oauth_state")?.value;
+      const expectedState = cookieStore.get(managedProvider.stateCookie)?.value;
       if (!state || !expectedState || state !== expectedState) {
-        return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent("飞书登录状态校验失败。")}`, request.url));
+        return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent("第三方登录状态校验失败。")}`, request.url));
       }
 
       try {
-        const identity = await backendJson<AuthenticatedIdentity>("/api/auth/feishu/callback", {
+        const identity = await backendJson<AuthenticatedIdentity>(managedProvider.callbackPath, {
           method: "POST",
           body: JSON.stringify({ code, redirectUri }),
         });
-        const activeRole = identity.roles.length === 1 ? getDefaultRole(identity.roles) : null;
+        const activeRole = resolveOAuthDefaultRole(provider, identity);
         await createSession(identity.userId, identity.roles, activeRole);
 
         const response = NextResponse.redirect(new URL(activeRole ? `/${activeRole}/dashboard` : "/login/roles", request.url));
-        response.cookies.delete("feishu_oauth_state");
+        response.cookies.delete(managedProvider.stateCookie);
         return response;
       } catch (err) {
-        const message = err instanceof Error ? err.message : "飞书登录失败。";
-        console.error("Feishu OAuth callback failed", err);
+        const message = err instanceof Error ? err.message : managedProvider.failureMessage;
+        console.error(`${provider} OAuth callback failed`, err);
         return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, request.url));
       }
     }
 
     try {
       const oauthState = crypto.randomUUID();
-      const result = await backendJson<{ authorizationUrl: string }>("/api/auth/feishu/authorization", {
+      const result = await backendJson<{ authorizationUrl: string }>(managedProvider.authorizationPath, {
         method: "POST",
         body: JSON.stringify({
           redirectUri,
@@ -63,7 +83,7 @@ export async function GET(
         }),
       });
       const response = NextResponse.redirect(result.authorizationUrl);
-      response.cookies.set("feishu_oauth_state", oauthState, {
+      response.cookies.set(managedProvider.stateCookie, oauthState, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
@@ -72,8 +92,8 @@ export async function GET(
       });
       return response;
     } catch (err) {
-      const message = err instanceof Error ? err.message : "飞书登录尚未配置。";
-      console.error("Feishu OAuth authorization failed", err);
+      const message = err instanceof Error ? err.message : managedProvider.unconfiguredMessage;
+      console.error(`${provider} OAuth authorization failed`, err);
       return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, request.url));
     }
   }
@@ -94,4 +114,18 @@ export async function GET(
   const target = new URL(authUrl);
   target.searchParams.set("role", role);
   return NextResponse.redirect(target);
+}
+
+function resolveOAuthDefaultRole(provider: string, identity: AuthenticatedIdentity) {
+  if (provider === "today-campus") {
+    const todayCampusIdentity = identity.externalIdentities?.find((item) => item.provider === "today-campus");
+    if (todayCampusIdentity?.displayLabel?.includes("教师") && identity.roles.includes("teacher")) {
+      return "teacher";
+    }
+    if (todayCampusIdentity?.displayLabel?.includes("学生") && identity.roles.includes("student")) {
+      return "student";
+    }
+  }
+
+  return identity.roles.length === 1 ? getDefaultRole(identity.roles) : null;
 }

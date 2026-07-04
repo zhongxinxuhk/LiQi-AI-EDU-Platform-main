@@ -394,22 +394,25 @@
 
 .todayCampusPanel {
   justify-content: flex-start;
-  padding-top: 78px;
+  padding: 36px 52px 24px;
 }
 
 .todayCampusPanel h2 {
-  margin-bottom: 28px;
+  margin-bottom: 20px;
 }
 
 .todayCampusPanel .bigProviderIcon {
-  width: 104px;
-  height: 104px;
-  flex: 0 0 104px;
-  margin-bottom: 24px;
+  width: 92px;
+  height: 92px;
+  flex: 0 0 92px;
+  margin-bottom: 16px;
 }
 
 .todayCampusPanel .realQrCode {
+  width: 248px;
+  height: 248px;
   flex: 0 0 auto;
+  padding: 8px;
 }
 
 .qrDescription {
@@ -421,7 +424,15 @@
 
 .todayCampusPanel .compactMethods {
   width: 100%;
-  margin-top: 42px;
+  margin-top: 28px;
+}
+
+.todayCampusPanel .compactConsent {
+  margin-top: 18px;
+}
+
+.todayCampusPanel .methodList {
+  margin-top: 18px;
 }
 
 .scanMethods {
@@ -518,6 +529,10 @@
   .qrPanel,
   .feishuPanel {
     padding: 74px 28px 28px;
+  }
+
+  .todayCampusPanel {
+    padding: 28px 28px 20px;
   }
 
   .tabs {

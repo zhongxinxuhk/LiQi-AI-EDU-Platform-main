@@ -18,10 +18,12 @@ import java.util.UUID;
 public class IamController {
     private final IamService iamService;
     private final FeishuService feishuService;
+    private final TodayCampusService todayCampusService;
 
-    public IamController(IamService iamService, FeishuService feishuService) {
+    public IamController(IamService iamService, FeishuService feishuService, TodayCampusService todayCampusService) {
         this.iamService = iamService;
         this.feishuService = feishuService;
+        this.todayCampusService = todayCampusService;
     }
 
     @PostMapping("/auth/password-login")
@@ -79,6 +81,16 @@ public class IamController {
         return feishuService.loginWithCode(request);
     }
 
+    @PostMapping("/auth/today-campus/authorization")
+    public TodayCampusAuthorizationResponse todayCampusAuthorization(@RequestBody TodayCampusAuthorizationRequest request) {
+        return todayCampusService.buildAuthorizationUrl(request);
+    }
+
+    @PostMapping("/auth/today-campus/callback")
+    public IdentityResponse todayCampusCallback(@RequestBody TodayCampusCallbackRequest request) {
+        return todayCampusService.loginWithCode(request);
+    }
+
     @GetMapping("/admin/iam/idp/feishu")
     public FeishuConfigResponse getFeishuConfig() {
         return feishuService.getConfig();
@@ -87,6 +99,16 @@ public class IamController {
     @PutMapping("/admin/iam/idp/feishu")
     public FeishuConfigResponse saveFeishuConfig(@RequestBody FeishuConfigRequest request) {
         return feishuService.saveConfig(request);
+    }
+
+    @GetMapping("/admin/iam/idp/today-campus")
+    public TodayCampusConfigResponse getTodayCampusConfig() {
+        return todayCampusService.getConfig();
+    }
+
+    @PutMapping("/admin/iam/idp/today-campus")
+    public TodayCampusConfigResponse saveTodayCampusConfig(@RequestBody TodayCampusConfigRequest request) {
+        return todayCampusService.saveConfig(request);
     }
 
     @GetMapping("/auth/health")

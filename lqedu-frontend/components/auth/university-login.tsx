@@ -15,7 +15,7 @@ import {
 import styles from "./university-login.module.css";
 
 type LoginView = "account" | "qrcode" | "feishu" | "today-campus";
-type OAuthLoginMethodKey = "feishu" | "chaoxing";
+type OAuthLoginMethodKey = "feishu" | "chaoxing" | "today-campus";
 type LoginMethodKey = OAuthLoginMethodKey | "today-campus" | "account";
 
 interface UniversityLoginProps {
@@ -303,6 +303,11 @@ export function UniversityLogin({
                 />
               </div>
               <p className={styles.qrDescription}>打开今日校园 App 扫码登录</p>
+              {error && <p className={styles.error} role="alert">{error}</p>}
+              <button className={styles.primaryButton} type="button" onClick={() => startProviderLogin("today-campus")}>
+                今日校园账号登录
+              </button>
+              <Consent agreed={agreed} remember={remember} onAgreedChange={setAgreed} onRememberChange={setRemember} compact />
               <MoreMethods onSelect={selectLoginMethod} compact />
             </div>
           )}

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { FeishuIdpSettings } from "@/components/admin/feishu-idp-settings";
+import { TodayCampusIdpSettings } from "@/components/admin/today-campus-idp-settings";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
 import { getCurrentIdentity } from "@/lib/auth/current-user";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
@@ -124,6 +125,7 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
       </Card>
 
       <FeishuIdpSettings />
+      <TodayCampusIdpSettings />
 
       {/* 外观设置 */}
       <Card>
