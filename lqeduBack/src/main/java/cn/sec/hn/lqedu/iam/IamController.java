@@ -39,6 +39,11 @@ public class IamController {
         return iamService.listUsers();
     }
 
+    @GetMapping("/admin/iam/users/{id}")
+    public IdentityResponse getUser(@PathVariable UUID id) {
+        return iamService.getUser(id);
+    }
+
     @PostMapping("/admin/iam/users/{id}/freeze")
     public IdentityResponse freezeUser(@PathVariable UUID id) {
         return iamService.freezeUser(id);
@@ -52,6 +57,11 @@ public class IamController {
     @PutMapping("/admin/iam/users/{id}")
     public IdentityResponse updateUser(@PathVariable UUID id, @RequestBody UpdateUserRequest request) {
         return iamService.updateUser(id, request);
+    }
+
+    @PutMapping("/admin/iam/users/{id}/profile")
+    public IdentityResponse updateUserProfile(@PathVariable UUID id, @RequestBody UserProfileUpdateRequest request) {
+        return iamService.updateUserProfile(id, request);
     }
 
     @DeleteMapping("/admin/iam/users/{id}/external-identities/{identityId}")

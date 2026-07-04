@@ -5,8 +5,9 @@ import { StudentSidebar } from "@/components/layouts/student-sidebar";
 import { StudentHeader } from "@/components/layouts/student-header";
 import { NotificationSidebar } from "@/components/layouts/notification-sidebar";
 import { PageTransition } from "@/components/navigation/page-transition";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 
-export function StudentShell({ children }: { children: React.ReactNode }) {
+export function StudentShell({ children, identity }: { children: React.ReactNode; identity: AuthenticatedIdentity | null }) {
   const pathname = usePathname();
   const strippedPath = pathname.replace(/^\/(zh|en)/, "");
   const isNotifications = strippedPath.startsWith("/student/notifications");
@@ -22,9 +23,9 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      {isNotifications ? <NotificationSidebar /> : <StudentSidebar />}
+      {isNotifications ? <NotificationSidebar /> : <StudentSidebar identity={identity} />}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <StudentHeader />
+        <StudentHeader identity={identity} />
         <main className="student-main flex-1 overflow-auto p-6">
           <PageTransition>{children}</PageTransition>
         </main>

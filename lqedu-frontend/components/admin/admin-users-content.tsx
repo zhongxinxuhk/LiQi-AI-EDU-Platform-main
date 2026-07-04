@@ -33,6 +33,11 @@ interface AdminUser {
     mobile?: string | null;
     email?: string | null;
     departmentInfo?: string | null;
+    identityNumber?: string | null;
+    schoolName?: string | null;
+    collegeName?: string | null;
+    majorName?: string | null;
+    activeIdentityId?: string | null;
   };
 }
 
@@ -57,7 +62,18 @@ export function AdminUsersContent() {
         identity.unionId,
         identity.employeeNo,
       ]) ?? [];
-      return [user.userId, user.username, name, user.profile?.email, user.profile?.mobile, ...identities]
+      return [
+        user.userId,
+        user.username,
+        name,
+        user.profile?.email,
+        user.profile?.mobile,
+        user.profile?.identityNumber,
+        user.profile?.schoolName,
+        user.profile?.collegeName,
+        user.profile?.majorName,
+        ...identities,
+      ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(keyword));
     });
@@ -218,7 +234,11 @@ export function AdminUsersContent() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{user.profile?.departmentInfo ?? "-"}</td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">
+                        <p className="font-medium text-foreground">{user.profile?.schoolName ?? "-"}</p>
+                        <p className="text-xs">{user.profile?.collegeName ?? user.profile?.departmentInfo ?? "-"}</p>
+                        <p className="text-xs">{user.profile?.identityNumber ? `学工号：${user.profile.identityNumber}` : "学工号：-"}</p>
+                      </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {boundIdentities.length > 0 ? (
                           <div className="space-y-2">

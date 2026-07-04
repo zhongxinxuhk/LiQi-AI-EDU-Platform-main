@@ -14,30 +14,43 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAndRedirect } from "@/lib/auth/logout-client";
 import { LogoutOverlay } from "@/components/auth/logout-overlay";
-import { RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
+import { ROLE_OPTIONS, RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import {
+  formatIdentityLine,
+  formatUnitBreadcrumb,
+  getActiveIdentityOption,
+  getDisplayName,
+  getInitial,
+} from "@/lib/auth/user-display";
 import {
   Settings,
   RefreshCw,
   LogOut,
   ChevronDown,
-  Shield,
   ChevronRight,
 } from "lucide-react";
 
-export function AdminHeader() {
+export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = useTranslations("Admin");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const displayName = getDisplayName(identity);
+  const initial = getInitial(identity);
+  const activeIdentity = getActiveIdentityOption(identity);
+  const breadcrumb = formatUnitBreadcrumb(activeIdentity);
+  const activeRole = ROLE_OPTIONS.admin;
+  const ActiveRoleIcon = activeRole.icon;
 
   return (
     <>
       <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
         {/* Breadcrumb */}
         <div className="flex items-center gap-1.5 text-sm">
-          <span className="text-muted-foreground">北京大学</span>
+          <span className="text-muted-foreground">{breadcrumb.school}</span>
           <ChevronRight className="size-3.5 text-muted-foreground/60" />
-          <span className="font-medium text-foreground">管理后台</span>
+          <span className="font-medium text-foreground">{breadcrumb.unit}</span>
         </div>
 
         {/* Right side actions */}
@@ -47,13 +60,13 @@ export function AdminHeader() {
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent focus:outline-none">
               <Avatar className="size-7">
-                <AvatarImage src="/avatar-placeholder.png" alt="Admin" />
+                <AvatarImage src={identity?.profile?.avatarUrl ?? ""} alt={displayName} />
                 <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
-                  管
+                  {initial}
                 </AvatarFallback>
               </Avatar>
               <span className="hidden text-sm font-medium sm:inline">
-                管理员
+                {displayName}
               </span>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </DropdownMenuTrigger>
@@ -61,9 +74,9 @@ export function AdminHeader() {
               {/* User info */}
               <div className="px-3 py-2.5">
                 <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium text-foreground">管理员</p>
+                  <p className="text-sm font-medium text-foreground">{displayName}</p>
                   <p className="text-xs text-muted-foreground">
-                    admin@pku.edu.cn
+                    {identity?.profile?.email || formatIdentityLine(activeIdentity)}
                   </p>
                 </div>
               </div>
@@ -71,10 +84,10 @@ export function AdminHeader() {
               {/* Role indicator */}
               <div className="px-3 py-1.5">
                 <div className="flex items-center gap-2">
-                  <Shield className="size-4 text-purple-500" />
+                  <ActiveRoleIcon className="size-4 text-purple-500" />
                   <div className="flex-1">
-                    <p className="text-xs font-medium">{t("header.accountManage")}</p>
-                    <p className="text-[11px] text-muted-foreground">超级管理员</p>
+                    <p className="text-xs font-medium">{activeRole.label}</p>
+                    <p className="text-[11px] text-muted-foreground">{breadcrumb.unit}</p>
                   </div>
                 </div>
               </div>
@@ -110,6 +123,7 @@ export function AdminHeader() {
         open={switcherOpen}
         onOpenChange={setSwitcherOpen}
         currentRole="admin"
+        identity={identity}
       />
       <LogoutOverlay show={loggingOut} />
     </>

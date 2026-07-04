@@ -20,7 +20,18 @@ export interface DecryptedCredentialPayload {
   issuedAt: string;
 }
 
-const keypair = sm2.generateKeyPairHex(process.env.AUTH_SM2_SEED ?? "lqedu-auth-dev-sm2-seed");
+function serverSecret(name: string, developmentFallback: string) {
+  const value = process.env[name];
+  if (value) {
+    return value;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(`Missing required frontend server secret: ${name}`);
+  }
+  return developmentFallback;
+}
+
+const keypair = sm2.generateKeyPairHex(serverSecret("AUTH_SM2_SEED", "lqedu-auth-dev-sm2-seed"));
 const challenges = new Map<string, ChallengeRecord>();
 
 function randomHex(bytes: number) {

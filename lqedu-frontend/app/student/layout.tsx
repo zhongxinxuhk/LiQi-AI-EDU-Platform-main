@@ -1,11 +1,13 @@
 import { StudentShell } from "@/components/layouts/student-shell";
+import { getCurrentIdentity } from "@/lib/auth/current-user";
 
 type Props = {
   children: React.ReactNode;
 };
 
-export default function StudentLayout({ children }: Props) {
+export default async function StudentLayout({ children }: Props) {
+  const identity = await getCurrentIdentity();
   return (
-    <StudentShell>{children}</StudentShell>
+    <StudentShell identity={identity}>{children}</StudentShell>
   );
 }

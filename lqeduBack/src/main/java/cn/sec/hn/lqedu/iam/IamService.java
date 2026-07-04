@@ -6,7 +6,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class IamService {
@@ -70,6 +73,12 @@ public class IamService {
                 .toList();
     }
 
+    public IdentityResponse getUser(UUID id) {
+        UserRecord user = repository.findUserById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+        return toIdentity(user);
+    }
+
     public IdentityResponse freezeUser(UUID id) {
         UserRecord user = repository.updateUserStatus(id, "FROZEN")
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
@@ -101,6 +110,45 @@ public class IamService {
         }
     }
 
+    @Transactional
+    public IdentityResponse updateUserProfile(UUID id, UserProfileUpdateRequest request) {
+        repository.findUserById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+        String activeIdentityId = clean(request.activeIdentityId());
+        if (activeIdentityId == null) {
+            activeIdentityId = "profile";
+        }
+        if (!"profile".equals(activeIdentityId)) {
+            try {
+                UUID identityId = UUID.fromString(activeIdentityId);
+                if (!repository.externalIdentityBelongsToUser(id, identityId)) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "当前展示身份不属于该用户。");
+                }
+            } catch (IllegalArgumentException exception) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "当前展示身份格式不正确。");
+            }
+        }
+
+        UserRecord user = repository.updateUserProfile(
+                id,
+                clean(request.displayNameZh()),
+                clean(request.displayNameEn()),
+                clean(request.avatarUrl()),
+                clean(request.mobile()),
+                clean(request.email()),
+                clean(request.departmentInfo())
+        );
+        repository.upsertUserProfile(
+                id,
+                clean(request.identityNumber()),
+                clean(request.schoolName()),
+                clean(request.collegeName()),
+                clean(request.majorName()),
+                activeIdentityId
+        );
+        return toIdentity(user);
+    }
+
     public IdentityResponse unbindExternalIdentity(UUID userId, UUID identityId) {
         UserRecord user = repository.findUserById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
@@ -112,9 +160,24 @@ public class IamService {
 
     public IdentityResponse toIdentity(UserRecord user) {
         List<AuthRole> roles = repository.findRoles(user.id());
+        UserProfileRecord profile = repository.findUserProfile(user.id()).orElse(null);
+        Map<UUID, ExternalIdentityProfileRecord> externalProfiles = repository.findExternalIdentityProfiles(user.id()).stream()
+                .collect(Collectors.toMap(ExternalIdentityProfileRecord::identityId, Function.identity()));
         List<ExternalIdentityResponse> externalIdentities = repository.findExternalIdentities(user.id()).stream()
-                .map(this::toExternalIdentity)
+                .filter(identity -> !"UNBOUND".equals(identity.status()))
+                .map(identity -> toExternalIdentity(identity, externalProfiles.get(identity.id())))
                 .toList();
+        String configuredActiveIdentityId = profile != null ? clean(profile.activeIdentityId()) : null;
+        String activeIdentityId = configuredActiveIdentityId;
+        if (configuredActiveIdentityId == null || (!"profile".equals(configuredActiveIdentityId) && externalIdentities.stream()
+                .noneMatch(identity -> identity.id().toString().equals(configuredActiveIdentityId)))) {
+            activeIdentityId = "profile";
+        }
+        String identityNumber = profile != null ? profile.identityNumber() : null;
+        String schoolName = profile != null ? profile.schoolName() : null;
+        String collegeName = profile != null ? profile.collegeName() : null;
+        String majorName = profile != null ? profile.majorName() : null;
+
         return new IdentityResponse(
                 user.id(),
                 user.username(),
@@ -126,13 +189,21 @@ public class IamService {
                         user.avatarUrl(),
                         user.mobile(),
                         user.email(),
-                        user.departmentInfo()
+                        user.departmentInfo(),
+                        identityNumber,
+                        schoolName,
+                        collegeName,
+                        majorName,
+                        activeIdentityId
                 ),
                 user.status()
         );
     }
 
-    private ExternalIdentityResponse toExternalIdentity(ExternalIdentityRecord identity) {
+    private ExternalIdentityResponse toExternalIdentity(
+            ExternalIdentityRecord identity,
+            ExternalIdentityProfileRecord profile
+    ) {
         return new ExternalIdentityResponse(
                 identity.id(),
                 identity.provider(),
@@ -143,8 +214,16 @@ public class IamService {
                 identity.tenantKey(),
                 identity.employeeNo(),
                 identity.displayLabel(),
+                profile != null ? profile.identityNumber() : null,
+                profile != null ? profile.schoolName() : null,
+                profile != null ? profile.collegeName() : null,
+                profile != null ? profile.majorName() : null,
                 identity.status()
         );
+    }
+
+    private ExternalIdentityResponse toExternalIdentity(ExternalIdentityRecord identity) {
+        return toExternalIdentity(identity, null);
     }
 
     private void ensureActive(UserRecord user) {

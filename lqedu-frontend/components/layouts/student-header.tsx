@@ -16,6 +16,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAndRedirect } from "@/lib/auth/logout-client";
 import { LogoutOverlay } from "@/components/auth/logout-overlay";
 import { ROLE_OPTIONS, RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import {
+  formatIdentityLine,
+  formatUnitBreadcrumb,
+  getActiveIdentityOption,
+  getDisplayName,
+  getInitial,
+} from "@/lib/auth/user-display";
 import {
   Settings,
   RefreshCw,
@@ -39,7 +47,7 @@ const RECENT_MESSAGES = [
 
 const UNREAD_COUNT = RECENT_MESSAGES.filter((m) => m.unread).length;
 
-export function StudentHeader() {
+export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = useTranslations("Student");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -48,6 +56,10 @@ export function StudentHeader() {
   const bellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRole = ROLE_OPTIONS.student;
   const ActiveRoleIcon = activeRole.icon;
+  const displayName = getDisplayName(identity);
+  const initial = getInitial(identity);
+  const activeIdentity = getActiveIdentityOption(identity);
+  const breadcrumb = formatUnitBreadcrumb(activeIdentity);
 
   const handleBellEnter = () => {
     if (bellTimerRef.current) clearTimeout(bellTimerRef.current);
@@ -63,9 +75,9 @@ export function StudentHeader() {
       <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
         {/* ── Left ── */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="hidden font-medium text-foreground sm:inline">北京大学</span>
+          <span className="hidden font-medium text-foreground sm:inline">{breadcrumb.school}</span>
           <ChevronRight className="hidden size-3.5 sm:block" />
-          <span className="hidden sm:inline">{activeRole.unit}</span>
+          <span className="hidden sm:inline">{breadcrumb.unit}</span>
         </div>
 
         {/* ── Right ── */}
@@ -148,18 +160,18 @@ export function StudentHeader() {
           <DropdownMenu>
             <DropdownMenuTrigger className="ml-1 flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent focus:outline-none">
               <Avatar className="size-7">
-                <AvatarImage src="/avatar-placeholder.png" alt="Student" />
+                <AvatarImage src={identity?.profile?.avatarUrl ?? ""} alt={displayName} />
                 <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
-                  张
+                  {initial}
                 </AvatarFallback>
               </Avatar>
-              <span className="hidden text-sm font-medium sm:inline">张明远</span>
+              <span className="hidden text-sm font-medium sm:inline">{displayName}</span>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <div className="px-2 pb-2">
-                <p className="text-sm font-medium">张明远</p>
-                <p className="text-[11px] text-muted-foreground">2024010001 · {activeRole.unit}</p>
+                <p className="text-sm font-medium">{displayName}</p>
+                <p className="text-[11px] text-muted-foreground">{formatIdentityLine(activeIdentity)}</p>
               </div>
               <DropdownMenuSeparator />
               <div className="px-2 py-1.5">
@@ -167,7 +179,7 @@ export function StudentHeader() {
                   <ActiveRoleIcon className={cn("size-4", activeRole.color)} />
                   <div className="flex-1">
                     <p className="text-xs font-medium">{activeRole.label}</p>
-                    <p className="text-[11px] text-muted-foreground">{activeRole.unit}</p>
+                    <p className="text-[11px] text-muted-foreground">{breadcrumb.unit}</p>
                   </div>
                   <Badge variant="secondary" className="text-[10px]">当前</Badge>
                 </div>
@@ -210,6 +222,7 @@ export function StudentHeader() {
         open={switcherOpen}
         onOpenChange={setSwitcherOpen}
         currentRole="student"
+        identity={identity}
       />
       <LogoutOverlay show={loggingOut} />
     </>

@@ -1,9 +1,30 @@
 import "server-only";
 
-const DEFAULT_BACKEND_URL = "http://127.0.0.1:8080";
+const DEV_BACKEND_API_URL = "http://127.0.0.1:8080";
+const PROD_BACKEND_API_URL = "https://edu-api.sec.hn.cn";
+
+function backendBaseUrl() {
+  const configured = process.env.BACKEND_API_URL
+    ?? (process.env.NODE_ENV === "production"
+      ? process.env.BACKEND_API_PUBLIC_URL
+      : process.env.BACKEND_API_INTERNAL_URL);
+
+  return configured ?? (process.env.NODE_ENV === "production" ? PROD_BACKEND_API_URL : DEV_BACKEND_API_URL);
+}
+
+function serverEnv(name: string, developmentFallback: string) {
+  const value = process.env[name];
+  if (value) {
+    return value;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(`Missing required frontend server environment variable: ${name}`);
+  }
+  return developmentFallback;
+}
 
 export function backendUrl(path: string) {
-  const base = process.env.BACKEND_API_URL ?? process.env.NEXT_PUBLIC_BACKEND_API_URL ?? DEFAULT_BACKEND_URL;
+  const base = backendBaseUrl();
   return new URL(path, base).toString();
 }
 
@@ -27,8 +48,8 @@ export async function backendJson<T>(path: string, init?: RequestInit): Promise<
 }
 
 export async function backendAdminJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const username = process.env.BACKEND_ADMIN_USERNAME ?? "admin";
-  const password = process.env.BACKEND_ADMIN_PASSWORD ?? "admin";
+  const username = serverEnv("BACKEND_ADMIN_USERNAME", "admin");
+  const password = serverEnv("BACKEND_ADMIN_PASSWORD", "admin");
   const token = Buffer.from(`${username}:${password}`).toString("base64");
 
   return backendJson<T>(path, {

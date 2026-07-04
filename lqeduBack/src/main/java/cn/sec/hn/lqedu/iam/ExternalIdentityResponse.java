@@ -12,6 +12,10 @@ public record ExternalIdentityResponse(
         String tenantKey,
         String employeeNo,
         String displayLabel,
+        String identityNumber,
+        String schoolName,
+        String collegeName,
+        String majorName,
         String status
 ) {
 }

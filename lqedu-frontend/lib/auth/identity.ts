@@ -19,6 +19,10 @@ export interface AuthenticatedIdentity {
     tenantKey?: string;
     employeeNo?: string;
     displayLabel?: string;
+    identityNumber?: string;
+    schoolName?: string;
+    collegeName?: string;
+    majorName?: string;
     status?: string;
   }>;
   profile?: {
@@ -28,6 +32,11 @@ export interface AuthenticatedIdentity {
     mobile?: string;
     email?: string;
     departmentInfo?: string;
+    identityNumber?: string;
+    schoolName?: string;
+    collegeName?: string;
+    majorName?: string;
+    activeIdentityId?: string;
   };
 }
 

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { AccountProfileSettings } from "@/components/account/account-profile-settings";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import {
   Shield,
   Bell,
@@ -21,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 type TabKey = "account" | "notifications" | "privacy";
 
-export default function SettingsContent() {
+export default function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = useTranslations("Student.settings");
   const [activeTab, setActiveTab] = useState<TabKey>("account");
 
@@ -65,7 +67,7 @@ export default function SettingsContent() {
 
         {/* Tab Content */}
         <div className="min-w-0">
-          {activeTab === "account" && <AccountSection t={t} />}
+          {activeTab === "account" && <AccountSection t={t} identity={identity} />}
           {activeTab === "notifications" && <NotificationSection t={t} />}
           {activeTab === "privacy" && <PrivacySection t={t} />}
         </div>
@@ -75,9 +77,11 @@ export default function SettingsContent() {
 }
 
 /* ── Account & Security ── */
-function AccountSection({ t }: { t: ReturnType<typeof useTranslations> }) {
+function AccountSection({ t, identity }: { t: ReturnType<typeof useTranslations>; identity: AuthenticatedIdentity | null }) {
   return (
     <div className="space-y-6">
+      <AccountProfileSettings identity={identity} />
+
       {/* Change Password */}
       <Card>
         <CardHeader>

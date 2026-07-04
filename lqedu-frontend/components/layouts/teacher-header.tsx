@@ -14,7 +14,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAndRedirect } from "@/lib/auth/logout-client";
 import { LogoutOverlay } from "@/components/auth/logout-overlay";
-import { RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
+import { ROLE_OPTIONS, RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import {
+  formatIdentityLine,
+  formatUnitBreadcrumb,
+  getActiveIdentityOption,
+  getDisplayName,
+  getInitial,
+} from "@/lib/auth/user-display";
 import {
   ChevronRight,
   Settings,
@@ -23,20 +31,26 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-export function TeacherHeader() {
+export function TeacherHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = useTranslations("Teacher");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const displayName = getDisplayName(identity);
+  const initial = getInitial(identity);
+  const activeIdentity = getActiveIdentityOption(identity);
+  const breadcrumb = formatUnitBreadcrumb(activeIdentity);
+  const activeRole = ROLE_OPTIONS.teacher;
+  const ActiveRoleIcon = activeRole.icon;
 
   return (
     <>
       <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
         {/* Breadcrumb */}
         <div className="flex items-center gap-1.5 text-sm">
-          <span className="text-muted-foreground">北京大学</span>
+          <span className="text-muted-foreground">{breadcrumb.school}</span>
           <ChevronRight className="size-3.5 text-muted-foreground/60" />
-          <span className="font-medium text-foreground">计算机科学与技术学院</span>
+          <span className="font-medium text-foreground">{breadcrumb.unit}</span>
         </div>
 
         <div className="flex items-center gap-1">
@@ -45,28 +59,32 @@ export function TeacherHeader() {
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent focus:outline-none">
               <Avatar className="size-7">
-                <AvatarImage src="/avatar-placeholder.png" alt="Teacher" />
+                <AvatarImage src={identity?.profile?.avatarUrl ?? ""} alt={displayName} />
                 <AvatarFallback className="bg-emerald-100 text-xs font-medium text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
-                  李
+                  {initial}
                 </AvatarFallback>
               </Avatar>
               <span className="hidden text-sm font-medium sm:inline">
-                李教授
+                {displayName}
               </span>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               {/* User info header */}
               <div className="px-3 py-2.5">
-                <p className="text-sm font-medium text-foreground">李教授</p>
-                <p className="text-xs text-muted-foreground">teacher@pku.edu.cn</p>
+                <p className="text-sm font-medium text-foreground">{displayName}</p>
+                <p className="text-xs text-muted-foreground">{identity?.profile?.email || formatIdentityLine(activeIdentity)}</p>
               </div>
               <DropdownMenuSeparator />
               {/* Role indicator */}
               <div className="px-3 py-1.5">
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                  教师
-                </span>
+                <div className="flex items-center gap-2">
+                  <ActiveRoleIcon className="size-4 text-primary" />
+                  <div className="flex-1">
+                    <p className="text-xs font-medium">{activeRole.label}</p>
+                    <p className="text-[11px] text-muted-foreground">{breadcrumb.unit}</p>
+                  </div>
+                </div>
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -103,6 +121,7 @@ export function TeacherHeader() {
         open={switcherOpen}
         onOpenChange={setSwitcherOpen}
         currentRole="teacher"
+        identity={identity}
       />
       <LogoutOverlay show={loggingOut} />
     </>

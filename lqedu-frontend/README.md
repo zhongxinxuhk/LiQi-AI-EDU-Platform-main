@@ -1,4 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LiQi AI EDU Frontend
+
+## Backend API URL
+
+前端访问后端的统一入口在 [`lib/backend-api.ts`](./lib/backend-api.ts)，配置文件在：
+
+- [`.env.development`](./.env.development)：开发环境，默认 `BACKEND_API_URL=http://127.0.0.1:8080`
+- [`.env.production`](./.env.production)：生产环境，默认 `BACKEND_API_URL=https://edu-api.sec.hn.cn`
+- [`.env.example`](./.env.example)：可提交的变量清单模板
+
+后端地址变量：
+
+- `BACKEND_API_URL`：当前环境实际使用的后端地址，优先级最高
+- `BACKEND_API_INTERNAL_URL`：内网/开发后端地址，默认 `http://127.0.0.1:8080`
+- `BACKEND_API_PUBLIC_URL`：公网/生产后端地址，默认 `https://edu-api.sec.hn.cn`
+
+前端服务端密钥也集中在 `.env` 文件中：
+
+- `SESSION_SECRET`：Next.js 会话 JWT 签名密钥
+- `AUTH_SM2_SEED`：登录挑战 SM2 密钥派生种子
+- `BACKEND_ADMIN_USERNAME` / `BACKEND_ADMIN_PASSWORD`：前端 Route Handler 访问后端管理接口的 Basic 账号
+
+生产环境如果缺少 `SESSION_SECRET`、`AUTH_SM2_SEED`、`BACKEND_ADMIN_USERNAME` 或 `BACKEND_ADMIN_PASSWORD`，前端服务端代码会直接报错，避免弱默认值上线。
+
+后端 CORS 白名单在 `lqeduBack/src/main/resources/application.properties` 的
+`lqedu.cors.allowed-origins` 配置。上线时需要把 EdgeOne 前端实际域名加入后端环境变量：
+
+```bash
+LQEDU_CORS_ALLOWED_ORIGINS=https://你的前端域名,http://localhost:3000,http://127.0.0.1:3000
+```
 
 ## Getting Started
 

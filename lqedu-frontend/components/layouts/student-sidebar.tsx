@@ -18,9 +18,12 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import { getActiveIdentityOption, getDisplayName, getInitial } from "@/lib/auth/user-display";
 
 interface StudentSidebarProps {
   className?: string;
+  identity: AuthenticatedIdentity | null;
 }
 
 const NAV_ITEMS = [
@@ -39,9 +42,13 @@ const SECONDARY_ITEMS = [
   { key: "apps", href: "/student/apps", icon: LayoutGrid, labelKey: "nav.apps" },
 ] as const;
 
-export function StudentSidebar({ className }: StudentSidebarProps) {
+export function StudentSidebar({ className, identity }: StudentSidebarProps) {
   const pathname = usePathname();
   const t = useTranslations("Student");
+  const displayName = getDisplayName(identity);
+  const initial = getInitial(identity);
+  const activeIdentity = getActiveIdentityOption(identity);
+  const unitLine = activeIdentity?.collegeName || activeIdentity?.majorName || "未设置单位";
 
   const isActive = (href: string) => {
     const stripped = pathname.replace(/^\/(zh|en)/, "");
@@ -69,18 +76,18 @@ export function StudentSidebar({ className }: StudentSidebarProps) {
       {/* ── Student Info ── */}
       <div className="flex flex-col items-center gap-2.5 border-b px-4 py-4">
         <Avatar className="size-14 shrink-0 ring-2 ring-primary/10">
-          <AvatarImage src="/avatar-placeholder.png" alt="Student" />
+          <AvatarImage src={identity?.profile?.avatarUrl ?? ""} alt={displayName} />
           <AvatarFallback className="bg-primary/10 text-base font-semibold text-primary">
-            张
+            {initial}
           </AvatarFallback>
         </Avatar>
         <div className="flex flex-col items-center gap-0.5 text-center">
-          <span className="text-sm font-semibold leading-tight text-foreground">张明远</span>
+          <span className="text-sm font-semibold leading-tight text-foreground">{displayName}</span>
           <span className="text-[11px] leading-tight text-muted-foreground">
-            2024010001
+            {activeIdentity?.identityNumber || "未设置学工号"}
           </span>
           <span className="text-[11px] leading-tight text-muted-foreground">
-            计算机科学与技术
+            {unitLine}
           </span>
         </div>
       </div>

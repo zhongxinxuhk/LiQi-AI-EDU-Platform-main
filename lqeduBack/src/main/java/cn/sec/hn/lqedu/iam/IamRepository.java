@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.iam;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -206,6 +207,89 @@ public class IamRepository {
                 """, this::mapExternalIdentity, userId);
     }
 
+    public Optional<UserProfileRecord> findUserProfile(UUID userId) {
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject("""
+                    SELECT user_id, identity_number, school_name, college_name, major_name, active_identity_id
+                      FROM app_user_profile
+                     WHERE user_id = ?
+                    """, this::mapUserProfile, userId));
+        } catch (DataAccessException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    public List<ExternalIdentityProfileRecord> findExternalIdentityProfiles(UUID userId) {
+        try {
+            return jdbcTemplate.query("""
+                    SELECT p.identity_id, p.identity_number, p.school_name, p.college_name, p.major_name
+                      FROM external_identity_profile p
+                      JOIN external_identity e ON e.id = p.identity_id
+                     WHERE e.user_id = ?
+                    """, this::mapExternalIdentityProfile, userId);
+        } catch (DataAccessException ignored) {
+            return List.of();
+        }
+    }
+
+    public void upsertUserProfile(
+            UUID userId,
+            String identityNumber,
+            String schoolName,
+            String collegeName,
+            String majorName,
+            String activeIdentityId
+    ) {
+        jdbcTemplate.update("""
+                INSERT INTO app_user_profile (
+                    user_id, identity_number, school_name, college_name, major_name, active_identity_id
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (user_id) DO UPDATE
+                   SET identity_number = EXCLUDED.identity_number,
+                       school_name = EXCLUDED.school_name,
+                       college_name = EXCLUDED.college_name,
+                       major_name = EXCLUDED.major_name,
+                       active_identity_id = EXCLUDED.active_identity_id,
+                       updated_at = NOW()
+                """, userId, identityNumber, schoolName, collegeName, majorName, activeIdentityId);
+    }
+
+    public boolean externalIdentityBelongsToUser(UUID userId, UUID identityId) {
+        Boolean exists = jdbcTemplate.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM external_identity
+                     WHERE id = ?
+                       AND user_id = ?
+                       AND status <> 'UNBOUND'
+                )
+                """, Boolean.class, identityId, userId);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    public void upsertExternalIdentityProfile(
+            UUID userId,
+            UUID identityId,
+            String identityNumber,
+            String schoolName,
+            String collegeName,
+            String majorName
+    ) {
+        if (!externalIdentityBelongsToUser(userId, identityId)) {
+            return;
+        }
+        jdbcTemplate.update("""
+                INSERT INTO external_identity_profile (
+                    identity_id, identity_number, school_name, college_name, major_name
+                ) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (identity_id) DO UPDATE
+                   SET identity_number = EXCLUDED.identity_number,
+                       school_name = EXCLUDED.school_name,
+                       college_name = EXCLUDED.college_name,
+                       major_name = EXCLUDED.major_name,
+                       updated_at = NOW()
+                """, identityId, identityNumber, schoolName, collegeName, majorName);
+    }
+
     public Optional<FeishuConfigRecord> findFeishuConfig() {
         try {
             return Optional.ofNullable(jdbcTemplate.queryForObject("""
@@ -269,7 +353,7 @@ public class IamRepository {
                 """, userId, openId, unionId, feishuUserId, tenantKey, employeeNo, rawProfileJson);
     }
 
-    public void upsertExternalIdentity(
+    public UUID upsertExternalIdentity(
             UUID userId,
             String provider,
             String externalSubjectId,
@@ -282,7 +366,7 @@ public class IamRepository {
             String rawProfileJson
     ) {
         UUID id = UUID.randomUUID();
-        jdbcTemplate.update("""
+        return jdbcTemplate.queryForObject("""
                 INSERT INTO external_identity (
                     id, user_id, provider, external_subject_id, provider_user_id,
                     open_id, union_id, tenant_key, employee_no, display_label, raw_profile, status
@@ -298,7 +382,8 @@ public class IamRepository {
                        raw_profile = EXCLUDED.raw_profile,
                        status = 'BOUND',
                        updated_at = NOW()
-                """, id, userId, provider, externalSubjectId, providerUserId, openId, unionId, tenantKey,
+                RETURNING id
+                """, UUID.class, id, userId, provider, externalSubjectId, providerUserId, openId, unionId, tenantKey,
                 employeeNo, displayLabel, rawProfileJson);
     }
 
@@ -352,6 +437,27 @@ public class IamRepository {
                 rs.getString("employee_no"),
                 rs.getString("display_label"),
                 rs.getString("status")
+        );
+    }
+
+    private UserProfileRecord mapUserProfile(ResultSet rs, int rowNum) throws SQLException {
+        return new UserProfileRecord(
+                rs.getObject("user_id", UUID.class),
+                rs.getString("identity_number"),
+                rs.getString("school_name"),
+                rs.getString("college_name"),
+                rs.getString("major_name"),
+                rs.getString("active_identity_id")
+        );
+    }
+
+    private ExternalIdentityProfileRecord mapExternalIdentityProfile(ResultSet rs, int rowNum) throws SQLException {
+        return new ExternalIdentityProfileRecord(
+                rs.getObject("identity_id", UUID.class),
+                rs.getString("identity_number"),
+                rs.getString("school_name"),
+                rs.getString("college_name"),
+                rs.getString("major_name")
         );
     }
 

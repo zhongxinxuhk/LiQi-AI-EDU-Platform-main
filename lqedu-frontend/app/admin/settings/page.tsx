@@ -5,13 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { FeishuIdpSettings } from "@/components/admin/feishu-idp-settings";
+import { AccountProfileSettings } from "@/components/account/account-profile-settings";
+import { getCurrentIdentity } from "@/lib/auth/current-user";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 
 
 export default async function AdminSettingsPage() {
-  return <SettingsContent />;
+  const identity = await getCurrentIdentity();
+  return <SettingsContent identity={identity} />;
 }
 
-function SettingsContent() {
+function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = useTranslations("Admin.settings");
 
   return (
@@ -25,6 +29,8 @@ function SettingsContent() {
           <Save className="size-4" /> {t("save")}
         </Button>
       </div>
+
+      <AccountProfileSettings identity={identity} />
 
       {/* 基础设置 */}
       <Card>

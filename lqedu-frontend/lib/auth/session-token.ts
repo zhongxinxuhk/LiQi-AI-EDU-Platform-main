@@ -2,7 +2,18 @@ import { SignJWT, jwtVerify } from "jose";
 import type { JWTPayload } from "jose";
 import type { SessionPayload, UserRole } from "@/shared/types/auth";
 
-const secretKey = process.env.SESSION_SECRET || "lqedu-dev-secret-key-change-in-production";
+function serverSecret(name: string, developmentFallback: string) {
+  const value = process.env[name];
+  if (value) {
+    return value;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(`Missing required frontend server secret: ${name}`);
+  }
+  return developmentFallback;
+}
+
+const secretKey = serverSecret("SESSION_SECRET", "lqedu-dev-secret-key-change-in-production");
 const encodedKey = new TextEncoder().encode(secretKey);
 
 export const SESSION_COOKIE_NAME = "session";

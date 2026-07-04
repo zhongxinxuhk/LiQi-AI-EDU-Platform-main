@@ -14,10 +14,14 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { getCurrentIdentity } from "@/lib/auth/current-user";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import { getActiveIdentityOption, getDisplayName, getInitial } from "@/lib/auth/user-display";
 
 
 export default async function Page() {
-  return <ProfileContent />;
+  const identity = await getCurrentIdentity();
+  return <ProfileContent identity={identity} />;
 }
 
 /* ── 成绩数据 ── */
@@ -52,7 +56,10 @@ function scoreBadgeVariant(score: number): "default" | "secondary" | "outline" {
   return "outline";
 }
 
-function ProfileContent() {
+function ProfileContent({ identity }: { identity: AuthenticatedIdentity | null }) {
+  const displayName = getDisplayName(identity);
+  const initial = getInitial(identity);
+  const activeIdentity = getActiveIdentityOption(identity);
 
   return (
     <div className="space-y-6">
@@ -61,42 +68,49 @@ function ProfileContent() {
         <Card>
           <CardContent className="flex flex-col items-center pt-6 text-center">
             <Avatar size="lg" className={cn("size-24")}>
-              <AvatarImage src="" alt="张明远" />
+              <AvatarImage src={identity?.profile?.avatarUrl ?? ""} alt={displayName} />
               <AvatarFallback className="text-2xl font-semibold bg-primary/10 text-primary">
-                张
+                {initial}
               </AvatarFallback>
             </Avatar>
 
-            <h2 className="mt-4 text-xl font-semibold tracking-tight">张明远</h2>
+            <h2 className="mt-4 text-xl font-semibold tracking-tight">{displayName}</h2>
 
             <div className="mt-4 w-full space-y-3 text-left">
               <Separator />
               <div className="flex items-center gap-3 py-1">
                 <User className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">学号</p>
-                  <p className="text-sm font-medium">2024010001</p>
+                  <p className="text-xs text-muted-foreground">学工号</p>
+                  <p className="text-sm font-medium">{activeIdentity?.identityNumber || "未设置"}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 py-1">
+                <GraduationCap className="size-4 shrink-0 text-muted-foreground" />
+                <div className="flex-1">
+                  <p className="text-xs text-muted-foreground">学校</p>
+                  <p className="text-sm font-medium">{activeIdentity?.schoolName || "未设置"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 py-1">
                 <Building className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
                   <p className="text-xs text-muted-foreground">院系</p>
-                  <p className="text-sm font-medium">计算机科学与技术</p>
+                  <p className="text-sm font-medium">{activeIdentity?.collegeName || activeIdentity?.majorName || "未设置"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 py-1">
                 <Mail className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
                   <p className="text-xs text-muted-foreground">邮箱</p>
-                  <p className="text-sm font-medium">zhangmy@lqedu.edu.cn</p>
+                  <p className="text-sm font-medium">{identity?.profile?.email || "未设置"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 py-1">
                 <Phone className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
                   <p className="text-xs text-muted-foreground">手机</p>
-                  <p className="text-sm font-medium">138****6789</p>
+                  <p className="text-sm font-medium">{identity?.profile?.mobile || "未设置"}</p>
                 </div>
               </div>
               <Separator />

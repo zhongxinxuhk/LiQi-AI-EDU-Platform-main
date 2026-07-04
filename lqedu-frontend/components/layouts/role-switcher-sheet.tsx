@@ -6,13 +6,15 @@ import { useRouter } from "@/lib/navigation";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/shared/types/auth";
+import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import { formatIdentityLine, getActiveIdentityOption, getIdentityOptions } from "@/lib/auth/user-display";
 import {
   Building2,
   Check,
@@ -26,8 +28,6 @@ export type SwitchableRole = Extract<UserRole, "student" | "teacher" | "admin">;
 type RoleMeta = {
   id: SwitchableRole;
   label: string;
-  unit: string;
-  detail: string;
   icon: ElementType;
   color: string;
   bg: string;
@@ -38,8 +38,6 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
   student: {
     id: "student",
     label: "学生",
-    unit: "人工智能学院",
-    detail: "2024级 · 计算机科学与技术",
     icon: GraduationCap,
     color: "text-purple-600 dark:text-purple-300",
     bg: "bg-purple-50 dark:bg-purple-950/40",
@@ -48,8 +46,6 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
   teacher: {
     id: "teacher",
     label: "教师",
-    unit: "计算机科学与技术学院",
-    detail: "讲师 · 硕士生导师",
     icon: Building2,
     color: "text-violet-600 dark:text-violet-300",
     bg: "bg-violet-50 dark:bg-violet-950/40",
@@ -58,8 +54,6 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
   admin: {
     id: "admin",
     label: "管理员",
-    unit: "系统管理",
-    detail: "平台运维 · 超级管理员",
     icon: Shield,
     color: "text-fuchsia-600 dark:text-fuchsia-300",
     bg: "bg-fuchsia-50 dark:bg-fuchsia-950/40",
@@ -78,16 +72,75 @@ type RoleSwitcherSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   currentRole: SwitchableRole;
+  identity: AuthenticatedIdentity | null;
 };
 
 export function RoleSwitcherSheet({
   open,
   onOpenChange,
   currentRole,
+  identity,
 }: RoleSwitcherSheetProps) {
   const router = useRouter();
   const [pendingRole, setPendingRole] = useState<SwitchableRole | null>(null);
+  const [pendingIdentityId, setPendingIdentityId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const identityOptions = getIdentityOptions(identity);
+  const activeIdentity = getActiveIdentityOption(identity);
+  const activeIdentityId = identity?.profile?.activeIdentityId ?? "profile";
+  const availableRoles = ROLES.filter((role) => identity?.roles.includes(role.id) ?? role.id === currentRole);
+
+  async function switchIdentity(identityId: string) {
+    if (!identity || identityId === activeIdentityId) {
+      onOpenChange(false);
+      return;
+    }
+
+    setPendingIdentityId(identityId);
+    setError("");
+
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          displayNameZh: identity.profile?.displayNameZh,
+          displayNameEn: identity.profile?.displayNameEn,
+          avatarUrl: identity.profile?.avatarUrl,
+          mobile: identity.profile?.mobile,
+          email: identity.profile?.email,
+          departmentInfo: identity.profile?.departmentInfo,
+          identityNumber: identity.profile?.identityNumber,
+          schoolName: identity.profile?.schoolName,
+          collegeName: identity.profile?.collegeName,
+          majorName: identity.profile?.majorName,
+          activeIdentityId: identityId,
+          externalProfiles: identity.externalIdentities?.map((item) => ({
+            identityId: item.id,
+            identityNumber: item.identityNumber,
+            schoolName: item.schoolName,
+            collegeName: item.collegeName,
+            majorName: item.majorName,
+          })),
+        }),
+      });
+      const body = await response.json().catch(() => ({
+        message: "展示单位切换失败，请稍后重试。",
+      }));
+
+      if (!response.ok) {
+        throw new Error(body.message ?? "展示单位切换失败，请稍后重试。");
+      }
+
+      onOpenChange(false);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "展示单位切换失败，请稍后重试。");
+    } finally {
+      setPendingIdentityId(null);
+    }
+  }
 
   async function switchRole(role: SwitchableRole) {
     if (role === currentRole) {
@@ -127,6 +180,7 @@ export function RoleSwitcherSheet({
     if (!nextOpen) {
       setError("");
       setPendingRole(null);
+      setPendingIdentityId(null);
     }
   }
 
@@ -139,21 +193,58 @@ export function RoleSwitcherSheet({
             <SheetTitle>切换单位/角色</SheetTitle>
           </div>
           <SheetDescription>
-            选择您要进入的身份和单位，切换后将跳转到对应的工作空间。
+            选择当前展示单位或系统角色。第三方登录身份会保留在账号下，可分别维护学校、院系和学工号。
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 space-y-3 overflow-y-auto px-4">
           <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">所属单位</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">当前展示单位</p>
             <div className="flex items-center gap-2">
               <Building2 className="size-4 text-primary" />
-              <span className="text-sm font-medium">北京大学</span>
+              <span className="text-sm font-medium">{activeIdentity?.schoolName || "未设置学校"}</span>
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">{formatIdentityLine(activeIdentity)}</p>
           </div>
 
+          <p className="pt-2 text-xs font-medium text-muted-foreground">选择展示单位</p>
+          {identityOptions.map((option) => {
+            const isActive = activeIdentity?.id === option.id;
+            const isPending = pendingIdentityId === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                disabled={pendingIdentityId !== null || pendingRole !== null}
+                onClick={() => void switchIdentity(option.id)}
+                className={cn(
+                  "w-full rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-70",
+                  isActive ? "border-primary bg-primary/5" : "border-border hover:border-primary/30 hover:bg-accent/50"
+                )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">{option.schoolName || option.providerLabel}</span>
+                      <Badge variant="outline" className="text-[10px]">{option.providerLabel}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{formatIdentityLine(option)}</p>
+                  </div>
+                  {isActive ? (
+                    <Badge variant="default" className="px-1.5 py-0 text-[10px]">
+                      <Check className="mr-0.5 size-3" />
+                      当前
+                    </Badge>
+                  ) : (
+                    <span className="mt-1 text-xs text-primary">{isPending ? "切换中..." : "切换"}</span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+
           <p className="pt-2 text-xs font-medium text-muted-foreground">选择角色</p>
-          {ROLES.map((role) => {
+          {availableRoles.map((role) => {
             const Icon = role.icon;
             const isActive = currentRole === role.id;
             const isPending = pendingRole === role.id;
@@ -162,7 +253,7 @@ export function RoleSwitcherSheet({
               <button
                 key={role.id}
                 type="button"
-                disabled={pendingRole !== null}
+                disabled={pendingRole !== null || pendingIdentityId !== null}
                 onClick={() => void switchRole(role.id)}
                 className={cn(
                   "group w-full rounded-xl border-2 p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
@@ -190,8 +281,8 @@ export function RoleSwitcherSheet({
                         </Badge>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{role.unit}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground/70">{role.detail}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{activeIdentity?.schoolName || "未设置学校"}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground/70">{formatIdentityLine(activeIdentity)}</p>
                   </div>
                   {!isActive && (
                     <span className="mt-2 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100">
@@ -208,13 +299,6 @@ export function RoleSwitcherSheet({
               {error}
             </p>
           )}
-
-          <div className="flex items-start gap-2 rounded-lg bg-purple-50/60 p-3 dark:bg-purple-950/20">
-            <div className="mt-0.5 size-1.5 shrink-0 rounded-full bg-primary" />
-            <p className="text-xs text-muted-foreground">
-              切换角色后将进入对应身份的工作空间。不同角色拥有不同的功能权限和数据视图。
-            </p>
-          </div>
         </div>
       </SheetContent>
     </Sheet>
