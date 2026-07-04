@@ -224,7 +224,7 @@ public class IamRepository {
         }
     }
 
-    public FeishuConfigRecord saveFeishuConfig(FeishuConfigRequest request, String appSecret) {
+    public FeishuConfigRecord saveFeishuConfig(FeishuConfigRequest request, String appSecret, String scopes) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO iam_idp_provider_config (id, provider, enabled, app_id, app_secret, scopes, redirect_uri)
@@ -240,7 +240,7 @@ public class IamRepository {
                 Boolean.TRUE.equals(request.enabled()),
                 blankToNull(request.appId()),
                 appSecret,
-                blankToNull(request.scopes()),
+                blankToNull(scopes),
                 blankToNull(request.redirectUri()));
         return findFeishuConfig().orElseThrow();
     }

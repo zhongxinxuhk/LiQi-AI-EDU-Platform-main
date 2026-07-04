@@ -11,7 +11,6 @@ interface FeishuConfig {
   appId: string | null;
   appSecret: string | null;
   configured: boolean;
-  scopes: string | null;
   redirectUri: string | null;
 }
 
@@ -21,7 +20,6 @@ export function FeishuIdpSettings() {
     appId: "",
     appSecret: "",
     configured: false,
-    scopes: "",
     redirectUri: "",
   });
   const [loading, setLoading] = useState(true);
@@ -70,7 +68,12 @@ export function FeishuIdpSettings() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(config),
+        body: JSON.stringify({
+          enabled: config.enabled,
+          appId: config.appId,
+          appSecret: config.appSecret,
+          redirectUri: config.redirectUri,
+        }),
       });
       const body = await response.json();
       if (!response.ok) {
@@ -123,13 +126,6 @@ export function FeishuIdpSettings() {
               value={config.appSecret ?? ""}
               onChange={(event) => setConfig({ ...config, appSecret: event.target.value })}
               placeholder={config.configured ? "保持原密钥可不修改" : "请输入 App Secret"}
-              disabled={loading}
-            />
-          </Field>
-          <Field label="OAuth Scopes">
-            <Input
-              value={config.scopes ?? ""}
-              onChange={(event) => setConfig({ ...config, scopes: event.target.value })}
               disabled={loading}
             />
           </Field>

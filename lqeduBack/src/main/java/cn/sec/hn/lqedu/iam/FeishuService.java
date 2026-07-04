@@ -24,7 +24,7 @@ import java.util.UUID;
 public class FeishuService {
     private static final Logger log = LoggerFactory.getLogger(FeishuService.class);
     private static final String AUTHORIZE_URL = "https://accounts.feishu.cn/open-apis/authen/v1/authorize";
-    private static final String TOKEN_URL = "https://open.feishu.cn/open-apis/authen/v2/oauth/token";
+    private static final String TOKEN_URL = "https://accounts.feishu.cn/oauth/v3/token";
     private static final String USER_INFO_URL = "https://open.feishu.cn/open-apis/authen/v1/user_info";
     private static final String CONTACT_USER_URL = "https://open.feishu.cn/open-apis/contact/v3/users/";
     private static final String DEFAULT_SCOPES = "contact:user.base:readonly contact:user.email:readonly contact:user.phone:readonly contact:user.employee:readonly contact:user.department:readonly";
@@ -59,7 +59,7 @@ public class FeishuService {
                     .map(FeishuConfigRecord::appSecret)
                     .orElse(null);
         }
-        FeishuConfigRecord saved = repository.saveFeishuConfig(request, appSecret);
+        FeishuConfigRecord saved = repository.saveFeishuConfig(request, appSecret, DEFAULT_SCOPES);
         return toResponse(saved);
     }
 
@@ -71,12 +71,11 @@ public class FeishuService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "飞书登录回调地址未配置。");
         }
 
-        String scopes = firstText(config.scopes(), DEFAULT_SCOPES);
         StringBuilder url = new StringBuilder(AUTHORIZE_URL)
                 .append("?client_id=").append(encode(config.appId()))
                 .append("&response_type=code")
                 .append("&redirect_uri=").append(encode(redirectUri))
-                .append("&scope=").append(encode(scopes));
+                .append("&scope=").append(encode(DEFAULT_SCOPES));
 
         String state = clean(request.state());
         if (state != null) {
@@ -185,12 +184,13 @@ public class FeishuService {
 
         JsonNode response;
         try {
-            response = restClient.post()
+            String responseBody = restClient.post()
                     .uri(TOKEN_URL)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(String.class);
+            response = parseFeishuJson(responseBody, "飞书 token 换取失败：空响应");
         } catch (RestClientResponseException exception) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书 token 换取失败：" + feishuMessage(exception));
         } catch (RestClientException exception) {
@@ -212,11 +212,12 @@ public class FeishuService {
     private JsonNode fetchUserInfo(String accessToken) {
         JsonNode response;
         try {
-            response = restClient.get()
+            String responseBody = restClient.get()
                     .uri(USER_INFO_URL)
                     .headers(headers -> headers.setBearerAuth(accessToken))
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(String.class);
+            response = parseFeishuJson(responseBody, "飞书用户信息获取失败：空响应");
         } catch (RestClientResponseException exception) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书用户信息获取失败：" + feishuMessage(exception));
         } catch (RestClientException exception) {
@@ -235,11 +236,12 @@ public class FeishuService {
         }
 
         try {
-            JsonNode response = restClient.get()
+            String responseBody = restClient.get()
                     .uri(CONTACT_USER_URL + encodePath(openId) + "?user_id_type=open_id&department_id_type=open_department_id")
                     .headers(headers -> headers.setBearerAuth(accessToken))
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(String.class);
+            JsonNode response = parseFeishuJson(responseBody, "飞书通讯录用户信息获取失败：空响应");
 
             if (response != null && response.path("code").asInt(-1) == 0) {
                 return response.path("data").path("user");
@@ -328,7 +330,7 @@ public class FeishuService {
                 record.appId(),
                 maskSecret(record.appSecret()),
                 record.appId() != null && record.appSecret() != null,
-                firstText(record.scopes(), DEFAULT_SCOPES),
+                DEFAULT_SCOPES,
                 record.redirectUri()
         );
     }
@@ -348,6 +350,18 @@ public class FeishuService {
             return objectMapper.writeValueAsString(node);
         } catch (Exception ignored) {
             return "{}";
+        }
+    }
+
+    private JsonNode parseFeishuJson(String body, String emptyMessage) {
+        if (body == null || body.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, emptyMessage);
+        }
+        try {
+            return objectMapper.readTree(body);
+        } catch (Exception exception) {
+            log.warn("Feishu API returned non-JSON response: {}", body);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "飞书接口返回格式异常，请稍后重试。");
         }
     }
 

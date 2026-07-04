@@ -16,9 +16,15 @@ export async function PUT(request: Request) {
   try {
     await requireAdminSession();
     const body = await request.json();
+    const payload = {
+      enabled: body.enabled,
+      appId: body.appId,
+      appSecret: body.appSecret,
+      redirectUri: body.redirectUri,
+    };
     return NextResponse.json(await backendAdminJson("/api/admin/iam/idp/feishu", {
       method: "PUT",
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
     }));
   } catch (error) {
     const message = error instanceof Error ? error.message : "保存飞书配置失败。";
