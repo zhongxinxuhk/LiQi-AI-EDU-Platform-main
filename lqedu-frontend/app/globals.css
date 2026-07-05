@@ -876,6 +876,158 @@
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 42%, transparent);
 }
 
+.role-login-page {
+  position: relative;
+  background:
+    radial-gradient(circle at 15% 12%, color-mix(in oklch, var(--tsinghua-lilac) 54%, transparent), transparent 22rem),
+    radial-gradient(circle at 86% 18%, color-mix(in oklch, var(--chart-3) 20%, transparent), transparent 24rem),
+    linear-gradient(135deg, color-mix(in oklch, var(--background) 92%, white), color-mix(in oklch, var(--muted) 70%, var(--background)));
+}
+
+.role-login-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.34;
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(180deg, black, transparent 72%);
+}
+
+.role-login-brand,
+.role-login-panel {
+  border-color: color-mix(in oklch, var(--border) 72%, transparent);
+  background: color-mix(in oklch, var(--card) 78%, transparent);
+  box-shadow: 0 24px 70px oklch(0.2 0.035 285 / 10%);
+  backdrop-filter: blur(18px);
+}
+
+.role-login-brand {
+  background:
+    linear-gradient(135deg, color-mix(in oklch, var(--tsinghua-lilac) 44%, transparent), transparent 54%),
+    color-mix(in oklch, var(--card) 82%, transparent);
+}
+
+.role-login-brand::before {
+  content: "";
+  position: absolute;
+  right: -7rem;
+  top: -7rem;
+  width: 18rem;
+  height: 18rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklch, var(--tsinghua-lilac-strong) 18%, transparent);
+  background: color-mix(in oklch, var(--tsinghua-lilac) 28%, transparent);
+}
+
+.role-login-brand::after {
+  content: "";
+  position: absolute;
+  left: 2rem;
+  bottom: 10rem;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, color-mix(in oklch, var(--chart-3) 16%, transparent), transparent 70%);
+}
+
+.role-login-logo-wrap,
+.role-login-status,
+.role-login-chip {
+  border-color: color-mix(in oklch, var(--border) 74%, transparent);
+  background: color-mix(in oklch, var(--card) 68%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 52%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.role-login-logo-wrap {
+  display: inline-flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  border: 1px solid color-mix(in oklch, var(--tsinghua-lilac-strong) 18%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in oklch, var(--tsinghua-lilac) 62%, var(--card)), color-mix(in oklch, var(--card) 80%, transparent));
+}
+
+.role-login-eyebrow {
+  border-color: color-mix(in oklch, var(--tsinghua-lilac-strong) 24%, transparent);
+  background: color-mix(in oklch, var(--tsinghua-lilac) 30%, transparent);
+  color: var(--tsinghua-lilac-ink);
+}
+
+.role-login-panel {
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--card) 92%, transparent), color-mix(in oklch, var(--background) 72%, transparent)),
+    color-mix(in oklch, var(--card) 82%, transparent);
+}
+
+.role-login-card {
+  border-color: color-mix(in oklch, var(--border) 74%, transparent);
+  background: color-mix(in oklch, var(--card) 88%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 54%, transparent);
+  animation: role-login-card-in 420ms var(--console-ease) both;
+}
+
+.role-login-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklch, var(--tsinghua-lilac-strong) 36%, var(--border));
+  box-shadow:
+    0 18px 42px color-mix(in oklch, var(--tsinghua-lilac-strong) 12%, transparent),
+    inset 0 1px 0 color-mix(in oklch, white 56%, transparent);
+}
+
+.role-login-card-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--tsinghua-lilac) 34%, transparent), transparent 64%);
+  transition: opacity 220ms var(--console-ease);
+}
+
+.role-login-card:hover .role-login-card-glow {
+  opacity: 1;
+}
+
+.role-login-icon {
+  border-color: color-mix(in oklch, var(--border) 68%, transparent);
+  background: color-mix(in oklch, var(--muted) 54%, transparent);
+  color: color-mix(in oklch, var(--foreground) 70%, var(--primary));
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 52%, transparent);
+}
+
+.role-login-card-student .role-login-icon {
+  color: oklch(0.48 0.18 300);
+  background: color-mix(in oklch, var(--tsinghua-lilac) 42%, var(--card));
+}
+
+.role-login-card-teacher .role-login-icon {
+  color: oklch(0.46 0.15 275);
+  background: color-mix(in oklch, var(--chart-2) 14%, var(--card));
+}
+
+.role-login-card-admin .role-login-icon {
+  color: oklch(0.48 0.14 330);
+  background: color-mix(in oklch, var(--chart-1) 13%, var(--card));
+}
+
+.role-login-tag {
+  border-color: color-mix(in oklch, var(--tsinghua-lilac-strong) 18%, transparent);
+  background: color-mix(in oklch, var(--tsinghua-lilac) 22%, transparent);
+  color: var(--tsinghua-lilac-ink);
+}
+
+.role-login-action {
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
 .dark .console-shell,
 .dark .console-main {
   background:
@@ -969,5 +1121,16 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes role-login-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
