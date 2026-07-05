@@ -478,7 +478,7 @@ function HomeContent() {
         </section>
 
         {/* ── CTA Section ── */}
-        <section className="w-full bg-background border-t border-border/30 px-6 py-24 lg:px-8 lg:py-32">
+        <section className="w-full border-t border-border/30 px-6 py-24 lg:px-8 lg:py-32">
           <div
             className={`mx-auto max-w-3xl text-center transition-all duration-1000 delay-700 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
@@ -500,7 +500,7 @@ function HomeContent() {
         </section>
       </main>
 
-      <section className="relative z-10 bg-background border-t border-border/30 px-6 py-16 lg:px-8">
+      <section className="relative z-10 border-t border-border/30 px-6 py-16 lg:px-8">
         <div
           className={`mx-auto max-w-4xl text-center transition-all duration-1000 delay-900 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
         >
@@ -516,19 +516,11 @@ function HomeContent() {
               />
               <span className="text-sm text-muted-foreground">海口希灵赛斯网络科技有限责任公司</span>
             </div>
-            <div className="flex flex-col items-center gap-3">
-              <img
-                src="/hncstlogo.png"
-                alt="海南软件职业技术学院"
-                className="h-20 w-auto object-contain transition-all duration-300 hover:scale-105 dark:invert"
-              />
-              <span className="text-sm text-muted-foreground">海南软件职业技术学院</span>
-            </div>
           </div>
         </div>
       </section>
 
-      <footer className="relative z-10 bg-background border-t border-border/30 py-8 text-center">
+      <footer className="relative z-10 border-t border-border/30 py-8 text-center">
         <p className="text-xs text-muted-foreground">
           © 2026 LiQi AI — {tCommon("appName")}
         </p>
