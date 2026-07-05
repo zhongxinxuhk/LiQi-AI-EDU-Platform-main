@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Link, useRouter } from "@/lib/navigation";
 import { useSearchParams } from "next/navigation";
 import { QRCode } from "antd";
-import { ArrowRight, CheckCircle, CheckCircle2, Eye, EyeOff, Fingerprint, GraduationCap, Home, KeyRound, LoaderCircle, LogIn, Monitor, QrCode, Shield, ShieldCheck, UserRound } from "lucide-react";
+import { Eye, EyeOff, Home, LoaderCircle, Monitor, QrCode, ShieldCheck, UserRound } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
 import {
   createSecureLoginEnvelope,
@@ -149,113 +149,15 @@ export function UniversityLogin({
     <div className={styles.page}>
       <section className={styles.brandPanel} aria-label="平台介绍">
         <Link href="/" className={styles.homeLink}>
-          <Home size={16} />
+          <Home size={18} />
           <span>返回首页</span>
         </Link>
-        <div className={styles.brandMark}>LiQi</div>
         <div className={styles.brandFlow}>
           <p className={styles.eyebrow}>AI Education Platform</p>
           <h1>高校 AI 教学实验室</h1>
           <p className={styles.brandText}>
             连接课程、算力与模型，为高校师生打造从理论到实践的一站式 AI 教学协作空间
           </p>
-
-          <div className={styles.flowSteps}>
-            <div className={styles.flowStep}>
-              <div className={styles.flowIcon}>
-                <UserRound size={20} />
-              </div>
-              <div className={styles.flowContent}>
-                <span className={styles.flowTitle}>身份识别</span>
-                <span className={styles.flowDesc}>多 IdP 统一身份接入</span>
-              </div>
-            </div>
-
-            <div className={styles.flowConnector}>
-              <span className={styles.flowDot} />
-              <span className={styles.flowDot} />
-              <span className={styles.flowDot} />
-            </div>
-
-            <div className={styles.flowStep}>
-              <div className={styles.flowIcon}>
-                <Fingerprint size={20} />
-              </div>
-              <div className={styles.flowContent}>
-                <span className={styles.flowTitle}>安全校验</span>
-                <span className={styles.flowDesc}>SM2/SM4 国密混合加密</span>
-              </div>
-            </div>
-
-            <div className={styles.flowConnector}>
-              <span className={styles.flowDot} />
-              <span className={styles.flowDot} />
-              <span className={styles.flowDot} />
-            </div>
-
-            <div className={styles.flowStep}>
-              <div className={styles.flowIcon}>
-                <KeyRound size={20} />
-              </div>
-              <div className={styles.flowContent}>
-                <span className={styles.flowTitle}>会话建立</span>
-                <span className={styles.flowDesc}>单设备安全会话策略</span>
-              </div>
-            </div>
-
-            <div className={styles.flowConnector}>
-              <span className={styles.flowDot} />
-              <span className={styles.flowDot} />
-              <span className={styles.flowDot} />
-            </div>
-
-            <div className={styles.flowStep}>
-              <div className={`${styles.flowIcon} ${styles.flowIconSuccess}`}>
-                <CheckCircle2 size={20} />
-              </div>
-              <div className={styles.flowContent}>
-                <span className={styles.flowTitle}>授权完成</span>
-                <span className={styles.flowDesc}>进入专属工作空间</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className={styles.authFlow}>
-          <p className={styles.flowTitle}>认证流程</p>
-          <ul className={styles.flowSteps}>
-            <li className={styles.flowStep}>
-              <span className={styles.stepIcon}><Shield size={18} /></span>
-              <div className={styles.stepBody}>
-                <strong>身份识别</strong>
-                <span>多方式统一身份接入</span>
-              </div>
-              <ArrowRight size={14} className={styles.stepArrow} />
-            </li>
-            <li className={styles.flowStep}>
-              <span className={styles.stepIcon}><ShieldCheck size={18} /></span>
-              <div className={styles.stepBody}>
-                <strong>安全校验</strong>
-                <span>SM2/SM4 国密混合加密</span>
-              </div>
-              <ArrowRight size={14} className={styles.stepArrow} />
-            </li>
-            <li className={styles.flowStep}>
-              <span className={styles.stepIcon}><LogIn size={18} /></span>
-              <div className={styles.stepBody}>
-                <strong>会话建立</strong>
-                <span>单设备安全会话策略</span>
-              </div>
-              <ArrowRight size={14} className={styles.stepArrow} />
-            </li>
-            <li className={styles.flowStep}>
-              <span className={styles.stepIcon}><GraduationCap size={18} /></span>
-              <div className={styles.stepBody}>
-                <strong>教学就绪</strong>
-                <span>进入专属 AI 工作空间</span>
-              </div>
-              <CheckCircle size={18} className={styles.stepDone} />
-            </li>
-          </ul>
         </div>
         <div className={styles.securityLine}>
           <ShieldCheck size={16} />

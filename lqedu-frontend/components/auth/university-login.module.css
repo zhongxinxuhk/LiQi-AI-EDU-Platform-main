@@ -20,19 +20,6 @@
   border-right: 1px solid oklch(0.88 0.012 290 / 60%);
 }
 
-.brandMark {
-  display: inline-flex;
-  width: 54px;
-  height: 38px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: linear-gradient(135deg, oklch(0.35 0.15 300), oklch(0.55 0.18 290));
-  color: #fff;
-  font-family: var(--font-dm-serif), Georgia, serif;
-  font-weight: 400;
-}
-
 .eyebrow {
   margin: 0 0 14px;
   color: var(--login-accent);
@@ -171,28 +158,34 @@
 
 .homeLink {
   position: absolute;
-  top: 28px;
+  top: 24px;
   left: 28px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 1px solid rgba(86, 60, 42, 0.12);
+  gap: 8px;
+  height: 44px;
+  border: 0;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.78);
-  padding: 8px 14px;
-  color: #5f554e;
-  font-size: 13px;
-  font-weight: 520;
+  background: var(--login-accent);
+  box-shadow: 0 4px 0 rgba(86, 60, 42, 0.22);
+  padding: 0 18px;
+  color: #fffaf3;
+  font-size: 16px;
+  font-weight: 650;
   text-decoration: none;
-  transition: all 200ms ease;
+  transition: all 180ms ease;
   animation: login-rise-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
 }
 
 .homeLink:hover {
-  border-color: var(--login-accent);
-  color: var(--login-accent);
-  background: #f4edf7;
+  background: var(--login-accent-hover);
   transform: translateY(-1px);
+  box-shadow: 0 7px 0 rgba(86, 60, 42, 0.18);
+}
+
+.homeLink:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(86, 60, 42, 0.22);
 }
 
 .brandFlow {
