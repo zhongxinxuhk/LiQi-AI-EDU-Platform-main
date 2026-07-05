@@ -42,7 +42,7 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
   return (
     <aside
       className={cn(
-        "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300",
+        "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300 ease-out",
         collapsed ? "w-[64px]" : "w-[208px]",
         className
       )}
@@ -62,7 +62,8 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
         </div>
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="console-collapse-button flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
         >
           {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
         </button>
@@ -90,10 +91,10 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
               )}
             >
               {active && (
-                <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full" />
               )}
-              <Icon className="size-4 shrink-0" />
-              {!collapsed && <span>{t(item.labelKey)}</span>}
+              <Icon className="console-nav-icon size-4 shrink-0" />
+              {!collapsed && <span className="console-nav-label">{t(item.labelKey)}</span>}
             </Link>
           );
         })}
@@ -102,8 +103,9 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
       <div className="mx-4 h-px bg-border/70" />
 
       <div className="px-4 py-3">
-        <div className="rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
-          {!collapsed ? "Teaching Pro v1.0" : "v1"}
+        <div className="console-sidebar-status rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
+          <span className="console-status-dot" />
+          {!collapsed ? <span>Teaching Pro v1.0</span> : <span>v1</span>}
         </div>
       </div>
     </aside>

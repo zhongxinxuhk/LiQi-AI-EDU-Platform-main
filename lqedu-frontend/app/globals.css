@@ -81,6 +81,10 @@
   --sidebar-accent-foreground: oklch(0.30 0.08 300);
   --sidebar-border: oklch(0.885 0.012 290);
   --sidebar-ring: oklch(0.40 0.15 300);
+  --tsinghua-lilac: oklch(0.90 0.055 309);
+  --tsinghua-lilac-strong: oklch(0.78 0.10 307);
+  --tsinghua-lilac-ink: oklch(0.34 0.095 304);
+  --console-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
@@ -115,6 +119,10 @@
   --sidebar-accent-foreground: oklch(0.88 0.012 290);
   --sidebar-border: oklch(0.26 0.016 280);
   --sidebar-ring: oklch(0.65 0.18 300);
+  --tsinghua-lilac: oklch(0.36 0.07 305);
+  --tsinghua-lilac-strong: oklch(0.66 0.13 305);
+  --tsinghua-lilac-ink: oklch(0.88 0.035 305);
+  --console-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -204,7 +212,42 @@
   position: relative;
   z-index: 1;
   min-width: 0;
-  animation: page-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  perspective: 1200px;
+}
+
+.page-transition-frame {
+  min-width: 0;
+  transform-origin: 50% 24px;
+  animation: page-enter 420ms var(--console-ease) both;
+}
+
+.page-transition-shell.h-full > .page-transition-frame {
+  height: 100%;
+}
+
+.page-transition-shell.is-switching::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background:
+    linear-gradient(110deg, transparent 0%, color-mix(in oklch, var(--tsinghua-lilac) 28%, transparent) 42%, transparent 72%),
+    linear-gradient(180deg, color-mix(in oklch, var(--background) 10%, transparent), transparent);
+  transform: translateX(-115%);
+  animation: page-route-wash 420ms var(--console-ease) both;
+}
+
+.page-transition-shell.is-switching::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 18px;
+  background: color-mix(in oklch, var(--tsinghua-lilac) 12%, transparent);
+  opacity: 0;
+  animation: page-soft-focus 420ms var(--console-ease) both;
 }
 
 .loading-shimmer {
@@ -260,13 +303,41 @@
 @keyframes page-enter {
   from {
     opacity: 0;
-    transform: translateY(10px);
-    filter: blur(1px);
+    transform: translate3d(0, 12px, 0) scale(0.992);
+    filter: blur(3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
     filter: blur(0);
+  }
+}
+
+@keyframes page-route-wash {
+  0% {
+    opacity: 0;
+    transform: translateX(-115%);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(115%);
+  }
+}
+
+@keyframes page-soft-focus {
+  0% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
   }
 }
 
@@ -419,9 +490,25 @@
 
 .console-sidebar {
   position: relative;
+  overflow: hidden;
   background:
-    linear-gradient(180deg, color-mix(in oklch, var(--card) 96%, var(--muted) 4%), color-mix(in oklch, var(--card) 92%, var(--background) 8%));
-  box-shadow: 8px 0 24px oklch(0.2 0.03 285 / 4%);
+    linear-gradient(180deg, color-mix(in oklch, var(--card) 97%, var(--muted) 3%), color-mix(in oklch, var(--card) 92%, var(--background) 8%)),
+    var(--card);
+  box-shadow: 10px 0 30px oklch(0.2 0.03 285 / 5%);
+  transition-timing-function: var(--console-ease);
+}
+
+.console-sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--foreground) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(180deg, color-mix(in oklch, var(--foreground) 3%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(180deg, black, transparent 58%);
+  opacity: 0.34;
 }
 
 .console-sidebar::after {
@@ -434,8 +521,19 @@
 }
 
 .console-header {
+  position: relative;
   background: color-mix(in oklch, var(--card) 84%, transparent);
   box-shadow: 0 10px 30px oklch(0.2 0.03 285 / 5%);
+}
+
+.console-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 18px;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--tsinghua-lilac-strong) 46%, transparent), transparent);
+  pointer-events: none;
 }
 
 .console-main {
@@ -503,12 +601,19 @@
   justify-content: center;
   border-radius: 10px;
   border: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
-  background: color-mix(in oklch, var(--muted) 58%, transparent);
-  color: color-mix(in oklch, var(--foreground) 78%, var(--primary));
+  background:
+    linear-gradient(145deg, color-mix(in oklch, var(--tsinghua-lilac) 52%, var(--card)), color-mix(in oklch, var(--muted) 68%, transparent));
+  color: color-mix(in oklch, var(--foreground) 78%, var(--tsinghua-lilac-ink));
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 60%, transparent), 0 10px 20px color-mix(in oklch, var(--tsinghua-lilac-strong) 10%, transparent);
 }
 
 .console-nav-link {
   isolation: isolate;
+  overflow: hidden;
+  outline-offset: 2px;
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: var(--console-ease);
 }
 
 .console-nav-link::before {
@@ -518,13 +623,112 @@
   z-index: -1;
   border-radius: 6px;
   opacity: 0;
-  background: color-mix(in oklch, var(--muted) 68%, transparent);
-  transition: opacity 180ms ease;
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--tsinghua-lilac) 78%, transparent), color-mix(in oklch, var(--tsinghua-lilac) 38%, transparent)),
+    color-mix(in oklch, var(--muted) 68%, transparent);
+  border: 1px solid color-mix(in oklch, var(--tsinghua-lilac-strong) 20%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 58%, transparent);
+  transition: opacity 220ms var(--console-ease), transform 220ms var(--console-ease);
+  transform: scaleX(0.96);
+  transform-origin: left;
+}
+
+.console-nav-link::after {
+  content: "";
+  position: absolute;
+  inset-block: 7px;
+  left: 10px;
+  width: 24px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in oklch, white 56%, transparent), transparent);
+  transform: translateX(-20px);
+  transition: opacity 260ms var(--console-ease), transform 260ms var(--console-ease);
 }
 
 .console-nav-link:hover::before,
 .console-nav-link.is-active::before {
   opacity: 1;
+  transform: scaleX(1);
+}
+
+.console-nav-link:hover::after,
+.console-nav-link.is-active::after {
+  opacity: 0.72;
+  transform: translateX(0);
+}
+
+.console-nav-link.is-active {
+  color: var(--tsinghua-lilac-ink);
+  box-shadow: 0 8px 18px color-mix(in oklch, var(--tsinghua-lilac-strong) 9%, transparent);
+}
+
+.console-nav-link:hover .console-nav-icon,
+.console-nav-link.is-active .console-nav-icon {
+  color: var(--tsinghua-lilac-ink);
+  transform: scale(1.06);
+}
+
+.console-nav-icon {
+  transition: color 220ms var(--console-ease), transform 220ms var(--console-ease);
+}
+
+.console-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-active-bar {
+  background: linear-gradient(180deg, var(--tsinghua-lilac-strong), var(--tsinghua-lilac-ink));
+  box-shadow: 0 0 10px color-mix(in oklch, var(--tsinghua-lilac-strong) 34%, transparent);
+  animation: active-bar-in 260ms var(--console-ease) both;
+}
+
+.console-subnav {
+  animation: subnav-enter 240ms var(--console-ease) both;
+  transform-origin: top;
+}
+
+.console-collapse-button:hover {
+  transform: translateX(1px);
+  box-shadow: 0 6px 14px color-mix(in oklch, var(--tsinghua-lilac-strong) 10%, transparent);
+}
+
+.console-profile-card,
+.console-sidebar-status {
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 42%, transparent);
+}
+
+.console-sidebar-status {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.console-status-dot {
+  position: relative;
+  display: inline-flex;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--chart-4) 78%, var(--tsinghua-lilac-strong));
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--chart-4) 14%, transparent);
+}
+
+.console-status-dot::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  border: 1px solid color-mix(in oklch, var(--chart-4) 30%, transparent);
+  animation: status-pulse 1.9s ease-out infinite;
 }
 
 .console-sparkline {
@@ -568,8 +772,8 @@
 }
 
 .dark .sidebar-active-bar {
-  background: var(--primary);
-  box-shadow: 0 0 6px color-mix(in oklch, var(--primary) 32%, transparent);
+  background: linear-gradient(180deg, var(--tsinghua-lilac-strong), var(--tsinghua-lilac-ink));
+  box-shadow: 0 0 10px color-mix(in oklch, var(--tsinghua-lilac-strong) 36%, transparent);
 }
 
 .dark .card-hover-glow:hover {
@@ -607,5 +811,38 @@
 
   .navigation-progress {
     display: none;
+  }
+}
+
+@keyframes active-bar-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes subnav-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scaleY(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@keyframes status-pulse {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
   }
 }

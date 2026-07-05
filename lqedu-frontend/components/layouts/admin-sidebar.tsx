@@ -118,7 +118,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
   return (
     <aside
       className={cn(
-        "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300",
+        "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300 ease-out",
         collapsed ? "w-[64px]" : "w-[208px]",
         className
       )}
@@ -138,7 +138,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
         </div>
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="console-collapse-button flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
         >
           {collapsed ? (
@@ -175,10 +175,10 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                   )}
                 >
                   {active && (
-                    <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                    <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full" />
                   )}
-                  <Icon className="size-4 shrink-0" />
-                  {!collapsed && <span>{t(item.labelKey)}</span>}
+                  <Icon className="console-nav-icon size-4 shrink-0" />
+                  {!collapsed && <span className="console-nav-label">{t(item.labelKey)}</span>}
                 </Link>
               );
             }
@@ -203,12 +203,12 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                     )}
                   >
                     {groupActive && (
-                      <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                      <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full" />
                     )}
-                    <Icon className="size-4 shrink-0" />
+                    <Icon className="console-nav-icon size-4 shrink-0" />
                     {!collapsed && (
                       <>
-                        <span className="flex-1 text-left">
+                        <span className="console-nav-label flex-1 text-left">
                           {t(item.labelKey)}
                         </span>
                         <ChevronDown
@@ -221,7 +221,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                     )}
                   </button>
                   {isGroupOpen && !collapsed && (
-                    <div className="ml-5 mt-1 flex flex-col gap-0.5 border-l border-border/70 pl-2">
+                    <div className="console-subnav ml-5 mt-1 flex flex-col gap-0.5 border-l border-border/70 pl-2">
                       {item.children.map((child) => {
                         const active = isActive(child.href);
                         return (
@@ -237,9 +237,9 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                             )}
                           >
                             {active && (
-                              <span className="sidebar-active-bar absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-primary" />
+                              <span className="sidebar-active-bar absolute left-0 top-1 bottom-1 w-[3px] rounded-full" />
                             )}
-                            {t(child.labelKey)}
+                            <span className="console-nav-label">{t(child.labelKey)}</span>
                           </Link>
                         );
                       })}
@@ -257,8 +257,9 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
       <div className="mx-4 h-px bg-border/70" />
 
       <div className="px-4 py-3">
-        <div className="rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
-          {!collapsed ? "Pro Console v1.0" : "v1"}
+        <div className="console-sidebar-status rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
+          <span className="console-status-dot" />
+          {!collapsed ? <span>Pro Console v1.0</span> : <span>v1</span>}
         </div>
       </div>
     </aside>

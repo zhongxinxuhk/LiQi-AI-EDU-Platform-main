@@ -2,6 +2,7 @@
 
 import { Link, usePathname } from "@/lib/navigation";
 import { useTranslations } from "@/lib/static-translations";
+import { useState } from "react";
 import {
   Home,
   BookOpen,
@@ -14,6 +15,8 @@ import {
   Calendar,
   LayoutGrid,
   GraduationCap,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -45,6 +48,7 @@ const SECONDARY_ITEMS = [
 export function StudentSidebar({ className, identity }: StudentSidebarProps) {
   const pathname = usePathname();
   const t = useTranslations("Student");
+  const [collapsed, setCollapsed] = useState(false);
   const displayName = getDisplayName(identity);
   const initial = getInitial(identity);
   const activeIdentity = getActiveIdentityOption(identity);
@@ -58,38 +62,57 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
   return (
     <aside
       className={cn(
-        "console-sidebar student-sidebar flex h-screen w-[208px] flex-col border-r",
+        "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300 ease-out",
+        collapsed ? "w-[64px]" : "w-[208px]",
         className
       )}
     >
       {/* ── Brand ── */}
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/70 px-3">
-        <div className="console-icon-tile">
-          <GraduationCap className="size-4.5" />
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border/70 px-3">
+        <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+          <div className="console-icon-tile shrink-0">
+            <GraduationCap className="size-4.5" />
+          </div>
+          {!collapsed && (
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-semibold leading-tight text-foreground">LiQi</span>
+              <span className="truncate text-[10px] uppercase tracking-[0.18em] leading-tight text-muted-foreground">Student Console</span>
+            </div>
+          )}
         </div>
-        <div className="flex flex-col">
-          <span className="text-sm font-semibold leading-tight text-foreground">LiQi</span>
-          <span className="text-[10px] uppercase tracking-[0.18em] leading-tight text-muted-foreground">Student Console</span>
-        </div>
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="console-collapse-button flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+        >
+          {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+        </button>
       </div>
 
       {/* ── Student Info ── */}
-      <div className="mx-2.5 mt-3 flex flex-col items-center gap-2.5 rounded-lg border border-border/70 bg-background/45 px-3 py-4">
-        <Avatar className="size-20 shrink-0 ring-2 ring-primary/10">
+      <div
+        className={cn(
+          "console-profile-card mx-2.5 mt-3 flex flex-col items-center gap-2.5 rounded-lg border border-border/70 bg-background/45 px-3 py-4",
+          collapsed && "mx-2 px-1.5 py-2.5"
+        )}
+      >
+        <Avatar className={cn("shrink-0 ring-2 ring-primary/10 transition-all duration-300", collapsed ? "size-9" : "size-20")}>
           <AvatarImage src={identity?.profile?.avatarUrl ?? ""} alt={displayName} />
-          <AvatarFallback className="bg-primary/10 text-xl font-semibold text-primary">
+          <AvatarFallback className={cn("bg-primary/10 font-semibold text-primary", collapsed ? "text-xs" : "text-xl")}>
             {initial}
           </AvatarFallback>
         </Avatar>
-        <div className="flex flex-col items-center gap-0.5 text-center">
-          <span className="text-sm font-semibold leading-tight text-foreground">{displayName}</span>
-          <span className="text-[11px] leading-tight text-muted-foreground">
-            {activeIdentity?.identityNumber || "未设置学工号"}
-          </span>
-          <span className="text-[11px] leading-tight text-muted-foreground">
-            {unitLine}
-          </span>
-        </div>
+        {!collapsed && (
+          <div className="flex flex-col items-center gap-0.5 text-center">
+            <span className="text-sm font-semibold leading-tight text-foreground">{displayName}</span>
+            <span className="text-[11px] leading-tight text-muted-foreground">
+              {activeIdentity?.identityNumber || "未设置学工号"}
+            </span>
+            <span className="text-[11px] leading-tight text-muted-foreground">
+              {unitLine}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ── Navigation ── */}
@@ -102,19 +125,21 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
               <Link
                 key={item.key}
                 href={item.href}
+                title={collapsed ? t(item.labelKey) : undefined}
                 className={cn(
                   "console-nav-link relative flex h-9 items-center gap-2.5 rounded-md pl-3 pr-3 text-[13px] font-medium transition-colors",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                  active && "is-active"
+                  active && "is-active",
+                  collapsed && "justify-center px-0"
                 )}
               >
                 {active && (
-                  <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                  <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full" />
                 )}
-                <Icon className="size-4 shrink-0" />
-                <span>{t(item.labelKey)}</span>
+                <Icon className="console-nav-icon size-4 shrink-0" />
+                {!collapsed && <span className="console-nav-label">{t(item.labelKey)}</span>}
               </Link>
             );
           })}
@@ -129,19 +154,21 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
               <Link
                 key={item.key}
                 href={item.href}
+                title={collapsed ? t(item.labelKey) : undefined}
                 className={cn(
                   "console-nav-link relative flex h-9 items-center gap-2.5 rounded-md pl-3 pr-3 text-[13px] font-medium transition-colors",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                  active && "is-active"
+                  active && "is-active",
+                  collapsed && "justify-center px-0"
                 )}
               >
                 {active && (
-                  <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
+                  <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full" />
                 )}
-                <Icon className="size-4 shrink-0" />
-                <span>{t(item.labelKey)}</span>
+                <Icon className="console-nav-icon size-4 shrink-0" />
+                {!collapsed && <span className="console-nav-label">{t(item.labelKey)}</span>}
               </Link>
             );
           })}
@@ -150,8 +177,9 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
 
       {/* ── Footer ── */}
       <div className="shrink-0 border-t border-border/70 px-4 py-3">
-        <div className="rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
-          Learning Pro v1.0
+        <div className="console-sidebar-status rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
+          <span className="console-status-dot" />
+          {!collapsed ? <span>Learning Pro v1.0</span> : <span>v1</span>}
         </div>
       </div>
     </aside>
