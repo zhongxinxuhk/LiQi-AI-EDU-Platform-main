@@ -39,12 +39,12 @@ export function NotificationSidebar({ className }: NotificationSidebarProps) {
   return (
     <aside
       className={cn(
-        "student-sidebar flex h-screen w-[240px] flex-col border-r bg-card",
+        "student-sidebar flex h-screen w-[220px] flex-col border-r bg-card",
         className
       )}
     >
       {/* -- Brand -- */}
-      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b px-4">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
         <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
           <GraduationCap className="size-4.5 text-primary-foreground" />
         </div>

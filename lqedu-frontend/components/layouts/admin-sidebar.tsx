@@ -119,12 +119,12 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
     <aside
       className={cn(
         "student-sidebar flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
-        collapsed ? "w-[64px]" : "w-[240px]",
+        collapsed ? "w-[56px]" : "w-[220px]",
         className
       )}
     >
       {/* Logo */}
-      <div className="flex h-14 items-center justify-between px-4">
+      <div className="flex h-12 items-center justify-between px-3">
         <div className="flex items-center gap-2 overflow-hidden">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <GraduationCap className="size-4" />
@@ -165,7 +165,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                   href={item.href}
                   title={collapsed ? t(item.labelKey) : undefined}
                   className={cn(
-                    "relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                    "relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors",
                     active
                       ? "text-foreground"
                       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -192,7 +192,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                     title={collapsed ? t(item.labelKey) : undefined}
                     aria-expanded={isGroupOpen}
                     className={cn(
-                      "relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                      "relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors",
                       groupActive
                         ? "text-foreground"
                         : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -226,7 +226,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                             key={child.key}
                             href={child.href}
                             className={cn(
-                              "relative flex h-8 items-center rounded-lg px-3 text-[13px] font-medium transition-colors",
+                              "relative flex h-7 items-center rounded-lg px-2.5 text-[12px] font-medium transition-colors",
                               active
                                 ? "text-foreground"
                                 : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"

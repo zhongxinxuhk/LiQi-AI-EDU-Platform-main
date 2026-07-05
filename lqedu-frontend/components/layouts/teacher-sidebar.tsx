@@ -43,12 +43,12 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
     <aside
       className={cn(
         "student-sidebar flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
-        collapsed ? "w-[64px]" : "w-[240px]",
+        collapsed ? "w-[56px]" : "w-[220px]",
         className
       )}
     >
       {/* Logo */}
-      <div className="flex h-14 items-center justify-between px-4">
+      <div className="flex h-12 items-center justify-between px-3">
         <div className="flex items-center gap-2 overflow-hidden">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <GraduationCap className="size-5" />
@@ -78,7 +78,7 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
               href={item.href}
               title={collapsed ? t(item.labelKey) : undefined}
               className={cn(
-                "relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                "relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors",
                 active
                   ? "text-foreground"
                   : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",

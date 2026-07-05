@@ -73,7 +73,7 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
 
   return (
     <>
-      <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
+      <header className="student-header flex h-12 shrink-0 items-center justify-between border-b bg-card/80 px-4 backdrop-blur-sm">
         {/* ── Left ── */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="hidden font-medium text-foreground sm:inline">{breadcrumb.school}</span>

@@ -123,9 +123,11 @@
   }
   html {
     @apply font-sans;
+    font-size: 14px;
   }
   body {
     @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
   }
   a,
   button,
@@ -318,7 +320,7 @@
 .student-main {
   position: relative;
   background: oklch(0.985 0.006 73);
-  scroll-padding-top: 76px;
+  scroll-padding-top: 64px;
 }
 
 .student-main::before {

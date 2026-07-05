@@ -25,7 +25,7 @@ export default async function TeacherLayout({ children }: Props) {
       <TeacherSidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <TeacherHeader identity={identity} />
-        <main className="student-main flex-1 overflow-auto p-6">
+        <main className="student-main flex-1 overflow-auto p-4">
           <PageTransition>{children}</PageTransition>
         </main>
       </div>

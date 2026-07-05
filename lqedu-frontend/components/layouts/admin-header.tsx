@@ -46,7 +46,7 @@ export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | nu
 
   return (
     <>
-      <header className="student-header flex h-14 shrink-0 items-center justify-between border-b bg-card/80 px-5 backdrop-blur-sm">
+      <header className="student-header flex h-12 shrink-0 items-center justify-between border-b bg-card/80 px-4 backdrop-blur-sm">
         {/* Breadcrumb */}
         <div className="flex items-center gap-1.5 text-sm">
           <span className="text-muted-foreground">{breadcrumb.school}</span>
