@@ -6,9 +6,9 @@
 
 | 中间件 | 后端依赖 | 用途 | 本地访问 |
 | --- | --- | --- | --- |
-| PostgreSQL | `org.postgresql:postgresql`、`spring-boot-starter-flyway`、`flyway-database-postgresql` | 主业务库、数据库迁移 | `127.0.0.1:5432` |
-| Redis | `spring-boot-starter-data-redis` | 缓存、验证码、限流、会话等后续能力预留 | `127.0.0.1:6379` |
-| RabbitMQ | `spring-boot-starter-amqp`、`spring-rabbit-stream` | 异步消息、事件流能力预留 | AMQP `127.0.0.1:5672`，管理台 `127.0.0.1:15672` |
+| PostgreSQL | `org.postgresql:postgresql`、`spring-boot-starter-flyway`、`flyway-database-postgresql` | 主业务库、数据库迁移 | `127.0.0.1:7432` |
+| Redis | `spring-boot-starter-data-redis` | 缓存、验证码、限流、会话等后续能力预留 | `127.0.0.1:8379` |
+| RabbitMQ | `spring-boot-starter-amqp`、`spring-rabbit-stream` | 异步消息、事件流能力预留 | AMQP `127.0.0.1:7672`，管理台 `127.0.0.1:17672` |
 
 ## 2. 账号信息
 
@@ -92,7 +92,7 @@ docker exec -it lqedu-rabbitmq rabbitmq-diagnostics -q ping
 RabbitMQ 管理台：
 
 ```text
-http://127.0.0.1:15672
+http://127.0.0.1:17672
 ```
 
 登录账号：`admin` / `REDACTED_ARCHIVE`
@@ -134,14 +134,14 @@ docker compose -f docker/infra/docker-compose.yml down -v
 后端默认配置已写入 `lqeduBack/src/main/resources/application.properties`：
 
 ```properties
-spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/lqedu_main
+spring.datasource.url=jdbc:postgresql://127.0.0.1:7432/lqedu_main
 spring.datasource.username=root
 spring.datasource.password=REDACTED_ARCHIVE
 spring.data.redis.host=127.0.0.1
-spring.data.redis.port=6379
+spring.data.redis.port=8379
 spring.data.redis.password=REDACTED_ARCHIVE
 spring.rabbitmq.host=127.0.0.1
-spring.rabbitmq.port=5672
+spring.rabbitmq.port=7672
 spring.rabbitmq.username=admin
 spring.rabbitmq.password=REDACTED_ARCHIVE
 ```
@@ -149,14 +149,14 @@ spring.rabbitmq.password=REDACTED_ARCHIVE
 实际文件使用环境变量优先，例如生产或分库部署时可以覆盖：
 
 ```bash
-export SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:5432/lqedu_main'
+export SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:7432/lqedu_main'
 export SPRING_DATASOURCE_USERNAME='root'
 export SPRING_DATASOURCE_PASSWORD='REDACTED_ARCHIVE'
 export SPRING_DATA_REDIS_HOST='127.0.0.1'
-export SPRING_DATA_REDIS_PORT='6379'
+export SPRING_DATA_REDIS_PORT='8379'
 export SPRING_DATA_REDIS_PASSWORD='REDACTED_ARCHIVE'
 export SPRING_RABBITMQ_HOST='127.0.0.1'
-export SPRING_RABBITMQ_PORT='5672'
+export SPRING_RABBITMQ_PORT='7672'
 export SPRING_RABBITMQ_USERNAME='admin'
 export SPRING_RABBITMQ_PASSWORD='REDACTED_ARCHIVE'
 ```

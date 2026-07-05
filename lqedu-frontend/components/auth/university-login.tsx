@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Link, useRouter } from "@/lib/navigation";
 import { useSearchParams } from "next/navigation";
 import { QRCode } from "antd";
-import { ArrowRight, CheckCircle, Eye, EyeOff, GraduationCap, Home, LoaderCircle, LogIn, Monitor, QrCode, Shield, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, CheckCircle, CheckCircle2, Eye, EyeOff, Fingerprint, GraduationCap, Home, KeyRound, LoaderCircle, LogIn, Monitor, QrCode, Shield, ShieldCheck, UserRound } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
 import {
   createSecureLoginEnvelope,
@@ -159,6 +159,66 @@ export function UniversityLogin({
           <p className={styles.brandText}>
             连接课程、算力与模型，为高校师生打造从理论到实践的一站式 AI 教学协作空间
           </p>
+
+          <div className={styles.flowSteps}>
+            <div className={styles.flowStep}>
+              <div className={styles.flowIcon}>
+                <UserRound size={20} />
+              </div>
+              <div className={styles.flowContent}>
+                <span className={styles.flowTitle}>身份识别</span>
+                <span className={styles.flowDesc}>多 IdP 统一身份接入</span>
+              </div>
+            </div>
+
+            <div className={styles.flowConnector}>
+              <span className={styles.flowDot} />
+              <span className={styles.flowDot} />
+              <span className={styles.flowDot} />
+            </div>
+
+            <div className={styles.flowStep}>
+              <div className={styles.flowIcon}>
+                <Fingerprint size={20} />
+              </div>
+              <div className={styles.flowContent}>
+                <span className={styles.flowTitle}>安全校验</span>
+                <span className={styles.flowDesc}>SM2/SM4 国密混合加密</span>
+              </div>
+            </div>
+
+            <div className={styles.flowConnector}>
+              <span className={styles.flowDot} />
+              <span className={styles.flowDot} />
+              <span className={styles.flowDot} />
+            </div>
+
+            <div className={styles.flowStep}>
+              <div className={styles.flowIcon}>
+                <KeyRound size={20} />
+              </div>
+              <div className={styles.flowContent}>
+                <span className={styles.flowTitle}>会话建立</span>
+                <span className={styles.flowDesc}>单设备安全会话策略</span>
+              </div>
+            </div>
+
+            <div className={styles.flowConnector}>
+              <span className={styles.flowDot} />
+              <span className={styles.flowDot} />
+              <span className={styles.flowDot} />
+            </div>
+
+            <div className={styles.flowStep}>
+              <div className={`${styles.flowIcon} ${styles.flowIconSuccess}`}>
+                <CheckCircle2 size={20} />
+              </div>
+              <div className={styles.flowContent}>
+                <span className={styles.flowTitle}>授权完成</span>
+                <span className={styles.flowDesc}>进入专属工作空间</span>
+              </div>
+            </div>
+          </div>
         </div>
         <div className={styles.authFlow}>
           <p className={styles.flowTitle}>认证流程</p>

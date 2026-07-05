@@ -1,8 +1,19 @@
+import { redirect } from "next/navigation";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
-import { getCurrentIdentity } from "@/lib/auth/current-user";
+import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
+import { deleteSession } from "@/lib/session";
 
 export default async function TeacherSettingsPage() {
-  const identity = await getCurrentIdentity();
+  let identity;
+  try {
+    identity = await getCurrentIdentity();
+  } catch (error) {
+    if (error instanceof UserNotFoundError) {
+      await deleteSession();
+      redirect("/login");
+    }
+    throw error;
+  }
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>

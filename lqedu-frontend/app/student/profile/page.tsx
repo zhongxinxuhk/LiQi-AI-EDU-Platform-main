@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import {
   User,
   Mail,
@@ -14,13 +15,23 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import { getCurrentIdentity } from "@/lib/auth/current-user";
+import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
+import { deleteSession } from "@/lib/session";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import { getActiveIdentityOption, getDisplayName, getInitial } from "@/lib/auth/user-display";
 
 
 export default async function Page() {
-  const identity = await getCurrentIdentity();
+  let identity;
+  try {
+    identity = await getCurrentIdentity();
+  } catch (error) {
+    if (error instanceof UserNotFoundError) {
+      await deleteSession();
+      redirect("/login");
+    }
+    throw error;
+  }
   return <ProfileContent identity={identity} />;
 }
 

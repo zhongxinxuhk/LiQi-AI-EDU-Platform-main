@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { useTranslations } from "@/lib/static-translations";
 import { Save, Globe, Bell, Shield, Palette } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,12 +8,22 @@ import { Separator } from "@/components/ui/separator";
 import { FeishuIdpSettings } from "@/components/admin/feishu-idp-settings";
 import { TodayCampusIdpSettings } from "@/components/admin/today-campus-idp-settings";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
-import { getCurrentIdentity } from "@/lib/auth/current-user";
+import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
+import { deleteSession } from "@/lib/session";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 
 
 export default async function AdminSettingsPage() {
-  const identity = await getCurrentIdentity();
+  let identity;
+  try {
+    identity = await getCurrentIdentity();
+  } catch (error) {
+    if (error instanceof UserNotFoundError) {
+      await deleteSession();
+      redirect("/login");
+    }
+    throw error;
+  }
   return <SettingsContent identity={identity} />;
 }
 

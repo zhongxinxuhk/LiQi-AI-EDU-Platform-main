@@ -1,37 +1,50 @@
+"use client";
+
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { BackButton } from "@/components/back-button";
-import { Home } from "lucide-react";
+import { Home, ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export default function NotFound() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="mx-auto max-w-md text-center">
-        {/* 404 大数字 */}
-        <h1 className="mb-4 text-[10rem] font-bold leading-none text-muted-foreground/20">
+    <div className="landing-noise flex min-h-screen flex-col items-center justify-center bg-background px-4">
+      <div
+        className={`mx-auto max-w-lg text-center transition-all duration-700 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+      >
+        <h1 className="font-heading text-[12rem] leading-none tracking-tighter text-primary/15 sm:text-[16rem]">
           404
         </h1>
 
-        {/* 标题 */}
-        <h2 className="mb-2 text-2xl font-semibold tracking-tight">
-          页面未找到
-        </h2>
-
-        {/* 描述 */}
-        <p className="mb-8 text-muted-foreground">
-          抱歉，您访问的页面不存在或已被移除。请检查 URL 是否正确，或返回首页继续浏览。
-        </p>
-
-        {/* 操作按钮 */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Link href="/">
-            <Button size="lg">
-              <Home className="mr-2 h-4 w-4" />
-              返回首页
-            </Button>
-          </Link>
-          <BackButton />
+        <div className="-mt-8">
+          <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
+            页面未找到
+          </h2>
+          <p className="mx-auto mt-3 max-w-sm text-sm text-muted-foreground leading-relaxed">
+            抱歉，您访问的页面不存在或已被移除。请检查 URL 是否正确。
+          </p>
         </div>
+
+        <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+          <Link href="/">
+            <div className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/25 active:scale-[0.97]">
+              <Home className="size-4" />
+              返回首页
+            </div>
+          </Link>
+          <Link href="/login">
+            <div className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-5 text-sm font-medium text-foreground transition-all hover:border-primary/30 active:scale-[0.97]">
+              <ArrowLeft className="size-4" />
+              前往登录
+            </div>
+          </Link>
+        </div>
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -right-32 top-1/4 h-80 w-80 rounded-full bg-purple-500/5 blur-3xl" />
+        <div className="absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-violet-500/5 blur-3xl" />
       </div>
     </div>
   );

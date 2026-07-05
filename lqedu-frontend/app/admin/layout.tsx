@@ -1,14 +1,25 @@
+import { redirect } from "next/navigation";
 import { AdminSidebar } from "@/components/layouts/admin-sidebar";
 import { AdminHeader } from "@/components/layouts/admin-header";
 import { PageTransition } from "@/components/navigation/page-transition";
-import { getCurrentIdentity } from "@/lib/auth/current-user";
+import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
+import { deleteSession } from "@/lib/session";
 
 type Props = {
   children: React.ReactNode;
 };
 
 export default async function AdminLayout({ children }: Props) {
-  const identity = await getCurrentIdentity();
+  let identity;
+  try {
+    identity = await getCurrentIdentity();
+  } catch (error) {
+    if (error instanceof UserNotFoundError) {
+      await deleteSession();
+      redirect("/login");
+    }
+    throw error;
+  }
   return (
     <div className="flex h-dvh overflow-hidden">
       <AdminSidebar />
