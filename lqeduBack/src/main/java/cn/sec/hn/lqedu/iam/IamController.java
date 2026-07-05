@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -37,8 +38,19 @@ public class IamController {
     }
 
     @GetMapping("/admin/iam/users")
-    public List<IdentityResponse> listUsers() {
-        return iamService.listUsers();
+    public UserPageResponse listUsers(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) AuthRole role,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize
+    ) {
+        return iamService.listUsers(q, role, status, page, pageSize);
+    }
+
+    @PostMapping("/admin/iam/users")
+    public IdentityResponse createUser(@RequestBody AdminCreateUserRequest request) {
+        return iamService.createUser(request);
     }
 
     @GetMapping("/admin/iam/users/{id}")
@@ -59,6 +71,16 @@ public class IamController {
     @PutMapping("/admin/iam/users/{id}")
     public IdentityResponse updateUser(@PathVariable UUID id, @RequestBody UpdateUserRequest request) {
         return iamService.updateUser(id, request);
+    }
+
+    @PutMapping("/admin/iam/users/{id}/roles")
+    public IdentityResponse updateUserRoles(@PathVariable UUID id, @RequestBody UserRolesUpdateRequest request) {
+        return iamService.updateUserRoles(id, request);
+    }
+
+    @PostMapping("/admin/iam/users/{id}/reset-password")
+    public IdentityResponse resetUserPassword(@PathVariable UUID id, @RequestBody ResetPasswordRequest request) {
+        return iamService.resetUserPassword(id, request);
     }
 
     @PutMapping("/admin/iam/users/{id}/profile")

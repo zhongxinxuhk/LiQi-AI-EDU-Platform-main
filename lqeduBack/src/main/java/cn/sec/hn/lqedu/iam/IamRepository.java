@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -160,14 +161,32 @@ public class IamRepository {
                 """, id);
     }
 
-    public List<UserRecord> listUsers() {
+    public List<UserRecord> listUsers(String query, AuthRole role, String status, int limit, int offset) {
+        ArrayList<Object> args = new ArrayList<>();
+        String where = buildUserFilterWhere(query, role, status, args);
+        args.add(limit);
+        args.add(offset);
         return jdbcTemplate.query("""
                 SELECT id, username, password_hash, password_salt, password_algo, password_subject,
                        display_name_zh, display_name_en, avatar_url, mobile, email,
                        department_info, status
-                  FROM app_user
-                 ORDER BY created_at DESC
-                """, this::mapUser);
+                  FROM app_user u
+                  LEFT JOIN app_user_profile p ON p.user_id = u.id
+                """ + where + """
+                 ORDER BY u.created_at DESC
+                 LIMIT ? OFFSET ?
+                """, this::mapUser, args.toArray());
+    }
+
+    public long countUsers(String query, AuthRole role, String status) {
+        ArrayList<Object> args = new ArrayList<>();
+        String where = buildUserFilterWhere(query, role, status, args);
+        Long total = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                  FROM app_user u
+                  LEFT JOIN app_user_profile p ON p.user_id = u.id
+                """ + where, Long.class, args.toArray());
+        return total == null ? 0 : total;
     }
 
     public Optional<UserRecord> updateUserStatus(UUID id, String status) {
@@ -186,6 +205,34 @@ public class IamRepository {
                 VALUES (?, ?)
                 ON CONFLICT (user_id, role) DO NOTHING
                 """, userId, role.name());
+    }
+
+    public void replaceRoles(UUID userId, List<AuthRole> roles) {
+        jdbcTemplate.update("DELETE FROM app_user_role WHERE user_id = ?", userId);
+        for (AuthRole role : roles) {
+            ensureRole(userId, role);
+        }
+    }
+
+    public long countAdmins() {
+        Long total = jdbcTemplate.queryForObject("""
+                SELECT COUNT(DISTINCT user_id)
+                  FROM app_user_role
+                 WHERE role = 'admin'
+                """, Long.class);
+        return total == null ? 0 : total;
+    }
+
+    public void updatePassword(UUID userId, String passwordHash, String passwordSalt, String passwordAlgo, String passwordSubject) {
+        jdbcTemplate.update("""
+                UPDATE app_user
+                   SET password_hash = ?,
+                       password_salt = ?,
+                       password_algo = ?,
+                       password_subject = ?,
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, passwordHash, passwordSalt, passwordAlgo, passwordSubject, userId);
     }
 
     public List<AuthRole> findRoles(UUID userId) {

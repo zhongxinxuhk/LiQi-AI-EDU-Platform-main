@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -67,10 +68,58 @@ public class IamService {
         }
     }
 
-    public List<IdentityResponse> listUsers() {
-        return repository.listUsers().stream()
+    public UserPageResponse listUsers(String query, AuthRole role, String status, int page, int pageSize) {
+        int normalizedPage = Math.max(page, 1);
+        int normalizedPageSize = Math.min(Math.max(pageSize, 1), 100);
+        int offset = (normalizedPage - 1) * normalizedPageSize;
+        String normalizedStatus = clean(status);
+        List<IdentityResponse> items = repository.listUsers(clean(query), role, normalizedStatus, normalizedPageSize, offset).stream()
                 .map(this::toIdentity)
                 .toList();
+        long total = repository.countUsers(clean(query), role, normalizedStatus);
+        return new UserPageResponse(items, total, normalizedPage, normalizedPageSize);
+    }
+
+    @Transactional
+    public IdentityResponse createUser(AdminCreateUserRequest request) {
+        String username = requireText(request.username(), "账号不能为空。");
+        String password = requirePassword(request.password());
+        List<AuthRole> roles = normalizeRoles(request.roles());
+
+        try {
+            PasswordHashService.PasswordSecret secret = passwordHashService.hash(username, password);
+            UserRecord user = repository.createUser(
+                    username,
+                    secret.hash(),
+                    secret.salt(),
+                    secret.algorithm(),
+                    clean(request.displayNameZh()),
+                    clean(request.displayNameEn()),
+                    clean(request.avatarUrl()),
+                    clean(request.mobile()),
+                    clean(request.email()),
+                    clean(request.departmentInfo())
+            );
+            repository.replaceRoles(user.id(), roles);
+            if (hasProfileFields(
+                    request.identityNumber(),
+                    request.schoolName(),
+                    request.collegeName(),
+                    request.majorName()
+            )) {
+                repository.upsertUserProfile(
+                        user.id(),
+                        clean(request.identityNumber()),
+                        clean(request.schoolName()),
+                        clean(request.collegeName()),
+                        clean(request.majorName()),
+                        "profile"
+                );
+            }
+            return toIdentity(user);
+        } catch (DuplicateKeyException ignored) {
+            throw new ApiException(HttpStatus.CONFLICT, "账号已存在。");
+        }
     }
 
     public IdentityResponse getUser(UUID id) {
@@ -108,6 +157,25 @@ public class IamService {
         } catch (DuplicateKeyException ignored) {
             throw new ApiException(HttpStatus.CONFLICT, "账号已存在。");
         }
+    }
+
+    @Transactional
+    public IdentityResponse updateUserRoles(UUID id, UserRolesUpdateRequest request) {
+        UserRecord user = repository.findUserById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+        List<AuthRole> roles = normalizeRoles(request.roles());
+        ensureAdminRoleNotRemoved(id, roles);
+        repository.replaceRoles(id, roles);
+        return toIdentity(user);
+    }
+
+    public IdentityResponse resetUserPassword(UUID id, ResetPasswordRequest request) {
+        UserRecord user = repository.findUserById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+        String password = requirePassword(request.password());
+        PasswordHashService.PasswordSecret secret = passwordHashService.hash(user.username(), password);
+        repository.updatePassword(id, secret.hash(), secret.salt(), secret.algorithm(), user.username());
+        return toIdentity(user);
     }
 
     @Transactional
@@ -240,6 +308,48 @@ public class IamService {
             throw new ApiException(HttpStatus.BAD_REQUEST, message);
         }
         return value.trim();
+    }
+
+    private static String requirePassword(String password) {
+        String cleanPassword = requireText(password, "密码不能为空。");
+        if (cleanPassword.length() < 6) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "密码长度不能少于 6 位。");
+        }
+        return cleanPassword;
+    }
+
+    private List<AuthRole> normalizeRoles(List<AuthRole> roles) {
+        if (roles == null || roles.isEmpty()) {
+            return List.of(AuthRole.student);
+        }
+        LinkedHashSet<AuthRole> normalized = new LinkedHashSet<>();
+        for (AuthRole role : roles) {
+            if (role != null) {
+                normalized.add(role);
+            }
+        }
+        if (normalized.isEmpty()) {
+            normalized.add(AuthRole.student);
+        }
+        return List.copyOf(normalized);
+    }
+
+    private void ensureAdminRoleNotRemoved(UUID userId, List<AuthRole> newRoles) {
+        List<AuthRole> currentRoles = repository.findRoles(userId);
+        if (currentRoles.contains(AuthRole.admin)
+                && !newRoles.contains(AuthRole.admin)
+                && repository.countAdmins() <= 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "不能移除最后一个管理员角色。");
+        }
+    }
+
+    private static boolean hasProfileFields(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String clean(String value) {
