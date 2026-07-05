@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Link, useRouter } from "@/lib/navigation";
+import { beginNavigationFeedback } from "@/lib/navigation-feedback";
 import { useSearchParams } from "next/navigation";
 import { QRCode } from "antd";
 import { Eye, EyeOff, Home, LoaderCircle, Monitor, QrCode, ShieldCheck, UserRound } from "lucide-react";
@@ -106,6 +107,7 @@ export function UniversityLogin({
         return;
       }
 
+      beginNavigationFeedback("login-success");
       router.push(result.data.redirectTo);
     } catch (err) {
       setError(err instanceof Error ? err.message : "登录失败，请稍后重试。");
@@ -120,6 +122,7 @@ export function UniversityLogin({
       return;
     }
 
+    beginNavigationFeedback("oauth-login");
     window.location.href = `/api/auth/oauth/${method}?role=unified`;
   }
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "@/lib/navigation";
+import { beginNavigationFeedback } from "@/lib/navigation-feedback";
 import { useTranslations } from "@/lib/static-translations";
 import {
   DropdownMenu,
@@ -92,7 +93,13 @@ export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | nu
                 </div>
               </div>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2">
+              <DropdownMenuItem
+                className="gap-2"
+                onClick={() => {
+                  beginNavigationFeedback("admin-settings");
+                  router.push("/admin/settings");
+                }}
+              >
                 <Settings className="size-4" />
                 {t("header.settings")}
               </DropdownMenuItem>

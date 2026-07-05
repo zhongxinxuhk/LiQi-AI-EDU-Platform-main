@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { beginNavigationFeedback, endNavigationFeedback } from "@/lib/navigation-feedback";
 import type { UserRole } from "@/shared/types/auth";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import { formatIdentityLine, getActiveIdentityOption, getIdentityOptions } from "@/lib/auth/user-display";
@@ -19,6 +20,7 @@ import {
   Building2,
   Check,
   GraduationCap,
+  LoaderCircle,
   RefreshCw,
   Shield,
 } from "lucide-react";
@@ -89,6 +91,7 @@ export function RoleSwitcherSheet({
   const activeIdentity = getActiveIdentityOption(identity);
   const activeIdentityId = identity?.profile?.activeIdentityId ?? "profile";
   const availableRoles = ROLES.filter((role) => identity?.roles.includes(role.id) ?? role.id === currentRole);
+  const switching = pendingRole !== null || pendingIdentityId !== null;
 
   async function switchIdentity(identityId: string) {
     if (!identity || identityId === activeIdentityId) {
@@ -98,6 +101,7 @@ export function RoleSwitcherSheet({
 
     setPendingIdentityId(identityId);
     setError("");
+    beginNavigationFeedback("identity-switch");
 
     try {
       const response = await fetch("/api/auth/me", {
@@ -135,8 +139,10 @@ export function RoleSwitcherSheet({
 
       onOpenChange(false);
       router.refresh();
+      window.setTimeout(() => endNavigationFeedback("identity-switch"), 650);
     } catch (err) {
       setError(err instanceof Error ? err.message : "展示单位切换失败，请稍后重试。");
+      endNavigationFeedback("identity-switch");
     } finally {
       setPendingIdentityId(null);
     }
@@ -150,6 +156,7 @@ export function RoleSwitcherSheet({
 
     setPendingRole(role);
     setError("");
+    beginNavigationFeedback("role-switch");
 
     try {
       const response = await fetch("/api/auth/select-role", {
@@ -172,6 +179,7 @@ export function RoleSwitcherSheet({
     } catch (err) {
       setError(err instanceof Error ? err.message : "角色切换失败，请稍后重试。");
       setPendingRole(null);
+      endNavigationFeedback("role-switch");
     }
   }
 
@@ -198,6 +206,15 @@ export function RoleSwitcherSheet({
         </SheetHeader>
 
         <div className="flex-1 space-y-3 overflow-y-auto px-4">
+          {switching && (
+            <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
+              <div className="flex items-center gap-2">
+                <LoaderCircle className="size-3.5 animate-spin" />
+                <span>{pendingRole ? "正在切换角色并进入对应工作台" : "正在更新展示单位"}</span>
+              </div>
+            </div>
+          )}
+
           <div className="rounded-lg border bg-muted/30 p-3">
             <p className="mb-1 text-xs font-medium text-muted-foreground">当前展示单位</p>
             <div className="flex items-center gap-2">
@@ -218,8 +235,9 @@ export function RoleSwitcherSheet({
                 disabled={pendingIdentityId !== null || pendingRole !== null}
                 onClick={() => void switchIdentity(option.id)}
                 className={cn(
-                  "w-full rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-70",
-                  isActive ? "border-primary bg-primary/5" : "border-border hover:border-primary/30 hover:bg-accent/50"
+                  "w-full rounded-lg border p-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
+                  isActive ? "border-primary bg-primary/5" : "border-border hover:border-primary/30 hover:bg-accent/50",
+                  isPending && "border-primary/40 bg-primary/5 shadow-sm"
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -236,7 +254,10 @@ export function RoleSwitcherSheet({
                       当前
                     </Badge>
                   ) : (
-                    <span className="mt-1 text-xs text-primary">{isPending ? "切换中..." : "切换"}</span>
+                    <span className="mt-1 inline-flex min-w-12 items-center justify-end gap-1 text-xs text-primary">
+                      {isPending && <LoaderCircle className="size-3 animate-spin" />}
+                      {isPending ? "切换中" : "切换"}
+                    </span>
                   )}
                 </div>
               </button>
@@ -259,7 +280,8 @@ export function RoleSwitcherSheet({
                   "group w-full rounded-xl border-2 p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
                   isActive
                     ? `${role.border} ${role.bg} shadow-sm`
-                    : "border-border hover:border-primary/30 hover:bg-accent/50"
+                    : "border-border hover:border-primary/30 hover:bg-accent/50",
+                  isPending && "border-primary/50 bg-primary/5 shadow-sm"
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -285,8 +307,9 @@ export function RoleSwitcherSheet({
                     <p className="mt-0.5 text-[11px] text-muted-foreground/70">{formatIdentityLine(activeIdentity)}</p>
                   </div>
                   {!isActive && (
-                    <span className="mt-2 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100">
-                      {isPending ? "切换中..." : "切换"}
+                    <span className="mt-2 inline-flex min-w-14 items-center justify-end gap-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100 group-disabled:opacity-100">
+                      {isPending && <LoaderCircle className="size-3 animate-spin" />}
+                      {isPending ? "进入中" : "切换"}
                     </span>
                   )}
                 </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Link, useRouter } from "@/lib/navigation";
+import { beginNavigationFeedback } from "@/lib/navigation-feedback";
 import { ArrowLeft, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +38,7 @@ export default function RegisterPage() {
         throw new Error(body.message ?? "注册失败，请稍后重试。");
       }
 
+      beginNavigationFeedback("register-success");
       router.replace(body.redirectTo);
     } catch (err) {
       setError(err instanceof Error ? err.message : "注册失败，请稍后重试。");

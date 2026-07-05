@@ -17,6 +17,9 @@ export function LogoutOverlay({ show }: { show: boolean }) {
         </span>
         <p className="text-base font-semibold text-foreground">正在退出空间</p>
         <p className="mt-2 text-sm text-muted-foreground">正在清理会话并返回统一登录</p>
+        <div className="mt-5 h-1 w-48 overflow-hidden rounded-full bg-muted">
+          <div className="logout-progress-track h-full w-1/2 rounded-full bg-primary" />
+        </div>
       </div>
     </div>,
     document.body

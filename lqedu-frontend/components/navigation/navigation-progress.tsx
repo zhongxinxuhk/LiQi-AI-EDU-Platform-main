@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "@/lib/navigation";
+import { onNavigationFeedback } from "@/lib/navigation-feedback";
 
 export function NavigationProgress() {
   const pathname = usePathname();
@@ -40,9 +41,29 @@ export function NavigationProgress() {
       }, 5000);
     };
 
+    const finish = () => {
+      clearTimer();
+      setSettling(true);
+      timeoutRef.current = setTimeout(() => setVisible(false), 220);
+    };
+
+    const unsubscribe = onNavigationFeedback((detail) => {
+      clearTimer();
+
+      if (detail.phase === "done") {
+        finish();
+        return;
+      }
+
+      setSettling(false);
+      setVisible(true);
+      timeoutRef.current = setTimeout(finish, 6000);
+    });
+
     document.addEventListener("click", start, true);
     return () => {
       document.removeEventListener("click", start, true);
+      unsubscribe();
       clearTimer();
     };
   }, []);

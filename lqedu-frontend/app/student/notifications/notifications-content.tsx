@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "@/lib/navigation";
+import { beginNavigationFeedback } from "@/lib/navigation-feedback";
 import {
   Bell,
   CheckCheck,
@@ -123,6 +124,7 @@ export function NotificationsContent() {
   };
 
   const handleMessageClick = (id: string) => {
+    beginNavigationFeedback("notification-detail");
     router.push(`/student/notifications/${id}`);
   };
 

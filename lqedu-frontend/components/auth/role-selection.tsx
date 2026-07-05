@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { ElementType } from "react";
 import { useRouter } from "@/lib/navigation";
-import { BookOpen, GraduationCap, ShieldCheck } from "lucide-react";
+import { beginNavigationFeedback, endNavigationFeedback } from "@/lib/navigation-feedback";
+import { BookOpen, GraduationCap, LoaderCircle, ShieldCheck } from "lucide-react";
 import type { UserRole } from "@/shared/types/auth";
 
 type SelectableRole = Extract<UserRole, "student" | "teacher" | "admin">;
@@ -42,6 +43,7 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
   async function selectRole(role: SelectableRole) {
     setPendingRole(role);
     setError("");
+    beginNavigationFeedback("login-role-selection");
 
     try {
       const response = await fetch("/api/auth/select-role", {
@@ -60,6 +62,7 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "角色切换失败，请稍后重试。");
       setPendingRole(null);
+      endNavigationFeedback("login-role-selection");
     }
   }
 
@@ -86,15 +89,17 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
                 type="button"
                 disabled={pendingRole !== null}
                 onClick={() => void selectRole(role)}
-                className="group flex min-h-52 flex-col rounded-lg border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70"
+                className="group flex min-h-52 flex-col rounded-lg border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
               >
-                <span className={`flex size-12 items-center justify-center rounded-lg border ${meta.accent}`}>
-                  <Icon className="size-6" />
+                <span className={`relative flex size-12 items-center justify-center rounded-lg border ${meta.accent}`}>
+                  <Icon className={loading ? "size-6 opacity-25" : "size-6"} />
+                  {loading && <LoaderCircle className="absolute size-5 animate-spin" />}
                 </span>
                 <span className="mt-5 text-lg font-semibold text-foreground">{meta.title}</span>
                 <span className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{meta.description}</span>
-                <span className="mt-5 text-sm font-semibold text-primary">
-                  {loading ? "进入中..." : "进入工作台"}
+                <span className="mt-5 inline-flex h-5 items-center gap-1 text-sm font-semibold text-primary">
+                  {loading && <LoaderCircle className="size-3.5 animate-spin" />}
+                  {loading ? "正在进入工作台" : "进入工作台"}
                 </span>
               </button>
             );

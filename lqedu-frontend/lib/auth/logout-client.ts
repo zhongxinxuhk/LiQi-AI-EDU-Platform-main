@@ -1,3 +1,5 @@
+import { beginNavigationFeedback } from "@/lib/navigation-feedback";
+
 type LogoutRouter = {
   replace: (path: string) => void;
   refresh?: () => void;
@@ -14,6 +16,7 @@ export async function logoutAndRedirect(router: LogoutRouter) {
     const body = await response.json().catch(() => null) as { redirectTo?: string } | null;
     redirectTo = body?.redirectTo ?? redirectTo;
   } finally {
+    beginNavigationFeedback("logout");
     router.replace(redirectTo);
     router.refresh?.();
   }
