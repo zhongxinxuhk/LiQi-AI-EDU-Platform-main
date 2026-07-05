@@ -301,6 +301,80 @@
   }
 }
 
+.admin-user-drawer .ant-drawer-mask {
+  background: color-mix(in oklch, var(--foreground) 22%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.admin-user-drawer .ant-drawer-content {
+  background:
+    radial-gradient(circle at 14% 0%, color-mix(in oklch, var(--chart-3) 12%, transparent), transparent 28rem),
+    linear-gradient(180deg, color-mix(in oklch, var(--background) 94%, white), var(--background));
+}
+
+.admin-user-drawer .ant-drawer-header,
+.admin-user-drawer .ant-drawer-footer {
+  border-color: var(--border);
+  background: color-mix(in oklch, var(--card) 86%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.admin-user-drawer .ant-drawer-body {
+  padding: 18px;
+}
+
+.admin-user-profile-panel,
+.admin-user-side-section,
+.admin-user-content-section,
+.admin-identity-card {
+  border: 1px solid color-mix(in oklch, var(--border) 82%, transparent);
+  background: color-mix(in oklch, var(--card) 88%, transparent);
+  box-shadow: 0 16px 42px oklch(0.2 0.03 285 / 8%);
+  backdrop-filter: blur(14px);
+}
+
+.admin-user-profile-panel {
+  border-radius: 18px;
+  padding: 22px;
+  text-align: center;
+}
+
+.admin-user-side-section,
+.admin-user-content-section,
+.admin-identity-card {
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.admin-user-avatar {
+  box-shadow:
+    0 0 0 6px color-mix(in oklch, var(--primary) 10%, transparent),
+    0 18px 32px color-mix(in oklch, var(--primary) 16%, transparent);
+}
+
+.admin-user-descriptions .ant-descriptions-view {
+  border-color: var(--border);
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.admin-user-descriptions .ant-descriptions-item-label {
+  width: 112px;
+  color: var(--muted-foreground);
+  background: color-mix(in oklch, var(--muted) 58%, transparent);
+}
+
+.admin-user-descriptions .ant-descriptions-item-content {
+  color: var(--foreground);
+  background: color-mix(in oklch, var(--card) 92%, transparent);
+}
+
+.dark .admin-user-drawer .ant-drawer-content {
+  background:
+    radial-gradient(circle at 14% 0%, color-mix(in oklch, var(--chart-3) 16%, transparent), transparent 26rem),
+    linear-gradient(180deg, color-mix(in oklch, var(--background) 88%, black), var(--background));
+}
+
 .landing-noise {
   position: relative;
 }
