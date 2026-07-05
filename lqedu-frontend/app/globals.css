@@ -800,8 +800,7 @@
 
 .role-switcher-current,
 .role-switcher-option,
-.role-switcher-role,
-.role-switcher-footer {
+.role-switcher-role {
   border-color: color-mix(in oklch, var(--border) 76%, transparent);
   background: color-mix(in oklch, var(--card) 86%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 48%, transparent);
@@ -875,10 +874,6 @@
 
 .role-switcher-role-icon {
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 42%, transparent);
-}
-
-.role-switcher-footer {
-  background: color-mix(in oklch, var(--muted) 38%, transparent);
 }
 
 .dark .console-shell,

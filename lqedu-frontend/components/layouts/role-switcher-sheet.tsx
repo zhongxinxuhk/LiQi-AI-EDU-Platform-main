@@ -6,7 +6,6 @@ import { useRouter } from "@/lib/navigation";
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -35,7 +34,6 @@ type RoleMeta = {
   color: string;
   bg: string;
   border: string;
-  caption: string;
 };
 
 export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
@@ -46,7 +44,6 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     color: "text-purple-600 dark:text-purple-300",
     bg: "bg-purple-50 dark:bg-purple-950/40",
     border: "border-purple-200 dark:border-purple-800",
-    caption: "学习空间、实验和课程进度",
   },
   teacher: {
     id: "teacher",
@@ -55,7 +52,6 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     color: "text-violet-600 dark:text-violet-300",
     bg: "bg-violet-50 dark:bg-violet-950/40",
     border: "border-violet-200 dark:border-violet-800",
-    caption: "课程管理、实验批阅和学情监控",
   },
   admin: {
     id: "admin",
@@ -64,7 +60,6 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     color: "text-fuchsia-600 dark:text-fuchsia-300",
     bg: "bg-fuchsia-50 dark:bg-fuchsia-950/40",
     border: "border-fuchsia-200 dark:border-fuchsia-800",
-    caption: "组织、权限、资源和安全治理",
   },
 };
 
@@ -200,16 +195,13 @@ export function RoleSwitcherSheet({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent side="right" className="role-switcher-sheet w-full gap-0 overflow-hidden border-l-0 sm:max-w-[480px]">
-        <SheetHeader className="role-switcher-header px-6 pb-5 pt-7">
-          <div className="flex items-start gap-3 pr-8">
+        <SheetHeader className="role-switcher-header px-6 py-6">
+          <div className="flex items-center gap-3 pr-8">
             <span className="role-switcher-title-icon">
               <RefreshCw className="size-5 shrink-0" />
             </span>
             <div className="min-w-0">
               <SheetTitle className="text-xl font-semibold tracking-normal">切换单位/角色</SheetTitle>
-              <SheetDescription className="mt-2 max-w-[360px] text-[13px] leading-6">
-                选择当前展示单位或系统角色，第三方登录身份会保留在账号下，可分别维护学校、院系和学工号。
-              </SheetDescription>
             </div>
           </div>
         </SheetHeader>
@@ -290,9 +282,8 @@ export function RoleSwitcherSheet({
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-muted-foreground">选择角色</p>
-              <span className="text-[11px] text-muted-foreground/70">进入对应工作台</span>
             </div>
-            <div className="space-y-2.5">
+            <div className="space-y-4">
               {availableRoles.map((role) => {
                 const Icon = role.icon;
                 const isActive = currentRole === role.id;
@@ -305,7 +296,7 @@ export function RoleSwitcherSheet({
                     disabled={pendingRole !== null || pendingIdentityId !== null}
                     onClick={() => void switchRole(role.id)}
                     className={cn(
-                      "role-switcher-role group w-full rounded-2xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
+                      "role-switcher-role group min-h-20 w-full rounded-2xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
                       isActive ? "is-active" : "hover:border-primary/30 hover:bg-accent/50",
                       isPending && "is-pending"
                     )}
@@ -329,10 +320,6 @@ export function RoleSwitcherSheet({
                             </Badge>
                           )}
                         </div>
-                        <p className="mt-1 truncate text-xs text-muted-foreground">{role.caption}</p>
-                        <p className="mt-1 truncate text-[11px] text-muted-foreground/70">
-                          {activeIdentity?.schoolName || "未设置学校"} · {formatIdentityLine(activeIdentity)}
-                        </p>
                       </div>
                       {!isActive && (
                         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary opacity-80 transition-opacity group-hover:opacity-100">
@@ -352,10 +339,6 @@ export function RoleSwitcherSheet({
               {error}
             </p>
           )}
-
-          <div className="role-switcher-footer rounded-2xl border px-4 py-3 text-xs leading-5 text-muted-foreground">
-            切换角色后会进入对应控制台；展示单位只影响当前身份资料、学校院系和学工号展示。
-          </div>
         </div>
       </SheetContent>
     </Sheet>
