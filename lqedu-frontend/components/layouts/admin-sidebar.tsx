@@ -37,6 +37,7 @@ const NAV_ITEMS = [
     labelKey: "nav.users",
     children: [
       { key: "userList", labelKey: "nav.userList", href: "/admin/users" },
+      { key: "classes", labelKey: "nav.classes", href: "/admin/classes" },
       { key: "roles", labelKey: "nav.roles", href: "/admin/users/roles" },
     ],
   },

@@ -7,6 +7,10 @@ public record UpdateUserRequest(
         String avatarUrl,
         String mobile,
         String email,
-        String departmentInfo
+        String departmentInfo,
+        String identityNumber,
+        String schoolName,
+        String collegeName,
+        String majorName
 ) {
 }

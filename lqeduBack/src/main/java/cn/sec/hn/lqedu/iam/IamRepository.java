@@ -488,6 +488,50 @@ public class IamRepository {
         return updated > 0;
     }
 
+    private String buildUserFilterWhere(String query, AuthRole role, String status, List<Object> args) {
+        List<String> clauses = new ArrayList<>();
+        if (query != null && !query.isBlank()) {
+            String pattern = "%" + query.trim().toLowerCase() + "%";
+            clauses.add("""
+                    (
+                        lower(u.id::text) LIKE ?
+                     OR lower(u.username) LIKE ?
+                     OR lower(COALESCE(u.display_name_zh, '')) LIKE ?
+                     OR lower(COALESCE(u.display_name_en, '')) LIKE ?
+                     OR lower(COALESCE(u.mobile, '')) LIKE ?
+                     OR lower(COALESCE(u.email, '')) LIKE ?
+                     OR lower(COALESCE(u.department_info, '')) LIKE ?
+                     OR lower(COALESCE(p.identity_number, '')) LIKE ?
+                     OR lower(COALESCE(p.school_name, '')) LIKE ?
+                     OR lower(COALESCE(p.college_name, '')) LIKE ?
+                     OR lower(COALESCE(p.major_name, '')) LIKE ?
+                    )
+                    """);
+            for (int i = 0; i < 11; i++) {
+                args.add(pattern);
+            }
+        }
+        if (role != null) {
+            clauses.add("""
+                    EXISTS (
+                        SELECT 1
+                          FROM app_user_role r
+                         WHERE r.user_id = u.id
+                           AND r.role = ?
+                    )
+                    """);
+            args.add(role.name());
+        }
+        if (status != null && !status.isBlank()) {
+            clauses.add("u.status = ?");
+            args.add(status.trim());
+        }
+        if (clauses.isEmpty()) {
+            return "";
+        }
+        return " WHERE " + String.join(" AND ", clauses);
+    }
+
     private Optional<UserRecord> queryUser(String sql, Object... args) {
         try {
             return Optional.ofNullable(jdbcTemplate.queryForObject(sql, this::mapUser, args));

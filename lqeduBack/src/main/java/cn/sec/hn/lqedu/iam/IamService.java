@@ -140,6 +140,7 @@ public class IamService {
         return toIdentity(user);
     }
 
+    @Transactional
     public IdentityResponse updateUser(UUID id, UpdateUserRequest request) {
         String username = requireText(request.username(), "账号不能为空。");
         try {
@@ -153,6 +154,14 @@ public class IamService {
                     clean(request.email()),
                     clean(request.departmentInfo())
             ).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+            repository.upsertUserProfile(
+                    id,
+                    clean(request.identityNumber()),
+                    clean(request.schoolName()),
+                    clean(request.collegeName()),
+                    clean(request.majorName()),
+                    "profile"
+            );
             return toIdentity(user);
         } catch (DuplicateKeyException ignored) {
             throw new ApiException(HttpStatus.CONFLICT, "账号已存在。");
