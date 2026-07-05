@@ -1,19 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useTheme } from "@/components/providers/theme-provider";
 import { Sun, Moon, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useClientMounted } from "@/lib/use-client-mounted";
 
 const THEME_CYCLE = ["light", "dark", "system"] as const;
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useClientMounted();
 
   const cycle = () => {
     const idx = THEME_CYCLE.indexOf(theme as (typeof THEME_CYCLE)[number]);

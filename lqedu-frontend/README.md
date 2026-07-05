@@ -5,14 +5,14 @@
 前端访问后端的统一入口在 [`lib/backend-api.ts`](./lib/backend-api.ts)，配置文件在：
 
 - [`.env.development`](./.env.development)：开发环境，默认 `BACKEND_API_URL=http://127.0.0.1:8080`
-- [`.env.production`](./.env.production)：生产环境，默认 `BACKEND_API_URL=https://edu-api.sec.hn.cn`
+- [`.env.production`](./.env.production)：生产环境，默认 `BACKEND_API_URL=https://eduspi.sec.hn.cn`
 - [`.env.example`](./.env.example)：可提交的变量清单模板
 
 后端地址变量：
 
-- `BACKEND_API_URL`：当前环境实际使用的后端地址，优先级最高
+- `BACKEND_API_URL`：开发环境实际使用的后端地址；生产环境仅在未配置公网地址时兜底
 - `BACKEND_API_INTERNAL_URL`：内网/开发后端地址，默认 `http://127.0.0.1:8080`
-- `BACKEND_API_PUBLIC_URL`：公网/生产后端地址，默认 `https://edu-api.sec.hn.cn`
+- `BACKEND_API_PUBLIC_URL`：公网/生产后端地址；生产环境优先使用，默认 `https://eduspi.sec.hn.cn`
 
 前端服务端密钥也集中在 `.env` 文件中：
 

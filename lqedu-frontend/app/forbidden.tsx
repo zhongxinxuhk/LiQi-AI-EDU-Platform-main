@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { Home, ShieldAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useClientMounted } from "@/lib/use-client-mounted";
 
 export default function Forbidden() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useClientMounted();
 
   return (
     <div className="landing-noise flex min-h-screen flex-col items-center justify-center bg-background px-4">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "@/lib/static-translations";
+import Image from "next/image";
 import Link from "next/link";
 import {
   GraduationCap,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useClientMounted } from "@/lib/use-client-mounted";
 
 export default function HomePage() {
   return <HomeContent />;
@@ -151,14 +153,9 @@ const COURSES = [
 ];
 
 function HomeContent() {
-  const t = useTranslations("Home");
   const tCommon = useTranslations("Common");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useClientMounted();
   const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -509,9 +506,11 @@ function HomeContent() {
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-10 sm:flex-row sm:gap-20">
             <div className="flex flex-col items-center gap-3">
-              <img
+              <Image
                 src="/xseclogo.png"
                 alt="海口希灵赛斯网络科技有限责任公司"
+                width={160}
+                height={80}
                 className="h-20 w-auto object-contain transition-all duration-300 hover:scale-105 dark:brightness-[2]"
               />
               <span className="text-sm text-muted-foreground">海口希灵赛斯网络科技有限责任公司</span>

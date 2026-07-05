@@ -10,10 +10,9 @@ const BACKEND_ADMIN_USERNAME = process.env.BACKEND_ADMIN_USERNAME;
 const BACKEND_ADMIN_PASSWORD = process.env.BACKEND_ADMIN_PASSWORD;
 
 function backendBaseUrl() {
-  const configured = BACKEND_API_URL
-    ?? (process.env.NODE_ENV === "production"
-      ? BACKEND_API_PUBLIC_URL
-      : BACKEND_API_INTERNAL_URL);
+  const configured = process.env.NODE_ENV === "production"
+    ? BACKEND_API_PUBLIC_URL ?? BACKEND_API_URL ?? BACKEND_API_INTERNAL_URL
+    : BACKEND_API_URL ?? BACKEND_API_INTERNAL_URL ?? BACKEND_API_PUBLIC_URL;
 
   return configured ?? (process.env.NODE_ENV === "production" ? PROD_BACKEND_API_URL : DEV_BACKEND_API_URL);
 }
@@ -21,6 +20,28 @@ function backendBaseUrl() {
 export function backendUrl(path: string) {
   const base = backendBaseUrl();
   return new URL(path, base).toString();
+}
+
+async function readBackendJson<T>(response: Response): Promise<T> {
+  const contentType = response.headers.get("content-type") ?? "";
+  const isJson = contentType.includes("application/json");
+  const body = isJson ? await response.json().catch(() => ({})) : {};
+
+  if (!response.ok) {
+    console.error("Backend API request failed", {
+      url: response.url,
+      status: response.status,
+      statusText: response.statusText,
+      contentType,
+    });
+
+    const message = typeof body.message === "string"
+      ? body.message
+      : `后端服务请求失败（HTTP ${response.status}）。`;
+    throw new Error(message);
+  }
+
+  return body as T;
 }
 
 export async function backendJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -32,26 +53,14 @@ export async function backendJson<T>(path: string, init?: RequestInit): Promise<
     },
     cache: "no-store",
   });
-  const body = await response.json().catch(() => ({}));
 
-  if (!response.ok) {
-    const message = typeof body.message === "string" ? body.message : "后端服务请求失败。";
-    throw new Error(message);
-  }
-
-  return body as T;
+  return readBackendJson<T>(response);
 }
 
 export async function backendAdminJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await backendAdminFetch(path, init);
-  const body = await response.json().catch(() => ({}));
 
-  if (!response.ok) {
-    const message = typeof body.message === "string" ? body.message : "后端服务请求失败。";
-    throw new Error(message);
-  }
-
-  return body as T;
+  return readBackendJson<T>(response);
 }
 
 export async function backendAdminFetch(path: string, init?: RequestInit): Promise<Response> {
