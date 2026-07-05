@@ -11,10 +11,17 @@ import {
   ArrowRight,
   Cpu,
   Server,
-  Layers,
   Globe,
   Monitor,
   Cloud,
+  Sparkles,
+  Bot,
+  Eye,
+  MessageSquare,
+  Network,
+  BadgeCheck,
+  Lock,
+  Award,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -86,27 +93,60 @@ const ARCHITECTURE = [
   },
 ];
 
-const ROLES = [
+const COURSES = [
   {
-    icon: GraduationCap,
-    title: "学生端",
-    desc: "课程学习、实验实训、考试竞赛、AI 工具、消息通知",
-    href: "/student/dashboard",
-    color: "from-violet-500 to-purple-600",
+    icon: Sparkles,
+    title: "深度学习原理与实践",
+    desc: "从神经网络基础到 CNN/RNN/Transformer，覆盖图像识别、序列建模等核心算法，配套 6 个 GPU 云端实验",
+    gradient: "from-violet-500/20 to-purple-600/10",
+    iconBg: "bg-violet-500/10 text-violet-500",
+    chapters: 12,
+    experiments: 6,
   },
   {
-    icon: BookOpen,
-    title: "教师端",
-    desc: "课程管理、实验编排、成绩评定、学情监控、AI 辅助教学",
-    href: "/teacher/dashboard",
-    color: "from-fuchsia-500 to-pink-600",
+    icon: Brain,
+    title: "Python 机器学习",
+    desc: "系统学习监督学习、无监督学习与特征工程，掌握 Scikit-learn / XGBoost 等主流框架的工程实践",
+    gradient: "from-fuchsia-500/20 to-pink-600/10",
+    iconBg: "bg-fuchsia-500/10 text-fuchsia-500",
+    chapters: 10,
+    experiments: 5,
   },
   {
-    icon: Layers,
-    title: "管理后台",
-    desc: "用户管理、资源调度、安全审计、等保合规、系统监控",
-    href: "/admin/dashboard",
-    color: "from-indigo-500 to-blue-600",
+    icon: Bot,
+    title: "大语言模型应用开发",
+    desc: "深入 Prompt Engineering、RAG 检索增强生成、Agent 编排，基于 LangChain 构建企业级 LLM 应用",
+    gradient: "from-indigo-500/20 to-blue-600/10",
+    iconBg: "bg-indigo-500/10 text-indigo-500",
+    chapters: 8,
+    experiments: 4,
+  },
+  {
+    icon: Eye,
+    title: "计算机视觉基础",
+    desc: "涵盖图像分类、目标检测、语义分割等经典任务，基于 PyTorch 实战 CV 模型训练与部署",
+    gradient: "from-sky-500/20 to-cyan-600/10",
+    iconBg: "bg-sky-500/10 text-sky-500",
+    chapters: 9,
+    experiments: 3,
+  },
+  {
+    icon: MessageSquare,
+    title: "自然语言处理",
+    desc: "从词向量到预训练语言模型，覆盖文本分类、命名实体识别、机器翻译等 NLP 核心任务",
+    gradient: "from-emerald-500/20 to-teal-600/10",
+    iconBg: "bg-emerald-500/10 text-emerald-500",
+    chapters: 11,
+    experiments: 5,
+  },
+  {
+    icon: Network,
+    title: "AI Agent 工程实训",
+    desc: "多智能体协作、工具调用、记忆管理 — 从零构建可落地的自主 AI Agent 系统",
+    gradient: "from-orange-500/20 to-amber-600/10",
+    iconBg: "bg-orange-500/10 text-orange-500",
+    chapters: 6,
+    experiments: 8,
   },
 ];
 
@@ -306,51 +346,131 @@ function HomeContent() {
           </div>
         </section>
 
-        {/* ── Three Roles Section ── */}
-        <section className="w-full px-6 py-24 lg:px-8 lg:py-32">
-          <div className="mx-auto max-w-6xl">
+        {/* ── Certifications Section ── */}
+        <section className="w-full px-6 py-20 lg:px-8 lg:py-28">
+          <div className="mx-auto max-w-4xl">
             <div
-              className={`mb-16 text-center transition-all duration-1000 delay-600 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+              className={`mb-12 text-center transition-all duration-1000 delay-530 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                三大工作台
+                安全与资质认证
               </h2>
               <p className="mt-3 text-muted-foreground">
-                学生、教师、管理员 — 每个角色拥有专属的工作空间
+                国家级安全标准，权威资质认证，为教学数据保驾护航
               </p>
             </div>
 
             <div className="grid gap-5 sm:grid-cols-3">
-              {ROLES.map((role, i) => {
-                const Icon = role.icon;
+              {[
+                {
+                  icon: Lock,
+                  title: "国密算法加密",
+                  subtitle: "SM2/SM4",
+                  desc: "非对称与对称混合加密体系，通过国家密码管理局认证的商用密码算法，保障数据传输与存储安全",
+                },
+                {
+                  icon: ShieldCheck,
+                  title: "等保三级",
+                  subtitle: "GB/T 22239",
+                  desc: "信息安全技术网络安全等级保护第三级认证，涵盖物理安全、网络安全、主机安全、应用安全与数据安全",
+                },
+                {
+                  icon: Award,
+                  title: "CMMI 三级",
+                  subtitle: "能力成熟度模型集成",
+                  desc: "软件能力与项目管理成熟度三级认证，标准化研发流程与质量管控体系，确保平台持续稳定交付",
+                },
+              ].map((cert, i) => {
+                const Icon = cert.icon;
                 return (
-                  <Link key={role.title} href={role.href} className="group block">
+                  <div
+                    key={cert.title}
+                    className={`group relative overflow-hidden rounded-2xl border border-border/40 bg-card/60 p-6 backdrop-blur-sm text-center transition-all duration-500 hover:border-border hover:bg-card hover:shadow-2xl ${
+                      mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
+                    }`}
+                    style={{
+                      transitionDelay: mounted ? `${530 + i * 100}ms` : "0ms",
+                    }}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 via-purple-500/3 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                    <div className="relative z-10">
+                      <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20 transition-all duration-500 group-hover:bg-primary group-hover:text-primary-foreground group-hover:ring-primary group-hover:shadow-lg group-hover:shadow-primary/25">
+                        <Icon className="size-7" />
+                      </div>
+                      <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-border/40 bg-background/60 px-3 py-0.5 text-xs font-medium text-muted-foreground backdrop-blur-sm">
+                        <BadgeCheck className="size-3 text-primary" />
+                        {cert.subtitle}
+                      </div>
+                      <h3 className="mt-3 font-heading text-lg tracking-tight">
+                        {cert.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                        {cert.desc}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ── AI Courses Section ── */}
+        <section className="w-full px-6 py-24 lg:px-8 lg:py-32">
+          <div className="mx-auto max-w-6xl">
+            <div
+              className={`mb-16 text-center transition-all duration-1000 delay-550 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+            >
+              <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
+                AI 核心课程
+              </h2>
+              <p className="mt-3 text-muted-foreground">
+                从机器学习基础到大模型前沿应用，涵盖 AI 全技术栈的体系化课程
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {COURSES.map((course, i) => {
+                const Icon = course.icon;
+                return (
+                  <div
+                    key={course.title}
+                    className={`group relative overflow-hidden rounded-2xl border border-border/40 bg-card/60 p-6 backdrop-blur-sm transition-all duration-500 hover:border-border hover:bg-card hover:shadow-2xl ${
+                      mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
+                    }`}
+                    style={{
+                      transitionDelay: mounted ? `${550 + i * 80}ms` : "0ms",
+                    }}
+                  >
                     <div
-                      className={`relative overflow-hidden rounded-2xl border border-border/40 bg-card/60 p-8 backdrop-blur-sm transition-all duration-500 hover:-translate-y-1 hover:border-border hover:shadow-2xl ${
-                        mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
-                      }`}
-                      style={{
-                        transitionDelay: mounted ? `${600 + i * 100}ms` : "0ms",
-                      }}
-                    >
-                      <div className="relative z-10">
+                      className={`absolute inset-0 bg-gradient-to-br ${course.gradient} opacity-0 transition-opacity duration-500 group-hover:opacity-100`}
+                    />
+                    <div className="relative z-10">
+                      <div className="flex items-start justify-between">
                         <div
-                          className={`inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${role.color} text-white shadow-lg`}
+                          className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${course.iconBg}`}
                         >
                           <Icon className="size-5" />
                         </div>
-                        <h3 className="mt-5 font-heading text-xl tracking-tight">
-                          {role.title}
-                        </h3>
-                        <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                          {role.desc}
-                        </p>
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <BookOpen className="size-3" />
+                            {course.chapters} 章
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <FlaskConical className="size-3" />
+                            {course.experiments} 实验
+                          </span>
+                        </div>
                       </div>
-                      <div
-                        className={`absolute -right-8 -top-8 h-32 w-32 rounded-full bg-gradient-to-br ${role.color} opacity-[0.06] blur-2xl transition-opacity duration-500 group-hover:opacity-[0.12]`}
-                      />
+                      <h3 className="mt-4 font-heading text-lg tracking-tight">
+                        {course.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                        {course.desc}
+                      </p>
                     </div>
-                  </Link>
+                  </div>
                 );
               })}
             </div>
@@ -358,7 +478,7 @@ function HomeContent() {
         </section>
 
         {/* ── CTA Section ── */}
-        <section className="w-full border-t border-border/30 px-6 py-24 lg:px-8 lg:py-32">
+        <section className="w-full bg-background border-t border-border/30 px-6 py-24 lg:px-8 lg:py-32">
           <div
             className={`mx-auto max-w-3xl text-center transition-all duration-1000 delay-700 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
@@ -380,7 +500,35 @@ function HomeContent() {
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-border/30 py-8 text-center">
+      <section className="relative z-10 bg-background border-t border-border/30 px-6 py-16 lg:px-8">
+        <div
+          className={`mx-auto max-w-4xl text-center transition-all duration-1000 delay-900 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+        >
+          <p className="text-sm font-medium tracking-widest text-muted-foreground uppercase">
+            共建单位
+          </p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-10 sm:flex-row sm:gap-20">
+            <div className="flex flex-col items-center gap-3">
+              <img
+                src="/xseclogo.png"
+                alt="海口希灵赛斯网络科技有限责任公司"
+                className="h-20 w-auto object-contain transition-all duration-300 hover:scale-105 dark:brightness-[2]"
+              />
+              <span className="text-sm text-muted-foreground">海口希灵赛斯网络科技有限责任公司</span>
+            </div>
+            <div className="flex flex-col items-center gap-3">
+              <img
+                src="/hncstlogo.png"
+                alt="海南软件职业技术学院"
+                className="h-20 w-auto object-contain transition-all duration-300 hover:scale-105 dark:invert"
+              />
+              <span className="text-sm text-muted-foreground">海南软件职业技术学院</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="relative z-10 bg-background border-t border-border/30 py-8 text-center">
         <p className="text-xs text-muted-foreground">
           © 2026 LiQi AI — {tCommon("appName")}
         </p>
