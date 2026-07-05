@@ -698,37 +698,17 @@
 }
 
 .console-profile-card,
-.console-sidebar-status {
+.console-bottom-collapse {
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 42%, transparent);
 }
 
-.console-sidebar-status {
-  display: flex;
-  min-height: 34px;
-  align-items: center;
-  gap: 7px;
+.console-bottom-collapse {
   overflow: hidden;
   white-space: nowrap;
 }
 
-.console-status-dot {
-  position: relative;
-  display: inline-flex;
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--chart-4) 78%, var(--tsinghua-lilac-strong));
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--chart-4) 14%, transparent);
-}
-
-.console-status-dot::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  border-radius: inherit;
-  border: 1px solid color-mix(in oklch, var(--chart-4) 30%, transparent);
-  animation: status-pulse 1.9s ease-out infinite;
+.console-bottom-collapse:hover {
+  transform: translateY(-1px);
 }
 
 .console-sparkline {
@@ -749,6 +729,156 @@
   border-radius: 12px;
   border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
   background: color-mix(in oklch, var(--background) 50%, transparent);
+}
+
+.role-switcher-sheet {
+  background:
+    radial-gradient(circle at 12% 0%, color-mix(in oklch, var(--tsinghua-lilac) 42%, transparent), transparent 17rem),
+    linear-gradient(180deg, color-mix(in oklch, var(--card) 96%, var(--background) 4%), var(--card));
+  box-shadow: -24px 0 58px oklch(0.2 0.035 285 / 14%);
+}
+
+.role-switcher-sheet [data-slot="sheet-close"] {
+  top: 20px;
+  right: 20px;
+  border-radius: 10px;
+  color: color-mix(in oklch, var(--foreground) 70%, transparent);
+}
+
+.role-switcher-sheet [data-slot="sheet-close"]:hover {
+  background: color-mix(in oklch, var(--tsinghua-lilac) 42%, transparent);
+  color: var(--tsinghua-lilac-ink);
+}
+
+.role-switcher-header {
+  position: relative;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  background:
+    linear-gradient(135deg, color-mix(in oklch, var(--tsinghua-lilac) 34%, transparent), transparent 56%),
+    color-mix(in oklch, var(--card) 84%, transparent);
+}
+
+.role-switcher-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 28px;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--tsinghua-lilac-strong) 46%, transparent), transparent);
+}
+
+.role-switcher-title-icon,
+.role-switcher-current-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in oklch, var(--tsinghua-lilac-strong) 18%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in oklch, var(--tsinghua-lilac) 64%, var(--card)), color-mix(in oklch, var(--card) 84%, transparent));
+  color: var(--tsinghua-lilac-ink);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 60%, transparent), 0 10px 22px color-mix(in oklch, var(--tsinghua-lilac-strong) 12%, transparent);
+}
+
+.role-switcher-title-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+}
+
+.role-switcher-current-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 13px;
+}
+
+.role-switcher-body {
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--background) 18%, transparent), transparent 12rem);
+}
+
+.role-switcher-current,
+.role-switcher-option,
+.role-switcher-role,
+.role-switcher-footer {
+  border-color: color-mix(in oklch, var(--border) 76%, transparent);
+  background: color-mix(in oklch, var(--card) 86%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 48%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.role-switcher-current {
+  background:
+    linear-gradient(135deg, color-mix(in oklch, var(--tsinghua-lilac) 28%, transparent), transparent 62%),
+    color-mix(in oklch, var(--card) 88%, transparent);
+  box-shadow: 0 14px 32px color-mix(in oklch, var(--tsinghua-lilac-strong) 8%, transparent);
+}
+
+.role-switcher-progress,
+.role-switcher-option,
+.role-switcher-role {
+  animation: role-switcher-item-in 320ms var(--console-ease) both;
+}
+
+.role-switcher-option,
+.role-switcher-role {
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 220ms var(--console-ease),
+    background-color 220ms var(--console-ease),
+    box-shadow 220ms var(--console-ease),
+    transform 220ms var(--console-ease);
+}
+
+.role-switcher-option::before,
+.role-switcher-role::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--tsinghua-lilac) 36%, transparent), transparent 64%);
+  transition: opacity 220ms var(--console-ease);
+}
+
+.role-switcher-option:hover,
+.role-switcher-role:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px color-mix(in oklch, var(--tsinghua-lilac-strong) 10%, transparent);
+}
+
+.role-switcher-option:hover::before,
+.role-switcher-role:hover::before,
+.role-switcher-option.is-active::before,
+.role-switcher-role.is-active::before,
+.role-switcher-option.is-pending::before,
+.role-switcher-role.is-pending::before {
+  opacity: 1;
+}
+
+.role-switcher-option.is-active,
+.role-switcher-role.is-active {
+  border-color: color-mix(in oklch, var(--tsinghua-lilac-strong) 56%, var(--border));
+  background: color-mix(in oklch, var(--tsinghua-lilac) 26%, var(--card));
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--tsinghua-lilac-strong) 14%, transparent),
+    0 14px 34px color-mix(in oklch, var(--tsinghua-lilac-strong) 12%, transparent);
+}
+
+.role-switcher-option.is-pending,
+.role-switcher-role.is-pending {
+  border-color: color-mix(in oklch, var(--primary) 52%, var(--border));
+  background: color-mix(in oklch, var(--primary) 8%, var(--card));
+}
+
+.role-switcher-role-icon {
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 42%, transparent);
+}
+
+.role-switcher-footer {
+  background: color-mix(in oklch, var(--muted) 38%, transparent);
 }
 
 .dark .console-shell,
@@ -836,13 +966,13 @@
   }
 }
 
-@keyframes status-pulse {
-  0% {
-    opacity: 0.65;
-    transform: scale(0.72);
-  }
-  100% {
+@keyframes role-switcher-item-in {
+  from {
     opacity: 0;
-    transform: scale(1.9);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

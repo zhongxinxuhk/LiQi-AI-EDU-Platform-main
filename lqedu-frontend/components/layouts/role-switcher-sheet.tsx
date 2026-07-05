@@ -17,6 +17,7 @@ import type { UserRole } from "@/shared/types/auth";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import { formatIdentityLine, getActiveIdentityOption, getIdentityOptions } from "@/lib/auth/user-display";
 import {
+  ArrowRight,
   Building2,
   Check,
   GraduationCap,
@@ -34,6 +35,7 @@ type RoleMeta = {
   color: string;
   bg: string;
   border: string;
+  caption: string;
 };
 
 export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
@@ -44,6 +46,7 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     color: "text-purple-600 dark:text-purple-300",
     bg: "bg-purple-50 dark:bg-purple-950/40",
     border: "border-purple-200 dark:border-purple-800",
+    caption: "学习空间、实验和课程进度",
   },
   teacher: {
     id: "teacher",
@@ -52,6 +55,7 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     color: "text-violet-600 dark:text-violet-300",
     bg: "bg-violet-50 dark:bg-violet-950/40",
     border: "border-violet-200 dark:border-violet-800",
+    caption: "课程管理、实验批阅和学情监控",
   },
   admin: {
     id: "admin",
@@ -60,6 +64,7 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
     color: "text-fuchsia-600 dark:text-fuchsia-300",
     bg: "bg-fuchsia-50 dark:bg-fuchsia-950/40",
     border: "border-fuchsia-200 dark:border-fuchsia-800",
+    caption: "组织、权限、资源和安全治理",
   },
 };
 
@@ -194,20 +199,24 @@ export function RoleSwitcherSheet({
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md">
-        <SheetHeader>
-          <div className="flex items-center gap-2">
-            <RefreshCw className="size-5 shrink-0 text-primary" />
-            <SheetTitle>切换单位/角色</SheetTitle>
+      <SheetContent side="right" className="role-switcher-sheet w-full gap-0 overflow-hidden border-l-0 sm:max-w-[480px]">
+        <SheetHeader className="role-switcher-header px-6 pb-5 pt-7">
+          <div className="flex items-start gap-3 pr-8">
+            <span className="role-switcher-title-icon">
+              <RefreshCw className="size-5 shrink-0" />
+            </span>
+            <div className="min-w-0">
+              <SheetTitle className="text-xl font-semibold tracking-normal">切换单位/角色</SheetTitle>
+              <SheetDescription className="mt-2 max-w-[360px] text-[13px] leading-6">
+                选择当前展示单位或系统角色，第三方登录身份会保留在账号下，可分别维护学校、院系和学工号。
+              </SheetDescription>
+            </div>
           </div>
-          <SheetDescription>
-            选择当前展示单位或系统角色。第三方登录身份会保留在账号下，可分别维护学校、院系和学工号。
-          </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 space-y-3 overflow-y-auto px-4">
+        <div className="role-switcher-body flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {switching && (
-            <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
+            <div className="role-switcher-progress rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
               <div className="flex items-center gap-2">
                 <LoaderCircle className="size-3.5 animate-spin" />
                 <span>{pendingRole ? "正在切换角色并进入对应工作台" : "正在更新展示单位"}</span>
@@ -215,113 +224,138 @@ export function RoleSwitcherSheet({
             </div>
           )}
 
-          <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">当前展示单位</p>
-            <div className="flex items-center gap-2">
-              <Building2 className="size-4 text-primary" />
-              <span className="text-sm font-medium">{activeIdentity?.schoolName || "未设置学校"}</span>
+          <div className="role-switcher-current rounded-2xl border p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="role-switcher-current-icon">
+                  <Building2 className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[12px] font-medium text-muted-foreground">当前展示单位</p>
+                  <p className="mt-1 truncate text-base font-semibold">{activeIdentity?.schoolName || "未设置学校"}</p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{formatIdentityLine(activeIdentity)}</p>
+                </div>
+              </div>
+              <Badge variant="secondary" className="shrink-0 rounded-full px-2.5 py-1 text-[11px]">当前</Badge>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">{formatIdentityLine(activeIdentity)}</p>
           </div>
 
-          <p className="pt-2 text-xs font-medium text-muted-foreground">选择展示单位</p>
-          {identityOptions.map((option) => {
-            const isActive = activeIdentity?.id === option.id;
-            const isPending = pendingIdentityId === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                disabled={pendingIdentityId !== null || pendingRole !== null}
-                onClick={() => void switchIdentity(option.id)}
-                className={cn(
-                  "w-full rounded-lg border p-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
-                  isActive ? "border-primary bg-primary/5" : "border-border hover:border-primary/30 hover:bg-accent/50",
-                  isPending && "border-primary/40 bg-primary/5 shadow-sm"
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{option.schoolName || option.providerLabel}</span>
-                      <Badge variant="outline" className="text-[10px]">{option.providerLabel}</Badge>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{formatIdentityLine(option)}</p>
-                  </div>
-                  {isActive ? (
-                    <Badge variant="default" className="px-1.5 py-0 text-[10px]">
-                      <Check className="mr-0.5 size-3" />
-                      当前
-                    </Badge>
-                  ) : (
-                    <span className="mt-1 inline-flex min-w-12 items-center justify-end gap-1 text-xs text-primary">
-                      {isPending && <LoaderCircle className="size-3 animate-spin" />}
-                      {isPending ? "切换中" : "切换"}
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-
-          <p className="pt-2 text-xs font-medium text-muted-foreground">选择角色</p>
-          {availableRoles.map((role) => {
-            const Icon = role.icon;
-            const isActive = currentRole === role.id;
-            const isPending = pendingRole === role.id;
-
-            return (
-              <button
-                key={role.id}
-                type="button"
-                disabled={pendingRole !== null || pendingIdentityId !== null}
-                onClick={() => void switchRole(role.id)}
-                className={cn(
-                  "group w-full rounded-xl border-2 p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
-                  isActive
-                    ? `${role.border} ${role.bg} shadow-sm`
-                    : "border-border hover:border-primary/30 hover:bg-accent/50",
-                  isPending && "border-primary/50 bg-primary/5 shadow-sm"
-                )}
-              >
-                <div className="flex items-start gap-3">
-                  <div
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground">选择展示单位</p>
+              <span className="text-[11px] text-muted-foreground/70">{identityOptions.length} 个身份</span>
+            </div>
+            <div className="space-y-2">
+              {identityOptions.map((option) => {
+                const isActive = activeIdentity?.id === option.id;
+                const isPending = pendingIdentityId === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    disabled={pendingIdentityId !== null || pendingRole !== null}
+                    onClick={() => void switchIdentity(option.id)}
                     className={cn(
-                      "flex size-10 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105",
-                      isActive ? role.bg : "bg-muted"
+                      "role-switcher-option w-full rounded-xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
+                      isActive ? "is-active" : "hover:border-primary/30 hover:bg-accent/50",
+                      isPending && "is-pending"
                     )}
                   >
-                    <Icon className={cn("size-5", isActive ? role.color : "text-muted-foreground")} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{role.label}</span>
-                      {isActive && (
-                        <Badge variant="default" className="px-1.5 py-0 text-[10px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-sm font-semibold">{option.schoolName || option.providerLabel}</span>
+                          <Badge variant="outline" className="shrink-0 rounded-full px-2 text-[10px]">{option.providerLabel}</Badge>
+                        </div>
+                        <p className="mt-1 truncate text-xs text-muted-foreground">{formatIdentityLine(option)}</p>
+                      </div>
+                      {isActive ? (
+                        <Badge variant="default" className="shrink-0 rounded-full px-2 py-1 text-[10px]">
                           <Check className="mr-0.5 size-3" />
                           当前
                         </Badge>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+                          {isPending ? <LoaderCircle className="size-3 animate-spin" /> : <ArrowRight className="size-3.5" />}
+                          {isPending ? "切换中" : "切换"}
+                        </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{activeIdentity?.schoolName || "未设置学校"}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground/70">{formatIdentityLine(activeIdentity)}</p>
-                  </div>
-                  {!isActive && (
-                    <span className="mt-2 inline-flex min-w-14 items-center justify-end gap-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100 group-disabled:opacity-100">
-                      {isPending && <LoaderCircle className="size-3 animate-spin" />}
-                      {isPending ? "进入中" : "切换"}
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground">选择角色</p>
+              <span className="text-[11px] text-muted-foreground/70">进入对应工作台</span>
+            </div>
+            <div className="space-y-2.5">
+              {availableRoles.map((role) => {
+                const Icon = role.icon;
+                const isActive = currentRole === role.id;
+                const isPending = pendingRole === role.id;
+
+                return (
+                  <button
+                    key={role.id}
+                    type="button"
+                    disabled={pendingRole !== null || pendingIdentityId !== null}
+                    onClick={() => void switchRole(role.id)}
+                    className={cn(
+                      "role-switcher-role group w-full rounded-2xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
+                      isActive ? "is-active" : "hover:border-primary/30 hover:bg-accent/50",
+                      isPending && "is-pending"
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={cn(
+                          "role-switcher-role-icon flex size-11 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105",
+                          isActive ? role.bg : "bg-muted"
+                        )}
+                      >
+                        <Icon className={cn("size-5", isActive ? role.color : "text-muted-foreground")} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-base font-semibold">{role.label}</span>
+                          {isActive && (
+                            <Badge variant="default" className="shrink-0 rounded-full px-2 py-1 text-[10px]">
+                              <Check className="mr-0.5 size-3" />
+                              当前
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="mt-1 truncate text-xs text-muted-foreground">{role.caption}</p>
+                        <p className="mt-1 truncate text-[11px] text-muted-foreground/70">
+                          {activeIdentity?.schoolName || "未设置学校"} · {formatIdentityLine(activeIdentity)}
+                        </p>
+                      </div>
+                      {!isActive && (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary opacity-80 transition-opacity group-hover:opacity-100">
+                          {isPending ? <LoaderCircle className="size-3 animate-spin" /> : <ArrowRight className="size-3.5" />}
+                          {isPending ? "进入中" : "切换"}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {error && (
-            <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               {error}
             </p>
           )}
+
+          <div className="role-switcher-footer rounded-2xl border px-4 py-3 text-xs leading-5 text-muted-foreground">
+            切换角色后会进入对应控制台；展示单位只影响当前身份资料、学校院系和学工号展示。
+          </div>
         </div>
       </SheetContent>
     </Sheet>

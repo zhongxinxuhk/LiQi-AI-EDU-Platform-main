@@ -124,7 +124,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
       )}
     >
       {/* Logo */}
-      <div className="flex h-14 items-center justify-between px-3">
+      <div className={cn("flex h-14 items-center px-3", collapsed ? "justify-center" : "justify-start")}>
         <div className="flex items-center gap-2 overflow-hidden">
           <div className="console-icon-tile shrink-0">
             <GraduationCap className="size-4" />
@@ -136,17 +136,6 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
             </div>
           )}
         </div>
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="console-collapse-button flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
-        >
-          {collapsed ? (
-            <ChevronRight className="size-4" />
-          ) : (
-            <ChevronLeft className="size-4" />
-          )}
-        </button>
       </div>
 
       <div className="mx-4 h-px bg-border/70" />
@@ -254,13 +243,18 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
         </nav>
       </ScrollArea>
 
-      <div className="mx-4 h-px bg-border/70" />
-
-      <div className="px-4 py-3">
-        <div className="console-sidebar-status rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
-          <span className="console-status-dot" />
-          {!collapsed ? <span>Pro Console v1.0</span> : <span>v1</span>}
-        </div>
+      <div className={cn("shrink-0 border-t border-border/70 px-3 py-3", collapsed && "px-2")}>
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className={cn(
+            "console-bottom-collapse console-collapse-button flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border/70 bg-background/45 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+            collapsed && "px-0"
+          )}
+          aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+        >
+          {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+          {!collapsed && <span>收起侧栏</span>}
+        </button>
       </div>
     </aside>
   );
