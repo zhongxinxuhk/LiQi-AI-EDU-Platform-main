@@ -7,7 +7,7 @@ export async function GET(request: Request) {
     await requireAdminSession();
     const url = new URL(request.url);
     const params = new URLSearchParams();
-    for (const key of ["q", "role", "status", "page", "pageSize"]) {
+    for (const key of ["q", "qType", "role", "status", "unit", "collegeName", "majorName", "page", "pageSize"]) {
       const value = url.searchParams.get(key);
       if (value) {
         params.set(key, value);
@@ -17,6 +17,21 @@ export async function GET(request: Request) {
     return NextResponse.json(await backendAdminJson(`/api/admin/iam/users${query ? `?${query}` : ""}`));
   } catch (error) {
     const message = error instanceof Error ? error.message : "获取用户列表失败。";
+    return NextResponse.json({ message }, { status: message.includes("管理员") ? 403 : 400 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    await requireAdminSession();
+    const body = await request.json();
+    await backendAdminJson("/api/admin/iam/users", {
+      method: "DELETE",
+      body: JSON.stringify(body),
+    });
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "删除用户失败。";
     return NextResponse.json({ message }, { status: message.includes("管理员") ? 403 : 400 });
   }
 }

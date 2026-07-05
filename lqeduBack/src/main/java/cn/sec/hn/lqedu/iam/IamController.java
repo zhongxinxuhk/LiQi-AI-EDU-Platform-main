@@ -40,12 +40,16 @@ public class IamController {
     @GetMapping("/admin/iam/users")
     public UserPageResponse listUsers(
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String qType,
             @RequestParam(required = false) AuthRole role,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String unit,
+            @RequestParam(required = false) String collegeName,
+            @RequestParam(required = false) String majorName,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize
+            @RequestParam(defaultValue = "15") int pageSize
     ) {
-        return iamService.listUsers(q, role, status, page, pageSize);
+        return iamService.listUsers(q, qType, role, status, unit, collegeName, majorName, page, pageSize);
     }
 
     @PostMapping("/admin/iam/users")
@@ -91,6 +95,18 @@ public class IamController {
     @DeleteMapping("/admin/iam/users/{id}/external-identities/{identityId}")
     public IdentityResponse unbindExternalIdentity(@PathVariable UUID id, @PathVariable UUID identityId) {
         return iamService.unbindExternalIdentity(id, identityId);
+    }
+
+    @DeleteMapping("/admin/iam/users/{id}")
+    public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
+        iamService.deleteUser(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/admin/iam/users")
+    public ResponseEntity<Void> deleteUsers(@RequestBody BulkDeleteUsersRequest request) {
+        iamService.deleteUsers(request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/auth/feishu/authorization")

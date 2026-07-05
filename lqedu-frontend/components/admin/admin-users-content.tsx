@@ -4,15 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "@/lib/static-translations";
 import {
   Download,
-  Edit,
-  Filter,
   KeyRound,
   Plus,
   Search,
-  Shield,
   Snowflake,
+  Trash2,
   Unlink2,
   Unlock,
+  X,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,7 +20,6 @@ import { Input } from "@/components/ui/input";
 
 type Role = "student" | "teacher" | "admin";
 type UserStatus = "ACTIVE" | "FROZEN" | string;
-type PanelMode = "create" | "edit" | "roles" | "password" | null;
 
 interface AdminUser {
   userId: string;
@@ -67,6 +65,7 @@ interface UserFormState {
   password: string;
   displayNameZh: string;
   displayNameEn: string;
+  avatarUrl: string;
   mobile: string;
   email: string;
   departmentInfo: string;
@@ -81,6 +80,7 @@ const EMPTY_FORM: UserFormState = {
   password: "",
   displayNameZh: "",
   displayNameEn: "",
+  avatarUrl: "",
   mobile: "",
   email: "",
   departmentInfo: "",
@@ -96,12 +96,25 @@ const ROLE_OPTIONS: Array<{ value: Role; label: string }> = [
   { value: "admin", label: "管理员" },
 ];
 
+const QUERY_TYPES = [
+  { value: "all", label: "全部字段" },
+  { value: "uuid", label: "UUID" },
+  { value: "username", label: "账户" },
+  { value: "name", label: "姓名" },
+  { value: "identityNumber", label: "学工号" },
+  { value: "email", label: "邮箱" },
+  { value: "mobile", label: "手机号" },
+];
+
+const PAGE_SIZE_OPTIONS = [15, 30, 50, 100];
+
 function formFromUser(user: AdminUser): UserFormState {
   return {
     username: user.username,
     password: "",
     displayNameZh: user.profile?.displayNameZh ?? "",
     displayNameEn: user.profile?.displayNameEn ?? "",
+    avatarUrl: user.profile?.avatarUrl ?? "",
     mobile: user.profile?.mobile ?? "",
     email: user.profile?.email ?? "",
     departmentInfo: user.profile?.departmentInfo ?? "",
@@ -115,6 +128,10 @@ function formFromUser(user: AdminUser): UserFormState {
 function nullable(value: string) {
   const cleaned = value.trim();
   return cleaned.length > 0 ? cleaned : null;
+}
+
+function displayName(user: AdminUser) {
+  return user.profile?.displayNameZh || user.profile?.displayNameEn || "-";
 }
 
 function parseUserPage(body: unknown, page: number, pageSize: number): UserPageResponse {
@@ -133,32 +150,36 @@ function parseUserPage(body: unknown, page: number, pageSize: number): UserPageR
 export function AdminUsersContent() {
   const t = useTranslations("Admin.users");
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
+  const [queryType, setQueryType] = useState("all");
+  const [unitFilter, setUnitFilter] = useState("");
+  const [collegeFilter, setCollegeFilter] = useState("");
+  const [majorFilter, setMajorFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(15);
   const [loading, setLoading] = useState(true);
   const [actionUserId, setActionUserId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [panelMode, setPanelMode] = useState<PanelMode>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<"create" | "detail">("detail");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [form, setForm] = useState<UserFormState>(EMPTY_FORM);
   const [selectedRoles, setSelectedRoles] = useState<Role[]>(["student"]);
   const [newPassword, setNewPassword] = useState("");
 
-  const stats = useMemo(() => {
-    return {
-      total,
-      students: users.filter((user) => user.roles.includes("student")).length,
-      teachers: users.filter((user) => user.roles.includes("teacher")).length,
-      admins: users.filter((user) => user.roles.includes("admin")).length,
-    };
-  }, [total, users]);
-
   const totalPages = Math.max(Math.ceil(total / pageSize), 1);
+  const allCurrentPageSelected = users.length > 0 && users.every((user) => selectedIds.includes(user.userId));
+
+  const stats = useMemo(() => ({
+    total,
+    currentPage: users.length,
+    selected: selectedIds.length,
+  }), [selectedIds.length, total, users.length]);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -168,6 +189,10 @@ export function AdminUsersContent() {
       pageSize: String(pageSize),
     });
     if (query.trim()) params.set("q", query.trim());
+    if (queryType && queryType !== "all") params.set("qType", queryType);
+    if (unitFilter.trim()) params.set("unit", unitFilter.trim());
+    if (collegeFilter.trim()) params.set("collegeName", collegeFilter.trim());
+    if (majorFilter.trim()) params.set("majorName", majorFilter.trim());
     if (roleFilter) params.set("role", roleFilter);
     if (statusFilter) params.set("status", statusFilter);
 
@@ -183,12 +208,13 @@ export function AdminUsersContent() {
       const pageResponse = parseUserPage(body, page, pageSize);
       setUsers(pageResponse.items);
       setTotal(pageResponse.total);
+      setSelectedIds((current) => current.filter((id) => pageResponse.items.some((user) => user.userId === id)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "获取用户列表失败。");
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, query, roleFilter, statusFilter]);
+  }, [collegeFilter, majorFilter, page, pageSize, query, queryType, roleFilter, statusFilter, unitFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -197,40 +223,10 @@ export function AdminUsersContent() {
     return () => window.clearTimeout(timer);
   }, [loadUsers]);
 
-  function openCreatePanel() {
-    setPanelMode("create");
-    setSelectedUser(null);
-    setForm(EMPTY_FORM);
-    setSelectedRoles(["student"]);
-    setNewPassword("");
-    setError("");
-    setSuccess("");
-  }
-
-  function openEditPanel(user: AdminUser) {
-    setPanelMode("edit");
-    setSelectedUser(user);
-    setForm(formFromUser(user));
-    setSelectedRoles(user.roles);
-    setNewPassword("");
-    setError("");
-    setSuccess("");
-  }
-
-  function openRolesPanel(user: AdminUser) {
-    setPanelMode("roles");
-    setSelectedUser(user);
-    setSelectedRoles(user.roles);
-    setError("");
-    setSuccess("");
-  }
-
-  function openPasswordPanel(user: AdminUser) {
-    setPanelMode("password");
-    setSelectedUser(user);
-    setNewPassword("");
-    setError("");
-    setSuccess("");
+  function resetToFirstPage() {
+    if (page !== 1) {
+      setPage(1);
+    }
   }
 
   function patchForm(field: keyof UserFormState, value: string) {
@@ -247,17 +243,77 @@ export function AdminUsersContent() {
     });
   }
 
-  async function submitUserForm() {
-    setActionUserId(panelMode === "create" ? "create" : selectedUser?.userId ?? null);
+  function toggleRow(userId: string) {
+    setSelectedIds((current) => current.includes(userId)
+      ? current.filter((id) => id !== userId)
+      : [...current, userId]);
+  }
+
+  function toggleCurrentPage() {
+    if (allCurrentPageSelected) {
+      setSelectedIds((current) => current.filter((id) => !users.some((user) => user.userId === id)));
+      return;
+    }
+    setSelectedIds((current) => Array.from(new Set([...current, ...users.map((user) => user.userId)])));
+  }
+
+  function openCreateDrawer() {
+    setDrawerMode("create");
+    setSelectedUser(null);
+    setForm(EMPTY_FORM);
+    setSelectedRoles(["student"]);
+    setNewPassword("");
+    setDrawerOpen(true);
+    setError("");
+    setSuccess("");
+  }
+
+  async function openDetailDrawer(userId: string) {
+    setDrawerMode("detail");
+    setDrawerOpen(true);
+    setError("");
+    setSuccess("");
+    setActionUserId(userId);
+    try {
+      const response = await fetch(`/api/admin/iam/users/${userId}`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.message ?? "获取用户详情失败。");
+      }
+      const user = body as AdminUser;
+      setSelectedUser(user);
+      setForm(formFromUser(user));
+      setSelectedRoles(user.roles.length > 0 ? user.roles : ["student"]);
+      setNewPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "获取用户详情失败。");
+    } finally {
+      setActionUserId(null);
+    }
+  }
+
+  function closeDrawer() {
+    setDrawerOpen(false);
+    setSelectedUser(null);
+    setNewPassword("");
+  }
+
+  async function submitUser() {
+    const isCreate = drawerMode === "create";
+    setActionUserId(isCreate ? "create" : selectedUser?.userId ?? null);
     setError("");
     setSuccess("");
     try {
       const payload = {
         username: form.username.trim(),
-        password: panelMode === "create" ? form.password : undefined,
-        roles: panelMode === "create" ? selectedRoles : undefined,
+        password: isCreate ? form.password : undefined,
+        roles: isCreate ? selectedRoles : undefined,
         displayNameZh: nullable(form.displayNameZh),
         displayNameEn: nullable(form.displayNameEn),
+        avatarUrl: nullable(form.avatarUrl),
         mobile: nullable(form.mobile),
         email: nullable(form.email),
         departmentInfo: nullable(form.departmentInfo),
@@ -266,8 +322,8 @@ export function AdminUsersContent() {
         collegeName: nullable(form.collegeName),
         majorName: nullable(form.majorName),
       };
-      const response = await fetch(panelMode === "create" ? "/api/admin/iam/users" : `/api/admin/iam/users/${selectedUser?.userId}`, {
-        method: panelMode === "create" ? "POST" : "PUT",
+      const response = await fetch(isCreate ? "/api/admin/iam/users" : `/api/admin/iam/users/${selectedUser?.userId}`, {
+        method: isCreate ? "POST" : "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -276,11 +332,17 @@ export function AdminUsersContent() {
       if (!response.ok) {
         throw new Error(body.message ?? "保存用户失败。");
       }
-      if (panelMode === "create") {
-        setPage(1);
+      const saved = body as AdminUser;
+      if (!isCreate) {
+        await submitRoles(false);
       }
-      setSuccess(panelMode === "create" ? "用户已创建。" : "用户资料已更新。");
-      setPanelMode(null);
+      setSuccess(isCreate ? "用户已创建。" : "用户资料已保存。");
+      setSelectedUser(saved);
+      setForm(formFromUser(saved));
+      if (isCreate) {
+        setDrawerMode("detail");
+        setSelectedRoles(saved.roles.length > 0 ? saved.roles : selectedRoles);
+      }
       await loadUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存用户失败。");
@@ -289,29 +351,24 @@ export function AdminUsersContent() {
     }
   }
 
-  async function submitRoles() {
+  async function submitRoles(showMessage = true) {
     if (!selectedUser) return;
-    setActionUserId(selectedUser.userId);
-    setError("");
-    setSuccess("");
-    try {
-      const response = await fetch(`/api/admin/iam/users/${selectedUser.userId}/roles`, {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roles: selectedRoles }),
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        throw new Error(body.message ?? "更新角色失败。");
-      }
+    const response = await fetch(`/api/admin/iam/users/${selectedUser.userId}/roles`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roles: selectedRoles }),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      throw new Error(body.message ?? "更新角色失败。");
+    }
+    const updated = body as AdminUser;
+    setSelectedUser(updated);
+    setSelectedRoles(updated.roles);
+    if (showMessage) {
       setSuccess("用户角色已更新。");
-      setPanelMode(null);
       await loadUsers();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "更新角色失败。");
-    } finally {
-      setActionUserId(null);
     }
   }
 
@@ -331,9 +388,8 @@ export function AdminUsersContent() {
       if (!response.ok) {
         throw new Error(body.message ?? "重置密码失败。");
       }
-      setSuccess("用户密码已重置。");
-      setPanelMode(null);
       setNewPassword("");
+      setSuccess("用户密码已重置。");
     } catch (err) {
       setError(err instanceof Error ? err.message : "重置密码失败。");
     } finally {
@@ -354,7 +410,10 @@ export function AdminUsersContent() {
       if (!response.ok) {
         throw new Error(body.message ?? "操作失败。");
       }
-      setSuccess(action === "freeze" ? "账号已冻结。" : "账号已解冻。");
+      const updated = body as AdminUser;
+      setSelectedUser(updated);
+      setForm(formFromUser(updated));
+      setSuccess(action === "freeze" ? "账号已禁用。" : "账号已解冻。");
       await loadUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : "操作失败。");
@@ -363,12 +422,13 @@ export function AdminUsersContent() {
     }
   }
 
-  async function unbindIdentity(user: AdminUser, identityId: string) {
+  async function unbindIdentity(identityId: string) {
+    if (!selectedUser) return;
     setActionUserId(identityId);
     setError("");
     setSuccess("");
     try {
-      const response = await fetch(`/api/admin/iam/users/${user.userId}/external-identities/${identityId}`, {
+      const response = await fetch(`/api/admin/iam/users/${selectedUser.userId}/external-identities/${identityId}`, {
         method: "DELETE",
         credentials: "include",
       });
@@ -376,6 +436,8 @@ export function AdminUsersContent() {
       if (!response.ok) {
         throw new Error(body.message ?? "解绑外部账号失败。");
       }
+      const updated = body as AdminUser;
+      setSelectedUser(updated);
       setSuccess("外部账号已解绑。");
       await loadUsers();
     } catch (err) {
@@ -385,33 +447,45 @@ export function AdminUsersContent() {
     }
   }
 
+  async function deleteUsers(ids: string[]) {
+    if (ids.length === 0) return;
+    const confirmed = window.confirm(ids.length === 1 ? "确定删除该用户？删除后不可恢复。" : `确定删除选中的 ${ids.length} 个用户？删除后不可恢复。`);
+    if (!confirmed) return;
+    setActionUserId("delete");
+    setError("");
+    setSuccess("");
+    try {
+      const endpoint = ids.length === 1 ? `/api/admin/iam/users/${ids[0]}` : "/api/admin/iam/users";
+      const response = await fetch(endpoint, {
+        method: "DELETE",
+        credentials: "include",
+        headers: ids.length > 1 ? { "Content-Type": "application/json" } : undefined,
+        body: ids.length > 1 ? JSON.stringify({ userIds: ids }) : undefined,
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message ?? "删除用户失败。");
+      }
+      setSelectedIds([]);
+      setSuccess(ids.length === 1 ? "用户已删除。" : "选中用户已删除。");
+      closeDrawer();
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "删除用户失败。");
+    } finally {
+      setActionUserId(null);
+    }
+  }
+
   function exportCurrentPage() {
     const rows = users.map((user) => ({
       userId: user.userId,
       username: user.username,
-      roles: user.roles.join("/"),
-      status: user.status,
-      name: user.profile?.displayNameZh || user.profile?.displayNameEn || "",
+      name: displayName(user),
       mobile: user.profile?.mobile ?? "",
       email: user.profile?.email ?? "",
-      identityNumber: user.profile?.identityNumber ?? "",
-      schoolName: user.profile?.schoolName ?? "",
-      collegeName: user.profile?.collegeName ?? "",
-      majorName: user.profile?.majorName ?? "",
     }));
-    const header = Object.keys(rows[0] ?? {
-      userId: "",
-      username: "",
-      roles: "",
-      status: "",
-      name: "",
-      mobile: "",
-      email: "",
-      identityNumber: "",
-      schoolName: "",
-      collegeName: "",
-      majorName: "",
-    });
+    const header = ["userId", "username", "name", "mobile", "email"];
     const csv = [
       header.join(","),
       ...rows.map((row) => header.map((key) => `"${String(row[key as keyof typeof row] ?? "").replaceAll("\"", "\"\"")}"`).join(",")),
@@ -430,143 +504,121 @@ export function AdminUsersContent() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="text-sm text-muted-foreground">分页拉取用户数据，支持按单位、院系、专业、角色和账号字段组合筛选。</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" className="gap-2" onClick={exportCurrentPage} disabled={users.length === 0}>
             <Download className="size-4" /> 导出当前页
           </Button>
-          <Button className="gap-2" onClick={openCreatePanel}>
+          <Button variant="destructive" className="gap-2" onClick={() => void deleteUsers(selectedIds)} disabled={selectedIds.length === 0 || actionUserId === "delete"}>
+            <Trash2 className="size-4" /> 删除选中
+          </Button>
+          <Button className="gap-2" onClick={openCreateDrawer}>
             <Plus className="size-4" /> {t("createUser")}
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-4">
-        {[
-          { label: t("totalUsers"), value: stats.total, color: "text-blue-600" },
-          { label: t("students"), value: stats.students, color: "text-green-600" },
-          { label: t("teachers"), value: stats.teachers, color: "text-purple-600" },
-          { label: t("admins"), value: stats.admins, color: "text-orange-600" },
-        ].map((stat) => (
-          <Card key={stat.label}>
-            <CardContent className="p-4 text-center">
-              <p className={`text-2xl font-bold ${stat.color}`}>{loading ? "-" : stat.value}</p>
-              <p className="text-xs text-muted-foreground">{stat.label}</p>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label="总记录" value={stats.total} />
+        <Stat label="当前页" value={stats.currentPage} />
+        <Stat label="已选中" value={stats.selected} />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_160px_160px_auto]">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(event) => {
-              setPage(1);
-              setQuery(event.target.value);
-            }}
-            placeholder={t("searchPlaceholder")}
-            className="h-9 pl-9"
-          />
-        </div>
-        <select
-          value={roleFilter}
-          onChange={(event) => {
-            setPage(1);
-            setRoleFilter(event.target.value);
-          }}
-          className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
-        >
-          <option value="">全部角色</option>
-          {ROLE_OPTIONS.map((role) => (
-            <option key={role.value} value={role.value}>{role.label}</option>
-          ))}
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(event) => {
-            setPage(1);
-            setStatusFilter(event.target.value);
-          }}
-          className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
-        >
-          <option value="">全部状态</option>
-          <option value="ACTIVE">正常</option>
-          <option value="FROZEN">冻结</option>
-        </select>
-        <Button variant="outline" size="sm" className="gap-1" onClick={() => void loadUsers()}>
-          <Filter className="size-3" /> {t("filter")}
-        </Button>
-      </div>
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          <div className="grid gap-3 lg:grid-cols-[150px_1fr_150px_150px]">
+            <select
+              value={queryType}
+              onChange={(event) => {
+                resetToFirstPage();
+                setQueryType(event.target.value);
+              }}
+              className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+            >
+              {QUERY_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(event) => {
+                  resetToFirstPage();
+                  setQuery(event.target.value);
+                }}
+                placeholder="搜索 UUID、账户、姓名、学工号、邮箱、手机号"
+                className="h-9 pl-9"
+              />
+            </div>
+            <select
+              value={roleFilter}
+              onChange={(event) => {
+                resetToFirstPage();
+                setRoleFilter(event.target.value);
+              }}
+              className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+            >
+              <option value="">全部角色</option>
+              {ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                resetToFirstPage();
+                setStatusFilter(event.target.value);
+              }}
+              className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+            >
+              <option value="">全部状态</option>
+              <option value="ACTIVE">正常</option>
+              <option value="FROZEN">禁用</option>
+            </select>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-[1fr_1fr_1fr_130px_auto]">
+            <Input
+              value={unitFilter}
+              onChange={(event) => {
+                resetToFirstPage();
+                setUnitFilter(event.target.value);
+              }}
+              placeholder="单位 / 学校"
+              className="h-9"
+            />
+            <Input
+              value={collegeFilter}
+              onChange={(event) => {
+                resetToFirstPage();
+                setCollegeFilter(event.target.value);
+              }}
+              placeholder="院系"
+              className="h-9"
+            />
+            <Input
+              value={majorFilter}
+              onChange={(event) => {
+                resetToFirstPage();
+                setMajorFilter(event.target.value);
+              }}
+              placeholder="专业"
+              className="h-9"
+            />
+            <select
+              value={pageSize}
+              onChange={(event) => {
+                setPage(1);
+                setPageSize(Number(event.target.value));
+              }}
+              className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} 条/页</option>)}
+            </select>
+            <Button variant="outline" onClick={() => void loadUsers()}>刷新</Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {success && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{success}</p>}
-
-      {panelMode && (
-        <Card>
-          <CardContent className="space-y-4 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold">
-                  {panelMode === "create" && "新增用户"}
-                  {panelMode === "edit" && `编辑用户：${selectedUser?.username}`}
-                  {panelMode === "roles" && `调整角色：${selectedUser?.username}`}
-                  {panelMode === "password" && `重置密码：${selectedUser?.username}`}
-                </h2>
-                <p className="text-xs text-muted-foreground">变更会立即写入后端，内测账号请谨慎操作。</p>
-              </div>
-              <Button variant="ghost" onClick={() => setPanelMode(null)}>关闭</Button>
-            </div>
-
-            {(panelMode === "create" || panelMode === "edit") && (
-              <div className="grid gap-3 md:grid-cols-3">
-                <Field label="账号" value={form.username} onChange={(value) => patchForm("username", value)} required />
-                {panelMode === "create" && <Field label="初始密码" value={form.password} onChange={(value) => patchForm("password", value)} type="password" required />}
-                <Field label="中文姓名" value={form.displayNameZh} onChange={(value) => patchForm("displayNameZh", value)} />
-                <Field label="英文姓名" value={form.displayNameEn} onChange={(value) => patchForm("displayNameEn", value)} />
-                <Field label="手机号" value={form.mobile} onChange={(value) => patchForm("mobile", value)} />
-                <Field label="邮箱" value={form.email} onChange={(value) => patchForm("email", value)} />
-                <Field label="部门信息" value={form.departmentInfo} onChange={(value) => patchForm("departmentInfo", value)} />
-                <Field label="学工号" value={form.identityNumber} onChange={(value) => patchForm("identityNumber", value)} />
-                <Field label="学校" value={form.schoolName} onChange={(value) => patchForm("schoolName", value)} />
-                <Field label="院系" value={form.collegeName} onChange={(value) => patchForm("collegeName", value)} />
-                <Field label="专业" value={form.majorName} onChange={(value) => patchForm("majorName", value)} />
-              </div>
-            )}
-
-            {(panelMode === "create" || panelMode === "roles") && (
-              <RoleCheckboxes roles={selectedRoles} onToggle={toggleRole} />
-            )}
-
-            {panelMode === "password" && (
-              <div className="max-w-sm">
-                <Field label="新密码" value={newPassword} onChange={setNewPassword} type="password" required />
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setPanelMode(null)}>取消</Button>
-              {(panelMode === "create" || panelMode === "edit") && (
-                <Button onClick={() => void submitUserForm()} disabled={actionUserId !== null}>
-                  保存用户
-                </Button>
-              )}
-              {panelMode === "roles" && (
-                <Button onClick={() => void submitRoles()} disabled={actionUserId !== null}>
-                  保存角色
-                </Button>
-              )}
-              {panelMode === "password" && (
-                <Button onClick={() => void submitPassword()} disabled={actionUserId !== null}>
-                  重置密码
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       <Card>
         <CardContent className="p-0">
@@ -574,130 +626,51 @@ export function AdminUsersContent() {
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">系统 UUID / 账号</th>
-                  <th className="px-4 py-3">{t("table.name")}</th>
-                  <th className="px-4 py-3">{t("table.role")}</th>
-                  <th className="px-4 py-3">{t("table.department")}</th>
-                  <th className="px-4 py-3">外部绑定</th>
-                  <th className="px-4 py-3">{t("table.status")}</th>
+                  <th className="w-10 px-4 py-3">
+                    <input type="checkbox" checked={allCurrentPageSelected} onChange={toggleCurrentPage} aria-label="选择当前页" />
+                  </th>
+                  <th className="px-4 py-3">账户</th>
+                  <th className="px-4 py-3">姓名</th>
                   <th className="px-4 py-3">联系方式</th>
-                  <th className="px-4 py-3">{t("table.actions")}</th>
+                  <th className="w-28 px-4 py-3">详情</th>
                 </tr>
               </thead>
               <tbody>
-                {users.map((user) => {
-                  const frozen = user.status === "FROZEN";
-                  const name = user.profile?.displayNameZh || user.profile?.displayNameEn || user.username;
-                  const boundIdentities = user.externalIdentities?.filter((identity) => identity.status !== "UNBOUND") ?? [];
-                  return (
-                    <tr key={user.userId} className="border-b transition-colors hover:bg-accent/50">
-                      <td className="px-4 py-3 text-xs">
-                        <p className="max-w-48 truncate font-mono text-muted-foreground" title={user.userId}>{user.userId}</p>
-                        <p className="mt-1 text-sm font-medium">{user.username}</p>
-                      </td>
-                      <td className="px-4 py-3 text-sm font-medium">{name}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {user.roles.map((role) => (
-                            <Badge key={role} variant={role === "admin" ? "default" : role === "teacher" ? "secondary" : "outline"} className="text-[10px]">
-                              {role === "student" ? t("roleStudent") : role === "teacher" ? t("roleTeacher") : t("roleAdmin")}
-                            </Badge>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">
-                        <p className="font-medium text-foreground">{user.profile?.schoolName ?? "-"}</p>
-                        <p className="text-xs">{user.profile?.collegeName ?? user.profile?.departmentInfo ?? "-"}</p>
-                        <p className="text-xs">{user.profile?.identityNumber ? `学工号：${user.profile.identityNumber}` : "学工号：-"}</p>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {boundIdentities.length > 0 ? (
-                          <div className="space-y-2">
-                            {boundIdentities.map((identity) => (
-                              <div key={identity.id} className="rounded-md border border-border bg-background px-2 py-1.5">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-medium text-foreground">{identity.displayLabel || identity.provider}</span>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-6 text-muted-foreground hover:text-destructive"
-                                    disabled={actionUserId === identity.id}
-                                    onClick={() => void unbindIdentity(user, identity.id)}
-                                    title="解绑外部账号"
-                                  >
-                                    <Unlink2 className="size-3.5" />
-                                  </Button>
-                                </div>
-                                {identity.provider === "feishu" ? (
-                                  <div className="mt-1 space-y-0.5 font-mono">
-                                    <p>user_id: {identity.providerUserId ?? "-"}</p>
-                                    <p>open_id: {identity.openId ?? identity.externalSubjectId ?? "-"}</p>
-                                  </div>
-                                ) : (
-                                  <p className="mt-1 font-mono">{identity.externalSubjectId ?? "-"}</p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        ) : "-"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <div className={`size-2 rounded-full ${frozen ? "bg-gray-400" : "bg-green-500"}`} />
-                          <span className="text-xs">{frozen ? "已冻结" : t("statusActive")}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        <p>{user.profile?.mobile ?? "-"}</p>
-                        <p>{user.profile?.email ?? "-"}</p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="size-7" onClick={() => openEditPanel(user)} title="编辑资料">
-                            <Edit className="size-3.5" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="size-7" onClick={() => openRolesPanel(user)} title="调整角色">
-                            <Shield className="size-3.5" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="size-7" onClick={() => openPasswordPanel(user)} title="重置密码">
-                            <KeyRound className="size-3.5" />
-                          </Button>
-                          {frozen ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-7 text-green-700"
-                              disabled={actionUserId === user.userId}
-                              onClick={() => void updateStatus(user, "unfreeze")}
-                              title="解冻账号"
-                            >
-                              <Unlock className="size-3.5" />
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="size-7 text-destructive"
-                              disabled={actionUserId === user.userId}
-                              onClick={() => void updateStatus(user, "freeze")}
-                              title="冻结账号"
-                            >
-                              <Snowflake className="size-3.5" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {users.map((user) => (
+                  <tr key={user.userId} className="border-b transition-colors hover:bg-accent/50">
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(user.userId)}
+                        onChange={() => toggleRow(user.userId)}
+                        aria-label={`选择 ${user.username}`}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <button className="text-left text-sm font-medium hover:text-primary" onClick={() => void openDetailDrawer(user.userId)}>
+                        {user.username}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-sm">{displayName(user)}</td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      <p>{user.profile?.mobile ?? "-"}</p>
+                      <p>{user.profile?.email ?? "-"}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Button variant="outline" size="sm" onClick={() => void openDetailDrawer(user.userId)}>
+                        详情
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
                 {!loading && users.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">暂无用户数据</td>
+                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">暂无用户数据</td>
                   </tr>
                 )}
                 {loading && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">加载中...</td>
+                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">加载中...</td>
                   </tr>
                 )}
               </tbody>
@@ -716,7 +689,136 @@ export function AdminUsersContent() {
           </div>
         </CardContent>
       </Card>
+
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/20">
+          <div className="h-full w-full max-w-2xl overflow-y-auto border-l bg-background shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background px-5 py-4">
+              <div>
+                <h2 className="text-lg font-semibold">{drawerMode === "create" ? "新增用户" : `用户详情：${selectedUser?.username ?? ""}`}</h2>
+                <p className="text-xs text-muted-foreground">UUID 只读；角色、资料、状态和删除操作在此处维护。</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={closeDrawer} aria-label="关闭详情">
+                <X className="size-4" />
+              </Button>
+            </div>
+
+            <div className="space-y-5 p-5">
+              {selectedUser && (
+                <section className="rounded-lg border p-4">
+                  <p className="text-xs font-medium text-muted-foreground">用户 UUID</p>
+                  <p className="mt-1 break-all font-mono text-sm">{selectedUser.userId}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {selectedUser.roles.map((role) => (
+                      <Badge key={role} variant={role === "admin" ? "default" : role === "teacher" ? "secondary" : "outline"}>
+                        {ROLE_OPTIONS.find((item) => item.value === role)?.label ?? role}
+                      </Badge>
+                    ))}
+                    <Badge variant={selectedUser.status === "ACTIVE" ? "default" : "secondary"}>
+                      {selectedUser.status === "ACTIVE" ? "正常" : "已禁用"}
+                    </Badge>
+                  </div>
+                </section>
+              )}
+
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold">基础信息</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="账户" value={form.username} onChange={(value) => patchForm("username", value)} required />
+                  {drawerMode === "create" && <Field label="初始密码" value={form.password} onChange={(value) => patchForm("password", value)} type="password" required />}
+                  <Field label="中文姓名" value={form.displayNameZh} onChange={(value) => patchForm("displayNameZh", value)} />
+                  <Field label="英文姓名" value={form.displayNameEn} onChange={(value) => patchForm("displayNameEn", value)} />
+                  <Field label="头像 URL" value={form.avatarUrl} onChange={(value) => patchForm("avatarUrl", value)} />
+                  <Field label="手机号" value={form.mobile} onChange={(value) => patchForm("mobile", value)} />
+                  <Field label="邮箱" value={form.email} onChange={(value) => patchForm("email", value)} />
+                  <Field label="部门信息" value={form.departmentInfo} onChange={(value) => patchForm("departmentInfo", value)} />
+                  <Field label="学工号" value={form.identityNumber} onChange={(value) => patchForm("identityNumber", value)} />
+                  <Field label="单位 / 学校" value={form.schoolName} onChange={(value) => patchForm("schoolName", value)} />
+                  <Field label="院系" value={form.collegeName} onChange={(value) => patchForm("collegeName", value)} />
+                  <Field label="专业" value={form.majorName} onChange={(value) => patchForm("majorName", value)} />
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold">角色设置</h3>
+                <RoleCheckboxes roles={selectedRoles} onToggle={toggleRole} />
+              </section>
+
+              {drawerMode === "detail" && selectedUser && (
+                <>
+                  <section className="space-y-3">
+                    <h3 className="text-sm font-semibold">账号状态与密码</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedUser.status === "FROZEN" ? (
+                        <Button variant="outline" className="gap-2" onClick={() => void updateStatus(selectedUser, "unfreeze")} disabled={actionUserId !== null}>
+                          <Unlock className="size-4" /> 解冻账户
+                        </Button>
+                      ) : (
+                        <Button variant="destructive" className="gap-2" onClick={() => void updateStatus(selectedUser, "freeze")} disabled={actionUserId !== null}>
+                          <Snowflake className="size-4" /> 禁用账户
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                      <Input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="输入新密码" />
+                      <Button variant="outline" className="gap-2" onClick={() => void submitPassword()} disabled={actionUserId !== null || !newPassword}>
+                        <KeyRound className="size-4" /> 重置密码
+                      </Button>
+                    </div>
+                  </section>
+
+                  <section className="space-y-3">
+                    <h3 className="text-sm font-semibold">外部身份</h3>
+                    {(selectedUser.externalIdentities?.filter((identity) => identity.status !== "UNBOUND") ?? []).length > 0 ? (
+                      <div className="space-y-2">
+                        {selectedUser.externalIdentities?.filter((identity) => identity.status !== "UNBOUND").map((identity) => (
+                          <div key={identity.id} className="rounded-lg border p-3 text-sm">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="font-medium">{identity.displayLabel || identity.provider}</p>
+                                <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{identity.openId ?? identity.providerUserId ?? identity.externalSubjectId ?? "-"}</p>
+                              </div>
+                              <Button variant="ghost" size="icon" onClick={() => void unbindIdentity(identity.id)} title="解绑外部身份">
+                                <Unlink2 className="size-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">暂无外部身份绑定。</p>
+                    )}
+                  </section>
+                </>
+              )}
+
+              <div className="sticky bottom-0 -mx-5 flex justify-between gap-2 border-t bg-background px-5 py-4">
+                <Button variant="destructive" className="gap-2" onClick={() => selectedUser && void deleteUsers([selectedUser.userId])} disabled={drawerMode === "create" || !selectedUser || actionUserId !== null}>
+                  <Trash2 className="size-4" /> 删除
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={closeDrawer}>取消</Button>
+                  <Button onClick={() => void submitUser()} disabled={actionUserId !== null}>
+                    保存更新
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <Card>
+      <CardContent className="p-4">
+        <p className="text-2xl font-bold">{value}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -746,21 +848,18 @@ function Field({
 
 function RoleCheckboxes({ roles, onToggle }: { roles: Role[]; onToggle: (role: Role) => void }) {
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-muted-foreground">角色</p>
-      <div className="flex flex-wrap gap-2">
-        {ROLE_OPTIONS.map((role) => (
-          <label key={role.value} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border px-3 text-sm">
-            <input
-              type="checkbox"
-              checked={roles.includes(role.value)}
-              onChange={() => onToggle(role.value)}
-              className="size-4"
-            />
-            {role.label}
-          </label>
-        ))}
-      </div>
+    <div className="flex flex-wrap gap-2">
+      {ROLE_OPTIONS.map((role) => (
+        <label key={role.value} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border px-3 text-sm">
+          <input
+            type="checkbox"
+            checked={roles.includes(role.value)}
+            onChange={() => onToggle(role.value)}
+            className="size-4"
+          />
+          {role.label}
+        </label>
+      ))}
     </div>
   );
 }

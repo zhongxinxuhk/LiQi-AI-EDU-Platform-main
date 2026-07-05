@@ -68,15 +68,43 @@ public class IamService {
         }
     }
 
-    public UserPageResponse listUsers(String query, AuthRole role, String status, int page, int pageSize) {
+    public UserPageResponse listUsers(
+            String query,
+            String queryType,
+            AuthRole role,
+            String status,
+            String unit,
+            String collegeName,
+            String majorName,
+            int page,
+            int pageSize
+    ) {
         int normalizedPage = Math.max(page, 1);
-        int normalizedPageSize = Math.min(Math.max(pageSize, 1), 100);
+        int normalizedPageSize = Math.min(Math.max(pageSize, 15), 100);
         int offset = (normalizedPage - 1) * normalizedPageSize;
         String normalizedStatus = clean(status);
-        List<IdentityResponse> items = repository.listUsers(clean(query), role, normalizedStatus, normalizedPageSize, offset).stream()
+        List<IdentityResponse> items = repository.listUsers(
+                        clean(query),
+                        clean(queryType),
+                        role,
+                        normalizedStatus,
+                        clean(unit),
+                        clean(collegeName),
+                        clean(majorName),
+                        normalizedPageSize,
+                        offset
+                ).stream()
                 .map(this::toIdentity)
                 .toList();
-        long total = repository.countUsers(clean(query), role, normalizedStatus);
+        long total = repository.countUsers(
+                clean(query),
+                clean(queryType),
+                role,
+                normalizedStatus,
+                clean(unit),
+                clean(collegeName),
+                clean(majorName)
+        );
         return new UserPageResponse(items, total, normalizedPage, normalizedPageSize);
     }
 
@@ -235,6 +263,24 @@ public class IamService {
         return toIdentity(user);
     }
 
+    @Transactional
+    public void deleteUser(UUID id) {
+        UserRecord user = repository.findUserById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+        ensureUserCanBeDeleted(user);
+        repository.deleteUser(id);
+    }
+
+    @Transactional
+    public void deleteUsers(BulkDeleteUsersRequest request) {
+        if (request.userIds() == null || request.userIds().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "请选择要删除的用户。");
+        }
+        for (UUID userId : request.userIds()) {
+            deleteUser(userId);
+        }
+    }
+
     public IdentityResponse toIdentity(UserRecord user) {
         List<AuthRole> roles = repository.findRoles(user.id());
         UserProfileRecord profile = repository.findUserProfile(user.id()).orElse(null);
@@ -349,6 +395,13 @@ public class IamService {
                 && !newRoles.contains(AuthRole.admin)
                 && repository.countAdmins() <= 1) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "不能移除最后一个管理员角色。");
+        }
+    }
+
+    private void ensureUserCanBeDeleted(UserRecord user) {
+        List<AuthRole> roles = repository.findRoles(user.id());
+        if (roles.contains(AuthRole.admin) && repository.countAdmins() <= 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "不能删除最后一个管理员。");
         }
     }
 

@@ -33,3 +33,20 @@ export async function PUT(
     return NextResponse.json({ message }, { status: message.includes("管理员") ? 403 : 400 });
   }
 }
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireAdminSession();
+    const { id } = await params;
+    await backendAdminJson(`/api/admin/iam/users/${id}`, {
+      method: "DELETE",
+    });
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "删除用户失败。";
+    return NextResponse.json({ message }, { status: message.includes("管理员") ? 403 : 400 });
+  }
+}

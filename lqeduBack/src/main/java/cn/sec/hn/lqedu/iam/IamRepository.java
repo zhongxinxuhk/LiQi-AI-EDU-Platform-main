@@ -161,9 +161,19 @@ public class IamRepository {
                 """, id);
     }
 
-    public List<UserRecord> listUsers(String query, AuthRole role, String status, int limit, int offset) {
+    public List<UserRecord> listUsers(
+            String query,
+            String queryType,
+            AuthRole role,
+            String status,
+            String unit,
+            String collegeName,
+            String majorName,
+            int limit,
+            int offset
+    ) {
         ArrayList<Object> args = new ArrayList<>();
-        String where = buildUserFilterWhere(query, role, status, args);
+        String where = buildUserFilterWhere(query, queryType, role, status, unit, collegeName, majorName, args);
         args.add(limit);
         args.add(offset);
         return jdbcTemplate.query("""
@@ -178,9 +188,17 @@ public class IamRepository {
                 """, this::mapUser, args.toArray());
     }
 
-    public long countUsers(String query, AuthRole role, String status) {
+    public long countUsers(
+            String query,
+            String queryType,
+            AuthRole role,
+            String status,
+            String unit,
+            String collegeName,
+            String majorName
+    ) {
         ArrayList<Object> args = new ArrayList<>();
-        String where = buildUserFilterWhere(query, role, status, args);
+        String where = buildUserFilterWhere(query, queryType, role, status, unit, collegeName, majorName, args);
         Long total = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                   FROM app_user u
@@ -233,6 +251,10 @@ public class IamRepository {
                        updated_at = NOW()
                  WHERE id = ?
                 """, passwordHash, passwordSalt, passwordAlgo, passwordSubject, userId);
+    }
+
+    public void deleteUser(UUID userId) {
+        jdbcTemplate.update("DELETE FROM app_user WHERE id = ?", userId);
     }
 
     public List<AuthRole> findRoles(UUID userId) {
@@ -488,27 +510,65 @@ public class IamRepository {
         return updated > 0;
     }
 
-    private String buildUserFilterWhere(String query, AuthRole role, String status, List<Object> args) {
+    private String buildUserFilterWhere(
+            String query,
+            String queryType,
+            AuthRole role,
+            String status,
+            String unit,
+            String collegeName,
+            String majorName,
+            List<Object> args
+    ) {
         List<String> clauses = new ArrayList<>();
         if (query != null && !query.isBlank()) {
             String pattern = "%" + query.trim().toLowerCase() + "%";
-            clauses.add("""
-                    (
-                        lower(u.id::text) LIKE ?
-                     OR lower(u.username) LIKE ?
-                     OR lower(COALESCE(u.display_name_zh, '')) LIKE ?
-                     OR lower(COALESCE(u.display_name_en, '')) LIKE ?
-                     OR lower(COALESCE(u.mobile, '')) LIKE ?
-                     OR lower(COALESCE(u.email, '')) LIKE ?
-                     OR lower(COALESCE(u.department_info, '')) LIKE ?
-                     OR lower(COALESCE(p.identity_number, '')) LIKE ?
-                     OR lower(COALESCE(p.school_name, '')) LIKE ?
-                     OR lower(COALESCE(p.college_name, '')) LIKE ?
-                     OR lower(COALESCE(p.major_name, '')) LIKE ?
-                    )
-                    """);
-            for (int i = 0; i < 11; i++) {
-                args.add(pattern);
+            switch (queryType == null ? "all" : queryType) {
+                case "uuid" -> {
+                    clauses.add("lower(u.id::text) LIKE ?");
+                    args.add(pattern);
+                }
+                case "username" -> {
+                    clauses.add("lower(u.username) LIKE ?");
+                    args.add(pattern);
+                }
+                case "name" -> {
+                    clauses.add("(lower(COALESCE(u.display_name_zh, '')) LIKE ? OR lower(COALESCE(u.display_name_en, '')) LIKE ?)");
+                    args.add(pattern);
+                    args.add(pattern);
+                }
+                case "email" -> {
+                    clauses.add("lower(COALESCE(u.email, '')) LIKE ?");
+                    args.add(pattern);
+                }
+                case "mobile" -> {
+                    clauses.add("lower(COALESCE(u.mobile, '')) LIKE ?");
+                    args.add(pattern);
+                }
+                case "identityNumber" -> {
+                    clauses.add("lower(COALESCE(p.identity_number, '')) LIKE ?");
+                    args.add(pattern);
+                }
+                default -> {
+                    clauses.add("""
+                            (
+                                lower(u.id::text) LIKE ?
+                             OR lower(u.username) LIKE ?
+                             OR lower(COALESCE(u.display_name_zh, '')) LIKE ?
+                             OR lower(COALESCE(u.display_name_en, '')) LIKE ?
+                             OR lower(COALESCE(u.mobile, '')) LIKE ?
+                             OR lower(COALESCE(u.email, '')) LIKE ?
+                             OR lower(COALESCE(u.department_info, '')) LIKE ?
+                             OR lower(COALESCE(p.identity_number, '')) LIKE ?
+                             OR lower(COALESCE(p.school_name, '')) LIKE ?
+                             OR lower(COALESCE(p.college_name, '')) LIKE ?
+                             OR lower(COALESCE(p.major_name, '')) LIKE ?
+                            )
+                            """);
+                    for (int i = 0; i < 11; i++) {
+                        args.add(pattern);
+                    }
+                }
             }
         }
         if (role != null) {
@@ -525,6 +585,20 @@ public class IamRepository {
         if (status != null && !status.isBlank()) {
             clauses.add("u.status = ?");
             args.add(status.trim());
+        }
+        if (unit != null && !unit.isBlank()) {
+            String pattern = "%" + unit.trim().toLowerCase() + "%";
+            clauses.add("(lower(COALESCE(p.school_name, '')) LIKE ? OR lower(COALESCE(u.department_info, '')) LIKE ?)");
+            args.add(pattern);
+            args.add(pattern);
+        }
+        if (collegeName != null && !collegeName.isBlank()) {
+            clauses.add("lower(COALESCE(p.college_name, '')) LIKE ?");
+            args.add("%" + collegeName.trim().toLowerCase() + "%");
+        }
+        if (majorName != null && !majorName.isBlank()) {
+            clauses.add("lower(COALESCE(p.major_name, '')) LIKE ?");
+            args.add("%" + majorName.trim().toLowerCase() + "%");
         }
         if (clauses.isEmpty()) {
             return "";
