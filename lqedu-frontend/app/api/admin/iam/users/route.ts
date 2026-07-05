@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
-import { requireAdminSession } from "@/lib/auth/admin-guard";
+import { adminActorHeaders, requireAdminSession } from "@/lib/auth/admin-guard";
 
 export async function GET(request: Request) {
   try {
@@ -23,10 +23,11 @@ export async function GET(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    await requireAdminSession();
+    const session = await requireAdminSession();
     const body = await request.json();
     await backendAdminJson("/api/admin/iam/users", {
       method: "DELETE",
+      headers: adminActorHeaders(session.userId),
       body: JSON.stringify(body),
     });
     return new NextResponse(null, { status: 204 });

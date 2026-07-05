@@ -9,6 +9,7 @@ public record IdentityResponse(
         List<AuthRole> roles,
         List<ExternalIdentityResponse> externalIdentities,
         UserProfileResponse profile,
-        String status
+        String status,
+        boolean rootAdmin
 ) {
 }

@@ -9,6 +9,7 @@ export interface AuthenticatedIdentity {
   username: string;
   roles: AuthRole[];
   status: string;
+  rootAdmin?: boolean;
   externalIdentities?: Array<{
     id: string;
     provider: string;

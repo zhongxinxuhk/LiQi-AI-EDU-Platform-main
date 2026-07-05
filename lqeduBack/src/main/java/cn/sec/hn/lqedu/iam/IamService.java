@@ -14,6 +14,9 @@ import java.util.stream.Collectors;
 
 @Service
 public class IamService {
+    private static final UUID ROOT_ADMIN_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final String ROOT_ADMIN_USERNAME = "admin";
+
     private final IamRepository repository;
     private final PasswordHashService passwordHashService;
 
@@ -156,13 +159,15 @@ public class IamService {
         return toIdentity(user);
     }
 
-    public IdentityResponse freezeUser(UUID id) {
+    public IdentityResponse freezeUser(UUID id, UUID actorUserId) {
+        ensureUserCanChangeStatus(id, actorUserId, "不能禁用自己的账户。");
         UserRecord user = repository.updateUserStatus(id, "FROZEN")
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
         return toIdentity(user);
     }
 
-    public IdentityResponse unfreezeUser(UUID id) {
+    public IdentityResponse unfreezeUser(UUID id, UUID actorUserId) {
+        ensureUserCanChangeStatus(id, actorUserId, "不能启用自己的账户。");
         UserRecord user = repository.updateUserStatus(id, "ACTIVE")
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
         return toIdentity(user);
@@ -202,13 +207,15 @@ public class IamService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
         List<AuthRole> roles = normalizeRoles(request.roles());
         ensureAdminRoleNotRemoved(id, roles);
+        ensureRootAdminRoleNotRemoved(id, roles);
         repository.replaceRoles(id, roles);
         return toIdentity(user);
     }
 
-    public IdentityResponse resetUserPassword(UUID id, ResetPasswordRequest request) {
+    public IdentityResponse resetUserPassword(UUID id, ResetPasswordRequest request, UUID actorUserId) {
         UserRecord user = repository.findUserById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+        ensureRootAdminPasswordCanBeReset(user, actorUserId);
         String password = requirePassword(request.password());
         PasswordHashService.PasswordSecret secret = passwordHashService.hash(user.username(), password);
         repository.updatePassword(id, secret.hash(), secret.salt(), secret.algorithm(), user.username());
@@ -264,20 +271,20 @@ public class IamService {
     }
 
     @Transactional
-    public void deleteUser(UUID id) {
+    public void deleteUser(UUID id, UUID actorUserId) {
         UserRecord user = repository.findUserById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
-        ensureUserCanBeDeleted(user);
+        ensureUserCanBeDeleted(user, actorUserId);
         repository.deleteUser(id);
     }
 
     @Transactional
-    public void deleteUsers(BulkDeleteUsersRequest request) {
+    public void deleteUsers(BulkDeleteUsersRequest request, UUID actorUserId) {
         if (request.userIds() == null || request.userIds().isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "请选择要删除的用户。");
         }
         for (UUID userId : request.userIds()) {
-            deleteUser(userId);
+            deleteUser(userId, actorUserId);
         }
     }
 
@@ -319,7 +326,8 @@ public class IamService {
                         majorName,
                         activeIdentityId
                 ),
-                user.status()
+                user.status(),
+                isRootAdmin(user)
         );
     }
 
@@ -398,11 +406,46 @@ public class IamService {
         }
     }
 
-    private void ensureUserCanBeDeleted(UserRecord user) {
+    private void ensureUserCanChangeStatus(UUID targetUserId, UUID actorUserId, String selfActionMessage) {
+        if (targetUserId.equals(actorUserId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, selfActionMessage);
+        }
+        if (isRootAdmin(targetUserId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "不能启用或禁用根管理员账户。");
+        }
+    }
+
+    private void ensureRootAdminRoleNotRemoved(UUID userId, List<AuthRole> newRoles) {
+        if (isRootAdmin(userId) && !newRoles.contains(AuthRole.admin)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "不能移除根管理员的管理员角色。");
+        }
+    }
+
+    private void ensureRootAdminPasswordCanBeReset(UserRecord user, UUID actorUserId) {
+        if (isRootAdmin(user) && !user.id().equals(actorUserId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "不能重置根管理员密码，请由根管理员登录后自行修改。");
+        }
+    }
+
+    private void ensureUserCanBeDeleted(UserRecord user, UUID actorUserId) {
+        if (user.id().equals(actorUserId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "不能删除自己的账户。");
+        }
+        if (isRootAdmin(user)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "不能删除根管理员账户。");
+        }
         List<AuthRole> roles = repository.findRoles(user.id());
         if (roles.contains(AuthRole.admin) && repository.countAdmins() <= 1) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "不能删除最后一个管理员。");
         }
+    }
+
+    private boolean isRootAdmin(UUID userId) {
+        return ROOT_ADMIN_USER_ID.equals(userId);
+    }
+
+    private boolean isRootAdmin(UserRecord user) {
+        return ROOT_ADMIN_USER_ID.equals(user.id()) || ROOT_ADMIN_USERNAME.equalsIgnoreCase(user.username());
     }
 
     private static boolean hasProfileFields(String... values) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Save, UserRound, Link2, Upload } from "lucide-react";
+import { Save, UserRound, Link2, Upload, KeyRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,12 @@ type ProfileForm = {
   externalProfiles: ExternalProfileForm[];
 };
 
+type PasswordForm = {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
 export function AccountProfileSettings({ identity }: { identity: AuthenticatedIdentity | null }) {
   const initialForm = useMemo<ProfileForm>(() => ({
     displayNameZh: identity?.profile?.displayNameZh ?? "",
@@ -60,7 +66,13 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
   }), [identity]);
   const [form, setForm] = useState<ProfileForm>(initialForm);
   const [saving, setSaving] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [passwordForm, setPasswordForm] = useState<PasswordForm>({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
@@ -93,6 +105,10 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
 
   function update<K extends keyof ProfileForm>(key: K, value: ProfileForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function updatePasswordField<K extends keyof PasswordForm>(key: K, value: PasswordForm[K]) {
+    setPasswordForm((current) => ({ ...current, [key]: value }));
   }
 
   async function uploadAvatar(file: File) {
@@ -155,6 +171,46 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
       setError(err instanceof Error ? err.message : "保存账号资料失败。");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function savePassword() {
+    setSavingPassword(true);
+    setMessage("");
+    setError("");
+    try {
+      if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+        throw new Error("当前密码和新密码不能为空。");
+      }
+      if (passwordForm.newPassword.length < 6) {
+        throw new Error("新密码长度不能少于 6 位。");
+      }
+      if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+        throw new Error("两次输入的新密码不一致。");
+      }
+      const response = await fetch("/api/auth/me/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+      const body = await response.json().catch(() => ({ message: "修改密码失败。" }));
+      if (!response.ok) {
+        throw new Error(body.message ?? "修改密码失败。");
+      }
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setMessage("密码已修改。");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "修改密码失败。");
+    } finally {
+      setSavingPassword(false);
     }
   }
 
@@ -289,6 +345,49 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
           <Save className="size-4" />
           {saving ? "保存中..." : "保存账号资料"}
         </Button>
+
+        <div className="rounded-lg border p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <KeyRound className="size-4 text-primary" />
+            <div>
+              <p className="text-sm font-medium">修改登录密码</p>
+              <p className="text-xs text-muted-foreground">需要验证当前密码，修改后请使用新密码登录。</p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="当前密码">
+              <Input
+                type="password"
+                value={passwordForm.currentPassword}
+                onChange={(event) => updatePasswordField("currentPassword", event.target.value)}
+              />
+            </Field>
+            <Field label="新密码">
+              <Input
+                type="password"
+                value={passwordForm.newPassword}
+                onChange={(event) => updatePasswordField("newPassword", event.target.value)}
+              />
+            </Field>
+            <Field label="确认新密码">
+              <Input
+                type="password"
+                value={passwordForm.confirmPassword}
+                onChange={(event) => updatePasswordField("confirmPassword", event.target.value)}
+              />
+            </Field>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4 gap-2"
+            onClick={() => void savePassword()}
+            disabled={savingPassword}
+          >
+            <KeyRound className="size-4" />
+            {savingPassword ? "修改中..." : "修改密码"}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

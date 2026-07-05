@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -63,13 +64,19 @@ public class IamController {
     }
 
     @PostMapping("/admin/iam/users/{id}/freeze")
-    public IdentityResponse freezeUser(@PathVariable UUID id) {
-        return iamService.freezeUser(id);
+    public IdentityResponse freezeUser(
+            @PathVariable UUID id,
+            @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId
+    ) {
+        return iamService.freezeUser(id, actorUserId);
     }
 
     @PostMapping("/admin/iam/users/{id}/unfreeze")
-    public IdentityResponse unfreezeUser(@PathVariable UUID id) {
-        return iamService.unfreezeUser(id);
+    public IdentityResponse unfreezeUser(
+            @PathVariable UUID id,
+            @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId
+    ) {
+        return iamService.unfreezeUser(id, actorUserId);
     }
 
     @PutMapping("/admin/iam/users/{id}")
@@ -83,8 +90,12 @@ public class IamController {
     }
 
     @PostMapping("/admin/iam/users/{id}/reset-password")
-    public IdentityResponse resetUserPassword(@PathVariable UUID id, @RequestBody ResetPasswordRequest request) {
-        return iamService.resetUserPassword(id, request);
+    public IdentityResponse resetUserPassword(
+            @PathVariable UUID id,
+            @RequestBody ResetPasswordRequest request,
+            @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId
+    ) {
+        return iamService.resetUserPassword(id, request, actorUserId);
     }
 
     @PutMapping("/admin/iam/users/{id}/profile")
@@ -98,14 +109,20 @@ public class IamController {
     }
 
     @DeleteMapping("/admin/iam/users/{id}")
-    public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
-        iamService.deleteUser(id);
+    public ResponseEntity<Void> deleteUser(
+            @PathVariable UUID id,
+            @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId
+    ) {
+        iamService.deleteUser(id, actorUserId);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/admin/iam/users")
-    public ResponseEntity<Void> deleteUsers(@RequestBody BulkDeleteUsersRequest request) {
-        iamService.deleteUsers(request);
+    public ResponseEntity<Void> deleteUsers(
+            @RequestBody BulkDeleteUsersRequest request,
+            @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId
+    ) {
+        iamService.deleteUsers(request, actorUserId);
         return ResponseEntity.noContent().build();
     }
 

@@ -8,3 +8,9 @@ export async function requireAdminSession() {
   }
   return session;
 }
+
+export function adminActorHeaders(userId: string) {
+  return {
+    "X-LQEDU-Actor-User-Id": userId,
+  };
+}

@@ -25,6 +25,7 @@ interface AdminUser {
   username: string;
   roles: Role[];
   status: UserStatus;
+  rootAdmin?: boolean;
   externalIdentities?: Array<{
     id: string;
     provider: string;
@@ -165,6 +166,10 @@ function identitySubject(identity: NonNullable<AdminUser["externalIdentities"]>[
   return identity.openId ?? identity.providerUserId ?? identity.externalSubjectId ?? identity.unionId ?? "-";
 }
 
+function isRootAdmin(user: AdminUser | null | undefined) {
+  return Boolean(user?.rootAdmin) || user?.userId === "00000000-0000-0000-0000-000000000001" || user?.username === "admin";
+}
+
 function parseUserPage(body: unknown, page: number, pageSize: number): UserPageResponse {
   if (Array.isArray(body)) {
     return { items: body as AdminUser[], total: body.length, page, pageSize };
@@ -201,6 +206,7 @@ export function AdminUsersContent() {
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [form, setForm] = useState<UserFormState>(EMPTY_FORM);
   const [selectedRoles, setSelectedRoles] = useState<Role[]>(["student"]);
+  const [currentUserId, setCurrentUserId] = useState("");
 
   const totalPages = Math.max(Math.ceil(total / pageSize), 1);
   const allCurrentPageSelected = users.length > 0 && users.every((user) => selectedIds.includes(user.userId));
@@ -210,6 +216,11 @@ export function AdminUsersContent() {
     currentPage: users.length,
     selected: selectedIds.length,
   }), [selectedIds.length, total, users.length]);
+  const selectedUsers = users.filter((user) => selectedIds.includes(user.userId));
+  const selectedHasProtectedUser = selectedUsers.some((user) => user.userId === currentUserId || isRootAdmin(user));
+  const selectedUserIsSelf = selectedUser?.userId === currentUserId;
+  const selectedUserIsRoot = isRootAdmin(selectedUser);
+  const selectedUserDangerActionDisabled = actionUserId !== null || selectedUserIsSelf || selectedUserIsRoot;
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -253,6 +264,31 @@ export function AdminUsersContent() {
     return () => window.clearTimeout(timer);
   }, [loadUsers]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCurrentUser() {
+      try {
+        const response = await fetch("/api/auth/me", {
+          cache: "no-store",
+          credentials: "include",
+        });
+        if (!response.ok) return;
+        const body = await response.json() as AdminUser;
+        if (!cancelled) {
+          setCurrentUserId(body.userId);
+        }
+      } catch {
+        if (!cancelled) {
+          setCurrentUserId("");
+        }
+      }
+    }
+    void loadCurrentUser();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   function resetToFirstPage() {
     if (page !== 1) {
       setPage(1);
@@ -264,6 +300,10 @@ export function AdminUsersContent() {
   }
 
   function toggleRole(role: Role) {
+    if (selectedUserIsRoot && role === "admin" && selectedRoles.includes("admin")) {
+      setError("不能移除根管理员的管理员角色。");
+      return;
+    }
     setSelectedRoles((current) => {
       if (current.includes(role)) {
         const next = current.filter((item) => item !== role);
@@ -401,6 +441,14 @@ export function AdminUsersContent() {
   }
 
   async function updateStatus(user: AdminUser, action: "freeze" | "unfreeze") {
+    if (user.userId === currentUserId) {
+      setError(action === "freeze" ? "不能禁用自己的账户。" : "不能启用自己的账户。");
+      return;
+    }
+    if (isRootAdmin(user)) {
+      setError("不能启用或禁用根管理员账户。");
+      return;
+    }
     setActionUserId(user.userId);
     setError("");
     setSuccess("");
@@ -452,6 +500,12 @@ export function AdminUsersContent() {
 
   async function deleteUsers(ids: string[]) {
     if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const protectedUser = users.find((user) => idSet.has(user.userId) && (user.userId === currentUserId || isRootAdmin(user)));
+    if (protectedUser) {
+      setError(protectedUser.userId === currentUserId ? "不能删除自己的账户。" : "不能删除根管理员账户。");
+      return;
+    }
     const confirmed = window.confirm(ids.length === 1 ? "确定删除该用户？删除后不可恢复。" : `确定删除选中的 ${ids.length} 个用户？删除后不可恢复。`);
     if (!confirmed) return;
     setActionUserId("delete");
@@ -513,7 +567,13 @@ export function AdminUsersContent() {
           <Button variant="outline" className="gap-2" onClick={exportCurrentPage} disabled={users.length === 0}>
             <Download className="size-4" /> 导出当前页
           </Button>
-          <Button variant="destructive" className="gap-2" onClick={() => void deleteUsers(selectedIds)} disabled={selectedIds.length === 0 || actionUserId === "delete"}>
+          <Button
+            variant="destructive"
+            className="gap-2"
+            onClick={() => void deleteUsers(selectedIds)}
+            disabled={selectedIds.length === 0 || actionUserId === "delete" || selectedHasProtectedUser}
+            title={selectedHasProtectedUser ? "已选择自己的账户或根管理员账户，不能删除。" : undefined}
+          >
             <Trash2 className="size-4" /> 删除选中
           </Button>
           <Button className="gap-2" onClick={openCreateDrawer}>
@@ -653,6 +713,8 @@ export function AdminUsersContent() {
                       <button className="text-left text-sm font-medium hover:text-primary" onClick={() => void openDetailDrawer(user.userId)}>
                         {user.username}
                       </button>
+                      {isRootAdmin(user) && <Tag color="gold" className="ml-2">超级管理员</Tag>}
+                      {user.userId === currentUserId && <Tag color="blue" className="ml-2">当前账户</Tag>}
                     </td>
                     <td className="px-4 py-3 text-sm">{displayName(user)}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">
@@ -699,10 +761,22 @@ export function AdminUsersContent() {
         size="min(1180px, calc(100vw - 32px))"
         rootClassName="admin-user-drawer"
         title={drawerMode === "create" ? "新增用户" : "用户详情管理"}
-        extra={<Tag color={selectedUser?.status === "ACTIVE" ? "success" : "default"}>{selectedUser?.status === "ACTIVE" ? "正常" : selectedUser ? "已禁用" : "待创建"}</Tag>}
+        extra={(
+          <Space size={[8, 8]} wrap>
+            {selectedUserIsRoot && <Tag color="gold">超级管理员 / 根管理员</Tag>}
+            {selectedUserIsSelf && <Tag color="blue">当前登录账户</Tag>}
+            <Tag color={selectedUser?.status === "ACTIVE" ? "success" : "default"}>{selectedUser?.status === "ACTIVE" ? "正常" : selectedUser ? "已禁用" : "待创建"}</Tag>
+          </Space>
+        )}
         footer={(
           <div className="flex items-center justify-between gap-3">
-            <Button variant="destructive" className="gap-2" onClick={() => selectedUser && void deleteUsers([selectedUser.userId])} disabled={drawerMode === "create" || !selectedUser || actionUserId !== null}>
+            <Button
+              variant="destructive"
+              className="gap-2"
+              onClick={() => selectedUser && void deleteUsers([selectedUser.userId])}
+              disabled={drawerMode === "create" || !selectedUser || selectedUserDangerActionDisabled}
+              title={selectedUserIsSelf ? "不能删除自己的账户。" : selectedUserIsRoot ? "不能删除根管理员账户。" : undefined}
+            >
               <Trash2 className="size-4" /> 删除
             </Button>
             <div className="flex gap-2">
@@ -732,6 +806,7 @@ export function AdminUsersContent() {
                 <p className="mt-0.5 break-all text-sm font-semibold">{form.identityNumber || "-"}</p>
               </div>
               <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+                {selectedUserIsRoot && <Tag color="gold">超级管理员</Tag>}
                 {selectedRoles.map((role) => (
                   <Badge key={role} variant={role === "admin" ? "default" : role === "teacher" ? "secondary" : "outline"}>
                     {ROLE_OPTIONS.find((item) => item.value === role)?.label ?? role}
@@ -753,11 +828,22 @@ export function AdminUsersContent() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {selectedUser.status === "FROZEN" ? (
-                    <AntButton icon={<Unlock className="size-4" />} onClick={() => void updateStatus(selectedUser, "unfreeze")} disabled={actionUserId !== null}>
+                    <AntButton
+                      icon={<Unlock className="size-4" />}
+                      onClick={() => void updateStatus(selectedUser, "unfreeze")}
+                      disabled={selectedUserDangerActionDisabled}
+                      title={selectedUserIsSelf ? "不能启用自己的账户。" : selectedUserIsRoot ? "不能启用根管理员账户。" : undefined}
+                    >
                       启用账户
                     </AntButton>
                   ) : (
-                    <AntButton danger icon={<Snowflake className="size-4" />} onClick={() => void updateStatus(selectedUser, "freeze")} disabled={actionUserId !== null}>
+                    <AntButton
+                      danger
+                      icon={<Snowflake className="size-4" />}
+                      onClick={() => void updateStatus(selectedUser, "freeze")}
+                      disabled={selectedUserDangerActionDisabled}
+                      title={selectedUserIsSelf ? "不能禁用自己的账户。" : selectedUserIsRoot ? "不能禁用根管理员账户。" : undefined}
+                    >
                       禁用账户
                     </AntButton>
                   )}
