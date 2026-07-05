@@ -42,19 +42,22 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
   return (
     <aside
       className={cn(
-        "student-sidebar flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
-        collapsed ? "w-[56px]" : "w-[220px]",
+        "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300",
+        collapsed ? "w-[72px]" : "w-[238px]",
         className
       )}
     >
       {/* Logo */}
-      <div className="flex h-12 items-center justify-between px-3">
+      <div className="flex h-14 items-center justify-between px-3">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <div className="console-icon-tile shrink-0">
             <GraduationCap className="size-5" />
           </div>
           {!collapsed && (
-            <span className="text-sm font-semibold whitespace-nowrap">LiQi AI 教师端</span>
+            <div className="min-w-0">
+              <span className="block truncate text-sm font-semibold">LiQi AI 教师端</span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Teacher Console</span>
+            </div>
           )}
         </div>
         <button
@@ -65,7 +68,7 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
         </button>
       </div>
 
-      <div className="mx-4 h-px bg-border" />
+      <div className="mx-4 h-px bg-border/70" />
 
       {/* Navigation */}
       <nav className="flex flex-1 flex-col gap-1 p-2">
@@ -78,10 +81,11 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
               href={item.href}
               title={collapsed ? t(item.labelKey) : undefined}
               className={cn(
-                "relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors",
+                "console-nav-link relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors",
                 active
                   ? "text-foreground"
                   : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                active && "is-active",
                 collapsed && "justify-center px-0"
               )}
             >
@@ -95,11 +99,12 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
         })}
       </nav>
 
-      <div className="mx-4 h-px bg-border" />
+      <div className="mx-4 h-px bg-border/70" />
 
-      {/* Footer */}
-      <div className="px-4 py-3 text-center text-[11px] text-muted-foreground">
-        v1.0
+      <div className="px-4 py-3">
+        <div className="rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
+          {!collapsed ? "Teaching Pro v1.0" : "v1"}
+        </div>
       </div>
     </aside>
   );

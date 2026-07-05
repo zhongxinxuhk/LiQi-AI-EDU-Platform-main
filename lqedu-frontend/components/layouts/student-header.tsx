@@ -73,12 +73,12 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
 
   return (
     <>
-      <header className="student-header flex h-12 shrink-0 items-center justify-between border-b bg-card/80 px-4 backdrop-blur-sm">
+      <header className="console-header student-header flex h-14 shrink-0 items-center justify-between border-b px-5 backdrop-blur-xl">
         {/* ── Left ── */}
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="hidden font-medium text-foreground sm:inline">{breadcrumb.school}</span>
+          <span className="hidden rounded-full border border-border/70 bg-background/50 px-2.5 py-1 text-xs font-medium text-foreground sm:inline">{breadcrumb.school}</span>
           <ChevronRight className="hidden size-3.5 sm:block" />
-          <span className="hidden sm:inline">{breadcrumb.unit}</span>
+          <span className="hidden rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary sm:inline">{breadcrumb.unit}</span>
         </div>
 
         {/* ── Right ── */}

@@ -21,11 +21,11 @@ export default async function TeacherLayout({ children }: Props) {
     throw error;
   }
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="console-shell flex h-dvh overflow-hidden">
       <TeacherSidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <TeacherHeader identity={identity} />
-        <main className="student-main flex-1 overflow-auto p-4">
+        <main className="console-main student-main flex-1 overflow-auto p-5">
           <PageTransition>{children}</PageTransition>
         </main>
       </div>

@@ -411,6 +411,161 @@
   display: none;
 }
 
+.console-shell {
+  background:
+    linear-gradient(135deg, color-mix(in oklch, var(--background) 94%, white), color-mix(in oklch, var(--chart-3) 8%, var(--background))),
+    var(--background);
+}
+
+.console-sidebar {
+  position: relative;
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--card) 94%, var(--chart-2) 6%), color-mix(in oklch, var(--card) 94%, var(--chart-4) 6%));
+  box-shadow: 12px 0 30px oklch(0.2 0.03 285 / 5%);
+}
+
+.console-sidebar::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: -1px;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, color-mix(in oklch, var(--primary) 42%, transparent), transparent);
+}
+
+.console-header {
+  background: color-mix(in oklch, var(--card) 84%, transparent);
+  box-shadow: 0 10px 30px oklch(0.2 0.03 285 / 5%);
+}
+
+.console-main {
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--muted) 42%, transparent), transparent 320px),
+    linear-gradient(90deg, color-mix(in oklch, var(--chart-2) 6%, transparent), color-mix(in oklch, var(--chart-4) 5%, transparent), color-mix(in oklch, var(--chart-5) 5%, transparent));
+  scroll-padding-top: 72px;
+}
+
+.console-page {
+  width: min(100%, 1440px);
+  margin: 0 auto;
+}
+
+.console-hero,
+.console-panel,
+.console-metric,
+.console-module-card {
+  border: 1px solid color-mix(in oklch, var(--border) 78%, transparent);
+  background: color-mix(in oklch, var(--card) 88%, transparent);
+  box-shadow: 0 16px 42px oklch(0.2 0.03 285 / 7%);
+  backdrop-filter: blur(14px);
+}
+
+.console-hero {
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 20px;
+  background:
+    linear-gradient(135deg, color-mix(in oklch, var(--primary) 13%, var(--card)), color-mix(in oklch, var(--chart-3) 9%, var(--card)) 48%, color-mix(in oklch, var(--chart-4) 10%, var(--card))),
+    var(--card);
+}
+
+.console-hero-grid {
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.console-panel,
+.console-metric,
+.console-module-card {
+  border-radius: 14px;
+}
+
+.console-panel {
+  padding: 16px;
+}
+
+.console-metric {
+  min-height: 118px;
+  padding: 16px;
+}
+
+.console-module-card {
+  padding: 14px;
+}
+
+.console-icon-tile {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.console-nav-link {
+  isolation: isolate;
+}
+
+.console-nav-link::before {
+  content: "";
+  position: absolute;
+  inset: 4px 6px;
+  z-index: -1;
+  border-radius: 10px;
+  opacity: 0;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--primary) 13%, transparent), color-mix(in oklch, var(--chart-3) 10%, transparent));
+  transition: opacity 180ms ease;
+}
+
+.console-nav-link:hover::before,
+.console-nav-link.is-active::before {
+  opacity: 1;
+}
+
+.console-sparkline {
+  display: flex;
+  height: 44px;
+  align-items: end;
+  gap: 4px;
+}
+
+.console-sparkline > span {
+  flex: 1;
+  min-width: 4px;
+  border-radius: 999px 999px 4px 4px;
+  background: linear-gradient(180deg, color-mix(in oklch, var(--primary) 74%, white), color-mix(in oklch, var(--chart-3) 68%, var(--primary)));
+}
+
+.console-status-row {
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  background: color-mix(in oklch, var(--background) 50%, transparent);
+}
+
+.dark .console-shell,
+.dark .console-main {
+  background:
+    linear-gradient(180deg, oklch(0.16 0.015 282), oklch(0.12 0.012 282)),
+    var(--background);
+}
+
+.dark .console-sidebar {
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--card) 88%, var(--chart-2) 8%), color-mix(in oklch, var(--card) 92%, black));
+}
+
+.dark .console-header,
+.dark .console-hero,
+.dark .console-panel,
+.dark .console-metric,
+.dark .console-module-card {
+  box-shadow: 0 18px 42px oklch(0 0 0 / 24%);
+}
+
 .dark .sidebar-active-bar {
   background: var(--primary);
   box-shadow: 0 0 6px color-mix(in oklch, var(--primary) 32%, transparent);

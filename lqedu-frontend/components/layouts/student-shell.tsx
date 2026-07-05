@@ -22,11 +22,11 @@ export function StudentShell({ children, identity }: { children: React.ReactNode
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="console-shell flex h-dvh overflow-hidden">
       {isNotifications ? <NotificationSidebar /> : <StudentSidebar identity={identity} />}
       <div className="flex flex-1 flex-col overflow-hidden">
         <StudentHeader identity={identity} />
-        <main className="student-main flex-1 overflow-auto p-4">
+        <main className="console-main student-main flex-1 overflow-auto p-5">
           <PageTransition>{children}</PageTransition>
         </main>
       </div>

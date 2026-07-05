@@ -118,21 +118,22 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
   return (
     <aside
       className={cn(
-        "student-sidebar flex h-screen shrink-0 flex-col border-r bg-card transition-all duration-300",
-        collapsed ? "w-[56px]" : "w-[220px]",
+        "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300",
+        collapsed ? "w-[72px]" : "w-[238px]",
         className
       )}
     >
       {/* Logo */}
-      <div className="flex h-12 items-center justify-between px-3">
+      <div className="flex h-14 items-center justify-between px-3">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <div className="console-icon-tile shrink-0">
             <GraduationCap className="size-4" />
           </div>
           {!collapsed && (
-            <span className="text-sm font-semibold whitespace-nowrap">
-              LiQi AI 管理后台
-            </span>
+            <div className="min-w-0">
+              <span className="block truncate text-sm font-semibold">LiQi AI 管理后台</span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Admin Console</span>
+            </div>
           )}
         </div>
         <button
@@ -148,7 +149,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
         </button>
       </div>
 
-      <div className="mx-4 h-px bg-border" />
+      <div className="mx-4 h-px bg-border/70" />
 
       {/* Navigation */}
       <ScrollArea className="flex-1">
@@ -165,10 +166,11 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                   href={item.href}
                   title={collapsed ? t(item.labelKey) : undefined}
                   className={cn(
-                    "relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors",
+                    "console-nav-link relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors",
                     active
                       ? "text-foreground"
                       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    active && "is-active",
                     collapsed && "justify-center px-0"
                   )}
                 >
@@ -192,10 +194,11 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                     title={collapsed ? t(item.labelKey) : undefined}
                     aria-expanded={isGroupOpen}
                     className={cn(
-                      "relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors",
+                      "console-nav-link relative flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors",
                       groupActive
                         ? "text-foreground"
                         : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                      groupActive && "is-active",
                       collapsed && "justify-center px-0"
                     )}
                   >
@@ -218,7 +221,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                     )}
                   </button>
                   {isGroupOpen && !collapsed && (
-                    <div className="ml-4 mt-1 flex flex-col gap-0.5">
+                    <div className="ml-5 mt-1 flex flex-col gap-0.5 border-l border-border/70 pl-2">
                       {item.children.map((child) => {
                         const active = isActive(child.href);
                         return (
@@ -226,10 +229,11 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
                             key={child.key}
                             href={child.href}
                             className={cn(
-                              "relative flex h-7 items-center rounded-lg px-2.5 text-[12px] font-medium transition-colors",
+                              "console-nav-link relative flex h-7 items-center rounded-lg px-2.5 text-[12px] font-medium transition-colors",
                               active
                                 ? "text-foreground"
-                                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                              active && "is-active"
                             )}
                           >
                             {active && (
@@ -250,10 +254,12 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
         </nav>
       </ScrollArea>
 
-      <div className="mx-4 h-px bg-border" />
+      <div className="mx-4 h-px bg-border/70" />
 
-      <div className="px-4 py-3 text-center text-[11px] text-muted-foreground">
-        v1.0
+      <div className="px-4 py-3">
+        <div className="rounded-lg border border-border/70 bg-background/45 px-3 py-2 text-[11px] text-muted-foreground">
+          {!collapsed ? "Pro Console v1.0" : "v1"}
+        </div>
       </div>
     </aside>
   );

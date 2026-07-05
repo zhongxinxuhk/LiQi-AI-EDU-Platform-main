@@ -46,12 +46,12 @@ export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | nu
 
   return (
     <>
-      <header className="student-header flex h-12 shrink-0 items-center justify-between border-b bg-card/80 px-4 backdrop-blur-sm">
+      <header className="console-header student-header flex h-14 shrink-0 items-center justify-between border-b px-5 backdrop-blur-xl">
         {/* Breadcrumb */}
         <div className="flex items-center gap-1.5 text-sm">
-          <span className="text-muted-foreground">{breadcrumb.school}</span>
+          <span className="rounded-full border border-border/70 bg-background/50 px-2.5 py-1 text-xs text-muted-foreground">{breadcrumb.school}</span>
           <ChevronRight className="size-3.5 text-muted-foreground/60" />
-          <span className="font-medium text-foreground">{breadcrumb.unit}</span>
+          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">{breadcrumb.unit}</span>
         </div>
 
         {/* Right side actions */}
