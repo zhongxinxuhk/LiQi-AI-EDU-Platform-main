@@ -2,7 +2,7 @@ import "server-only";
 import { requiredServerEnv } from "@/lib/server-env";
 
 const DEV_BACKEND_API_URL = "http://127.0.0.1:8080";
-const PROD_BACKEND_API_URL = "https://edu-api.sec.hn.cn";
+const PROD_BACKEND_API_URL = "https://eduspi.sec.hn.cn";
 const BACKEND_API_URL = process.env.BACKEND_API_URL;
 const BACKEND_API_INTERNAL_URL = process.env.BACKEND_API_INTERNAL_URL;
 const BACKEND_API_PUBLIC_URL = process.env.BACKEND_API_PUBLIC_URL;
