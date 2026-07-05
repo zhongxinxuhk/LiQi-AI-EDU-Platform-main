@@ -18,21 +18,21 @@ import {
 import { Badge } from "@/components/ui/badge";
 
 const QUICK_APPS = [
-  { icon: BookOpen, labelKey: "dashboard.quick.courses", value: "6 门", tone: "blue" },
-  { icon: FlaskConical, labelKey: "dashboard.quick.lab", value: "12 个", tone: "green" },
-  { icon: Brain, labelKey: "dashboard.quick.ai", value: "34 次", tone: "purple" },
-  { icon: ClipboardCheck, labelKey: "dashboard.quick.exam", value: "3 项", tone: "amber" },
-  { icon: Trophy, labelKey: "dashboard.quick.competition", value: "2 队", tone: "red" },
-  { icon: Calendar, labelKey: "dashboard.quick.schedule", value: "4 节", tone: "teal" },
+  { icon: BookOpen, labelKey: "dashboard.quick.courses", value: "6 门" },
+  { icon: FlaskConical, labelKey: "dashboard.quick.lab", value: "12 个" },
+  { icon: Brain, labelKey: "dashboard.quick.ai", value: "34 次" },
+  { icon: ClipboardCheck, labelKey: "dashboard.quick.exam", value: "3 项" },
+  { icon: Trophy, labelKey: "dashboard.quick.competition", value: "2 队" },
+  { icon: Calendar, labelKey: "dashboard.quick.schedule", value: "4 节" },
 ] as const;
 
 const COURSES = [
-  { id: "1", title: "深度学习原理与实践", teacher: "李教授", progress: 72, accent: "from-sky-500 to-blue-600" },
-  { id: "2", title: "Python 机器学习", teacher: "王老师", progress: 45, accent: "from-emerald-500 to-teal-600" },
-  { id: "3", title: "大语言模型应用开发", teacher: "张教授", progress: 30, accent: "from-violet-500 to-fuchsia-600" },
-  { id: "4", title: "计算机视觉基础", teacher: "刘老师", progress: 88, accent: "from-amber-500 to-orange-600" },
-  { id: "5", title: "自然语言处理", teacher: "陈教授", progress: 15, accent: "from-cyan-500 to-sky-600" },
-  { id: "6", title: "AI Agent 工程实训", teacher: "赵老师", progress: 0, accent: "from-rose-500 to-pink-600" },
+  { id: "1", title: "深度学习原理与实践", teacher: "李教授", progress: 72 },
+  { id: "2", title: "Python 机器学习", teacher: "王老师", progress: 45 },
+  { id: "3", title: "大语言模型应用开发", teacher: "张教授", progress: 30 },
+  { id: "4", title: "计算机视觉基础", teacher: "刘老师", progress: 88 },
+  { id: "5", title: "自然语言处理", teacher: "陈教授", progress: 15 },
+  { id: "6", title: "AI Agent 工程实训", teacher: "赵老师", progress: 0 },
 ];
 
 const NOTIFICATIONS = [
@@ -94,7 +94,7 @@ function DashboardContent() {
         {QUICK_APPS.map((app) => (
           <button key={app.labelKey} className="console-module-card group text-left transition-transform hover:-translate-y-0.5">
             <div className="flex items-start justify-between gap-3">
-              <span className={`console-icon-tile ${toneText(app.tone)}`}>
+              <span className="console-icon-tile">
                 <app.icon className="size-5" />
               </span>
               <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
@@ -111,9 +111,11 @@ function DashboardContent() {
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {COURSES.map((course) => (
               <div key={course.id} className="console-module-card overflow-hidden p-0">
-                <div className={`flex h-20 items-center justify-between bg-gradient-to-br ${course.accent} px-4 text-white`}>
-                  <BookOpen className="size-7 opacity-80" />
-                  <Badge variant="secondary" className="bg-white/18 text-white">{course.progress}%</Badge>
+                <div className="flex h-16 items-center justify-between border-b bg-muted/35 px-4">
+                  <span className="console-icon-tile">
+                    <BookOpen className="size-5" />
+                  </span>
+                  <Badge variant="outline">{course.progress}%</Badge>
                 </div>
                 <div className="p-4">
                   <p className="line-clamp-1 text-sm font-semibold">{course.title}</p>
@@ -236,13 +238,4 @@ function PanelHeader({ icon: Icon, title, action }: { icon: typeof BookOpen; tit
       )}
     </div>
   );
-}
-
-function toneText(tone: string) {
-  if (tone === "blue") return "text-sky-600";
-  if (tone === "green") return "text-emerald-600";
-  if (tone === "purple") return "text-violet-600";
-  if (tone === "amber") return "text-amber-600";
-  if (tone === "red") return "text-rose-600";
-  return "text-teal-600";
 }

@@ -420,8 +420,8 @@
 .console-sidebar {
   position: relative;
   background:
-    linear-gradient(180deg, color-mix(in oklch, var(--card) 94%, var(--chart-2) 6%), color-mix(in oklch, var(--card) 94%, var(--chart-4) 6%));
-  box-shadow: 12px 0 30px oklch(0.2 0.03 285 / 5%);
+    linear-gradient(180deg, color-mix(in oklch, var(--card) 96%, var(--muted) 4%), color-mix(in oklch, var(--card) 92%, var(--background) 8%));
+  box-shadow: 8px 0 24px oklch(0.2 0.03 285 / 4%);
 }
 
 .console-sidebar::after {
@@ -441,7 +441,7 @@
 .console-main {
   background:
     linear-gradient(180deg, color-mix(in oklch, var(--muted) 42%, transparent), transparent 320px),
-    linear-gradient(90deg, color-mix(in oklch, var(--chart-2) 6%, transparent), color-mix(in oklch, var(--chart-4) 5%, transparent), color-mix(in oklch, var(--chart-5) 5%, transparent));
+    color-mix(in oklch, var(--background) 96%, var(--muted) 4%);
   scroll-padding-top: 72px;
 }
 
@@ -465,7 +465,7 @@
   border-radius: 18px;
   padding: 20px;
   background:
-    linear-gradient(135deg, color-mix(in oklch, var(--primary) 13%, var(--card)), color-mix(in oklch, var(--chart-3) 9%, var(--card)) 48%, color-mix(in oklch, var(--chart-4) 10%, var(--card))),
+    linear-gradient(135deg, color-mix(in oklch, var(--card) 96%, var(--muted) 4%), color-mix(in oklch, var(--card) 90%, var(--background) 10%)),
     var(--card);
 }
 
@@ -501,9 +501,10 @@
   height: 40px;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
-  background: color-mix(in oklch, var(--primary) 10%, transparent);
-  color: var(--primary);
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
+  background: color-mix(in oklch, var(--muted) 58%, transparent);
+  color: color-mix(in oklch, var(--foreground) 78%, var(--primary));
 }
 
 .console-nav-link {
@@ -513,11 +514,11 @@
 .console-nav-link::before {
   content: "";
   position: absolute;
-  inset: 4px 6px;
+  inset: 0;
   z-index: -1;
-  border-radius: 10px;
+  border-radius: 6px;
   opacity: 0;
-  background: linear-gradient(90deg, color-mix(in oklch, var(--primary) 13%, transparent), color-mix(in oklch, var(--chart-3) 10%, transparent));
+  background: color-mix(in oklch, var(--muted) 68%, transparent);
   transition: opacity 180ms ease;
 }
 

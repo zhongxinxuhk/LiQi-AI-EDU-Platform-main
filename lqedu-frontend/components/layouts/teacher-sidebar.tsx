@@ -43,7 +43,7 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
     <aside
       className={cn(
         "console-sidebar student-sidebar flex h-screen shrink-0 flex-col border-r transition-all duration-300",
-        collapsed ? "w-[72px]" : "w-[238px]",
+        collapsed ? "w-[64px]" : "w-[208px]",
         className
       )}
     >
@@ -81,7 +81,7 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
               href={item.href}
               title={collapsed ? t(item.labelKey) : undefined}
               className={cn(
-                "console-nav-link relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors",
+                "console-nav-link relative flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors",
                 active
                   ? "text-foreground"
                   : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",

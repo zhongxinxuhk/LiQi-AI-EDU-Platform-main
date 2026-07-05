@@ -58,7 +58,7 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
   return (
     <aside
       className={cn(
-        "console-sidebar student-sidebar flex h-screen w-[238px] flex-col border-r",
+        "console-sidebar student-sidebar flex h-screen w-[208px] flex-col border-r",
         className
       )}
     >
@@ -74,10 +74,10 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
       </div>
 
       {/* ── Student Info ── */}
-      <div className="mx-3 mt-3 flex flex-col items-center gap-2.5 rounded-xl border border-border/70 bg-background/45 px-4 py-4">
-        <Avatar className="size-14 shrink-0 ring-2 ring-primary/10">
+      <div className="mx-2.5 mt-3 flex flex-col items-center gap-2.5 rounded-lg border border-border/70 bg-background/45 px-3 py-4">
+        <Avatar className="size-20 shrink-0 ring-2 ring-primary/10">
           <AvatarImage src={identity?.profile?.avatarUrl ?? ""} alt={displayName} />
-          <AvatarFallback className="bg-primary/10 text-base font-semibold text-primary">
+          <AvatarFallback className="bg-primary/10 text-xl font-semibold text-primary">
             {initial}
           </AvatarFallback>
         </Avatar>
@@ -94,7 +94,7 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
 
       {/* ── Navigation ── */}
       <ScrollArea className="flex-1">
-        <nav className="flex flex-col gap-0.5 px-3 py-3">
+        <nav className="flex flex-col gap-0.5 px-2.5 py-3">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -103,7 +103,7 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
                 key={item.key}
                 href={item.href}
                 className={cn(
-                  "console-nav-link relative flex h-9 items-center gap-2.5 rounded-lg pl-3 pr-3 text-[13px] font-medium transition-colors",
+                  "console-nav-link relative flex h-9 items-center gap-2.5 rounded-md pl-3 pr-3 text-[13px] font-medium transition-colors",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -130,7 +130,7 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
                 key={item.key}
                 href={item.href}
                 className={cn(
-                  "console-nav-link relative flex h-9 items-center gap-2.5 rounded-lg pl-3 pr-3 text-[13px] font-medium transition-colors",
+                  "console-nav-link relative flex h-9 items-center gap-2.5 rounded-md pl-3 pr-3 text-[13px] font-medium transition-colors",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
