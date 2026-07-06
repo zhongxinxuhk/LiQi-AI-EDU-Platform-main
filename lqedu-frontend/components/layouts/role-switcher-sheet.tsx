@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ElementType } from "react";
 import { useRouter } from "@/lib/navigation";
 import {
@@ -64,6 +64,7 @@ export const ROLE_OPTIONS: Record<SwitchableRole, RoleMeta> = {
 };
 
 const ROLES = Object.values(ROLE_OPTIONS);
+const ROLE_SWITCH_FALLBACK_MS = 1200;
 
 type SelectRoleResponse = {
   message?: string;
@@ -84,6 +85,7 @@ export function RoleSwitcherSheet({
   identity,
 }: RoleSwitcherSheetProps) {
   const router = useRouter();
+  const roleRedirectTimerRef = useRef<number | null>(null);
   const [pendingRole, setPendingRole] = useState<SwitchableRole | null>(null);
   const [pendingIdentityId, setPendingIdentityId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -92,6 +94,27 @@ export function RoleSwitcherSheet({
   const activeIdentityId = identity?.profile?.activeIdentityId ?? "profile";
   const availableRoles = ROLES.filter((role) => identity?.roles.includes(role.id) ?? role.id === currentRole);
   const switching = pendingRole !== null || pendingIdentityId !== null;
+
+  const clearRoleRedirectTimer = useCallback(() => {
+    if (roleRedirectTimerRef.current) {
+      window.clearTimeout(roleRedirectTimerRef.current);
+      roleRedirectTimerRef.current = null;
+    }
+  }, []);
+
+  const replaceRoleRouteWithFallback = useCallback((destination: string) => {
+    router.replace(destination);
+    router.refresh();
+
+    roleRedirectTimerRef.current = window.setTimeout(() => {
+      const target = new URL(destination, window.location.origin);
+      if (window.location.pathname !== target.pathname || window.location.search !== target.search) {
+        window.location.replace(target.href);
+      }
+    }, ROLE_SWITCH_FALLBACK_MS);
+  }, [router]);
+
+  useEffect(() => clearRoleRedirectTimer, [clearRoleRedirectTimer]);
 
   async function switchIdentity(identityId: string) {
     if (!identity || identityId === activeIdentityId) {
@@ -174,11 +197,11 @@ export function RoleSwitcherSheet({
       }
 
       onOpenChange(false);
-      router.replace(body.redirectTo ?? `/${role}/dashboard`);
-      router.refresh();
+      replaceRoleRouteWithFallback(body.redirectTo ?? `/${role}/dashboard`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "角色切换失败，请稍后重试。");
       setPendingRole(null);
+      clearRoleRedirectTimer();
       endNavigationFeedback("role-switch");
     }
   }
@@ -189,6 +212,7 @@ export function RoleSwitcherSheet({
       setError("");
       setPendingRole(null);
       setPendingIdentityId(null);
+      clearRoleRedirectTimer();
     }
   }
 
@@ -237,7 +261,7 @@ export function RoleSwitcherSheet({
               <p className="text-xs font-semibold text-muted-foreground">选择展示单位</p>
               <span className="text-[11px] text-muted-foreground/70">{identityOptions.length} 个身份</span>
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-4">
               {identityOptions.map((option) => {
                 const isActive = activeIdentity?.id === option.id;
                 const isPending = pendingIdentityId === option.id;
@@ -248,7 +272,7 @@ export function RoleSwitcherSheet({
                     disabled={pendingIdentityId !== null || pendingRole !== null}
                     onClick={() => void switchIdentity(option.id)}
                     className={cn(
-                      "role-switcher-option w-full rounded-xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
+                      "role-switcher-option min-h-[78px] w-full rounded-xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70",
                       isActive ? "is-active" : "hover:border-primary/30 hover:bg-accent/50",
                       isPending && "is-pending"
                     )}

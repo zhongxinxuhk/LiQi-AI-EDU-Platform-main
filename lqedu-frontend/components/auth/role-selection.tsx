@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ElementType } from "react";
 import { useRouter } from "@/lib/navigation";
 import { beginNavigationFeedback, endNavigationFeedback } from "@/lib/navigation-feedback";
@@ -55,6 +55,7 @@ const ROLE_DASHBOARD: Record<SelectableRole, string> = {
 };
 
 const ENTRY_DELAY_MS = 760;
+const HARD_REDIRECT_FALLBACK_MS = 1200;
 
 export function RoleSelection({
   roles,
@@ -64,12 +65,42 @@ export function RoleSelection({
   autoRedirectRole?: SelectableRole | null;
 }) {
   const router = useRouter();
+  const redirectTimersRef = useRef<number[]>([]);
   const [pendingRole, setPendingRole] = useState<SelectableRole | null>(autoRedirectRole);
   const [confirmedRole, setConfirmedRole] = useState<SelectableRole | null>(autoRedirectRole);
   const [error, setError] = useState("");
   const selectedRole = pendingRole ?? confirmedRole;
   const selectedMeta = selectedRole ? ROLE_META[selectedRole] : null;
   const isAutoEntry = autoRedirectRole !== null;
+
+  const clearRedirectTimers = useCallback(() => {
+    redirectTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    redirectTimersRef.current = [];
+  }, []);
+
+  const replaceWithFallback = useCallback((destination: string) => {
+    router.replace(destination);
+
+    const fallbackTimer = window.setTimeout(() => {
+      const target = new URL(destination, window.location.origin);
+      if (window.location.pathname !== target.pathname || window.location.search !== target.search) {
+        window.location.replace(target.href);
+      }
+    }, HARD_REDIRECT_FALLBACK_MS);
+
+    redirectTimersRef.current.push(fallbackTimer);
+  }, [router]);
+
+  const scheduleEntryNavigation = useCallback((destination: string) => {
+    clearRedirectTimers();
+    const entryTimer = window.setTimeout(() => {
+      replaceWithFallback(destination);
+    }, ENTRY_DELAY_MS);
+
+    redirectTimersRef.current.push(entryTimer);
+  }, [clearRedirectTimers, replaceWithFallback]);
+
+  useEffect(() => clearRedirectTimers, [clearRedirectTimers]);
 
   useEffect(() => {
     if (!autoRedirectRole) {
@@ -79,13 +110,10 @@ export function RoleSelection({
     const destination = ROLE_DASHBOARD[autoRedirectRole];
     beginNavigationFeedback("login-role-auto-entry");
     router.prefetch(destination);
+    scheduleEntryNavigation(destination);
 
-    const timer = window.setTimeout(() => {
-      router.replace(destination);
-    }, ENTRY_DELAY_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [autoRedirectRole, router]);
+    return clearRedirectTimers;
+  }, [autoRedirectRole, clearRedirectTimers, router, scheduleEntryNavigation]);
 
   async function selectRole(role: SelectableRole) {
     const fallbackRedirectTo = ROLE_DASHBOARD[role];
@@ -109,13 +137,12 @@ export function RoleSelection({
       }
 
       setConfirmedRole(role);
-      window.setTimeout(() => {
-        router.replace(body.redirectTo ?? fallbackRedirectTo);
-      }, ENTRY_DELAY_MS);
+      scheduleEntryNavigation(body.redirectTo ?? fallbackRedirectTo);
     } catch (err) {
       setError(err instanceof Error ? err.message : "角色切换失败，请稍后重试。");
       setPendingRole(null);
       setConfirmedRole(null);
+      clearRedirectTimers();
       endNavigationFeedback("login-role-selection");
     }
   }
