@@ -215,13 +215,13 @@ public class IamController {
     }
 
     @GetMapping("/admin/iam/smtp")
-    public SmtpMailConfigResponse getSmtpMailConfig() {
-        return smtpMailService.getConfig();
+    public List<SmtpMailConfigResponse> getSmtpMailConfig() {
+        return smtpMailService.getConfigs();
     }
 
     @PutMapping("/admin/iam/smtp")
-    public SmtpMailConfigResponse saveSmtpMailConfig(@RequestBody SmtpMailConfigRequest request) {
-        return smtpMailService.saveConfig(request);
+    public List<SmtpMailConfigResponse> saveSmtpMailConfig(@RequestBody List<SmtpMailConfigRequest> requests) {
+        return smtpMailService.saveConfigs(requests);
     }
 
     @GetMapping("/auth/health")

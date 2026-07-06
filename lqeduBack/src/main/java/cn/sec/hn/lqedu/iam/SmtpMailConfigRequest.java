@@ -1,6 +1,9 @@
 package cn.sec.hn.lqedu.iam;
 
+import java.util.UUID;
+
 public record SmtpMailConfigRequest(
+        UUID id,
         Boolean enabled,
         String host,
         Integer port,
@@ -14,6 +17,12 @@ public record SmtpMailConfigRequest(
         Boolean sslEnabled,
         Integer connectionTimeoutMs,
         Integer readTimeoutMs,
-        Integer writeTimeoutMs
+        Integer writeTimeoutMs,
+        String description,
+        Integer priority,
+        Integer maxDailySends,
+        String imapHost,
+        Integer imapPort,
+        Boolean imapSslEnabled
 ) {
 }

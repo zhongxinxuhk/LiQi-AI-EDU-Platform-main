@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Mail, Save } from "lucide-react";
+import { Mail, Plus, Save, Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 interface SmtpConfig {
+  id: string | null;
   enabled: boolean;
   host: string | null;
   port: number;
@@ -22,9 +23,18 @@ interface SmtpConfig {
   connectionTimeoutMs: number;
   readTimeoutMs: number;
   writeTimeoutMs: number;
+  description: string | null;
+  priority: number;
+  dailySentCount: number;
+  lastSentDate: string | null;
+  maxDailySends: number;
+  imapHost: string | null;
+  imapPort: number;
+  imapSslEnabled: boolean;
 }
 
 const defaultConfig: SmtpConfig = {
+  id: null,
   enabled: false,
   host: "",
   port: 587,
@@ -40,14 +50,23 @@ const defaultConfig: SmtpConfig = {
   connectionTimeoutMs: 5000,
   readTimeoutMs: 5000,
   writeTimeoutMs: 5000,
+  description: "",
+  priority: 0,
+  dailySentCount: 0,
+  lastSentDate: null,
+  maxDailySends: 400,
+  imapHost: "",
+  imapPort: 993,
+  imapSslEnabled: true,
 };
 
 export function SmtpMailSettings() {
-  const [config, setConfig] = useState<SmtpConfig>(defaultConfig);
+  const [servers, setServers] = useState<SmtpConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [expandedServer, setExpandedServer] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -59,7 +78,8 @@ export function SmtpMailSettings() {
       if (!response.ok) {
         throw new Error(body.message ?? "获取 SMTP 配置失败。");
       }
-      setConfig({ ...defaultConfig, ...body });
+      const list = Array.isArray(body) ? body : [body];
+      setServers(list.map((item: SmtpConfig) => ({ ...defaultConfig, ...item })));
     } catch (err) {
       setError(err instanceof Error ? err.message : "获取 SMTP 配置失败。");
     } finally {
@@ -84,13 +104,13 @@ export function SmtpMailSettings() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(config),
+        body: JSON.stringify(servers),
       });
       const body = await response.json();
       if (!response.ok) {
         throw new Error(body.message ?? "保存 SMTP 配置失败。");
       }
-      setConfig({ ...defaultConfig, ...body });
+      await load();
       setMessage("SMTP 发件配置已保存。");
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存 SMTP 配置失败。");
@@ -99,8 +119,35 @@ export function SmtpMailSettings() {
     }
   }
 
-  const patch = <K extends keyof SmtpConfig>(key: K, value: SmtpConfig[K]) => {
-    setConfig((current) => ({ ...current, [key]: value }));
+  function addServer() {
+    const newServer = { ...defaultConfig };
+    setServers([...servers, newServer]);
+    setExpandedServer(null);
+  }
+
+  function removeServer(index: number) {
+    const updated = servers.filter((_, i) => i !== index);
+    setServers(updated);
+    if (expandedServer === servers[index]?.id) {
+      setExpandedServer(null);
+    }
+  }
+
+  function patchServer(index: number, patch: Partial<SmtpConfig>) {
+    setServers((current) =>
+      current.map((server, i) => (i === index ? { ...server, ...patch } : server))
+    );
+  }
+
+  function toggleExpand(id: string | null) {
+    setExpandedServer((current) => (current === id ? null : id));
+  }
+
+  const formatSentInfo = (server: SmtpConfig) => {
+    if (!server.configured) return null;
+    const today = new Date().toISOString().slice(0, 10);
+    const effectiveCount = server.lastSentDate === today ? server.dailySentCount : 0;
+    return `${effectiveCount}/${server.maxDailySends}`;
   };
 
   return (
@@ -108,112 +155,208 @@ export function SmtpMailSettings() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Mail className="size-4 text-primary" />
-          邮件发件服务 / SMTP 配置
+          邮件发件服务 / SMTP 多服务器配置
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div>
-            <p className="text-sm font-medium">启用注册验证码邮件</p>
-            <p className="text-xs text-muted-foreground">启用后，新用户必须通过邮箱验证码完成注册。</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => patch("enabled", !config.enabled)}
-            className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${config.enabled ? "bg-primary" : "bg-muted"}`}
-            aria-label="启用或停用 SMTP 发件服务"
-          >
-            <span className={`size-5 rounded-full bg-white transition ${config.enabled ? "translate-x-5" : ""}`} />
-          </button>
-        </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">加载配置中...</p>
+        ) : (
+          <>
+            {servers.length === 0 && (
+              <p className="text-sm text-muted-foreground">尚未配置发件服务器，请添加至少一个 SMTP 服务器。</p>
+            )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="SMTP 服务器">
-            <Input
-              value={config.host ?? ""}
-              onChange={(event) => patch("host", event.target.value)}
-              placeholder="smtp.example.com"
-              disabled={loading}
-            />
-          </Field>
-          <Field label="端口">
-            <Input
-              value={config.port}
-              onChange={(event) => patch("port", Number(event.target.value || 587))}
-              type="number"
-              min={1}
-              max={65535}
-              disabled={loading}
-            />
-          </Field>
-          <Field label="用户名">
-            <Input
-              value={config.username ?? ""}
-              onChange={(event) => patch("username", event.target.value)}
-              placeholder="通常为发件邮箱"
-              disabled={loading}
-            />
-          </Field>
-          <Field label="SMTP 密码 / 授权码">
-            <Input
-              value={config.password ?? ""}
-              onChange={(event) => patch("password", event.target.value)}
-              placeholder={config.configured ? "保持原密码可不修改" : "请输入 SMTP 密码或授权码"}
-              disabled={loading}
-            />
-          </Field>
-          <Field label="发件邮箱">
-            <Input
-              value={config.fromAddress ?? ""}
-              onChange={(event) => patch("fromAddress", event.target.value)}
-              type="email"
-              placeholder="no-reply@example.com"
-              disabled={loading}
-            />
-          </Field>
-          <Field label="发件人名称">
-            <Input
-              value={config.fromName ?? ""}
-              onChange={(event) => patch("fromName", event.target.value)}
-              placeholder="LiQi AI 实训平台"
-              disabled={loading}
-            />
-          </Field>
-          <Field label="连接超时（毫秒）">
-            <Input
-              value={config.connectionTimeoutMs}
-              onChange={(event) => patch("connectionTimeoutMs", Number(event.target.value || 5000))}
-              type="number"
-              min={1000}
-              max={60000}
-              disabled={loading}
-            />
-          </Field>
-          <Field label="读取超时（毫秒）">
-            <Input
-              value={config.readTimeoutMs}
-              onChange={(event) => patch("readTimeoutMs", Number(event.target.value || 5000))}
-              type="number"
-              min={1000}
-              max={60000}
-              disabled={loading}
-            />
-          </Field>
-        </div>
+            {servers.map((server, index) => {
+              const isExpanded = expandedServer === server.id;
+              const sentInfo = formatSentInfo(server);
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Toggle label="SMTP 认证" checked={config.authEnabled} onClick={() => patch("authEnabled", !config.authEnabled)} />
-          <Toggle label="STARTTLS" checked={config.starttlsEnabled} onClick={() => patch("starttlsEnabled", !config.starttlsEnabled)} />
-          <Toggle label="SSL/TLS" checked={config.sslEnabled} onClick={() => patch("sslEnabled", !config.sslEnabled)} />
-        </div>
+              return (
+                <div key={server.id ?? `new-${index}`} className="rounded-lg border">
+                  <div className="flex items-center justify-between p-4">
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(server.id)}
+                      className="flex items-center gap-2 text-left"
+                    >
+                      {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                      <span className="text-sm font-medium">
+                        {server.description || server.host || `服务器 ${index + 1}`}
+                      </span>
+                      {server.configured && sentInfo && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                          今日已发: {sentInfo}
+                        </span>
+                      )}
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => patchServer(index, { enabled: !server.enabled })}
+                        className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${server.enabled ? "bg-primary" : "bg-muted"}`}
+                        aria-label="启用或停用此服务器"
+                      >
+                        <span className={`size-5 rounded-full bg-white transition ${server.enabled ? "translate-x-5" : ""}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeServer(index)}
+                        className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        aria-label="删除此服务器"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                  </div>
 
-        {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        {message && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>}
+                  {isExpanded && (
+                    <div className="border-t p-4 space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Field label="描述 / 备注">
+                          <Input
+                            value={server.description ?? ""}
+                            onChange={(event) => patchServer(index, { description: event.target.value })}
+                            placeholder="如：飞书邮箱 1、QQ 邮箱"
+                          />
+                        </Field>
+                        <Field label="优先级（越小越优先）">
+                          <Input
+                            value={server.priority}
+                            onChange={(event) => patchServer(index, { priority: Number(event.target.value || 0) })}
+                            type="number"
+                            min={0}
+                          />
+                        </Field>
+                      </div>
 
-        <Button type="button" className="gap-2" onClick={() => void save()} disabled={loading || saving}>
-          <Save className="size-4" />
-          {saving ? "保存中..." : "保存 SMTP 配置"}
-        </Button>
+                      <div className="border-t pt-4">
+                        <p className="mb-3 text-xs font-semibold uppercase text-muted-foreground">SMTP 配置</p>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field label="SMTP 服务器">
+                            <Input
+                              value={server.host ?? ""}
+                              onChange={(event) => patchServer(index, { host: event.target.value })}
+                              placeholder="smtp.feishu.cn"
+                            />
+                          </Field>
+                          <Field label="端口">
+                            <Input
+                              value={server.port}
+                              onChange={(event) => patchServer(index, { port: Number(event.target.value || 587) })}
+                              type="number"
+                              min={1}
+                              max={65535}
+                            />
+                          </Field>
+                          <Field label="用户名">
+                            <Input
+                              value={server.username ?? ""}
+                              onChange={(event) => patchServer(index, { username: event.target.value })}
+                              placeholder="通常为发件邮箱"
+                            />
+                          </Field>
+                          <Field label="SMTP 密码 / 授权码">
+                            <Input
+                              value={server.password ?? ""}
+                              onChange={(event) => patchServer(index, { password: event.target.value })}
+                              placeholder={server.configured ? "保持原密码可不修改" : "请输入 SMTP 密码或授权码"}
+                            />
+                          </Field>
+                          <Field label="发件邮箱">
+                            <Input
+                              value={server.fromAddress ?? ""}
+                              onChange={(event) => patchServer(index, { fromAddress: event.target.value })}
+                              type="email"
+                              placeholder="no-reply@example.com"
+                            />
+                          </Field>
+                          <Field label="发件人名称">
+                            <Input
+                              value={server.fromName ?? ""}
+                              onChange={(event) => patchServer(index, { fromName: event.target.value })}
+                              placeholder="LiQi AI 实训平台"
+                            />
+                          </Field>
+                          <Field label="日发送上限">
+                            <Input
+                              value={server.maxDailySends}
+                              onChange={(event) => patchServer(index, { maxDailySends: Number(event.target.value || 400) })}
+                              type="number"
+                              min={1}
+                            />
+                          </Field>
+                          <Field label="连接超时（毫秒）">
+                            <Input
+                              value={server.connectionTimeoutMs}
+                              onChange={(event) => patchServer(index, { connectionTimeoutMs: Number(event.target.value || 5000) })}
+                              type="number"
+                              min={1000}
+                              max={60000}
+                            />
+                          </Field>
+                          <Field label="读取超时（毫秒）">
+                            <Input
+                              value={server.readTimeoutMs}
+                              onChange={(event) => patchServer(index, { readTimeoutMs: Number(event.target.value || 5000) })}
+                              type="number"
+                              min={1000}
+                              max={60000}
+                            />
+                          </Field>
+                        </div>
+
+                        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                          <Toggle label="SMTP 认证" checked={server.authEnabled} onClick={() => patchServer(index, { authEnabled: !server.authEnabled })} />
+                          <Toggle label="STARTTLS" checked={server.starttlsEnabled} onClick={() => patchServer(index, { starttlsEnabled: !server.starttlsEnabled })} />
+                          <Toggle label="SSL/TLS" checked={server.sslEnabled} onClick={() => patchServer(index, { sslEnabled: !server.sslEnabled })} />
+                        </div>
+                      </div>
+
+                      <div className="border-t pt-4">
+                        <p className="mb-3 text-xs font-semibold uppercase text-muted-foreground">IMAP 配置（可选）</p>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field label="IMAP 服务器">
+                            <Input
+                              value={server.imapHost ?? ""}
+                              onChange={(event) => patchServer(index, { imapHost: event.target.value })}
+                              placeholder="imap.feishu.cn"
+                            />
+                          </Field>
+                          <Field label="IMAP 端口">
+                            <Input
+                              value={server.imapPort}
+                              onChange={(event) => patchServer(index, { imapPort: Number(event.target.value || 993) })}
+                              type="number"
+                              min={1}
+                              max={65535}
+                            />
+                          </Field>
+                        </div>
+                        <div className="mt-3">
+                          <Toggle label="IMAP SSL" checked={server.imapSslEnabled} onClick={() => patchServer(index, { imapSslEnabled: !server.imapSslEnabled })} />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            {message && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>}
+
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="gap-2" onClick={addServer} disabled={loading}>
+                <Plus className="size-4" />
+                添加发件服务器
+              </Button>
+              <Button type="button" className="gap-2" onClick={() => void save()} disabled={loading || saving}>
+                <Save className="size-4" />
+                {saving ? "保存中..." : "保存 SMTP 配置"}
+              </Button>
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );

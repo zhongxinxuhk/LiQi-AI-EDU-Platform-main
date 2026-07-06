@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Properties;
 
 @Service
@@ -19,47 +21,74 @@ public class SmtpMailService {
     private static final int DEFAULT_TIMEOUT_MS = 5000;
 
     private final IamRepository repository;
+    private final SmtpMailServerSelector selector;
 
-    public SmtpMailService(IamRepository repository) {
+    public SmtpMailService(IamRepository repository, SmtpMailServerSelector selector) {
         this.repository = repository;
+        this.selector = selector;
     }
 
-    public SmtpMailConfigResponse getConfig() {
-        return repository.findSmtpMailConfig()
+    public List<SmtpMailConfigResponse> getConfigs() {
+        return repository.findAllSmtpMailConfigs().stream()
                 .map(this::toResponse)
-                .orElse(toResponse(defaultConfig()));
+                .toList();
     }
 
-    public SmtpMailConfigResponse saveConfig(SmtpMailConfigRequest request) {
-        String password = clean(request.password());
-        if (password == null || password.contains("*")) {
-            password = repository.findSmtpMailConfig()
-                    .map(SmtpMailConfigRecord::password)
-                    .orElse(null);
+    public List<SmtpMailConfigResponse> saveConfigs(List<SmtpMailConfigRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            repository.findAllSmtpMailConfigs().forEach(config -> repository.deleteSmtpMailConfig(config.id()));
+            return List.of();
         }
+        for (SmtpMailConfigRequest request : requests) {
+            String password = clean(request.password());
+            if (password == null || password.contains("*")) {
+                if (request.id() != null) {
+                    password = repository.findSmtpMailConfigById(request.id())
+                            .map(SmtpMailConfigRecord::password)
+                            .orElse(null);
+                }
+            }
 
-        SmtpMailConfigRecord record = new SmtpMailConfigRecord(
-                Boolean.TRUE.equals(request.enabled()),
-                clean(request.host()),
-                normalizePort(request.port()),
-                clean(request.username()),
-                password,
-                firstText(clean(request.protocol()), "smtp"),
-                clean(request.fromAddress()),
-                clean(request.fromName()),
-                request.authEnabled() == null || Boolean.TRUE.equals(request.authEnabled()),
-                request.starttlsEnabled() == null || Boolean.TRUE.equals(request.starttlsEnabled()),
-                Boolean.TRUE.equals(request.sslEnabled()),
-                normalizeTimeout(request.connectionTimeoutMs()),
-                normalizeTimeout(request.readTimeoutMs()),
-                normalizeTimeout(request.writeTimeoutMs())
-        );
-        validateConfig(record);
-        return toResponse(repository.saveSmtpMailConfig(record));
+            SmtpMailConfigRecord record = new SmtpMailConfigRecord(
+                    request.id(),
+                    Boolean.TRUE.equals(request.enabled()),
+                    clean(request.host()),
+                    normalizePort(request.port()),
+                    clean(request.username()),
+                    password,
+                    firstText(clean(request.protocol()), "smtp"),
+                    clean(request.fromAddress()),
+                    clean(request.fromName()),
+                    request.authEnabled() == null || Boolean.TRUE.equals(request.authEnabled()),
+                    request.starttlsEnabled() == null || Boolean.TRUE.equals(request.starttlsEnabled()),
+                    Boolean.TRUE.equals(request.sslEnabled()),
+                    normalizeTimeout(request.connectionTimeoutMs()),
+                    normalizeTimeout(request.readTimeoutMs()),
+                    normalizeTimeout(request.writeTimeoutMs()),
+                    clean(request.description()),
+                    request.priority() != null ? request.priority() : 0,
+                    0,
+                    null,
+                    request.maxDailySends() != null ? request.maxDailySends() : 400,
+                    clean(request.imapHost()),
+                    request.imapPort() != null ? request.imapPort() : 993,
+                    request.imapSslEnabled() == null || Boolean.TRUE.equals(request.imapSslEnabled())
+            );
+            validateConfig(record);
+            repository.saveSmtpMailConfig(record);
+        }
+        return getConfigs();
     }
 
     public void sendVerificationCode(String email, String code, int expiresInMinutes) {
-        SmtpMailConfigRecord config = requireEnabledConfig();
+        List<SmtpMailConfigRecord> servers = repository.findAllSmtpMailConfigs();
+        if (servers.stream().noneMatch(SmtpMailConfigRecord::enabled)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SMTP 发件服务尚未启用。");
+        }
+        SmtpMailConfigRecord config = selector.selectAvailable(servers);
+        if (config == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "所有发件服务器已达单日发送上限，请稍后再试。");
+        }
         JavaMailSenderImpl sender = buildSender(config);
         MimeMessage message = sender.createMimeMessage();
         try {
@@ -69,21 +98,12 @@ public class SmtpMailService {
             helper.setFrom(fromAddress(config));
             helper.setText(buildText(code, expiresInMinutes), buildHtml(code, expiresInMinutes));
             sender.send(message);
+            repository.incrementSmtpDailySentCount(config.id(), LocalDate.now());
         } catch (MessagingException | UnsupportedEncodingException exception) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "验证码邮件构造失败，请检查发件人配置。");
         } catch (MailException exception) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "验证码邮件发送失败，请检查 SMTP 服务器配置。");
         }
-    }
-
-    private SmtpMailConfigRecord requireEnabledConfig() {
-        SmtpMailConfigRecord config = repository.findSmtpMailConfig()
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "SMTP 发件服务尚未配置。"));
-        validateConfig(config);
-        if (!config.enabled()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "SMTP 发件服务尚未启用。");
-        }
-        return config;
     }
 
     private JavaMailSenderImpl buildSender(SmtpMailConfigRecord config) {
@@ -131,6 +151,7 @@ public class SmtpMailService {
 
     private SmtpMailConfigResponse toResponse(SmtpMailConfigRecord record) {
         return new SmtpMailConfigResponse(
+                record.id(),
                 record.enabled(),
                 record.host(),
                 record.port(),
@@ -145,13 +166,16 @@ public class SmtpMailService {
                 record.sslEnabled(),
                 record.connectionTimeoutMs(),
                 record.readTimeoutMs(),
-                record.writeTimeoutMs()
+                record.writeTimeoutMs(),
+                record.description(),
+                record.priority(),
+                record.dailySentCount(),
+                record.lastSentDate(),
+                record.maxDailySends(),
+                record.imapHost(),
+                record.imapPort(),
+                record.imapSslEnabled()
         );
-    }
-
-    private SmtpMailConfigRecord defaultConfig() {
-        return new SmtpMailConfigRecord(false, null, DEFAULT_PORT, null, null, "smtp", null, "LiQi AI 实训平台",
-                true, true, false, DEFAULT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
     }
 
     private static int normalizePort(Integer port) {

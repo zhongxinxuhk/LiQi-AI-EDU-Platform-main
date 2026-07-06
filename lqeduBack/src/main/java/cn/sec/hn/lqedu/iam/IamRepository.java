@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -453,29 +454,45 @@ public class IamRepository {
         return findTodayCampusConfig().orElseThrow();
     }
 
-    public Optional<SmtpMailConfigRecord> findSmtpMailConfig() {
+    public List<SmtpMailConfigRecord> findAllSmtpMailConfigs() {
+        return jdbcTemplate.query("""
+                SELECT id, enabled, host, port, username, password, protocol, from_address, from_name,
+                       auth_enabled, starttls_enabled, ssl_enabled,
+                       connection_timeout_ms, read_timeout_ms, write_timeout_ms,
+                       description, priority, daily_sent_count, last_sent_date, max_daily_sends,
+                       imap_host, imap_port, imap_ssl_enabled
+                  FROM iam_smtp_mail_config
+                 ORDER BY priority ASC, id ASC
+                """, this::mapSmtpMailConfig);
+    }
+
+    public Optional<SmtpMailConfigRecord> findSmtpMailConfigById(UUID id) {
         try {
             return Optional.ofNullable(jdbcTemplate.queryForObject("""
-                    SELECT enabled, host, port, username, password, protocol, from_address, from_name,
+                    SELECT id, enabled, host, port, username, password, protocol, from_address, from_name,
                            auth_enabled, starttls_enabled, ssl_enabled,
-                           connection_timeout_ms, read_timeout_ms, write_timeout_ms
+                           connection_timeout_ms, read_timeout_ms, write_timeout_ms,
+                           description, priority, daily_sent_count, last_sent_date, max_daily_sends,
+                           imap_host, imap_port, imap_ssl_enabled
                       FROM iam_smtp_mail_config
-                     LIMIT 1
-                    """, this::mapSmtpMailConfig));
+                     WHERE id = ?
+                    """, this::mapSmtpMailConfig, id));
         } catch (EmptyResultDataAccessException ignored) {
             return Optional.empty();
         }
     }
 
     public SmtpMailConfigRecord saveSmtpMailConfig(SmtpMailConfigRecord record) {
-        UUID id = UUID.randomUUID();
+        UUID id = record.id() != null ? record.id() : UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO iam_smtp_mail_config (
                     id, enabled, host, port, username, password, protocol, from_address, from_name,
                     auth_enabled, starttls_enabled, ssl_enabled,
-                    connection_timeout_ms, read_timeout_ms, write_timeout_ms
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT ((TRUE)) DO UPDATE
+                    connection_timeout_ms, read_timeout_ms, write_timeout_ms,
+                    description, priority, daily_sent_count, last_sent_date, max_daily_sends,
+                    imap_host, imap_port, imap_ssl_enabled
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE
                    SET enabled = EXCLUDED.enabled,
                        host = EXCLUDED.host,
                        port = EXCLUDED.port,
@@ -490,6 +507,12 @@ public class IamRepository {
                        connection_timeout_ms = EXCLUDED.connection_timeout_ms,
                        read_timeout_ms = EXCLUDED.read_timeout_ms,
                        write_timeout_ms = EXCLUDED.write_timeout_ms,
+                       description = EXCLUDED.description,
+                       priority = EXCLUDED.priority,
+                       max_daily_sends = EXCLUDED.max_daily_sends,
+                       imap_host = EXCLUDED.imap_host,
+                       imap_port = EXCLUDED.imap_port,
+                       imap_ssl_enabled = EXCLUDED.imap_ssl_enabled,
                        updated_at = NOW()
                 """, id,
                 record.enabled(),
@@ -505,8 +528,33 @@ public class IamRepository {
                 record.sslEnabled(),
                 record.connectionTimeoutMs(),
                 record.readTimeoutMs(),
-                record.writeTimeoutMs());
-        return findSmtpMailConfig().orElseThrow();
+                record.writeTimeoutMs(),
+                blankToNull(record.description()),
+                record.priority(),
+                record.dailySentCount(),
+                record.lastSentDate(),
+                record.maxDailySends(),
+                blankToNull(record.imapHost()),
+                record.imapPort(),
+                record.imapSslEnabled());
+        return findSmtpMailConfigById(id).orElseThrow();
+    }
+
+    public void deleteSmtpMailConfig(UUID id) {
+        jdbcTemplate.update("DELETE FROM iam_smtp_mail_config WHERE id = ?", id);
+    }
+
+    public void incrementSmtpDailySentCount(UUID id, LocalDate today) {
+        jdbcTemplate.update("""
+                UPDATE iam_smtp_mail_config
+                   SET daily_sent_count = CASE
+                           WHEN last_sent_date = ? THEN daily_sent_count + 1
+                           ELSE 1
+                       END,
+                       last_sent_date = ?,
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, today, today, id);
     }
 
     public void createEmailVerificationCode(
@@ -811,6 +859,7 @@ public class IamRepository {
 
     private SmtpMailConfigRecord mapSmtpMailConfig(ResultSet rs, int rowNum) throws SQLException {
         return new SmtpMailConfigRecord(
+                rs.getObject("id", UUID.class),
                 rs.getBoolean("enabled"),
                 rs.getString("host"),
                 rs.getInt("port"),
@@ -824,7 +873,15 @@ public class IamRepository {
                 rs.getBoolean("ssl_enabled"),
                 rs.getInt("connection_timeout_ms"),
                 rs.getInt("read_timeout_ms"),
-                rs.getInt("write_timeout_ms")
+                rs.getInt("write_timeout_ms"),
+                rs.getString("description"),
+                rs.getInt("priority"),
+                rs.getInt("daily_sent_count"),
+                rs.getObject("last_sent_date", LocalDate.class),
+                rs.getInt("max_daily_sends"),
+                rs.getString("imap_host"),
+                rs.getInt("imap_port"),
+                rs.getBoolean("imap_ssl_enabled")
         );
     }
 

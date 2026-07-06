@@ -16,22 +16,32 @@ export async function PUT(request: Request) {
   try {
     await requireAdminSession();
     const body = await request.json();
-    const payload = {
-      enabled: body.enabled,
-      host: body.host,
-      port: body.port,
-      username: body.username,
-      password: body.password,
-      protocol: body.protocol,
-      fromAddress: body.fromAddress,
-      fromName: body.fromName,
-      authEnabled: body.authEnabled,
-      starttlsEnabled: body.starttlsEnabled,
-      sslEnabled: body.sslEnabled,
-      connectionTimeoutMs: body.connectionTimeoutMs,
-      readTimeoutMs: body.readTimeoutMs,
-      writeTimeoutMs: body.writeTimeoutMs,
-    };
+    const servers = Array.isArray(body) ? body : [body];
+    const payload = servers.map((server: Record<string, unknown>) => {
+      const item: Record<string, unknown> = {};
+      if (server.id) item.id = server.id;
+      item.enabled = server.enabled;
+      item.host = server.host;
+      item.port = server.port;
+      item.username = server.username;
+      item.password = server.password;
+      item.protocol = server.protocol;
+      item.fromAddress = server.fromAddress;
+      item.fromName = server.fromName;
+      item.authEnabled = server.authEnabled;
+      item.starttlsEnabled = server.starttlsEnabled;
+      item.sslEnabled = server.sslEnabled;
+      item.connectionTimeoutMs = server.connectionTimeoutMs;
+      item.readTimeoutMs = server.readTimeoutMs;
+      item.writeTimeoutMs = server.writeTimeoutMs;
+      item.description = server.description;
+      item.priority = server.priority;
+      item.maxDailySends = server.maxDailySends;
+      item.imapHost = server.imapHost;
+      item.imapPort = server.imapPort;
+      item.imapSslEnabled = server.imapSslEnabled;
+      return item;
+    });
     return NextResponse.json(await backendAdminJson("/api/admin/iam/smtp", {
       method: "PUT",
       body: JSON.stringify(payload),
