@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/session";
+import { auditForwardHeaders } from "@/lib/backend-api";
 import { decryptLoginEnvelope } from "@/lib/auth/server-crypto";
 import { authenticateIdentity, getDefaultRole } from "@/lib/auth/identity";
 import { verifySingleDeviceLogin } from "@/lib/auth/session-guard";
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
     const identity = await authenticateIdentity({
       username: payload.username,
       password: payload.password,
+      headers: auditForwardHeaders(request),
     });
     const activeRole = identity.roles.length === 1 ? getDefaultRole(identity.roles) : null;
 

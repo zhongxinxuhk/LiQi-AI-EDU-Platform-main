@@ -1,8 +1,22 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { deleteSession } from "@/lib/session";
+import { backendAdminJson } from "@/lib/backend-api";
+import { deleteSession, getSession } from "@/lib/session";
 
 export async function POST() {
+  const session = await getSession();
+  if (session) {
+    await backendAdminJson("/api/admin/audit/events", {
+      method: "POST",
+      body: JSON.stringify({
+        eventType: "LOGIN",
+        action: "退出登录",
+        target: session.role ?? "未选择身份",
+        success: true,
+      }),
+    }).catch(() => null);
+  }
+
   await deleteSession();
 
   const cookieStore = await cookies();

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
+import { AuditLogViewer } from "@/components/account/audit-log-viewer";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import {
   Shield,
@@ -18,10 +19,11 @@ import {
   Monitor,
   Mail,
   ChevronRight,
+  History,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type TabKey = "account" | "notifications" | "privacy";
+type TabKey = "account" | "audit" | "notifications" | "privacy";
 
 export default function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = useTranslations("Student.settings");
@@ -29,6 +31,7 @@ export default function SettingsContent({ identity }: { identity: AuthenticatedI
 
   const tabs: { key: TabKey; icon: typeof Shield; label: string }[] = [
     { key: "account", icon: Shield, label: t("tabs.account") },
+    { key: "audit", icon: History, label: "审计日志" },
     { key: "notifications", icon: Bell, label: t("tabs.notifications") },
     { key: "privacy", icon: Lock, label: t("tabs.privacy") },
   ];
@@ -68,6 +71,13 @@ export default function SettingsContent({ identity }: { identity: AuthenticatedI
         {/* Tab Content */}
         <div className="min-w-0">
           {activeTab === "account" && <AccountSection t={t} identity={identity} />}
+          {activeTab === "audit" && (
+            <AuditLogViewer
+              endpoint="/api/auth/audit/logs"
+              title="我的审计日志"
+              description="仅显示当前学生账号自己的登录与操作记录。"
+            />
+          )}
           {activeTab === "notifications" && <NotificationSection t={t} />}
           {activeTab === "privacy" && <PrivacySection t={t} />}
         </div>

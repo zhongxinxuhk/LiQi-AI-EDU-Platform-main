@@ -55,9 +55,11 @@ export function isAuthRole(role: string): role is AuthRole {
 export async function authenticateIdentity({
   username,
   password,
+  headers,
 }: {
   username: string;
   password: string;
+  headers?: Record<string, string>;
 }): Promise<AuthenticatedIdentity> {
   if (!username.trim() || !password) {
     throw new Error("账号和密码不能为空。");
@@ -65,6 +67,7 @@ export async function authenticateIdentity({
 
   return backendJson<AuthenticatedIdentity>("/api/auth/password-login", {
     method: "POST",
+    headers,
     body: JSON.stringify({
       username: username.trim(),
       password,

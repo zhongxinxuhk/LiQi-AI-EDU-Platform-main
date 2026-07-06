@@ -1,5 +1,7 @@
 package cn.sec.hn.lqedu.iam;
 
+import cn.sec.hn.lqedu.audit.AuditLogService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,29 +25,46 @@ public class IamController {
     private final TodayCampusService todayCampusService;
     private final SmtpMailService smtpMailService;
     private final EmailVerificationService emailVerificationService;
+    private final AuditLogService auditLogService;
 
     public IamController(
             IamService iamService,
             FeishuService feishuService,
             TodayCampusService todayCampusService,
             SmtpMailService smtpMailService,
-            EmailVerificationService emailVerificationService
+            EmailVerificationService emailVerificationService,
+            AuditLogService auditLogService
     ) {
         this.iamService = iamService;
         this.feishuService = feishuService;
         this.todayCampusService = todayCampusService;
         this.smtpMailService = smtpMailService;
         this.emailVerificationService = emailVerificationService;
+        this.auditLogService = auditLogService;
     }
 
     @PostMapping("/auth/password-login")
-    public IdentityResponse passwordLogin(@RequestBody PasswordLoginRequest request) {
-        return iamService.passwordLogin(request);
+    public IdentityResponse passwordLogin(@RequestBody PasswordLoginRequest request, HttpServletRequest httpRequest) {
+        try {
+            IdentityResponse identity = iamService.passwordLogin(request);
+            auditLogService.recordLogin(identity, "密码登录", true, null, request.username(), httpRequest);
+            return identity;
+        } catch (RuntimeException exception) {
+            auditLogService.recordLoginFailure("密码登录", request.username(), exception.getMessage(), httpRequest);
+            throw exception;
+        }
     }
 
     @PostMapping("/auth/register")
-    public IdentityResponse register(@RequestBody RegisterRequest request) {
-        return iamService.register(request);
+    public IdentityResponse register(@RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
+        try {
+            IdentityResponse identity = iamService.register(request);
+            auditLogService.recordLogin(identity, "注册并登录", true, null, request.email(), httpRequest);
+            return identity;
+        } catch (RuntimeException exception) {
+            auditLogService.recordLoginFailure("注册并登录", request.email(), exception.getMessage(), httpRequest);
+            throw exception;
+        }
     }
 
     @PostMapping("/auth/register/email-code")
@@ -147,8 +166,15 @@ public class IamController {
     }
 
     @PostMapping("/auth/feishu/callback")
-    public IdentityResponse feishuCallback(@RequestBody FeishuCallbackRequest request) {
-        return feishuService.loginWithCode(request);
+    public IdentityResponse feishuCallback(@RequestBody FeishuCallbackRequest request, HttpServletRequest httpRequest) {
+        try {
+            IdentityResponse identity = feishuService.loginWithCode(request);
+            auditLogService.recordLogin(identity, "飞书登录", true, null, "feishu", httpRequest);
+            return identity;
+        } catch (RuntimeException exception) {
+            auditLogService.recordLoginFailure("飞书登录", "feishu", exception.getMessage(), httpRequest);
+            throw exception;
+        }
     }
 
     @PostMapping("/auth/today-campus/authorization")
@@ -157,8 +183,15 @@ public class IamController {
     }
 
     @PostMapping("/auth/today-campus/callback")
-    public IdentityResponse todayCampusCallback(@RequestBody TodayCampusCallbackRequest request) {
-        return todayCampusService.loginWithCode(request);
+    public IdentityResponse todayCampusCallback(@RequestBody TodayCampusCallbackRequest request, HttpServletRequest httpRequest) {
+        try {
+            IdentityResponse identity = todayCampusService.loginWithCode(request);
+            auditLogService.recordLogin(identity, "今日校园登录", true, null, "today-campus", httpRequest);
+            return identity;
+        } catch (RuntimeException exception) {
+            auditLogService.recordLoginFailure("今日校园登录", "today-campus", exception.getMessage(), httpRequest);
+            throw exception;
+        }
     }
 
     @GetMapping("/admin/iam/idp/feishu")

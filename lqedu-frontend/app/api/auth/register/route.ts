@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/session";
-import { backendJson } from "@/lib/backend-api";
+import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
 import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
 
 export async function POST(request: Request) {
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
 
     const identity = await backendJson<AuthenticatedIdentity>("/api/auth/register", {
       method: "POST",
+      headers: auditForwardHeaders(request),
       body: JSON.stringify(body),
     });
     const requestedRole = body.role && identity.roles.includes(body.role) ? body.role : null;

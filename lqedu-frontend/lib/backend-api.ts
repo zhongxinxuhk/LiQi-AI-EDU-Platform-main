@@ -1,5 +1,6 @@
 import "server-only";
 import { requiredServerEnv } from "@/lib/server-env";
+import { getSession } from "@/lib/session";
 
 const DEV_BACKEND_API_URL = "http://127.0.0.1:8080";
 const PROD_BACKEND_API_URL = "https://eduspi.sec.hn.cn";
@@ -57,6 +58,17 @@ export async function backendJson<T>(path: string, init?: RequestInit): Promise<
   return readBackendJson<T>(response);
 }
 
+export function auditForwardHeaders(request: Request) {
+  const headers: Record<string, string> = {};
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  const realIp = request.headers.get("x-real-ip");
+  const userAgent = request.headers.get("user-agent");
+  if (forwardedFor) headers["X-Forwarded-For"] = forwardedFor;
+  if (!forwardedFor && realIp) headers["X-Real-IP"] = realIp;
+  if (userAgent) headers["User-Agent"] = userAgent;
+  return headers;
+}
+
 export async function backendAdminJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await backendAdminFetch(path, init);
 
@@ -67,12 +79,20 @@ export async function backendAdminFetch(path: string, init?: RequestInit): Promi
   const username = requiredServerEnv(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME", "admin");
   const password = requiredServerEnv(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD", "admin");
   const token = Buffer.from(`${username}:${password}`).toString("base64");
+  const session = await getSession().catch(() => null);
+  const actorHeaders = session
+    ? {
+        "X-LQEDU-Actor-User-Id": session.userId,
+        ...(session.role ? { "X-LQEDU-Actor-Role": session.role } : {}),
+      }
+    : {};
 
   return fetch(backendUrl(path), {
     ...init,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Basic ${token}`,
+      ...actorHeaders,
       ...init?.headers,
     },
     cache: "no-store",

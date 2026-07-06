@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSession } from "@/lib/session";
-import { backendJson } from "@/lib/backend-api";
+import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
 import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
 
 const CHAOXING_OAUTH_URL = process.env.CHAOXING_OAUTH_URL;
@@ -60,6 +60,7 @@ export async function GET(
       try {
         const identity = await backendJson<AuthenticatedIdentity>(managedProvider.callbackPath, {
           method: "POST",
+          headers: auditForwardHeaders(request),
           body: JSON.stringify({ code, redirectUri }),
         });
         const activeRole = resolveOAuthDefaultRole(provider, identity);
