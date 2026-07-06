@@ -319,8 +319,8 @@ export function SmtpMailSettings() {
       </CardContent>
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent side="right" className="w-full gap-0 overflow-y-auto border-l sm:max-w-[520px]">
-          <SheetHeader className="px-6 py-5">
+        <SheetContent side="right" className="w-full gap-0 overflow-y-auto border-l data-[side=right]:sm:max-w-none data-[side=right]:w-1/3">
+          <SheetHeader className="px-6 py-4">
             <SheetTitle className="text-lg font-semibold">
               {editingIndex != null ? "编辑发件服务器" : "添加发件服务器"}
             </SheetTitle>
@@ -329,130 +329,129 @@ export function SmtpMailSettings() {
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 space-y-5 px-6 pb-8">
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium">描述 / 备注</span>
-              <Input
-                value={editing.description ?? ""}
-                onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                placeholder="如：飞书邮箱"
-              />
+          <div className="flex-1 space-y-3 px-6 pb-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="描述 / 备注">
+                <Input
+                  value={editing.description ?? ""}
+                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                  placeholder="如：飞书邮箱"
+                />
+              </Field>
+              <Field label="优先级（越小越优先）">
+                <Input
+                  value={editing.priority}
+                  onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value || 0) })}
+                  type="number"
+                  min={0}
+                />
+              </Field>
             </div>
 
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium">优先级（越小越优先）</span>
-              <Input
-                value={editing.priority}
-                onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value || 0) })}
-                type="number"
-                min={0}
-              />
-            </div>
-
-            <div className="border-t pt-4">
-              <p className="mb-3 text-xs font-semibold uppercase text-muted-foreground">SMTP 发件配置</p>
-              <div className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="SMTP 服务器地址">
-                    <Input
-                      value={editing.host ?? ""}
-                      onChange={(e) => setEditing({ ...editing, host: e.target.value })}
-                      placeholder="smtp.feishu.cn"
-                    />
-                  </Field>
-                  <Field label="端口">
-                    <Input
-                      value={editing.port}
-                      onChange={(e) => setEditing({ ...editing, port: Number(e.target.value || 465) })}
-                      type="number"
-                      min={1}
-                      max={65535}
-                    />
-                  </Field>
-                  <Field label="发件邮箱地址">
-                    <Input
-                      value={editing.fromAddress ?? ""}
-                      onChange={(e) => setEditing({ ...editing, fromAddress: e.target.value })}
-                      type="email"
-                      placeholder="no-reply@feishu.cn"
-                    />
-                  </Field>
-                  <Field label="发件人名称">
-                    <Input
-                      value={editing.fromName ?? ""}
-                      onChange={(e) => setEditing({ ...editing, fromName: e.target.value })}
-                      placeholder="LiQi AI 实训平台"
-                    />
-                  </Field>
-                  <Field label="用户名（邮箱）">
-                    <Input
-                      value={editing.username ?? ""}
-                      onChange={(e) => setEditing({ ...editing, username: e.target.value })}
-                      placeholder="通常为发件邮箱"
-                    />
-                  </Field>
-                  <Field label="SMTP 密码 / 授权码">
-                    <Input
-                      value={editing.password ?? ""}
-                      onChange={(e) => setEditing({ ...editing, password: e.target.value })}
-                      placeholder={editing.configured ? "保持原密码可不修改" : "请输入 SMTP 密码或授权码"}
-                    />
-                  </Field>
-                  <Field label="日发送上限">
-                    <Input
-                      value={editing.maxDailySends}
-                      onChange={(e) => setEditing({ ...editing, maxDailySends: Number(e.target.value || 400) })}
-                      type="number"
-                      min={1}
-                    />
-                  </Field>
-                  <Field label="连接超时（毫秒）">
-                    <Input
-                      value={editing.connectionTimeoutMs}
-                      onChange={(e) => setEditing({ ...editing, connectionTimeoutMs: Number(e.target.value || 5000) })}
-                      type="number"
-                      min={1000}
-                      max={60000}
-                    />
-                  </Field>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <Toggle label="SMTP 认证" checked={editing.authEnabled} onClick={() => setEditing({ ...editing, authEnabled: !editing.authEnabled })} />
-                  <Toggle label="SSL/TLS" checked={editing.sslEnabled} onClick={() => {
-                    const ssl = !editing.sslEnabled;
-                    setEditing({ ...editing, sslEnabled: ssl, protocol: ssl ? "smtps" : "smtp", starttlsEnabled: ssl ? false : editing.starttlsEnabled });
-                  }} />
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t pt-4">
-              <p className="mb-3 text-xs font-semibold uppercase text-muted-foreground">IMAP 收件配置（可选）</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="IMAP 服务器">
+            <div className="border-t pt-3">
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">SMTP 发件配置</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label="SMTP 服务器地址">
                   <Input
-                    value={editing.imapHost ?? ""}
-                    onChange={(e) => setEditing({ ...editing, imapHost: e.target.value })}
-                    placeholder="imap.feishu.cn"
+                    value={editing.host ?? ""}
+                    onChange={(e) => setEditing({ ...editing, host: e.target.value })}
+                    placeholder="smtp.feishu.cn"
                   />
                 </Field>
-                <Field label="IMAP 端口">
+                <Field label="端口">
                   <Input
-                    value={editing.imapPort}
-                    onChange={(e) => setEditing({ ...editing, imapPort: Number(e.target.value || 993) })}
+                    value={editing.port}
+                    onChange={(e) => setEditing({ ...editing, port: Number(e.target.value || 465) })}
                     type="number"
                     min={1}
                     max={65535}
                   />
                 </Field>
+                <Field label="日发送上限">
+                  <Input
+                    value={editing.maxDailySends}
+                    onChange={(e) => setEditing({ ...editing, maxDailySends: Number(e.target.value || 400) })}
+                    type="number"
+                    min={1}
+                  />
+                </Field>
+                <Field label="发件邮箱地址">
+                  <Input
+                    value={editing.fromAddress ?? ""}
+                    onChange={(e) => setEditing({ ...editing, fromAddress: e.target.value })}
+                    type="email"
+                    placeholder="no-reply@feishu.cn"
+                  />
+                </Field>
+                <Field label="发件人名称">
+                  <Input
+                    value={editing.fromName ?? ""}
+                    onChange={(e) => setEditing({ ...editing, fromName: e.target.value })}
+                    placeholder="LiQi AI 实训平台"
+                  />
+                </Field>
+                <Field label="连接超时（毫秒）">
+                  <Input
+                    value={editing.connectionTimeoutMs}
+                    onChange={(e) => setEditing({ ...editing, connectionTimeoutMs: Number(e.target.value || 5000) })}
+                    type="number"
+                    min={1000}
+                    max={60000}
+                  />
+                </Field>
+                <Field label="用户名（邮箱）">
+                  <Input
+                    value={editing.username ?? ""}
+                    onChange={(e) => setEditing({ ...editing, username: e.target.value })}
+                    placeholder="通常为发件邮箱"
+                  />
+                </Field>
+                <Field label="SMTP 密码 / 授权码">
+                  <Input
+                    value={editing.password ?? ""}
+                    onChange={(e) => setEditing({ ...editing, password: e.target.value })}
+                    placeholder={editing.configured ? "保持原密码可不修改" : "请输入 SMTP 密码或授权码"}
+                  />
+                </Field>
               </div>
-              <div className="mt-3">
-                <Toggle label="IMAP SSL" checked={editing.imapSslEnabled} onClick={() => setEditing({ ...editing, imapSslEnabled: !editing.imapSslEnabled })} />
+              <div className="mt-2 flex gap-3">
+                <Toggle label="SMTP 认证" checked={editing.authEnabled} onClick={() => setEditing({ ...editing, authEnabled: !editing.authEnabled })} />
+                <Toggle label="SSL/TLS" checked={editing.sslEnabled} onClick={() => {
+                  const ssl = !editing.sslEnabled;
+                  setEditing({ ...editing, sslEnabled: ssl, protocol: ssl ? "smtps" : "smtp", starttlsEnabled: ssl ? false : editing.starttlsEnabled });
+                }} />
               </div>
             </div>
 
-            <div className="border-t pt-4">
-              <p className="mb-3 text-xs font-semibold uppercase text-muted-foreground">邮件使用范围</p>
+            <div className="border-t pt-3">
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">IMAP 收件配置（可选）</p>
+              <div className="flex items-start gap-3">
+                <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                  <Field label="IMAP 服务器">
+                    <Input
+                      value={editing.imapHost ?? ""}
+                      onChange={(e) => setEditing({ ...editing, imapHost: e.target.value })}
+                      placeholder="imap.feishu.cn"
+                    />
+                  </Field>
+                  <Field label="IMAP 端口">
+                    <Input
+                      value={editing.imapPort}
+                      onChange={(e) => setEditing({ ...editing, imapPort: Number(e.target.value || 993) })}
+                      type="number"
+                      min={1}
+                      max={65535}
+                    />
+                  </Field>
+                </div>
+                <div className="mt-6 shrink-0">
+                  <Toggle label="IMAP SSL" checked={editing.imapSslEnabled} onClick={() => setEditing({ ...editing, imapSslEnabled: !editing.imapSslEnabled })} />
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t pt-3">
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">邮件使用范围</p>
               <div className="flex flex-wrap gap-2">
                 {PURPOSE_OPTIONS.map((opt) => (
                   <button
@@ -471,8 +470,8 @@ export function SmtpMailSettings() {
               </div>
             </div>
 
-            <div className="border-t pt-4">
-              <p className="mb-3 text-xs font-semibold uppercase text-muted-foreground">测试发送</p>
+            <div className="border-t pt-3">
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">测试发送</p>
               <div className="flex gap-2">
                 <Input
                   value={testEmail}
@@ -500,7 +499,7 @@ export function SmtpMailSettings() {
             </div>
           </div>
 
-          <div className="border-t px-6 py-4">
+          <div className="border-t px-6 py-3">
             <Button type="button" className="w-full gap-2" onClick={handleDrawerConfirm}>
               {editingIndex != null ? "保存修改" : "添加服务器"}
             </Button>
