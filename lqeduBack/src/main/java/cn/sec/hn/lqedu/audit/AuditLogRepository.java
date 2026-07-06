@@ -97,7 +97,7 @@ public class AuditLogRepository {
                 args.add(pattern);
             }
         }
-        return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
+        return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses) + " ";
     }
 
     private AuditLogRecord mapRecord(ResultSet rs, int rowNum) throws SQLException {
