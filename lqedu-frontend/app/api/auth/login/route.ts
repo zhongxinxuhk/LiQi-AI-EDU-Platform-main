@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       success: true,
       roles: identity.roles,
       requiresRoleSelection: identity.roles.length > 1,
-      redirectTo: activeRole ? `/${activeRole}/dashboard` : "/login/roles",
+      redirectTo: "/login/roles",
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "登录失败，请稍后重试。";

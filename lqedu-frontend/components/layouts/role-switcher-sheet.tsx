@@ -283,8 +283,8 @@ export function RoleSwitcherSheet({
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-muted-foreground">选择角色</p>
             </div>
-            <div className="space-y-4">
-              {availableRoles.map((role) => {
+            <div className="flex flex-col">
+              {availableRoles.map((role, index) => {
                 const Icon = role.icon;
                 const isActive = currentRole === role.id;
                 const isPending = pendingRole === role.id;
@@ -300,6 +300,7 @@ export function RoleSwitcherSheet({
                       isActive ? "is-active" : "hover:border-primary/30 hover:bg-accent/50",
                       isPending && "is-pending"
                     )}
+                    style={{ marginTop: index === 0 ? 0 : 28 }}
                   >
                     <div className="flex items-center gap-3">
                       <div

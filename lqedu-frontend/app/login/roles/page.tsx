@@ -5,12 +5,6 @@ import type { UserRole } from "@/shared/types/auth";
 
 type SelectableRole = Extract<UserRole, "student" | "teacher" | "admin">;
 
-const ROLE_DASHBOARD: Record<SelectableRole, string> = {
-  student: "/student/dashboard",
-  teacher: "/teacher/dashboard",
-  admin: "/admin/dashboard",
-};
-
 export default async function RoleSelectionPage() {
 
   const session = await getSession();
@@ -19,7 +13,7 @@ export default async function RoleSelectionPage() {
   }
 
   if (session.role && isSelectableRole(session.role)) {
-    redirect(ROLE_DASHBOARD[session.role]);
+    return <RoleSelection roles={[session.role]} autoRedirectRole={session.role} />;
   }
 
   const roles = session.roles.filter(isSelectableRole);
@@ -29,7 +23,7 @@ export default async function RoleSelectionPage() {
 
   if (roles.length === 1) {
     await activateSessionRole(roles[0]);
-    redirect(ROLE_DASHBOARD[roles[0]]);
+    return <RoleSelection roles={roles} autoRedirectRole={roles[0]} />;
   }
 
   return <RoleSelection roles={roles} />;

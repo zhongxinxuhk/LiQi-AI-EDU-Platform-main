@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ElementType } from "react";
 import { useRouter } from "@/lib/navigation";
 import { beginNavigationFeedback, endNavigationFeedback } from "@/lib/navigation-feedback";
@@ -26,21 +26,21 @@ const ROLE_META: Record<SelectableRole, {
   tone: string;
 }> = {
   student: {
-    title: "学生工作台",
+    title: "学生空间",
     subtitle: "课程 · 实验 · 考试",
     tag: "Learning",
     icon: GraduationCap,
     tone: "role-login-card-student",
   },
   teacher: {
-    title: "教师工作台",
+    title: "教师空间",
     subtitle: "课程 · 批阅 · 学情",
     tag: "Teaching",
     icon: BookOpen,
     tone: "role-login-card-teacher",
   },
   admin: {
-    title: "管理工作台",
+    title: "管理空间",
     subtitle: "组织 · 资源 · 安全",
     tag: "Admin",
     icon: ShieldCheck,
@@ -48,15 +48,52 @@ const ROLE_META: Record<SelectableRole, {
   },
 };
 
-export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
+const ROLE_DASHBOARD: Record<SelectableRole, string> = {
+  student: "/student/dashboard",
+  teacher: "/teacher/dashboard",
+  admin: "/admin/dashboard",
+};
+
+const ENTRY_DELAY_MS = 760;
+
+export function RoleSelection({
+  roles,
+  autoRedirectRole = null,
+}: {
+  roles: SelectableRole[];
+  autoRedirectRole?: SelectableRole | null;
+}) {
   const router = useRouter();
-  const [pendingRole, setPendingRole] = useState<SelectableRole | null>(null);
+  const [pendingRole, setPendingRole] = useState<SelectableRole | null>(autoRedirectRole);
+  const [confirmedRole, setConfirmedRole] = useState<SelectableRole | null>(autoRedirectRole);
   const [error, setError] = useState("");
+  const selectedRole = pendingRole ?? confirmedRole;
+  const selectedMeta = selectedRole ? ROLE_META[selectedRole] : null;
+  const isAutoEntry = autoRedirectRole !== null;
+
+  useEffect(() => {
+    if (!autoRedirectRole) {
+      return;
+    }
+
+    const destination = ROLE_DASHBOARD[autoRedirectRole];
+    beginNavigationFeedback("login-role-auto-entry");
+    router.prefetch(destination);
+
+    const timer = window.setTimeout(() => {
+      router.replace(destination);
+    }, ENTRY_DELAY_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [autoRedirectRole, router]);
 
   async function selectRole(role: SelectableRole) {
+    const fallbackRedirectTo = ROLE_DASHBOARD[role];
     setPendingRole(role);
+    setConfirmedRole(null);
     setError("");
     beginNavigationFeedback("login-role-selection");
+    router.prefetch(fallbackRedirectTo);
 
     try {
       const response = await fetch("/api/auth/select-role", {
@@ -71,17 +108,24 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
         throw new Error(body.message ?? "角色切换失败，请稍后重试。");
       }
 
-      router.replace(body.redirectTo);
+      setConfirmedRole(role);
+      window.setTimeout(() => {
+        router.replace(body.redirectTo ?? fallbackRedirectTo);
+      }, ENTRY_DELAY_MS);
     } catch (err) {
       setError(err instanceof Error ? err.message : "角色切换失败，请稍后重试。");
       setPendingRole(null);
+      setConfirmedRole(null);
       endNavigationFeedback("login-role-selection");
     }
   }
 
   return (
-    <main className="role-login-page min-h-dvh overflow-hidden px-5 py-6 sm:px-8 lg:px-10">
-      <section className="role-login-shell mx-auto grid min-h-[calc(100dvh-3rem)] w-full max-w-6xl items-stretch gap-5 lg:grid-cols-[0.88fr_1.12fr]">
+    <main
+      className="role-login-page flex min-h-dvh items-center overflow-x-hidden px-5 py-6 sm:px-8 lg:px-10"
+      data-transitioning={pendingRole !== null}
+    >
+      <section className="role-login-shell mx-auto grid w-full max-w-6xl items-stretch gap-5 lg:grid-cols-[0.88fr_1.12fr]">
         <aside className="role-login-brand relative flex min-h-[360px] flex-col justify-between overflow-hidden rounded-3xl border p-6 sm:p-8">
           <div className="relative z-10">
             <div className="flex items-center gap-3">
@@ -100,8 +144,13 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
                 身份已验证
               </p>
               <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-                选择本次登录角色
+                {isAutoEntry ? "登录成功，正在进入空间" : "选择本次登录角色"}
               </h1>
+              {selectedMeta && (
+                <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                  正在为你打开{selectedMeta.title}，请稍候。
+                </p>
+              )}
             </div>
           </div>
 
@@ -111,7 +160,7 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
                 <CheckCircle2 className="size-5 text-emerald-600" />
                 <div>
                   <p className="text-sm font-semibold text-foreground">账号状态正常</p>
-                  <p className="text-xs text-muted-foreground">{roles.length} 个可用工作台</p>
+                  <p className="text-xs text-muted-foreground">{roles.length} 个可用空间</p>
                 </div>
               </div>
             </div>
@@ -131,14 +180,9 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
           <div className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Workspace Access</p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">进入工作台</h2>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {roles.map((role) => (
-                <span key={role} className="role-login-chip rounded-full border px-3 py-1 text-xs font-medium">
-                  {ROLE_META[role].title.replace("工作台", "")}
-                </span>
-              ))}
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+                {selectedMeta ? `进入${selectedMeta.title}` : "进入空间"}
+              </h2>
             </div>
           </div>
 
@@ -147,6 +191,8 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
               const meta = ROLE_META[role];
               const Icon = meta.icon;
               const loading = pendingRole === role;
+              const confirmed = confirmedRole === role;
+              const selected = loading || confirmed;
               const disabled = pendingRole !== null;
 
               return (
@@ -155,7 +201,7 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
                   type="button"
                   disabled={disabled}
                   onClick={() => void selectRole(role)}
-                  className={`role-login-card ${meta.tone} group relative w-full overflow-hidden rounded-2xl border p-5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-70`}
+                  className={`role-login-card ${meta.tone} ${selected ? "is-selected" : ""} ${pendingRole && !selected ? "is-dimmed" : ""} group relative w-full overflow-hidden rounded-2xl border p-5 text-left transition-all disabled:cursor-not-allowed`}
                   style={{ animationDelay: `${index * 80}ms` }}
                 >
                   <span className="role-login-card-glow" aria-hidden="true" />
@@ -176,7 +222,7 @@ export function RoleSelection({ roles }: { roles: SelectableRole[] }) {
                     </span>
 
                     <span className="role-login-action inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold">
-                      {loading ? (
+                      {loading || confirmed ? (
                         <>
                           <LoaderCircle className="size-4 animate-spin" />
                           进入中

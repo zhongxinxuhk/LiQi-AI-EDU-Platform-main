@@ -863,7 +863,7 @@
   background: color-mix(in oklch, var(--tsinghua-lilac) 26%, var(--card));
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--tsinghua-lilac-strong) 14%, transparent),
-    0 14px 34px color-mix(in oklch, var(--tsinghua-lilac-strong) 12%, transparent);
+    0 8px 22px color-mix(in oklch, var(--tsinghua-lilac-strong) 10%, transparent);
 }
 
 .role-switcher-option.is-pending,
@@ -895,6 +895,10 @@
     linear-gradient(90deg, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
   background-size: 32px 32px;
   mask-image: linear-gradient(180deg, black, transparent 72%);
+}
+
+.role-login-shell {
+  animation: role-login-shell-in 520ms var(--console-ease) both;
 }
 
 .role-login-brand,
@@ -974,12 +978,24 @@
   animation: role-login-card-in 420ms var(--console-ease) both;
 }
 
-.role-login-card:hover {
+.role-login-card:hover,
+.role-login-card.is-selected {
   transform: translateY(-2px);
   border-color: color-mix(in oklch, var(--tsinghua-lilac-strong) 36%, var(--border));
   box-shadow:
     0 18px 42px color-mix(in oklch, var(--tsinghua-lilac-strong) 12%, transparent),
     inset 0 1px 0 color-mix(in oklch, white 56%, transparent);
+}
+
+.role-login-card.is-selected {
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--tsinghua-lilac) 36%, transparent), transparent 66%),
+    color-mix(in oklch, var(--card) 90%, transparent);
+}
+
+.role-login-card.is-dimmed {
+  opacity: 0.48;
+  transform: scale(0.992);
 }
 
 .role-login-card-glow {
@@ -991,7 +1007,8 @@
   transition: opacity 220ms var(--console-ease);
 }
 
-.role-login-card:hover .role-login-card-glow {
+.role-login-card:hover .role-login-card-glow,
+.role-login-card.is-selected .role-login-card-glow {
   opacity: 1;
 }
 
@@ -1026,6 +1043,43 @@
 .role-login-action {
   background: color-mix(in oklch, var(--primary) 10%, transparent);
   color: var(--primary);
+}
+
+.role-login-page[data-transitioning="true"] .role-login-brand,
+.role-login-page[data-transitioning="true"] .role-login-panel {
+  transition:
+    transform 420ms var(--console-ease),
+    box-shadow 420ms var(--console-ease),
+    border-color 420ms var(--console-ease);
+}
+
+.role-login-page[data-transitioning="true"] .role-login-brand {
+  transform: translateX(4px) scale(0.996);
+}
+
+.role-login-page[data-transitioning="true"] .role-login-panel {
+  border-color: color-mix(in oklch, var(--primary) 26%, var(--border));
+  transform: translateX(-4px) scale(1.004);
+  box-shadow: 0 28px 80px color-mix(in oklch, var(--tsinghua-lilac-strong) 14%, transparent);
+}
+
+@media (max-width: 640px) {
+  .role-login-card .relative.z-10 {
+    align-items: flex-start;
+  }
+
+  .role-login-action {
+    width: 42px;
+    height: 42px;
+    justify-content: center;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .role-login-action svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 .dark .console-shell,
@@ -1121,6 +1175,19 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes role-login-shell-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
   }
 }
 

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +29,17 @@ public class IamRepository {
                   FROM app_user
                  WHERE lower(username) = lower(?)
                 """, username);
+    }
+
+    public Optional<UserRecord> findUserByEmail(String email) {
+        return queryUser("""
+                SELECT id, username, password_hash, password_salt, password_algo, password_subject,
+                       display_name_zh, display_name_en, avatar_url, mobile, email,
+                       department_info, status
+                  FROM app_user
+                 WHERE lower(email) = lower(?)
+                 LIMIT 1
+                """, email);
     }
 
     public Optional<UserRecord> findUserByFeishuOpenId(String openId) {
@@ -441,6 +453,134 @@ public class IamRepository {
         return findTodayCampusConfig().orElseThrow();
     }
 
+    public Optional<SmtpMailConfigRecord> findSmtpMailConfig() {
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject("""
+                    SELECT enabled, host, port, username, password, protocol, from_address, from_name,
+                           auth_enabled, starttls_enabled, ssl_enabled,
+                           connection_timeout_ms, read_timeout_ms, write_timeout_ms
+                      FROM iam_smtp_mail_config
+                     LIMIT 1
+                    """, this::mapSmtpMailConfig));
+        } catch (EmptyResultDataAccessException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    public SmtpMailConfigRecord saveSmtpMailConfig(SmtpMailConfigRecord record) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO iam_smtp_mail_config (
+                    id, enabled, host, port, username, password, protocol, from_address, from_name,
+                    auth_enabled, starttls_enabled, ssl_enabled,
+                    connection_timeout_ms, read_timeout_ms, write_timeout_ms
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT ((TRUE)) DO UPDATE
+                   SET enabled = EXCLUDED.enabled,
+                       host = EXCLUDED.host,
+                       port = EXCLUDED.port,
+                       username = EXCLUDED.username,
+                       password = EXCLUDED.password,
+                       protocol = EXCLUDED.protocol,
+                       from_address = EXCLUDED.from_address,
+                       from_name = EXCLUDED.from_name,
+                       auth_enabled = EXCLUDED.auth_enabled,
+                       starttls_enabled = EXCLUDED.starttls_enabled,
+                       ssl_enabled = EXCLUDED.ssl_enabled,
+                       connection_timeout_ms = EXCLUDED.connection_timeout_ms,
+                       read_timeout_ms = EXCLUDED.read_timeout_ms,
+                       write_timeout_ms = EXCLUDED.write_timeout_ms,
+                       updated_at = NOW()
+                """, id,
+                record.enabled(),
+                blankToNull(record.host()),
+                record.port(),
+                blankToNull(record.username()),
+                record.password(),
+                blankToNull(record.protocol()),
+                blankToNull(record.fromAddress()),
+                blankToNull(record.fromName()),
+                record.authEnabled(),
+                record.starttlsEnabled(),
+                record.sslEnabled(),
+                record.connectionTimeoutMs(),
+                record.readTimeoutMs(),
+                record.writeTimeoutMs());
+        return findSmtpMailConfig().orElseThrow();
+    }
+
+    public void createEmailVerificationCode(
+            String email,
+            String purpose,
+            String codeHash,
+            String codeSalt,
+            OffsetDateTime expiresAt
+    ) {
+        jdbcTemplate.update("""
+                INSERT INTO iam_email_verification_code (
+                    id, email, purpose, code_hash, code_salt, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """, UUID.randomUUID(), email, purpose, codeHash, codeSalt, expiresAt);
+    }
+
+    public Optional<EmailVerificationRecord> findLatestUsableEmailVerification(String email, String purpose) {
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject("""
+                    SELECT id, email, purpose, code_hash, code_salt, attempts, sent_at, expires_at, consumed_at
+                      FROM iam_email_verification_code
+                     WHERE email = ?
+                       AND purpose = ?
+                       AND consumed_at IS NULL
+                       AND expires_at > NOW()
+                     ORDER BY sent_at DESC
+                     LIMIT 1
+                    """, this::mapEmailVerification, email, purpose));
+        } catch (EmptyResultDataAccessException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    public boolean existsRecentEmailVerification(String email, String purpose, int seconds) {
+        Boolean exists = jdbcTemplate.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM iam_email_verification_code
+                     WHERE email = ?
+                       AND purpose = ?
+                       AND sent_at > NOW() - (? * INTERVAL '1 second')
+                )
+                """, Boolean.class, email, purpose, seconds);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    public long countRecentEmailVerification(String email, String purpose, int seconds) {
+        Long total = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                  FROM iam_email_verification_code
+                 WHERE email = ?
+                   AND purpose = ?
+                   AND sent_at > NOW() - (? * INTERVAL '1 second')
+                """, Long.class, email, purpose, seconds);
+        return total == null ? 0 : total;
+    }
+
+    public void incrementEmailVerificationAttempts(UUID id) {
+        jdbcTemplate.update("""
+                UPDATE iam_email_verification_code
+                   SET attempts = attempts + 1
+                 WHERE id = ?
+                """, id);
+    }
+
+    public void consumeEmailVerificationCode(UUID id) {
+        jdbcTemplate.update("""
+                UPDATE iam_email_verification_code
+                   SET consumed_at = NOW()
+                 WHERE id = ?
+                   AND consumed_at IS NULL
+                """, id);
+    }
+
     public void upsertFeishuIdentity(
             UUID userId,
             String openId,
@@ -666,6 +806,39 @@ public class IamRepository {
                 rs.getString("school_name"),
                 rs.getString("college_name"),
                 rs.getString("major_name")
+        );
+    }
+
+    private SmtpMailConfigRecord mapSmtpMailConfig(ResultSet rs, int rowNum) throws SQLException {
+        return new SmtpMailConfigRecord(
+                rs.getBoolean("enabled"),
+                rs.getString("host"),
+                rs.getInt("port"),
+                rs.getString("username"),
+                rs.getString("password"),
+                rs.getString("protocol"),
+                rs.getString("from_address"),
+                rs.getString("from_name"),
+                rs.getBoolean("auth_enabled"),
+                rs.getBoolean("starttls_enabled"),
+                rs.getBoolean("ssl_enabled"),
+                rs.getInt("connection_timeout_ms"),
+                rs.getInt("read_timeout_ms"),
+                rs.getInt("write_timeout_ms")
+        );
+    }
+
+    private EmailVerificationRecord mapEmailVerification(ResultSet rs, int rowNum) throws SQLException {
+        return new EmailVerificationRecord(
+                rs.getObject("id", UUID.class),
+                rs.getString("email"),
+                rs.getString("purpose"),
+                rs.getString("code_hash"),
+                rs.getString("code_salt"),
+                rs.getInt("attempts"),
+                rs.getObject("sent_at", OffsetDateTime.class),
+                rs.getObject("expires_at", OffsetDateTime.class),
+                rs.getObject("consumed_at", OffsetDateTime.class)
         );
     }
 

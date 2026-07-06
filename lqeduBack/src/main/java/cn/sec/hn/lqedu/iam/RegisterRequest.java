@@ -6,6 +6,7 @@ public record RegisterRequest(
         String displayNameZh,
         String displayNameEn,
         String mobile,
-        String email
+        String email,
+        String emailCode
 ) {
 }

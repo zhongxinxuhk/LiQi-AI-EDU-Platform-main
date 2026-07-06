@@ -65,7 +65,7 @@ export async function GET(
         const activeRole = resolveOAuthDefaultRole(provider, identity);
         await createSession(identity.userId, identity.roles, activeRole);
 
-        const response = NextResponse.redirect(new URL(activeRole ? `/${activeRole}/dashboard` : "/login/roles", request.url));
+        const response = NextResponse.redirect(new URL("/login/roles", request.url));
         response.cookies.delete(managedProvider.stateCookie);
         return response;
       } catch (err) {

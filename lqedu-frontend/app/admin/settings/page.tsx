@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { FeishuIdpSettings } from "@/components/admin/feishu-idp-settings";
 import { TodayCampusIdpSettings } from "@/components/admin/today-campus-idp-settings";
+import { SmtpMailSettings } from "@/components/admin/smtp-mail-settings";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
 import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
 import { deleteSession } from "@/lib/session";
@@ -137,6 +138,7 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
 
       <FeishuIdpSettings />
       <TodayCampusIdpSettings />
+      <SmtpMailSettings />
 
       {/* 外观设置 */}
       <Card>

@@ -12,6 +12,7 @@ export async function POST(request: Request) {
       displayNameEn?: string;
       mobile?: string;
       email?: string;
+      emailCode?: string;
     };
 
     const identity = await backendJson<AuthenticatedIdentity>("/api/auth/register", {
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
       success: true,
       roles: identity.roles,
       requiresRoleSelection: identity.roles.length > 1,
-      redirectTo: activeRole ? `/${activeRole}/dashboard` : "/login/roles",
+      redirectTo: "/login/roles",
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "注册失败，请稍后重试。";

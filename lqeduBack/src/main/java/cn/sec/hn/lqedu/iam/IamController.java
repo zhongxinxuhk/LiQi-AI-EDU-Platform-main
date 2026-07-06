@@ -21,11 +21,21 @@ public class IamController {
     private final IamService iamService;
     private final FeishuService feishuService;
     private final TodayCampusService todayCampusService;
+    private final SmtpMailService smtpMailService;
+    private final EmailVerificationService emailVerificationService;
 
-    public IamController(IamService iamService, FeishuService feishuService, TodayCampusService todayCampusService) {
+    public IamController(
+            IamService iamService,
+            FeishuService feishuService,
+            TodayCampusService todayCampusService,
+            SmtpMailService smtpMailService,
+            EmailVerificationService emailVerificationService
+    ) {
         this.iamService = iamService;
         this.feishuService = feishuService;
         this.todayCampusService = todayCampusService;
+        this.smtpMailService = smtpMailService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @PostMapping("/auth/password-login")
@@ -36,6 +46,11 @@ public class IamController {
     @PostMapping("/auth/register")
     public IdentityResponse register(@RequestBody RegisterRequest request) {
         return iamService.register(request);
+    }
+
+    @PostMapping("/auth/register/email-code")
+    public EmailVerificationCodeResponse sendRegisterEmailCode(@RequestBody EmailVerificationCodeRequest request) {
+        return emailVerificationService.sendRegistrationCode(request);
     }
 
     @GetMapping("/admin/iam/users")
@@ -164,6 +179,16 @@ public class IamController {
     @PutMapping("/admin/iam/idp/today-campus")
     public TodayCampusConfigResponse saveTodayCampusConfig(@RequestBody TodayCampusConfigRequest request) {
         return todayCampusService.saveConfig(request);
+    }
+
+    @GetMapping("/admin/iam/smtp")
+    public SmtpMailConfigResponse getSmtpMailConfig() {
+        return smtpMailService.getConfig();
+    }
+
+    @PutMapping("/admin/iam/smtp")
+    public SmtpMailConfigResponse saveSmtpMailConfig(@RequestBody SmtpMailConfigRequest request) {
+        return smtpMailService.saveConfig(request);
     }
 
     @GetMapping("/auth/health")

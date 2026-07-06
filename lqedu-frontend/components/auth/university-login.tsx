@@ -5,7 +5,7 @@ import { Link, useRouter } from "@/lib/navigation";
 import { beginNavigationFeedback } from "@/lib/navigation-feedback";
 import { useSearchParams } from "next/navigation";
 import { QRCode } from "antd";
-import { Eye, EyeOff, Home, LoaderCircle, Monitor, QrCode, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Home, LoaderCircle, Monitor, QrCode, ShieldCheck, UserRound } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
 import {
   createSecureLoginEnvelope,
@@ -64,6 +64,7 @@ export function UniversityLogin({
       ? TODAY_CAMPUS_OAUTH_PATH
       : new URL(TODAY_CAMPUS_OAUTH_PATH, window.location.origin).toString()
   );
+  const returnFromRegister = searchParams.get("from") === "register";
 
   const isQrView = view === "qrcode" || view === "today-campus";
   const cornerIcon = isQrView ? <Monitor size={34} /> : <QrCode size={36} />;
@@ -150,11 +151,13 @@ export function UniversityLogin({
 
   return (
     <div className={styles.page}>
-      <section className={styles.brandPanel} aria-label="平台介绍">
+      <div className={styles.topActions}>
         <Link href="/" className={styles.homeLink}>
           <Home size={18} />
           <span>返回首页</span>
         </Link>
+      </div>
+      <section className={styles.brandPanel} aria-label="平台介绍">
         <div className={styles.brandFlow}>
           <p className={styles.eyebrow}>AI Education Platform</p>
           <h1>高校 AI 教学实验室</h1>
@@ -169,7 +172,15 @@ export function UniversityLogin({
       </section>
 
       <main className={styles.loginStage}>
-        <section className={styles.card} aria-label={`${heading} · ${subtitle}`} data-loading={loading}>
+        <section
+          className={`${styles.card} ${returnFromRegister ? styles.cardReturnFromRegister : ""}`}
+          aria-label={`${heading} · ${subtitle}`}
+          data-loading={loading}
+        >
+          <Link href="/login/register" className={styles.cardRegisterLink}>
+            <ArrowLeft size={18} />
+            <span>前往注册</span>
+          </Link>
           <button
             type="button"
             className={styles.cornerSwitch}

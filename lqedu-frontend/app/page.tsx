@@ -23,6 +23,7 @@ import {
   BadgeCheck,
   Lock,
   Award,
+  UserPlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -184,6 +185,12 @@ function HomeContent() {
         </Link>
         <div className="flex items-center gap-3">
           <ThemeToggle />
+          <Link href="/login/register">
+            <div className="group inline-flex h-9 items-center gap-2 overflow-hidden rounded-lg border border-border/50 bg-background/70 px-4 text-sm font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.97]">
+              <UserPlus className="size-3.5" />
+              <span>去注册</span>
+            </div>
+          </Link>
           <Link href="/login">
             <div className="group inline-flex h-9 items-center gap-2 overflow-hidden rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/25 active:scale-[0.97]">
               <span>统一登录</span>
@@ -234,12 +241,18 @@ function HomeContent() {
           </p>
 
           <div
-            className={`mt-10 flex items-center gap-4 transition-all duration-1000 delay-300 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+            className={`mt-10 flex flex-col items-center gap-3 transition-all duration-1000 delay-300 sm:flex-row sm:gap-4 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
             <Link href="/login">
               <div className="group inline-flex h-12 items-center gap-2.5 rounded-xl bg-primary px-8 text-base font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:shadow-xl hover:shadow-primary/30 active:scale-[0.97]">
                 统一登录
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+              </div>
+            </Link>
+            <Link href="/login/register">
+              <div className="group inline-flex h-12 items-center gap-2.5 rounded-xl border border-border/50 bg-background/70 px-8 text-base font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.97]">
+                去注册
+                <UserPlus className="size-4 transition-transform group-hover:scale-110" />
               </div>
             </Link>
           </div>
@@ -485,11 +498,17 @@ function HomeContent() {
             <p className="mt-4 text-muted-foreground">
               统一身份认证，一次登录即可访问全部功能
             </p>
-            <div className="mt-8">
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/login">
-                <div className="group mx-auto inline-flex h-12 w-fit items-center gap-2.5 rounded-xl bg-primary px-10 text-base font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.97]">
+                <div className="group inline-flex h-12 w-fit items-center gap-2.5 rounded-xl bg-primary px-10 text-base font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.97]">
                   统一登录
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                </div>
+              </Link>
+              <Link href="/login/register">
+                <div className="group inline-flex h-12 w-fit items-center gap-2.5 rounded-xl border border-border/50 bg-background/70 px-10 text-base font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.97]">
+                  注册账号
+                  <UserPlus className="size-4 transition-transform group-hover:scale-110" />
                 </div>
               </Link>
             </div>

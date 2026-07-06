@@ -19,10 +19,16 @@ public class IamService {
 
     private final IamRepository repository;
     private final PasswordHashService passwordHashService;
+    private final EmailVerificationService emailVerificationService;
 
-    public IamService(IamRepository repository, PasswordHashService passwordHashService) {
+    public IamService(
+            IamRepository repository,
+            PasswordHashService passwordHashService,
+            EmailVerificationService emailVerificationService
+    ) {
         this.repository = repository;
         this.passwordHashService = passwordHashService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     public IdentityResponse passwordLogin(PasswordLoginRequest request) {
@@ -49,6 +55,14 @@ public class IamService {
         if (password.length() < 6) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "密码长度不能少于 6 位。");
         }
+        String email = requireText(request.email(), "邮箱不能为空。");
+        if (repository.findUserByUsername(username).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "账号已存在。");
+        }
+        if (repository.findUserByEmail(email).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "该邮箱已注册。");
+        }
+        emailVerificationService.verifyRegistrationCode(email, request.emailCode());
 
         try {
             PasswordHashService.PasswordSecret secret = passwordHashService.hash(username, password);
@@ -61,7 +75,7 @@ public class IamService {
                     clean(request.displayNameEn()),
                     null,
                     clean(request.mobile()),
-                    clean(request.email()),
+                    clean(email),
                     null
             );
             repository.ensureRole(user.id(), AuthRole.student);
