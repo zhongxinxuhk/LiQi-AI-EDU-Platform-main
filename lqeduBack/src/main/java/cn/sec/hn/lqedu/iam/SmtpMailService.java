@@ -14,11 +14,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Properties;
+import java.util.UUID;
 
 @Service
 public class SmtpMailService {
     private static final int DEFAULT_PORT = 587;
     private static final int DEFAULT_TIMEOUT_MS = 5000;
+    private static final String PURPOSE_REGISTER = "register";
 
     private final IamRepository repository;
     private final SmtpMailServerSelector selector;
@@ -56,7 +58,7 @@ public class SmtpMailService {
                     normalizePort(request.port()),
                     clean(request.username()),
                     password,
-                    firstText(clean(request.protocol()), "smtp"),
+                    clean(request.protocol()),
                     clean(request.fromAddress()),
                     clean(request.fromName()),
                     request.authEnabled() == null || Boolean.TRUE.equals(request.authEnabled()),
@@ -72,7 +74,8 @@ public class SmtpMailService {
                     request.maxDailySends() != null ? request.maxDailySends() : 400,
                     clean(request.imapHost()),
                     request.imapPort() != null ? request.imapPort() : 993,
-                    request.imapSslEnabled() == null || Boolean.TRUE.equals(request.imapSslEnabled())
+                    request.imapSslEnabled() == null || Boolean.TRUE.equals(request.imapSslEnabled()),
+                    clean(request.purposes())
             );
             validateConfig(record);
             repository.saveSmtpMailConfig(record);
@@ -81,14 +84,7 @@ public class SmtpMailService {
     }
 
     public void sendVerificationCode(String email, String code, int expiresInMinutes) {
-        List<SmtpMailConfigRecord> servers = repository.findAllSmtpMailConfigs();
-        if (servers.stream().noneMatch(SmtpMailConfigRecord::enabled)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "SMTP 发件服务尚未启用。");
-        }
-        SmtpMailConfigRecord config = selector.selectAvailable(servers);
-        if (config == null) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "所有发件服务器已达单日发送上限，请稍后再试。");
-        }
+        SmtpMailConfigRecord config = requireAvailableServer(PURPOSE_REGISTER);
         JavaMailSenderImpl sender = buildSender(config);
         MimeMessage message = sender.createMimeMessage();
         try {
@@ -106,20 +102,60 @@ public class SmtpMailService {
         }
     }
 
+    public SmtpMailConfigResponse testSend(UUID serverId, String testEmail) {
+        SmtpMailConfigRecord config = repository.findSmtpMailConfigById(serverId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SMTP 服务器配置不存在。"));
+        JavaMailSenderImpl sender = buildSender(config);
+        MimeMessage message = sender.createMimeMessage();
+        try {
+            MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
+            helper.setTo(testEmail);
+            helper.setSubject("LiQi AI 实训平台 - SMTP 测试邮件");
+            helper.setFrom(fromAddress(config));
+            helper.setText("这是一封来自 LiQi AI 实训平台的测试邮件，如果您能收到此邮件，说明 SMTP 发件服务配置正确。", false);
+            sender.send(message);
+            return toResponse(config);
+        } catch (MessagingException | UnsupportedEncodingException exception) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "测试邮件构造失败：" + exception.getMessage());
+        } catch (MailException exception) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "测试邮件发送失败：" + exception.getMessage());
+        }
+    }
+
+    private SmtpMailConfigRecord requireAvailableServer(String purpose) {
+        List<SmtpMailConfigRecord> servers = repository.findAllSmtpMailConfigs();
+        if (servers.stream().noneMatch(SmtpMailConfigRecord::enabled)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SMTP 发件服务尚未启用。");
+        }
+        SmtpMailConfigRecord config = selector.selectAvailable(servers, purpose);
+        if (config == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "所有符合条件的发件服务器已达单日发送上限，请稍后再试。");
+        }
+        return config;
+    }
+
     private JavaMailSenderImpl buildSender(SmtpMailConfigRecord config) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(config.host());
         sender.setPort(config.port());
-        sender.setProtocol(firstText(config.protocol(), "smtp"));
+        sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
+
+        if (config.sslEnabled()) {
+            sender.setProtocol("smtps");
+        } else {
+            sender.setProtocol(firstText(config.protocol(), "smtp"));
+        }
+
         if (config.authEnabled()) {
             sender.setUsername(config.username());
             sender.setPassword(config.password());
         }
-        sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
 
         Properties properties = sender.getJavaMailProperties();
         properties.put("mail.smtp.auth", Boolean.toString(config.authEnabled()));
-        properties.put("mail.smtp.starttls.enable", Boolean.toString(config.starttlsEnabled()));
+        if (!config.sslEnabled()) {
+            properties.put("mail.smtp.starttls.enable", Boolean.toString(config.starttlsEnabled()));
+        }
         properties.put("mail.smtp.ssl.enable", Boolean.toString(config.sslEnabled()));
         properties.put("mail.smtp.connectiontimeout", Integer.toString(config.connectionTimeoutMs()));
         properties.put("mail.smtp.timeout", Integer.toString(config.readTimeoutMs()));
@@ -174,7 +210,8 @@ public class SmtpMailService {
                 record.maxDailySends(),
                 record.imapHost(),
                 record.imapPort(),
-                record.imapSslEnabled()
+                record.imapSslEnabled(),
+                record.purposes()
         );
     }
 

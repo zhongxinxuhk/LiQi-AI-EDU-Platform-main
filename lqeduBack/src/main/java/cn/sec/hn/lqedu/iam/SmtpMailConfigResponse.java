@@ -27,6 +27,7 @@ public record SmtpMailConfigResponse(
         int maxDailySends,
         String imapHost,
         int imapPort,
-        boolean imapSslEnabled
+        boolean imapSslEnabled,
+        String purposes
 ) {
 }

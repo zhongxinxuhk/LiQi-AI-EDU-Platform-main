@@ -40,6 +40,7 @@ export async function PUT(request: Request) {
       item.imapHost = server.imapHost;
       item.imapPort = server.imapPort;
       item.imapSslEnabled = server.imapSslEnabled;
+      item.purposes = server.purposes;
       return item;
     });
     return NextResponse.json(await backendAdminJson("/api/admin/iam/smtp", {

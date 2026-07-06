@@ -224,6 +224,11 @@ public class IamController {
         return smtpMailService.saveConfigs(requests);
     }
 
+    @PostMapping("/admin/iam/smtp/test")
+    public SmtpMailConfigResponse testSmtpMailConfig(@RequestBody SmtpMailTestRequest request) {
+        return smtpMailService.testSend(request.serverId(), request.testEmail());
+    }
+
     @GetMapping("/auth/health")
     public ResponseEntity<Void> health() {
         return ResponseEntity.noContent().build();

@@ -460,7 +460,7 @@ public class IamRepository {
                        auth_enabled, starttls_enabled, ssl_enabled,
                        connection_timeout_ms, read_timeout_ms, write_timeout_ms,
                        description, priority, daily_sent_count, last_sent_date, max_daily_sends,
-                       imap_host, imap_port, imap_ssl_enabled
+                       imap_host, imap_port, imap_ssl_enabled, purposes
                   FROM iam_smtp_mail_config
                  ORDER BY priority ASC, id ASC
                 """, this::mapSmtpMailConfig);
@@ -473,7 +473,7 @@ public class IamRepository {
                            auth_enabled, starttls_enabled, ssl_enabled,
                            connection_timeout_ms, read_timeout_ms, write_timeout_ms,
                            description, priority, daily_sent_count, last_sent_date, max_daily_sends,
-                           imap_host, imap_port, imap_ssl_enabled
+                           imap_host, imap_port, imap_ssl_enabled, purposes
                       FROM iam_smtp_mail_config
                      WHERE id = ?
                     """, this::mapSmtpMailConfig, id));
@@ -490,8 +490,8 @@ public class IamRepository {
                     auth_enabled, starttls_enabled, ssl_enabled,
                     connection_timeout_ms, read_timeout_ms, write_timeout_ms,
                     description, priority, daily_sent_count, last_sent_date, max_daily_sends,
-                    imap_host, imap_port, imap_ssl_enabled
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    imap_host, imap_port, imap_ssl_enabled, purposes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE
                    SET enabled = EXCLUDED.enabled,
                        host = EXCLUDED.host,
@@ -513,6 +513,7 @@ public class IamRepository {
                        imap_host = EXCLUDED.imap_host,
                        imap_port = EXCLUDED.imap_port,
                        imap_ssl_enabled = EXCLUDED.imap_ssl_enabled,
+                       purposes = EXCLUDED.purposes,
                        updated_at = NOW()
                 """, id,
                 record.enabled(),
@@ -536,7 +537,8 @@ public class IamRepository {
                 record.maxDailySends(),
                 blankToNull(record.imapHost()),
                 record.imapPort(),
-                record.imapSslEnabled());
+                record.imapSslEnabled(),
+                blankToNull(record.purposes()));
         return findSmtpMailConfigById(id).orElseThrow();
     }
 
@@ -881,7 +883,8 @@ public class IamRepository {
                 rs.getInt("max_daily_sends"),
                 rs.getString("imap_host"),
                 rs.getInt("imap_port"),
-                rs.getBoolean("imap_ssl_enabled")
+                rs.getBoolean("imap_ssl_enabled"),
+                rs.getString("purposes")
         );
     }
 
