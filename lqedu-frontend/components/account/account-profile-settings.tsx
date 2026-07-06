@@ -76,6 +76,7 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordConfigured = identity?.passwordConfigured !== false;
   const identityOptions = getIdentityOptions({
     ...(identity ?? {
       userId: "",
@@ -179,8 +180,11 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
     setMessage("");
     setError("");
     try {
-      if (!passwordForm.currentPassword || !passwordForm.newPassword) {
-        throw new Error("当前密码和新密码不能为空。");
+      if (passwordConfigured && !passwordForm.currentPassword) {
+        throw new Error("当前密码不能为空。");
+      }
+      if (!passwordForm.newPassword) {
+        throw new Error("新密码不能为空。");
       }
       if (passwordForm.newPassword.length < 6) {
         throw new Error("新密码长度不能少于 6 位。");
@@ -193,7 +197,7 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          currentPassword: passwordForm.currentPassword,
+          currentPassword: passwordConfigured ? passwordForm.currentPassword : "",
           newPassword: passwordForm.newPassword,
         }),
       });
@@ -206,7 +210,7 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
         newPassword: "",
         confirmPassword: "",
       });
-      setMessage("密码已修改。");
+      setMessage(passwordConfigured ? "密码已修改。" : "登录密码已设置。");
     } catch (err) {
       setError(err instanceof Error ? err.message : "修改密码失败。");
     } finally {
@@ -350,18 +354,22 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
           <div className="mb-3 flex items-center gap-2">
             <KeyRound className="size-4 text-primary" />
             <div>
-              <p className="text-sm font-medium">修改登录密码</p>
-              <p className="text-xs text-muted-foreground">需要验证当前密码，修改后请使用新密码登录。</p>
+              <p className="text-sm font-medium">{passwordConfigured ? "修改登录密码" : "设置登录密码"}</p>
+              <p className="text-xs text-muted-foreground">
+                {passwordConfigured ? "需要验证当前密码，修改后请使用新密码登录。" : "邮箱注册账号还没有密码，设置后可使用邮箱和密码登录。"}
+              </p>
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="当前密码">
-              <Input
-                type="password"
-                value={passwordForm.currentPassword}
-                onChange={(event) => updatePasswordField("currentPassword", event.target.value)}
-              />
-            </Field>
+            {passwordConfigured && (
+              <Field label="当前密码">
+                <Input
+                  type="password"
+                  value={passwordForm.currentPassword}
+                  onChange={(event) => updatePasswordField("currentPassword", event.target.value)}
+                />
+              </Field>
+            )}
             <Field label="新密码">
               <Input
                 type="password"
@@ -385,7 +393,7 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
             disabled={savingPassword}
           >
             <KeyRound className="size-4" />
-            {savingPassword ? "修改中..." : "修改密码"}
+            {savingPassword ? "保存中..." : passwordConfigured ? "修改密码" : "设置密码"}
           </Button>
         </div>
       </CardContent>

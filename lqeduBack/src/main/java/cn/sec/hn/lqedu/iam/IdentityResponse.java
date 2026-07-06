@@ -10,6 +10,7 @@ public record IdentityResponse(
         List<ExternalIdentityResponse> externalIdentities,
         UserProfileResponse profile,
         String status,
-        boolean rootAdmin
+        boolean rootAdmin,
+        boolean passwordConfigured
 ) {
 }

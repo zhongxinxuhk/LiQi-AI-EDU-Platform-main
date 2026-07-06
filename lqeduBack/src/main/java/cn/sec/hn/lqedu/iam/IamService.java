@@ -5,9 +5,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -49,40 +51,72 @@ public class IamService {
 
     @Transactional
     public IdentityResponse register(RegisterRequest request) {
-        String username = requireText(request.username(), "账号不能为空。");
-        String password = requireText(request.password(), "密码不能为空。");
+        String email = requireText(request.email(), "邮箱不能为空。");
+        String username = clean(request.username());
+        if (username == null) {
+            username = email;
+        }
+        String password = clean(request.password());
+        AuthRole role = normalizeRegisterRole(request.role());
 
-        if (password.length() < 6) {
+        if (password != null && password.length() < 6) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "密码长度不能少于 6 位。");
         }
-        String email = requireText(request.email(), "邮箱不能为空。");
+        String schoolName = clean(request.schoolName());
+        String collegeName = clean(request.collegeName());
+        String majorName = clean(request.majorName());
+        Optional<UserRecord> existingByEmail = repository.findUserByEmail(email);
+        if (existingByEmail.isPresent()) {
+            emailVerificationService.verifyRegistrationCode(email, request.emailCode());
+            return registerAdditionalRole(existingByEmail.get(), role);
+        }
         if (repository.findUserByUsername(username).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "账号已存在。");
-        }
-        if (repository.findUserByEmail(email).isPresent()) {
-            throw new ApiException(HttpStatus.CONFLICT, "该邮箱已注册。");
         }
         emailVerificationService.verifyRegistrationCode(email, request.emailCode());
 
         try {
-            PasswordHashService.PasswordSecret secret = passwordHashService.hash(username, password);
+            PasswordHashService.PasswordSecret secret = password == null ? null : passwordHashService.hash(username, password);
             UserRecord user = repository.createUser(
                     username,
-                    secret.hash(),
-                    secret.salt(),
-                    secret.algorithm(),
+                    secret == null ? null : secret.hash(),
+                    secret == null ? null : secret.salt(),
+                    secret == null ? null : secret.algorithm(),
                     clean(request.displayNameZh()),
                     clean(request.displayNameEn()),
                     null,
                     clean(request.mobile()),
                     clean(email),
-                    null
+                    joinNonBlank(" / ", schoolName, collegeName, majorName)
             );
-            repository.ensureRole(user.id(), AuthRole.student);
+            repository.ensureRole(user.id(), role);
+            repository.upsertUserProfile(
+                    user.id(),
+                    null,
+                    schoolName,
+                    collegeName,
+                    majorName,
+                    "profile"
+            );
             return toIdentity(user);
         } catch (DuplicateKeyException ignored) {
             throw new ApiException(HttpStatus.CONFLICT, "账号已存在。");
         }
+    }
+
+    private IdentityResponse registerAdditionalRole(UserRecord user, AuthRole requestedRole) {
+        List<AuthRole> currentRoles = repository.findRoles(user.id());
+        if (requestedRole == AuthRole.student) {
+            if (currentRoles.contains(AuthRole.teacher)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "教师账号不能再注册为学生身份。");
+            }
+            return toIdentity(user);
+        }
+        if (requestedRole == AuthRole.teacher) {
+            repository.ensureRole(user.id(), AuthRole.teacher);
+            return toIdentity(user);
+        }
+        throw new ApiException(HttpStatus.BAD_REQUEST, "注册角色只能选择学生或教师。");
     }
 
     public UserPageResponse listUsers(
@@ -222,6 +256,7 @@ public class IamService {
         List<AuthRole> roles = normalizeRoles(request.roles());
         ensureAdminRoleNotRemoved(id, roles);
         ensureRootAdminRoleNotRemoved(id, roles);
+        ensureTeacherCannotAddStudent(id, roles);
         repository.replaceRoles(id, roles);
         return toIdentity(user);
     }
@@ -341,7 +376,8 @@ public class IamService {
                         activeIdentityId
                 ),
                 user.status(),
-                isRootAdmin(user)
+                isRootAdmin(user),
+                user.passwordHash() != null
         );
     }
 
@@ -411,6 +447,16 @@ public class IamService {
         return List.copyOf(normalized);
     }
 
+    private AuthRole normalizeRegisterRole(AuthRole role) {
+        if (role == null) {
+            return AuthRole.student;
+        }
+        if (role != AuthRole.student && role != AuthRole.teacher) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "注册角色只能选择学生或教师。");
+        }
+        return role;
+    }
+
     private void ensureAdminRoleNotRemoved(UUID userId, List<AuthRole> newRoles) {
         List<AuthRole> currentRoles = repository.findRoles(userId);
         if (currentRoles.contains(AuthRole.admin)
@@ -432,6 +478,15 @@ public class IamService {
     private void ensureRootAdminRoleNotRemoved(UUID userId, List<AuthRole> newRoles) {
         if (isRootAdmin(userId) && !newRoles.contains(AuthRole.admin)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "不能移除根管理员的管理员角色。");
+        }
+    }
+
+    private void ensureTeacherCannotAddStudent(UUID userId, List<AuthRole> newRoles) {
+        List<AuthRole> currentRoles = repository.findRoles(userId);
+        if (currentRoles.contains(AuthRole.teacher)
+                && !currentRoles.contains(AuthRole.student)
+                && newRoles.contains(AuthRole.student)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "教师账号不能再增加学生身份。");
         }
     }
 
@@ -476,5 +531,16 @@ public class IamService {
             return null;
         }
         return value.trim();
+    }
+
+    private static String joinNonBlank(String delimiter, String... values) {
+        ArrayList<String> parts = new ArrayList<>();
+        for (String value : values) {
+            String cleanValue = clean(value);
+            if (cleanValue != null) {
+                parts.add(cleanValue);
+            }
+        }
+        return parts.isEmpty() ? null : String.join(delimiter, parts);
     }
 }

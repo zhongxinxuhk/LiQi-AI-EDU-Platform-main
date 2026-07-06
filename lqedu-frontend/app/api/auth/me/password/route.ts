@@ -22,21 +22,26 @@ export async function PUT(request: Request) {
     const body = await request.json() as PasswordPayload;
     const currentPassword = text(body.currentPassword);
     const newPassword = text(body.newPassword);
-    if (!currentPassword || !newPassword) {
-      return NextResponse.json({ message: "当前密码和新密码不能为空。" }, { status: 400 });
+    if (!newPassword) {
+      return NextResponse.json({ message: "新密码不能为空。" }, { status: 400 });
     }
     if (newPassword.length < 6) {
       return NextResponse.json({ message: "新密码长度不能少于 6 位。" }, { status: 400 });
     }
 
     const identity = await backendAdminJson<AuthenticatedIdentity>(`/api/admin/iam/users/${session.userId}`);
-    await backendJson<AuthenticatedIdentity>("/api/auth/password-login", {
-      method: "POST",
-      body: JSON.stringify({
-        username: identity.username,
-        password: currentPassword,
-      }),
-    });
+    if (identity.passwordConfigured !== false) {
+      if (!currentPassword) {
+        return NextResponse.json({ message: "当前密码不能为空。" }, { status: 400 });
+      }
+      await backendJson<AuthenticatedIdentity>("/api/auth/password-login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: identity.username,
+          password: currentPassword,
+        }),
+      });
+    }
 
     await backendAdminJson(`/api/admin/iam/users/${session.userId}/reset-password`, {
       method: "POST",

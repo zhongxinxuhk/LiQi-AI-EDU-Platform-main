@@ -8,26 +8,21 @@ import {
   CheckCircle2,
   GraduationCap,
   Home,
-  Languages,
   LoaderCircle,
-  LockKeyhole,
   Mail,
   MailCheck,
-  Phone,
   ShieldCheck,
   UserRound,
   UserPlus,
 } from "lucide-react";
 import styles from "./register.module.css";
 
+type RegisterRole = "student" | "teacher";
+
 export default function RegisterPage() {
   const router = useRouter();
+  const [role, setRole] = useState<RegisterRole>("student");
   const [form, setForm] = useState({
-    username: "",
-    password: "",
-    displayNameZh: "",
-    displayNameEn: "",
-    mobile: "",
     email: "",
     emailCode: "",
   });
@@ -47,6 +42,11 @@ export default function RegisterPage() {
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
+
+  function selectRole(nextRole: RegisterRole) {
+    setRole(nextRole);
+    setError("");
+  }
 
   async function sendEmailCode() {
     if (!form.email.trim()) {
@@ -87,6 +87,10 @@ export default function RegisterPage() {
       setError("请先阅读并同意用户协议和隐私政策。");
       return;
     }
+    if (!form.email.trim() || !form.emailCode.trim()) {
+      setError("请填写邮箱和验证码。");
+      return;
+    }
 
     setLoading(true);
     setMessage("");
@@ -97,7 +101,11 @@ export default function RegisterPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          role,
+          email: form.email.trim(),
+          emailCode: form.emailCode.trim(),
+        }),
       });
       const body = await response.json().catch(() => ({ message: "注册失败，请稍后重试。" }));
 
@@ -122,7 +130,7 @@ export default function RegisterPage() {
       </Link>
 
       <main className={styles.registerStage}>
-        <section className={styles.card} aria-label="注册学生账号" data-loading={loading}>
+        <section className={styles.card} aria-label={role === "teacher" ? "注册教师账号" : "注册学生账号"} data-loading={loading}>
           <div className={styles.cardActions}>
             <Link href="/login?from=register" className={styles.backLink}>
               <span>前往登录</span>
@@ -135,57 +143,25 @@ export default function RegisterPage() {
               <UserPlus size={28} />
             </span>
             <div>
-              <p className={styles.eyebrow}>Student Account</p>
-              <h1>注册学生账号</h1>
-              <p>完成邮箱验证后自动登录，并进入学生端角色空间。</p>
+              <p className={styles.eyebrow}>{role === "teacher" ? "Teacher Account" : "Student Account"}</p>
+              <h1>{role === "teacher" ? "注册教师身份" : "注册学生身份"}</h1>
+              <p>先用邮箱完成注册并进入系统，姓名、密码和学校院系稍后到账户设置补全。</p>
             </div>
           </div>
 
           <form className={styles.form} onSubmit={submit}>
+            <div className={styles.roleSwitch} aria-label="选择注册账号类型">
+              <button type="button" data-active={role === "student"} onClick={() => selectRole("student")}>
+                <UserRound size={18} />
+                <span>学生账号</span>
+              </button>
+              <button type="button" data-active={role === "teacher"} onClick={() => selectRole("teacher")}>
+                <GraduationCap size={18} />
+                <span>教师账号</span>
+              </button>
+            </div>
+
             <div className={styles.fieldGrid}>
-              <Field icon={<UserRound size={18} />} label="账号" required>
-                <input
-                  value={form.username}
-                  onChange={(event) => setForm({ ...form, username: event.target.value })}
-                  placeholder="学号 / 自定义账号"
-                  autoComplete="username"
-                  required
-                />
-              </Field>
-              <Field icon={<LockKeyhole size={18} />} label="密码" required>
-                <input
-                  type="password"
-                  value={form.password}
-                  onChange={(event) => setForm({ ...form, password: event.target.value })}
-                  placeholder="设置登录密码"
-                  autoComplete="new-password"
-                  required
-                />
-              </Field>
-              <Field icon={<GraduationCap size={18} />} label="中文姓名">
-                <input
-                  value={form.displayNameZh}
-                  onChange={(event) => setForm({ ...form, displayNameZh: event.target.value })}
-                  placeholder="例如：李启"
-                  autoComplete="name"
-                />
-              </Field>
-              <Field icon={<Languages size={18} />} label="英文姓名">
-                <input
-                  value={form.displayNameEn}
-                  onChange={(event) => setForm({ ...form, displayNameEn: event.target.value })}
-                  placeholder="例如：Li Qi"
-                  autoComplete="off"
-                />
-              </Field>
-              <Field icon={<Phone size={18} />} label="手机号">
-                <input
-                  value={form.mobile}
-                  onChange={(event) => setForm({ ...form, mobile: event.target.value })}
-                  placeholder="用于账号安全通知"
-                  autoComplete="tel"
-                />
-              </Field>
               <Field icon={<Mail size={18} />} label="邮箱" required>
                 <div className={styles.codeField}>
                   <input
@@ -217,7 +193,6 @@ export default function RegisterPage() {
                 />
               </Field>
             </div>
-
             <label className={styles.consent}>
               <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
               <span>
@@ -239,7 +214,7 @@ export default function RegisterPage() {
                   <LoaderCircle size={20} />
                   注册中
                 </span>
-              ) : "注册并登录"}
+              ) : "验证邮箱并进入"}
             </button>
           </form>
         </section>
@@ -253,14 +228,14 @@ export default function RegisterPage() {
             连接课程、算力与模型，为高校师生打造从理论到实践的一站式 AI 教学协作空间。
           </p>
           <div className={styles.flowSteps} aria-label="注册流程">
-            <Step number="01" title="创建身份" text="填写账号、姓名和联系方式" />
-            <Step number="02" title="邮箱校验" text="验证码确认学生本人邮箱" />
-            <Step number="03" title="进入空间" text="注册完成后自动登录学生端" />
+            <Step number="01" title="选择身份" text="选择学生或教师角色" />
+            <Step number="02" title="邮箱校验" text="验证码确认本人邮箱" />
+            <Step number="03" title="补全资料" text={`进入${role === "teacher" ? "教师" : "学生"}设置页后补全账号信息`} />
           </div>
         </div>
         <div className={styles.securityLine}>
           <ShieldCheck size={16} />
-          <span>邮箱验证 / 统一身份会话 / 学生端默认角色</span>
+          <span>邮箱验证 / 统一身份会话 / 设置页补全资料</span>
         </div>
       </aside>
     </div>

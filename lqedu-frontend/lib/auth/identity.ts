@@ -10,6 +10,7 @@ export interface AuthenticatedIdentity {
   roles: AuthRole[];
   status: string;
   rootAdmin?: boolean;
+  passwordConfigured?: boolean;
   externalIdentities?: Array<{
     id: string;
     provider: string;
