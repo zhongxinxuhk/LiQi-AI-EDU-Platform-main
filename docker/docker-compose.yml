@@ -144,7 +144,8 @@ services:
     ports:
       - "127.0.0.1:7432:5432"
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      # 使用 Docker 命名卷，避免 Linux UID、macOS ACL、Windows 文件共享权限差异。
+      - lqedu_postgres_data:/var/lib/postgresql/data
       - ./config/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -291,7 +292,8 @@ services:
     ports:
       - "127.0.0.1:8379:6379"
     volumes:
-      - ./data/redis:/data
+      # 使用 Docker 命名卷，避免宿主机目录权限影响 AOF/RDB 持久化。
+      - lqedu_redis_data:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a $${REDIS_PASSWORD} ping | grep PONG"]
       interval: 10s
@@ -329,7 +331,8 @@ services:
       - "127.0.0.1:7672:5672"
       - "127.0.0.1:17672:15672"
     volumes:
-      - ./data/rabbitmq:/var/lib/rabbitmq
+      # 使用 Docker 命名卷，避免 Erlang 磁盘监控受宿主机挂载权限影响。
+      - lqedu_rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -349,3 +352,11 @@ services:
         reservations:
           cpus: "0.5"
           memory: 256m
+
+volumes:
+  lqedu_postgres_data:
+    name: lqedu_postgres_data
+  lqedu_redis_data:
+    name: lqedu_redis_data
+  lqedu_rabbitmq_data:
+    name: lqedu_rabbitmq_data
