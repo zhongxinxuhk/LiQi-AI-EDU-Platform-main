@@ -8,6 +8,13 @@
         <option value="$PROJECT_DIR$/lqeduBack/pom.xml" />
       </list>
     </option>
+    <option name="enabledProfiles">
+      <list>
+        <option value="native" />
+        <option value="macos" />
+        <option value="nativeTest" />
+      </list>
+    </option>
   </component>
   <component name="ProjectRootManager" version="2" project-jdk-name="openjdk-26" project-jdk-type="JavaSDK">
     <output url="file://$PROJECT_DIR$/out" />
