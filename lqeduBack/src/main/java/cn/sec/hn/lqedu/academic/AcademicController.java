@@ -132,3 +132,4 @@ public class AcademicController {
         return service.rejectJoinRequest(id, studentId, request);
     }
 }
+
