@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JupyterLab · 模拟</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f1ec;
+        --panel: #fffdf9;
+        --ink: #2a241f;
+        --muted: #6f655c;
+        --line: #e4d9cc;
+        --accent: #c45c26;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background:
+          radial-gradient(circle at 12% 18%, rgba(196, 92, 38, 0.12), transparent 40%),
+          linear-gradient(160deg, #f7f3ed, #efe8df);
+        color: var(--ink);
+      }
+      .shell {
+        display: grid;
+        grid-template-rows: 44px 1fr;
+        min-height: 100vh;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: rgba(255, 253, 249, 0.92);
+        backdrop-filter: blur(8px);
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #2f7d4f;
+        box-shadow: 0 0 0 3px rgba(47, 125, 79, 0.15);
+      }
+      .title { font-weight: 650; font-size: 14px; }
+      .muted { color: var(--muted); font-size: 12px; }
+      .main {
+        display: grid;
+        place-items: center;
+        padding: 32px 20px;
+      }
+      .card {
+        width: min(560px, 100%);
+        padding: 28px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+        box-shadow: 0 18px 40px rgba(42, 36, 31, 0.06);
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.02em; }
+      p { margin: 0; line-height: 1.6; color: var(--muted); font-size: 14px; }
+      .tag {
+        display: inline-flex;
+        margin-top: 16px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(196, 92, 38, 0.1);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      pre {
+        margin: 18px 0 0;
+        padding: 14px;
+        border-radius: 10px;
+        background: #2a241f;
+        color: #f4efe8;
+        font-size: 12px;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="bar">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="title">JupyterLab</span>
+        <span class="muted">mock · 前端数据流占位</span>
+      </header>
+      <main class="main">
+        <section class="card">
+          <h1>Notebook 环境已就绪（模拟）</h1>
+          <p>
+            当前为实验工作台前端 mock。后端 Docker / 反向代理接通后，此 iframe 将替换为真实 JupyterLab。
+          </p>
+          <span class="tag">workbench = jupyter</span>
+          <pre>print("Hello from LiQi Lab mock")</pre>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

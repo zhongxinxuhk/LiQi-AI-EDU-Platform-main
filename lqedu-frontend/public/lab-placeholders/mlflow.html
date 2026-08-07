@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MLflow · 模拟</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: #f7f4ef;
+        color: #2d211b;
+      }
+      .wrap { max-width: 680px; margin: 0 auto; padding: 36px 20px; }
+      .card {
+        padding: 28px;
+        border: 1px solid #e8ded2;
+        border-radius: 14px;
+        background: #fffdfa;
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0; color: #6f6258; line-height: 1.6; font-size: 14px; }
+      table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 13px; }
+      th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #efe6db; }
+      th { color: #6f6258; font-weight: 600; }
+      .tag {
+        display: inline-block;
+        margin-top: 16px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(111, 42, 126, 0.1);
+        color: #6f2a7e;
+        font-size: 12px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <section class="card">
+        <h1>MLflow Tracking（模拟）</h1>
+        <p>实验跟踪占位页。后端 tracking 服务接入后，此 iframe 将代理到真实 MLflow UI。</p>
+        <table>
+          <thead>
+            <tr><th>Run</th><th>Status</th><th>Metric</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>demo-0001</td><td>FINISHED</td><td>accuracy = —</td></tr>
+            <tr><td>demo-0002</td><td>READY</td><td>loss = —</td></tr>
+          </tbody>
+        </table>
+        <span class="tag">tool = mlflow</span>
+      </section>
+    </div>
+  </body>
+</html>

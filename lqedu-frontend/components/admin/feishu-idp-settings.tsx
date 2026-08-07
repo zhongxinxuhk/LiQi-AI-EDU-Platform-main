@@ -1,0 +1,175 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Save, ShieldCheck } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+interface FeishuConfig {
+  enabled: boolean;
+  appId: string | null;
+  appSecret: string | null;
+  configured: boolean;
+  redirectUri: string | null;
+}
+
+export function FeishuIdpSettings() {
+  const [config, setConfig] = useState<FeishuConfig>({
+    enabled: false,
+    appId: "",
+    appSecret: "",
+    configured: false,
+    redirectUri: "",
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [currentCallbackUrl] = useState(() => {
+    if (typeof window === "undefined") {
+      return "http://localhost:3000/api/auth/oauth/feishu";
+    }
+    return `${window.location.origin}/api/auth/oauth/feishu`;
+  });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/admin/iam/idp/feishu", { cache: "no-store", credentials: "include" });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.message ?? "获取飞书配置失败。");
+      }
+      setConfig(body);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "获取飞书配置失败。");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  async function save() {
+    setSaving(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await fetch("/api/admin/iam/idp/feishu", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          enabled: config.enabled,
+          appId: config.appId,
+          appSecret: config.appSecret,
+          redirectUri: config.redirectUri,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.message ?? "保存飞书配置失败。");
+      }
+      setConfig(body);
+      setMessage("飞书登录配置已保存。");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存飞书配置失败。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ShieldCheck className="size-4 text-primary" />
+          IAM / IDP 服务商 - 飞书登录配置
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between rounded-lg border p-4">
+          <div>
+            <p className="text-sm font-medium">启用飞书开放平台登录</p>
+            <p className="text-xs text-muted-foreground">启用前请在飞书开发者后台配置相同的重定向 URL。</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfig((current) => ({ ...current, enabled: !current.enabled }))}
+            className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${config.enabled ? "bg-primary" : "bg-muted"}`}
+            aria-label="启用或停用飞书登录"
+          >
+            <span className={`size-5 rounded-full bg-white transition ${config.enabled ? "translate-x-5" : ""}`} />
+          </button>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="App ID">
+            <Input
+              value={config.appId ?? ""}
+              onChange={(event) => setConfig({ ...config, appId: event.target.value })}
+              placeholder="cli_xxxxxx"
+              disabled={loading}
+            />
+          </Field>
+          <Field label="App Secret">
+            <Input
+              value={config.appSecret ?? ""}
+              onChange={(event) => setConfig({ ...config, appSecret: event.target.value })}
+              placeholder={config.configured ? "保持原密钥可不修改" : "请输入 App Secret"}
+              disabled={loading}
+            />
+          </Field>
+          <Field label="回调地址">
+            <div className="flex gap-2">
+              <Input
+                value={config.redirectUri ?? ""}
+                onChange={(event) => setConfig({ ...config, redirectUri: event.target.value })}
+                placeholder={currentCallbackUrl}
+                disabled={loading}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfig((current) => ({ ...current, redirectUri: currentCallbackUrl }))}
+                disabled={loading}
+              >
+                使用当前地址
+              </Button>
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+              飞书开放平台「重定向 URL」请填写 <code className="rounded bg-muted px-1.5 py-0.5">{currentCallbackUrl}</code>，
+              不要填写 /login/roles。
+            </p>
+          </Field>
+        </div>
+
+        {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {message && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>}
+
+        <Button type="button" className="gap-2" onClick={() => void save()} disabled={loading || saving}>
+          <Save className="size-4" />
+          {saving ? "保存中..." : "保存飞书配置"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+    </div>
+  );
+}

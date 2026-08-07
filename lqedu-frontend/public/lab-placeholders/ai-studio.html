@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Studio · 模拟</title>
+    <style>
+      :root {
+        --bg: #f3f6f8;
+        --panel: #ffffff;
+        --ink: #1f2a33;
+        --muted: #667682;
+        --line: #d9e2ea;
+        --accent: #0f6b8f;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: linear-gradient(180deg, #eaf3f7, var(--bg));
+        color: var(--ink);
+      }
+      .wrap { max-width: 720px; margin: 0 auto; padding: 36px 20px; }
+      .card {
+        padding: 28px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        box-shadow: 0 16px 36px rgba(31, 42, 51, 0.06);
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0; color: var(--muted); line-height: 1.6; font-size: 14px; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 18px;
+      }
+      .metric {
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: #f8fbfd;
+      }
+      .metric span { display: block; font-size: 11px; color: var(--muted); }
+      .metric strong { display: block; margin-top: 4px; font-size: 16px; }
+      .tag {
+        display: inline-block;
+        margin-top: 16px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(15, 107, 143, 0.1);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <section class="card">
+        <h1>AI Studio（模拟）</h1>
+        <p>参数面板、训练日志与推理测试区的前端占位。真实 AI Studio 服务接入后替换此 iframe。</p>
+        <div class="grid">
+          <div class="metric"><span>Learning Rate</span><strong>2e-4</strong></div>
+          <div class="metric"><span>Batch Size</span><strong>8</strong></div>
+          <div class="metric"><span>Job Status</span><strong>Idle</strong></div>
+        </div>
+        <span class="tag">workbench = ai-studio</span>
+      </section>
+    </div>
+  </body>
+</html>

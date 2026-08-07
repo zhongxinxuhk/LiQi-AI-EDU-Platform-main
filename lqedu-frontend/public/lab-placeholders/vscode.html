@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VS Code Web · 模拟</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: linear-gradient(145deg, #1e1e1e, #252526 55%, #1b1b1b);
+        color: #d4d4d4;
+      }
+      .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+      .sidebar {
+        border-right: 1px solid #333;
+        background: #181818;
+        padding: 16px 12px;
+      }
+      .file {
+        padding: 8px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        color: #c8c8c8;
+      }
+      .file.active { background: #2a2d2e; color: #fff; }
+      .editor { padding: 20px 24px; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; font-size: 12px; color: #9d9d9d; }
+      .tab {
+        padding: 6px 10px;
+        border-radius: 6px 6px 0 0;
+        background: #2d2d2d;
+        color: #fff;
+      }
+      h1 { margin: 0 0 8px; font-size: 20px; color: #fff; }
+      p { margin: 0; line-height: 1.6; color: #a8a8a8; font-size: 14px; max-width: 52ch; }
+      code {
+        display: block;
+        margin-top: 18px;
+        padding: 14px;
+        border-radius: 8px;
+        background: #1f1f1f;
+        border: 1px solid #333;
+        color: #ce9178;
+        font-size: 13px;
+        white-space: pre;
+      }
+      .badge {
+        display: inline-block;
+        margin-top: 14px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: #0e639c;
+        color: #fff;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="file active">train.py</div>
+        <div class="file">dataset.py</div>
+        <div class="file">README.md</div>
+      </aside>
+      <main class="editor">
+        <div class="tabs"><span class="tab">train.py</span></div>
+        <h1>VS Code Web（模拟）</h1>
+        <p>实验模块前端占位页。真实 code-server / VS Code Web 容器接入后由此路径代理加载。</p>
+        <span class="badge">workbench = vscode</span>
+        <code>def main():
+    print("LiQi VS Code mock ready")
+
+if __name__ == "__main__":
+    main()</code>
+      </main>
+    </div>
+  </body>
+</html>

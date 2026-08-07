@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>终端 · 模拟</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0f1412;
+        color: #b7f5c8;
+        font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      }
+      .term {
+        min-height: 100vh;
+        padding: 18px 20px;
+        background:
+          radial-gradient(circle at top left, rgba(47, 125, 79, 0.18), transparent 35%),
+          #0f1412;
+      }
+      .line { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+      .prompt { color: #7dffb0; }
+      .dim { color: #6f8a78; }
+      h1 {
+        margin: 0 0 14px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #e8fff0;
+        font-family: "Segoe UI", "PingFang SC", sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="term">
+      <h1>终端环境（模拟）</h1>
+      <p class="line"><span class="prompt">student@lab:~$</span> pwd</p>
+      <p class="line">/workspace</p>
+      <p class="line"><span class="prompt">student@lab:~$</span> ls</p>
+      <p class="line">notebooks  data  scripts  README.md</p>
+      <p class="line"><span class="prompt">student@lab:~$</span> echo "LiQi terminal mock"</p>
+      <p class="line">LiQi terminal mock</p>
+      <p class="line dim"># 后端 ttyd / 容器终端代理就绪后替换此页</p>
+      <p class="line"><span class="prompt">student@lab:~$</span> <span class="dim">_</span></p>
+    </div>
+  </body>
+</html>

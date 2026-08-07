@@ -1,0 +1,664 @@
+{
+  "Metadata": {
+    "title": "LiQi AI 教育平台",
+    "description": "面向高校的 AI 教学演示与实训平台"
+  },
+  "Common": {
+    "appName": "LiQi AI 教育平台",
+    "darkMode": "深色模式",
+    "lightMode": "浅色模式",
+    "systemMode": "跟随系统"
+  },
+  "Home": {
+    "badge": "前端 UI 已初始化",
+    "title": "LiQi AI 教育平台",
+    "description": "基于 Next.js App Router + Tailwind CSS v4 + shadcn/ui 构建的中文前端架构。已集成统一登录、三端工作台与深色/浅色主题切换。",
+    "startBtn": "开始开发",
+    "componentsBtn": "查看组件",
+    "docsBtn": "打开文档",
+    "loginBtn": "统一登录",
+    "teacherLoginBtn": "教师登录",
+    "framework": "框架",
+    "frameworkDesc": "Next.js App Router",
+    "styling": "样式",
+    "stylingDesc": "Tailwind CSS v4",
+    "uiLib": "组件库",
+    "uiLibDesc": "shadcn/ui + Lucide",
+    "platform": "平台体验",
+    "platformDesc": "单语言中文工作台",
+    "featureTeach": "教学管理",
+    "featureTeachDesc": "课程、作业、考试、学情分析",
+    "featureLab": "在线实验",
+    "featureLabDesc": "JupyterLab、VSCode、终端",
+    "featureAI": "AI 实训",
+    "featureAIDesc": "Prompt、RAG、Agent 编排",
+    "featureSecurity": "安全可靠",
+    "featureSecurityDesc": "等保合规、国产化适配"
+  },
+  "Login": {
+    "welcome": "欢迎登录",
+    "subtitle": "使用学号 / 手机号 / 邮箱和密码登录",
+    "tabAccount": "账号登录",
+    "tabQR": "扫码登录",
+    "accountLabel": "学号 / 手机号 / 邮箱",
+    "accountPlaceholder": "请输入学号、手机号或邮箱",
+    "passwordLabel": "密码",
+    "passwordPlaceholder": "请输入密码",
+    "forgotPassword": "忘记密码？",
+    "rememberMe": "7 天内免登录",
+    "loginBtn": "登录",
+    "loggingIn": "登录中...",
+    "qrHint": "请使用 App 扫码",
+    "qrDesc": "打开学习通 / 企业微信扫描二维码登录",
+    "otherMethods": "其他方式登录",
+    "socialAccounts": "社交账号",
+    "educationAccounts": "教育 / 企业",
+    "enterpriseProtocols": "企业级协议",
+    "agreement": "登录即代表同意",
+    "terms": "《用户服务协议》",
+    "and": "和",
+    "privacy": "《隐私政策》",
+    "providers": {
+      "wechat": "微信",
+      "qq": "QQ",
+      "douyin": "抖音",
+      "chaoxing": "学习通",
+      "feishu": "飞书",
+      "national": "国家网络身份认证",
+      "ldap": "LDAP",
+      "sso": "SSO",
+      "saml": "SAML",
+      "oidc": "OIDC",
+      "oauth": "OAuth 2.0"
+    },
+    "leftTitle": "下一代\n人工智能实训平台",
+    "leftDesc": "面向高校的 AI 教学、实验、科研一体化平台。支持在线编程、大模型实训、智能评测、算力调度。",
+    "featureTeach": "教学管理",
+    "featureLab": "在线实验",
+    "featureAI": "AI 模型实训",
+    "featureSecurity": "安全合规",
+    "teacherWelcome": "教师登录",
+    "teacherSubtitle": "使用工号 / 手机号 / 邮箱和密码登录教师端",
+    "studentLoginLink": "学生登录入口",
+    "adminTitle": "管理后台",
+    "adminDesc": "平台管理员专用入口，支持用户管理、资源调度、安全审计等功能。",
+    "adminWelcome": "管理员登录",
+    "adminSubtitle": "使用管理员账号和密码登录管理后台"
+  },
+  "Student": {
+    "nav": {
+      "home": "首页",
+      "courses": "我的课程",
+      "lab": "在线实验",
+      "ai": "AI 实训",
+      "exam": "考试考核",
+      "competition": "竞赛项目",
+      "profile": "个人中心",
+      "notifications": "消息通知",
+      "applications": "我的申请",
+      "schedule": "我的课表",
+      "apps": "应用中心"
+    },
+    "header": {
+      "accountManage": "账号管理",
+      "switchRole": "切换单位/角色",
+      "settings": "设置",
+      "logout": "退出空间"
+    },
+    "dashboard": {
+      "favorites": "常用",
+      "edit": "编辑",
+      "appCenter": "应用中心",
+      "viewAll": "查看全部",
+      "myCourses": "我的课程",
+      "mySchedule": "我的课表",
+      "today": "今天",
+      "notifications": "通知",
+      "myApplications": "我的申请",
+      "quick": {
+        "courses": "课程",
+        "lab": "实验",
+        "ai": "AI 实训",
+        "exam": "考试",
+        "competition": "竞赛",
+        "schedule": "课表"
+      },
+      "status": {
+        "approved": "已通过",
+        "pending": "审批中",
+        "rejected": "已驳回"
+      }
+    },
+    "courses": {
+      "title": "我的课程",
+      "subtitle": "查看已选课程和学习进度",
+      "searchPlaceholder": "搜索课程名称...",
+      "filter": {
+        "all": "全部",
+        "inProgress": "进行中",
+        "completed": "已完成"
+      },
+      "teacher": "授课教师",
+      "progress": "学习进度",
+      "chapters": "章节数",
+      "experiments": "实验数",
+      "enterCourse": "进入课程",
+      "status": {
+        "inProgress": "进行中",
+        "completed": "已完成",
+        "notStarted": "未开始"
+      }
+    },
+    "lab": {
+      "title": "在线实验",
+      "subtitle": "在线编程、模型训练、数据分析",
+      "searchPlaceholder": "搜索实验...",
+      "filter": {
+        "all": "全部",
+        "coding": "编程实验",
+        "training": "模型训练",
+        "data": "数据分析"
+      },
+      "status": {
+        "available": "可开始",
+        "inProgress": "进行中",
+        "completed": "已完成",
+        "expired": "已截止"
+      },
+      "environment": "实验环境",
+      "deadline": "截止时间",
+      "enterLab": "进入实验",
+      "submitReport": "提交报告"
+    },
+    "ai": {
+      "title": "AI 实训",
+      "subtitle": "Prompt 调试、RAG 构建、Agent 编排",
+      "promptLab": "Prompt 调试台",
+      "promptLabDesc": "多模型对比，实时调试 Prompt，查看输出效果",
+      "ragWorkbench": "RAG 工作台",
+      "ragWorkbenchDesc": "文档上传、切分、向量化、检索测试全流程",
+      "agentStudio": "Agent 编排台",
+      "agentStudioDesc": "可视化节点编排，构建多步骤 AI Agent 工作流",
+      "badgeHot": "热门",
+      "badgeNew": "新功能",
+      "badgeBeta": "Beta",
+      "enterTool": "进入工具",
+      "recentSessions": "最近会话",
+      "usageStats": "使用统计",
+      "viewAll": "查看全部",
+      "thisMonth": "本月",
+      "totalSessions": "总会话数",
+      "totalTokens": "总 Token 消耗",
+      "modelsUsed": "使用模型数",
+      "statTotalSessions": "总会话数",
+      "statTotalTokens": "总 Token 消耗",
+      "statModelsUsed": "使用模型数"
+    },
+    "exam": {
+      "title": "考试考核",
+      "subtitle": "在线考试、作业提交、成绩查询",
+      "searchPlaceholder": "搜索考试...",
+      "empty": "暂无考试记录",
+      "filter": {
+        "all": "全部",
+        "upcoming": "即将开始",
+        "inProgress": "进行中",
+        "completed": "已完成"
+      },
+      "status": {
+        "upcoming": "即将开始",
+        "inProgress": "进行中",
+        "completed": "已完成",
+        "grading": "待评分"
+      },
+      "stats": {
+        "total": "全部考试",
+        "upcoming": "即将开始",
+        "inProgress": "进行中",
+        "completed": "已完成"
+      },
+      "unit": {
+        "minutes": "分钟",
+        "points": "分"
+      },
+      "label": {
+        "totalScore": "总分",
+        "score": "得分",
+        "startTime": "开始时间",
+        "endTime": "截止时间",
+        "pendingReview": "待评分"
+      },
+      "action": {
+        "enter": "进入考试",
+        "viewResult": "查看结果",
+        "pending": "待评分"
+      },
+      "duration": "时长",
+      "totalScore": "总分",
+      "myScore": "我的成绩",
+      "enterExam": "进入考试",
+      "viewResult": "查看结果"
+    },
+    "competition": {
+      "title": "竞赛项目",
+      "subtitle": "AI 竞赛、团队协作、项目实战",
+      "searchPlaceholder": "搜索竞赛...",
+      "empty": "暂无匹配的竞赛",
+      "registerDeadline": "报名截止",
+      "filter": {
+        "all": "全部",
+        "registering": "报名中",
+        "inProgress": "进行中",
+        "ongoing": "进行中",
+        "completed": "已结束",
+        "ended": "已结束"
+      },
+      "status": {
+        "registering": "报名中",
+        "inProgress": "进行中",
+        "ongoing": "进行中",
+        "completed": "已结束",
+        "ended": "已结束"
+      },
+      "teamSize": "团队规模",
+      "viewDetails": "查看详情",
+      "register": "立即报名"
+    },
+    "profile": {
+      "title": "个人中心",
+      "subtitle": "管理个人信息、查看成绩和学习轨迹",
+      "basicInfo": "基本信息",
+      "name": "姓名",
+      "studentId": "学号",
+      "email": "邮箱",
+      "phone": "手机号",
+      "department": "院系",
+      "major": "专业",
+      "grade": "年级",
+      "editProfile": "编辑信息",
+      "myGrades": "我的成绩",
+      "gpa": "GPA",
+      "totalCredits": "总学分",
+      "completedCourses": "已修课程",
+      "learningTrack": "学习轨迹",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "notifications": {
+      "title": "消息通知",
+      "subtitle": "查看系统通知、课程提醒和审批结果",
+      "markAllRead": "全部已读",
+      "filter": {
+        "all": "全部",
+        "unread": "未读",
+        "course": "课程",
+        "system": "系统",
+        "approval": "审批"
+      },
+      "empty": "暂无通知"
+    },
+    "applications": {
+      "title": "我的申请",
+      "subtitle": "查看资源申请、环境续期等申请记录",
+      "newApplication": "新建申请",
+      "filter": {
+        "all": "全部",
+        "pending": "审批中",
+        "approved": "已通过",
+        "rejected": "已驳回"
+      },
+      "status": {
+        "approved": "已通过",
+        "pending": "审批中",
+        "rejected": "已驳回"
+      },
+      "submitTime": "提交时间",
+      "empty": "暂无申请记录"
+    },
+    "schedule": {
+      "title": "我的课表",
+      "subtitle": "查看本周课程安排",
+      "thisWeek": "本周",
+      "today": "今天",
+      "noClass": "无课"
+    },
+    "apps": {
+      "title": "应用中心",
+      "subtitle": "常用开发工具和实验环境",
+      "launch": "启动"
+    },
+    "settings": {
+      "title": "设置",
+      "subtitle": "管理账号安全、通知偏好和隐私设置",
+      "tabs": {
+        "account": "账号与安全",
+        "notifications": "通知偏好",
+        "privacy": "隐私设置"
+      },
+      "account": {
+        "title": "账号与安全",
+        "desc": "管理您的账号信息和安全设置",
+        "changePassword": "修改密码",
+        "currentPassword": "当前密码",
+        "newPassword": "新密码",
+        "confirmPassword": "确认新密码",
+        "twoFactor": "两步验证",
+        "twoFactorDesc": "登录时需要验证码，提升账号安全性",
+        "loginDevices": "登录设备管理",
+        "loginDevicesDesc": "查看并管理已登录的设备",
+        "deviceCount": "台设备",
+        "save": "保存设置"
+      },
+      "notifications": {
+        "title": "通知偏好",
+        "desc": "设置您希望接收的通知类型和方式",
+        "courseNotify": "课程通知",
+        "courseNotifyDesc": "课程更新、新作业、考试安排等",
+        "experimentNotify": "实验通知",
+        "experimentNotifyDesc": "实验环境就绪、截止提醒、评分完成",
+        "systemNotify": "系统通知",
+        "systemNotifyDesc": "平台维护、功能更新、安全提醒",
+        "approvalNotify": "审批通知",
+        "approvalNotifyDesc": "资源申请、环境续期等审批结果",
+        "emailNotify": "邮件通知",
+        "emailNotifyDesc": "同时发送邮件副本",
+        "browserNotify": "浏览器通知",
+        "browserNotifyDesc": "通过浏览器推送桌面通知",
+        "save": "保存设置"
+      },
+      "privacy": {
+        "title": "隐私设置",
+        "desc": "管理您的隐私偏好和数据使用",
+        "profileVisible": "个人资料可见性",
+        "profileVisibleDesc": "控制其他用户是否可以查看您的个人资料",
+        "visibleAll": "所有人可见",
+        "visibleSchool": "仅本校可见",
+        "visibleNone": "仅自己可见",
+        "learningData": "学习数据共享",
+        "learningDataDesc": "允许教师查看您的学习进度和成绩",
+        "activityStatus": "在线状态",
+        "activityStatusDesc": "显示您当前是否在线",
+        "save": "保存设置"
+      }
+    }
+  },
+  "Teacher": {
+    "nav": {
+      "home": "首页",
+      "courses": "课程管理",
+      "experiments": "实验管理",
+      "grading": "成绩管理",
+      "monitor": "学生监控",
+      "aiTools": "AI 工具"
+    },
+    "header": {
+      "accountManage": "账号管理",
+      "switchRole": "切换单位/角色",
+      "settings": "设置",
+      "logout": "退出空间"
+    },
+    "dashboard": {
+      "activeCourses": "进行中的课程",
+      "activeExperiments": "进行中的实验",
+      "totalStudents": "学生总数",
+      "avgCompletion": "平均完成率",
+      "pendingGrading": "待批改任务",
+      "studentAlerts": "学情预警",
+      "recentCourses": "最近课程",
+      "activityTrend": "本周活跃度",
+      "last7Days": "近 7 天",
+      "viewAll": "查看全部",
+      "status": {
+        "published": "已发布",
+        "draft": "草稿"
+      }
+    },
+    "courses": {
+      "title": "课程管理",
+      "subtitle": "管理您的所有课程、章节和教学资源",
+      "createCourse": "创建课程",
+      "searchPlaceholder": "搜索课程名称...",
+      "filter": {
+        "all": "全部",
+        "published": "已发布",
+        "draft": "草稿"
+      },
+      "status": {
+        "published": "已发布",
+        "draft": "草稿",
+        "archived": "已归档"
+      },
+      "updatedAt": "更新于"
+    },
+    "experiments": {
+      "title": "实验管理",
+      "subtitle": "管理实验模板、评分规则和提交记录",
+      "createExperiment": "创建实验",
+      "searchPlaceholder": "搜索实验名称...",
+      "filter": {
+        "all": "全部",
+        "active": "进行中",
+        "draft": "草稿"
+      },
+      "status": {
+        "active": "进行中",
+        "draft": "草稿"
+      },
+      "submissions": "提交数",
+      "avgScore": "平均分"
+    },
+    "grading": {
+      "title": "成绩管理",
+      "subtitle": "查看和管理所有课程的成绩数据",
+      "exportGrades": "导出成绩",
+      "graded": "已批改",
+      "pending": "待批改",
+      "avgScore": "平均分",
+      "passRate": "及格率",
+      "scoreDistribution": "成绩分布",
+      "thisSemester": "本学期",
+      "courseGrades": "课程成绩",
+      "searchStudent": "搜索学生...",
+      "filter": "筛选"
+    },
+    "monitor": {
+      "title": "学生监控",
+      "subtitle": "实时监控学生在线状态和实验进度",
+      "refresh": "刷新",
+      "online": "在线人数",
+      "activeExperiments": "进行中的实验",
+      "pendingStart": "等待启动",
+      "errors": "异常数",
+      "onlineStudents": "在线学生",
+      "realtime": "实时",
+      "alerts": "异常告警",
+      "analytics": "学情分析",
+      "viewDetails": "查看详情",
+      "completionRate": "完成率",
+      "avgScore": "平均分",
+      "avgStudyTime": "平均学习时长"
+    },
+    "aiTools": {
+      "title": "AI 工具",
+      "subtitle": "利用 AI 辅助教学，提升教学效率",
+      "smartGrading": "智能批改",
+      "smartGradingDesc": "AI 辅助批改代码作业和实验报告，自动生成评分建议和反馈",
+      "courseDesign": "课程设计",
+      "courseDesignDesc": "AI 辅助设计课程大纲、知识点关联和实验任务",
+      "examGeneration": "智能组卷",
+      "examGenerationDesc": "根据课程内容和难度要求自动生成试卷和评分标准",
+      "learningAnalytics": "学情分析",
+      "learningAnalyticsDesc": "AI 驱动的学习行为分析，识别学习困难和知识缺口",
+      "teachingAssistant": "教学助手",
+      "teachingAssistantDesc": "AI 教学问答助手，辅助解答学生常见问题",
+      "knowledgeGraph": "知识图谱",
+      "knowledgeGraphDesc": "自动构建课程知识图谱，可视化知识点关联关系",
+      "badgePopular": "热门",
+      "badgeNew": "新功能",
+      "badgeBeta": "Beta",
+      "startUsing": "开始使用",
+      "usageStats": "使用统计",
+      "thisMonth": "本月",
+      "smartGradings": "智能批改次数",
+      "coursesDesigned": "课程设计数",
+      "examsGenerated": "组卷数",
+      "satisfaction": "满意度"
+    }
+  },
+  "Admin": {
+    "nav": {
+      "dashboard": "数据看板",
+      "users": "用户管理",
+      "userList": "用户列表",
+      "classes": "班级管理",
+      "roles": "角色权限",
+      "courses": "课程管理",
+      "courseList": "课程列表",
+      "templates": "课程模板",
+      "experiments": "实验管理",
+      "expList": "实验列表",
+      "expTemplates": "实验模板",
+      "resources": "资源管理",
+      "compute": "算力调度",
+      "storage": "存储管理",
+      "images": "镜像管理",
+      "monitoring": "运维监控",
+      "realtime": "实时监控",
+      "alerts": "告警中心",
+      "security": "安全审计",
+      "audit": "操作日志",
+      "compliance": "等保合规",
+      "settings": "系统设置"
+    },
+    "header": {
+      "accountManage": "账号管理",
+      "settings": "系统设置",
+      "logout": "退出管理后台"
+    },
+    "dashboard": {
+      "totalUsers": "总用户数",
+      "totalCourses": "总课程数",
+      "totalExperiments": "总实验数",
+      "onlineUsers": "在线用户",
+      "cpuUsage": "CPU 使用率",
+      "memoryUsage": "内存使用率",
+      "gpuUsage": "GPU 使用率",
+      "storageUsage": "存储使用",
+      "systemAlerts": "系统告警",
+      "last24h": "近 24 小时",
+      "recentOperations": "最近操作",
+      "serviceStatus": "服务状态",
+      "allServices": "全部服务"
+    },
+    "users": {
+      "title": "用户管理",
+      "subtitle": "管理平台所有用户账号、角色和权限",
+      "createUser": "创建用户",
+      "import": "批量导入",
+      "searchPlaceholder": "搜索用户名、学号...",
+      "filter": "筛选",
+      "totalUsers": "总用户数",
+      "students": "学生",
+      "teachers": "教师",
+      "admins": "管理员",
+      "roleStudent": "学生",
+      "roleTeacher": "教师",
+      "roleAdmin": "管理员",
+      "statusActive": "正常",
+      "statusDisabled": "已禁用",
+      "table": {
+        "id": "学号/工号",
+        "name": "姓名",
+        "role": "角色",
+        "department": "院系",
+        "status": "状态",
+        "lastLogin": "最后登录",
+        "actions": "操作"
+      }
+    },
+    "courses": {
+      "title": "课程管理",
+      "subtitle": "审核和管理平台所有课程",
+      "createCourse": "创建课程",
+      "searchPlaceholder": "搜索课程名称...",
+      "filterAll": "全部",
+      "filterPublished": "已发布",
+      "filterPending": "待审核",
+      "teacher": "教师",
+      "students": "学生",
+      "experiments": "实验",
+      "statusPublished": "已发布",
+      "statusDraft": "草稿",
+      "statusPending": "待审核"
+    },
+    "experiments": {
+      "title": "实验管理",
+      "subtitle": "查看和管理平台所有实验任务",
+      "createExperiment": "创建实验",
+      "searchPlaceholder": "搜索实验名称...",
+      "teacher": "教师",
+      "submissions": "提交数",
+      "avgScore": "平均分",
+      "statusActive": "进行中",
+      "statusDraft": "草稿"
+    },
+    "compute": {
+      "title": "算力调度",
+      "subtitle": "管理 GPU 资源、任务队列和算力分配",
+      "refresh": "刷新",
+      "totalGpus": "总 GPU 数",
+      "onlineNodes": "在线节点",
+      "avgUtilization": "平均利用率",
+      "pendingTasks": "排队任务",
+      "gpuNodes": "GPU 节点",
+      "online": "在线",
+      "offline": "离线",
+      "memory": "显存",
+      "tasks": "任务数"
+    },
+    "monitoring": {
+      "title": "运维监控",
+      "subtitle": "实时监控平台服务状态和性能指标",
+      "refresh": "刷新",
+      "healthyServices": "健康服务",
+      "warnings": "告警数",
+      "avgResponseTime": "平均响应",
+      "requestsPerSec": "每秒请求",
+      "serviceStatus": "服务状态",
+      "healthy": "健康",
+      "warning": "告警",
+      "uptime": "可用性",
+      "responseTime": "响应时间"
+    },
+    "settings": {
+      "title": "系统设置",
+      "subtitle": "管理平台基础配置、通知、安全和外观",
+      "save": "保存设置",
+      "basic": "基础设置",
+      "platformName": "平台名称",
+      "platformUrl": "平台地址",
+      "adminEmail": "管理员邮箱",
+      "icpNumber": "ICP 备案号",
+      "notifications": "通知设置",
+      "emailNotify": "邮件通知",
+      "emailNotifyDesc": "向用户发送邮件通知（作业、考试、系统维护）",
+      "smsNotify": "短信通知",
+      "smsNotifyDesc": "向用户发送短信通知（紧急告警）",
+      "systemNotify": "站内通知",
+      "systemNotifyDesc": "在平台内显示通知消息",
+      "security": "安全设置",
+      "sessionTimeout": "会话超时（分钟）",
+      "sessionTimeoutDesc": "用户无操作后自动退出的时间",
+      "maxLoginAttempts": "最大登录尝试次数",
+      "maxLoginAttemptsDesc": "超过后锁定账号 30 分钟",
+      "twoFactor": "双因素认证",
+      "twoFactorDesc": "启用后管理员登录需要验证码",
+      "appearance": "外观设置",
+      "defaultTheme": "默认主题",
+      "themeLight": "浅色",
+      "themeDark": "深色",
+      "themeSystem": "跟随系统",
+      "primaryColor": "主题色"
+    }
+  }
+}
