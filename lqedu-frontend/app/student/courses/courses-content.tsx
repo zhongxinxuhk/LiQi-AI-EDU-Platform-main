@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "@/lib/static-translations";
+import { Link } from "@/lib/navigation";
 import {
   BookOpen,
   Search,
   Users,
+  ChevronRight,
   GraduationCap,
   FlaskConical,
   Brain,
@@ -16,6 +18,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface StudentCourse {
@@ -167,6 +170,14 @@ export default function CoursesContent() {
                     </span>
                     <span className="truncate font-mono">{course.code ?? course.id}</span>
                   </div>
+
+                  {/* 进入课程 */}
+                  <Link href={`/student/courses/${course.id}`} className="block">
+                    <Button variant="outline" size="sm" className="mt-1 w-full justify-between">
+                      {t("courses.enterCourse")}
+                      <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                    </Button>
+                  </Link>
                 </CardContent>
               </Card>
             );

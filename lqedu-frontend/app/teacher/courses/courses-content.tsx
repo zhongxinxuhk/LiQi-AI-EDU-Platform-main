@@ -15,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import CurriculumManager from "./curriculum-manager";
 
 interface TeacherCourse {
   id: string;
@@ -310,6 +311,10 @@ export default function TeacherCoursesContent() {
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={closePanel}>关闭</Button>
               <Button onClick={() => void submitBindClasses()} disabled={actionId !== null}>绑定班级</Button>
+            </div>
+
+            <div className="border-t pt-4">
+              <CurriculumManager courseId={selectedCourse?.id ?? ""} />
             </div>
           </CardContent>
         </Card>
