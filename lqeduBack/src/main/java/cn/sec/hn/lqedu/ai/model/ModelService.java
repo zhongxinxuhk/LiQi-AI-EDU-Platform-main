@@ -28,6 +28,18 @@ public class ModelService {
         return repository.createProvider(request);
     }
 
+    /** 启用/停用模型提供商。 */
+    public ModelProviderRecord setProviderEnabled(UUID id, boolean enabled) {
+        if (id == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "提供商不能为空。");
+        }
+        if (repository.findProviderById(id).isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "模型提供商不存在。");
+        }
+        return repository.updateProviderStatus(id, enabled)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "模型提供商不存在。"));
+    }
+
     public List<AiModelRecord> listModels() {
         return repository.listModels();
     }

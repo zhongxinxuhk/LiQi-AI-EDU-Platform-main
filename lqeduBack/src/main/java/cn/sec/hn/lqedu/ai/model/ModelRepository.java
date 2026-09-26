@@ -44,6 +44,17 @@ public class ModelRepository {
         return listProviders().stream().filter(p -> p.id().equals(id)).findFirst().orElseThrow();
     }
 
+    public Optional<ModelProviderRecord> findProviderById(UUID id) {
+        return listProviders().stream().filter(provider -> provider.id().equals(id)).findFirst();
+    }
+
+    public Optional<ModelProviderRecord> updateProviderStatus(UUID id, boolean enabled) {
+        jdbcTemplate.update("""
+                UPDATE ai_model_provider SET enabled = ?, updated_at = NOW() WHERE id = ?
+                """, enabled, id);
+        return findProviderById(id);
+    }
+
     /* ── 模型 ── */
 
     public List<AiModelRecord> listModels() {

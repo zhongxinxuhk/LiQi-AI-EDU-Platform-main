@@ -16,6 +16,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -154,5 +155,39 @@ class ModelServiceTest {
         PromptTemplateRecord response = service.archivePromptTemplate(templateId);
 
         assertThat(response.status()).isEqualTo("ARCHIVED");
+    }
+
+    @Test
+    void setProviderEnabled_existing_setsEnabled() {
+        when(repository.findProviderById(providerId)).thenReturn(Optional.of(
+                new ModelProviderRecord(providerId, "openai", "OpenAI", null, null, false)));
+        when(repository.updateProviderStatus(providerId, true)).thenReturn(Optional.of(
+                new ModelProviderRecord(providerId, "openai", "OpenAI", null, null, true)));
+
+        ModelProviderRecord response = service.setProviderEnabled(providerId, true);
+
+        assertThat(response.enabled()).isTrue();
+        verify(repository).updateProviderStatus(providerId, true);
+    }
+
+    @Test
+    void setProviderEnabled_disable_setsDisabled() {
+        when(repository.findProviderById(providerId)).thenReturn(Optional.of(
+                new ModelProviderRecord(providerId, "openai", "OpenAI", null, null, true)));
+        when(repository.updateProviderStatus(providerId, false)).thenReturn(Optional.of(
+                new ModelProviderRecord(providerId, "openai", "OpenAI", null, null, false)));
+
+        assertThat(service.setProviderEnabled(providerId, false).enabled()).isFalse();
+    }
+
+    @Test
+    void setProviderEnabled_missing_throwsNotFound() {
+        when(repository.findProviderById(providerId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.setProviderEnabled(providerId, true))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        verify(repository, never()).updateProviderStatus(eq(providerId), anyBoolean());
     }
 }

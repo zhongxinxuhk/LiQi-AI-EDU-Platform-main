@@ -31,6 +31,16 @@ public class ModelController {
         return service.createProvider(request);
     }
 
+    @PostMapping("/ai-model-providers/{id}/enable")
+    public ModelProviderRecord enableProvider(@PathVariable UUID id) {
+        return service.setProviderEnabled(id, true);
+    }
+
+    @PostMapping("/ai-model-providers/{id}/disable")
+    public ModelProviderRecord disableProvider(@PathVariable UUID id) {
+        return service.setProviderEnabled(id, false);
+    }
+
     @GetMapping("/ai-models")
     public List<AiModelRecord> listModels() {
         return service.listModels();

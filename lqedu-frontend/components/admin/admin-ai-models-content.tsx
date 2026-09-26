@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Cpu, Plus, RefreshCw, Server, Sparkles } from "lucide-react";
+import { Cpu, Plus, Power, RefreshCw, Server, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type PanelMode = "provider" | "model" | null;
 
@@ -39,6 +40,7 @@ export function AdminAiModelsContent() {
   const [success, setSuccess] = useState("");
   const [panelMode, setPanelMode] = useState<PanelMode>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [actionId, setActionId] = useState<string | null>(null);
   const [providerForm, setProviderForm] = useState(EMPTY_PROVIDER);
   const [modelForm, setModelForm] = useState(EMPTY_MODEL);
 
@@ -142,6 +144,26 @@ export function AdminAiModelsContent() {
       setError(err instanceof Error ? err.message : "创建模型失败。");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function changeProviderStatus(provider: ModelProvider, action: "enable" | "disable") {
+    setActionId(provider.id);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(`/api/admin/ai/providers/${provider.id}/${action}`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message ?? "更新提供商状态失败。");
+      setSuccess(action === "enable" ? "提供商已启用。" : "提供商已停用。");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "更新提供商状态失败。");
+    } finally {
+      setActionId(null);
     }
   }
 
@@ -275,6 +297,22 @@ export function AdminAiModelsContent() {
                       {provider.baseUrl ?? "未配置 Base URL"}
                       {provider.apiKeyRef ? ` · ${provider.apiKeyRef}` : ""}
                     </p>
+                    <div className="flex justify-end pt-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          "h-7 gap-1 text-xs",
+                          provider.enabled ? "text-destructive" : "text-green-600"
+                        )}
+                        disabled={actionId !== null}
+                        onClick={() =>
+                          void changeProviderStatus(provider, provider.enabled ? "disable" : "enable")
+                        }
+                      >
+                        <Power className="size-3.5" /> {provider.enabled ? "停用" : "启用"}
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               ))
@@ -313,7 +351,6 @@ export function AdminAiModelsContent() {
         <CardContent className="flex items-start gap-2 p-4 text-xs text-muted-foreground">
           <Sparkles className="mt-0.5 size-3.5 shrink-0" />
           当前为接口预留模式：模型调用返回 Mock 结果并写入调用审计，接入 OpenAI 兼容模型服务后自动切换为真实推理。
-          提供商的启用/停用开关将在后续版本提供。
         </CardContent>
       </Card>
     </div>
