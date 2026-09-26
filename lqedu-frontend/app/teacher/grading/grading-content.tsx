@@ -8,6 +8,9 @@ import {
   Upload,
   Lock,
   Eye,
+  Sparkles,
+  Check,
+  X,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -73,6 +76,8 @@ export default function GradingContent() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [selectedAssignment, setSelectedAssignment] = useState<AssignmentItem | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+  const [gradingTarget, setGradingTarget] = useState<string | null>(null);
+  const [gradeForm, setGradeForm] = useState({ score: "", feedback: "" });
   const [form, setForm] = useState({
     title: "", type: "HOMEWORK", courseId: "", totalScore: "100", deadline: "", description: "",
   });
@@ -181,6 +186,8 @@ export default function GradingContent() {
     setSelectedAssignment(item);
     setError("");
     setSuccess("");
+    setGradingTarget(null);
+    setGradeForm({ score: "", feedback: "" });
     try {
       const response = await fetch(`/api/teacher/assignments/${item.id}/submissions?pageSize=100`, {
         cache: "no-store",
@@ -193,6 +200,88 @@ export default function GradingContent() {
       setSubmissions(Array.isArray(body.items) ? body.items : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "获取提交列表失败。");
+    }
+  }
+
+  async function refreshSubmissions() {
+    if (!selectedAssignment) return;
+    try {
+      const response = await fetch(`/api/teacher/assignments/${selectedAssignment.id}/submissions?pageSize=100`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+      const body = await response.json();
+      if (response.ok) {
+        setSubmissions(Array.isArray(body.items) ? body.items : []);
+      }
+    } catch {
+      /* 忽略刷新失败 */
+    }
+  }
+
+  function openGradeForm(submission: SubmissionItem) {
+    setGradingTarget(submission.id);
+    setGradeForm({
+      score: submission.score != null ? String(submission.score) : "",
+      feedback: submission.feedback ?? "",
+    });
+    setError("");
+    setSuccess("");
+  }
+
+  async function submitGrade() {
+    if (!gradingTarget) return;
+    setActionId(gradingTarget);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(`/api/teacher/submissions/${gradingTarget}/grade`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          score: Number(gradeForm.score),
+          feedback: gradeForm.feedback.trim() || null,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.message ?? "提交评分失败。");
+      }
+      setSuccess("评分已保存。");
+      setGradingTarget(null);
+      setGradeForm({ score: "", feedback: "" });
+      await refreshSubmissions();
+      await loadAssignments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "提交评分失败。");
+    } finally {
+      setActionId(null);
+    }
+  }
+
+  async function autoGrade() {
+    if (!selectedAssignment) return;
+    setActionId("auto");
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(`/api/teacher/assignments/${selectedAssignment.id}/auto-grade`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.message ?? "自动评分失败。");
+      }
+      const graded = Array.isArray(body) ? body.length : 0;
+      setSuccess(graded > 0 ? `自动评分完成，共评分 ${graded} 份提交（当前为 Mock 规则）。` : "没有待评分的提交。");
+      await refreshSubmissions();
+      await loadAssignments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "自动评分失败。");
+    } finally {
+      setActionId(null);
     }
   }
 
@@ -263,7 +352,18 @@ export default function GradingContent() {
           <CardContent className="space-y-3 p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">提交列表：{selectedAssignment.title}</h2>
-              <Button variant="ghost" size="sm" onClick={() => setSelectedAssignment(null)}>关闭</Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1"
+                  disabled={actionId !== null}
+                  onClick={() => void autoGrade()}
+                >
+                  <Sparkles className="size-3.5" /> 自动评分（Mock）
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setSelectedAssignment(null)}>关闭</Button>
+              </div>
             </div>
             {submissions.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">暂无提交。</p>
@@ -276,15 +376,51 @@ export default function GradingContent() {
                       {STATUS_LABELS[submission.status] ?? submission.status}
                     </Badge>
                     <span className="text-xs text-muted-foreground">{formatTime(submission.submittedAt)}</span>
-                    {submission.score != null && (
-                      <Badge variant="secondary" className="ml-auto text-[10px]">得分 {submission.score}</Badge>
+                    {submission.score != null ? (
+                      <Badge variant="secondary" className="text-[10px]">得分 {submission.score}</Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px]">待评分</Badge>
                     )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto gap-1 text-xs"
+                      onClick={() => openGradeForm(submission)}
+                    >
+                      <Check className="size-3.5" /> {submission.score != null ? "重新评分" : "评分"}
+                    </Button>
                   </div>
                   <p className="mt-2 whitespace-pre-wrap rounded bg-background px-3 py-2 text-sm">
                     {submission.content || "（无文本内容）"}
                   </p>
                   {submission.feedback && (
                     <p className="mt-1 text-xs text-muted-foreground">评语：{submission.feedback}</p>
+                  )}
+
+                  {gradingTarget === submission.id && (
+                    <div className="mt-3 space-y-2 rounded-lg border bg-background p-3">
+                      <div className="grid gap-2 sm:grid-cols-[140px_1fr_auto_auto]">
+                        <Field
+                          label={`分数（满分 ${selectedAssignment.totalScore}）`}
+                          type="number"
+                          value={gradeForm.score}
+                          onChange={(v) => setGradeForm((f) => ({ ...f, score: v }))}
+                        />
+                        <Field
+                          label="评语"
+                          value={gradeForm.feedback}
+                          onChange={(v) => setGradeForm((f) => ({ ...f, feedback: v }))}
+                        />
+                        <div className="flex items-end gap-1">
+                          <Button size="sm" className="gap-1" disabled={actionId !== null || !gradeForm.score} onClick={() => void submitGrade()}>
+                            <Check className="size-3.5" /> 保存
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setGradingTarget(null)}>
+                            <X className="size-3.5" /> 取消
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
               ))
