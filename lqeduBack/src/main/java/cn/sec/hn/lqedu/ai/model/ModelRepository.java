@@ -135,11 +135,12 @@ public class ModelRepository {
                               String error, int latencyMs) {
         jdbcTemplate.update("""
                 INSERT INTO ai_model_call_log (
-                    user_id, provider_id, model_id, prompt, input_tokens, output_tokens,
+                    id, user_id, provider_id, model_id, prompt, input_tokens, output_tokens,
                     status, error, latency_ms
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, userId, providerId, modelId, prompt, inputTokens, outputTokens, status, error, latencyMs);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, UUID.randomUUID(), userId, providerId, modelId, prompt,
+                inputTokens, outputTokens, status, error, latencyMs);
     }
 
     public record CallLogRow(

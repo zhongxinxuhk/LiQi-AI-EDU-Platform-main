@@ -128,15 +128,15 @@ public class AssignmentRepository {
     public SubmissionRecord upsertSubmission(
             UUID assignmentId, UUID studentId, SubmissionUpsertRequest request, String status) {
         jdbcTemplate.update("""
-                INSERT INTO edu_submission (assignment_id, student_id, content, file_url, status, submitted_at)
-                VALUES (?, ?, ?, ?, ?, NOW())
+                INSERT INTO edu_submission (id, assignment_id, student_id, content, file_url, status, submitted_at)
+                VALUES (?, ?, ?, ?, ?, ?, NOW())
                 ON CONFLICT (assignment_id, student_id) DO UPDATE
                    SET content = EXCLUDED.content,
                        file_url = EXCLUDED.file_url,
                        status = EXCLUDED.status,
                        submitted_at = NOW()
                  WHERE edu_submission.score IS NULL
-                """, assignmentId, studentId, blankToNull(request.content()),
+                """, UUID.randomUUID(), assignmentId, studentId, blankToNull(request.content()),
                 blankToNull(request.fileUrl()), status);
         return findSubmission(assignmentId, studentId).orElseThrow();
     }
