@@ -390,6 +390,121 @@ public class AcademicRepository {
                 """, classId, userId);
     }
 
+    public List<ClassStudentRecord> listClassStudents(
+            UUID classId, String query, String memberStatus, int limit, int offset) {
+        ArrayList<Object> args = new ArrayList<>();
+        List<String> clauses = new ArrayList<>();
+        clauses.add("s.class_id = ?");
+        args.add(classId);
+        if (query != null && !query.isBlank()) {
+            String pattern = "%" + query.trim().toLowerCase() + "%";
+            clauses.add("""
+                    (
+                        lower(u.username) LIKE ?
+                     OR lower(COALESCE(u.display_name_zh, '')) LIKE ?
+                     OR lower(COALESCE(u.mobile, '')) LIKE ?
+                     OR lower(COALESCE(p.identity_number, '')) LIKE ?
+                    )
+                    """);
+            for (int i = 0; i < 4; i++) {
+                args.add(pattern);
+            }
+        }
+        if (memberStatus != null && !memberStatus.isBlank()) {
+            clauses.add("s.status = ?");
+            args.add(memberStatus.trim());
+        }
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query("""
+                SELECT u.id AS student_id,
+                       u.username,
+                       u.display_name_zh,
+                       COALESCE(p.identity_number, '') AS identity_number,
+                       u.mobile,
+                       u.status AS account_status,
+                       s.status AS membership_status,
+                       s.requested_at
+                  FROM edu_class_student s
+                  JOIN app_user u ON u.id = s.student_id
+                  LEFT JOIN app_user_profile p ON p.user_id = u.id
+                 WHERE """ + String.join(" AND ", clauses) + """
+                 ORDER BY CASE WHEN s.status = 'ACTIVE' THEN 0 ELSE 1 END, s.requested_at ASC
+                 LIMIT ? OFFSET ?
+                """, this::mapClassStudent, args.toArray());
+    }
+
+    public long countClassStudents(UUID classId, String query, String memberStatus) {
+        ArrayList<Object> args = new ArrayList<>();
+        List<String> clauses = new ArrayList<>();
+        clauses.add("s.class_id = ?");
+        args.add(classId);
+        if (query != null && !query.isBlank()) {
+            String pattern = "%" + query.trim().toLowerCase() + "%";
+            clauses.add("""
+                    (
+                        lower(u.username) LIKE ?
+                     OR lower(COALESCE(u.display_name_zh, '')) LIKE ?
+                     OR lower(COALESCE(u.mobile, '')) LIKE ?
+                     OR lower(COALESCE(p.identity_number, '')) LIKE ?
+                    )
+                    """);
+            for (int i = 0; i < 4; i++) {
+                args.add(pattern);
+            }
+        }
+        if (memberStatus != null && !memberStatus.isBlank()) {
+            clauses.add("s.status = ?");
+            args.add(memberStatus.trim());
+        }
+        Long total = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                  FROM edu_class_student s
+                  JOIN app_user u ON u.id = s.student_id
+                  LEFT JOIN app_user_profile p ON p.user_id = u.id
+                 WHERE """ + String.join(" AND ", clauses), Long.class, args.toArray());
+        return total == null ? 0 : total;
+    }
+
+    public ClassStudentStats classStudentStats(UUID classId) {
+        return jdbcTemplate.queryForObject("""
+                SELECT COUNT(DISTINCT CASE WHEN s.status = 'ACTIVE' THEN s.student_id END) AS member_count,
+                       COUNT(DISTINCT CASE WHEN s.status IN ('INVITED_PENDING_STUDENT', 'JOIN_PENDING_TEACHER')
+                                THEN s.student_id END) AS pending_count,
+                       COUNT(DISTINCT CASE WHEN u.status = 'ACTIVE' THEN s.student_id END) AS active_accounts,
+                       COUNT(DISTINCT CASE WHEN u.status = 'FROZEN' THEN s.student_id END) AS frozen_accounts,
+                       COUNT(DISTINCT CASE WHEN NOT EXISTS (
+                           SELECT 1
+                             FROM audit_log l
+                            WHERE l.actor_user_id = s.student_id
+                              AND l.event_type = 'LOGIN'
+                              AND l.success = TRUE
+                       ) THEN s.student_id END) AS never_logged_in
+                  FROM edu_class_student s
+                  JOIN app_user u ON u.id = s.student_id
+                 WHERE s.class_id = ?
+                """, (rs, rowNum) -> new ClassStudentStats(
+                rs.getLong("member_count"),
+                rs.getLong("pending_count"),
+                rs.getLong("active_accounts"),
+                rs.getLong("frozen_accounts"),
+                rs.getLong("never_logged_in")
+        ), classId);
+    }
+
+    private ClassStudentRecord mapClassStudent(ResultSet rs, int rowNum) throws SQLException {
+        return new ClassStudentRecord(
+                rs.getObject("student_id", UUID.class),
+                rs.getString("username"),
+                rs.getString("display_name_zh"),
+                rs.getString("identity_number"),
+                rs.getString("mobile"),
+                rs.getString("account_status"),
+                rs.getString("membership_status"),
+                rs.getObject("requested_at", java.time.OffsetDateTime.class)
+        );
+    }
+
     private String buildClassWhere(String query, String status, List<Object> args) {
         List<String> clauses = new ArrayList<>();
         if (query != null && !query.isBlank()) {

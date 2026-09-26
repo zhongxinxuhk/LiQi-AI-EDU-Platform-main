@@ -158,6 +158,48 @@ public class AcademicService {
         return toMembershipResponse(repository.rejectJoinRequest(classId, studentId, request.operatorId(), request.responseMessage()));
     }
 
+    public ClassResponse getTeacherClass(UUID teacherId, UUID classId) {
+        requireTeacherId(teacherId);
+        ClassResponse result = getClass(classId);
+        if (!repository.teacherOwnsClass(classId, teacherId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "教师只能访问自己负责的班级。");
+        }
+        return result;
+    }
+
+    public ClassStudentPageResponse listTeacherClassStudents(
+            UUID teacherId, UUID classId, String query, String memberStatus, int page, int pageSize) {
+        getTeacherClass(teacherId, classId);
+        int normalizedPage = Math.max(page, 1);
+        int normalizedPageSize = Math.min(Math.max(pageSize, 1), 100);
+        int offset = (normalizedPage - 1) * normalizedPageSize;
+        List<ClassStudentRecord> items = repository.listClassStudents(
+                classId, clean(query), clean(memberStatus), normalizedPageSize, offset);
+        long total = repository.countClassStudents(classId, clean(query), clean(memberStatus));
+        return new ClassStudentPageResponse(
+                items, total, normalizedPage, normalizedPageSize, repository.classStudentStats(classId));
+    }
+
+    @Transactional
+    public ClassResponse inviteStudentsToTeacherClass(
+            UUID teacherId, UUID classId, ClassMembersUpdateRequest request) {
+        getTeacherClass(teacherId, classId);
+        return inviteStudents(classId, new ClassMembersUpdateRequest(
+                normalizeUserIds(request.userIds()), teacherId));
+    }
+
+    public ClassResponse removeStudentFromTeacherClass(UUID teacherId, UUID classId, UUID studentId) {
+        getTeacherClass(teacherId, classId);
+        repository.removeStudent(classId, studentId);
+        return getClass(classId);
+    }
+
+    private void requireTeacherId(UUID teacherId) {
+        if (teacherId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "教师不能为空。");
+        }
+    }
+
     private void ensureTeacherOwnsClassIfPresent(UUID classId, UUID teacherId) {
         if (teacherId != null && !repository.teacherOwnsClass(classId, teacherId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "教师只能操作自己负责的班级。");
