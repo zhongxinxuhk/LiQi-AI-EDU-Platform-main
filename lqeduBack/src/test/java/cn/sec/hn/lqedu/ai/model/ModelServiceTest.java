@@ -104,4 +104,55 @@ class ModelServiceTest {
                 .extracting(e -> ((ApiException) e).status())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
+
+    @Test
+    void listCallLogs_returnsAggregatedTokens() {
+        when(repository.listCallLogs(studentId, null, 20, 0)).thenReturn(List.of(
+                new ModelRepository.CallLogRow(UUID.randomUUID(), "张三", "Mock GPT", "OpenAI",
+                        "什么是机器学习", 12, 30, "SUCCEEDED", null, 5, java.time.OffsetDateTime.now())));
+        when(repository.countCallLogs(studentId, null)).thenReturn(1L);
+        when(repository.sumTokens(studentId, null)).thenReturn(new long[]{12, 30});
+
+        CallLogPageResponse response = service.listCallLogs(studentId, null, 1, 20);
+
+        assertThat(response.total()).isEqualTo(1);
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().get(0).userName()).isEqualTo("张三");
+        assertThat(response.inputTokens()).isEqualTo(12);
+        assertThat(response.outputTokens()).isEqualTo(30);
+    }
+
+    @Test
+    void listCallLogs_clampsPageSize() {
+        when(repository.listCallLogs(null, null, 100, 0)).thenReturn(List.of());
+        when(repository.countCallLogs(null, null)).thenReturn(0L);
+        when(repository.sumTokens(null, null)).thenReturn(new long[]{0, 0});
+
+        CallLogPageResponse response = service.listCallLogs(null, null, 0, 500);
+
+        assertThat(response.page()).isEqualTo(1);
+        assertThat(response.pageSize()).isEqualTo(100);
+    }
+
+    @Test
+    void archivePromptTemplate_missing_throwsNotFound() {
+        when(repository.findPromptTemplateById(templateId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.archivePromptTemplate(templateId))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void archivePromptTemplate_existing_setsArchived() {
+        when(repository.findPromptTemplateById(templateId)).thenReturn(Optional.of(
+                new PromptTemplateRecord(templateId, "T1", "翻译", "翻译：{text}", "ACTIVE", null, null, null)));
+        when(repository.updatePromptTemplateStatus(templateId, "ARCHIVED")).thenReturn(Optional.of(
+                new PromptTemplateRecord(templateId, "T1", "翻译", "翻译：{text}", "ARCHIVED", null, null, null)));
+
+        PromptTemplateRecord response = service.archivePromptTemplate(templateId);
+
+        assertThat(response.status()).isEqualTo("ARCHIVED");
+    }
 }

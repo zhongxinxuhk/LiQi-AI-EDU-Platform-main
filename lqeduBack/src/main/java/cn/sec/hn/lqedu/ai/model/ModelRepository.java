@@ -4,6 +4,7 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -139,6 +140,88 @@ public class ModelRepository {
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, userId, providerId, modelId, prompt, inputTokens, outputTokens, status, error, latencyMs);
+    }
+
+    public record CallLogRow(
+            UUID id, String userName, String modelName, String providerName, String prompt,
+            int inputTokens, int outputTokens, String status, String error,
+            int latencyMs, java.time.OffsetDateTime createdAt) {
+    }
+
+    public List<CallLogRow> listCallLogs(UUID userId, UUID modelId, int limit, int offset) {
+        ArrayList<Object> args = new ArrayList<>();
+        String where = buildCallLogWhere(userId, modelId, args);
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query("""
+                SELECT l.id, l.prompt, l.input_tokens, l.output_tokens, l.status, l.error,
+                       l.latency_ms, l.created_at,
+                       COALESCE(u.display_name_zh, u.display_name_en, u.username, '未知用户') AS user_name,
+                       COALESCE(m.name, '未知模型') AS model_name,
+                       COALESCE(p.name, '-') AS provider_name
+                  FROM ai_model_call_log l
+                  LEFT JOIN app_user u ON u.id = l.user_id
+                  LEFT JOIN ai_model m ON m.id = l.model_id
+                  LEFT JOIN ai_model_provider p ON p.id = l.provider_id
+                """ + where + """
+                 ORDER BY l.created_at DESC
+                 LIMIT ? OFFSET ?
+                """, (rs, rowNum) -> new CallLogRow(
+                rs.getObject("id", UUID.class),
+                rs.getString("user_name"),
+                rs.getString("model_name"),
+                rs.getString("provider_name"),
+                rs.getString("prompt"),
+                rs.getInt("input_tokens"),
+                rs.getInt("output_tokens"),
+                rs.getString("status"),
+                rs.getString("error"),
+                rs.getInt("latency_ms"),
+                rs.getObject("created_at", java.time.OffsetDateTime.class)
+        ), args.toArray());
+    }
+
+    public long countCallLogs(UUID userId, UUID modelId) {
+        ArrayList<Object> args = new ArrayList<>();
+        String where = buildCallLogWhere(userId, modelId, args);
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM ai_model_call_log l" + where, Long.class, args.toArray());
+        return total == null ? 0 : total;
+    }
+
+    /** Token 用量汇总（用于额度与成本统计）。 */
+    public long[] sumTokens(UUID userId, UUID modelId) {
+        ArrayList<Object> args = new ArrayList<>();
+        String where = buildCallLogWhere(userId, modelId, args);
+        return jdbcTemplate.queryForObject("""
+                SELECT COALESCE(SUM(l.input_tokens), 0) AS input_tokens,
+                       COALESCE(SUM(l.output_tokens), 0) AS output_tokens
+                  FROM ai_model_call_log l
+                """ + where, (rs, rowNum) -> new long[]{rs.getLong("input_tokens"), rs.getLong("output_tokens")},
+                args.toArray());
+    }
+
+    private String buildCallLogWhere(UUID userId, UUID modelId, List<Object> args) {
+        List<String> clauses = new ArrayList<>();
+        if (userId != null) {
+            clauses.add("l.user_id = ?");
+            args.add(userId);
+        }
+        if (modelId != null) {
+            clauses.add("l.model_id = ?");
+            args.add(modelId);
+        }
+        return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
+    }
+
+    public Optional<PromptTemplateRecord> updatePromptTemplateStatus(UUID id, String status) {
+        jdbcTemplate.update("""
+                UPDATE ai_prompt_template
+                   SET status = ?,
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, status, id);
+        return findPromptTemplateById(id);
     }
 
     /* ── 工具 ── */

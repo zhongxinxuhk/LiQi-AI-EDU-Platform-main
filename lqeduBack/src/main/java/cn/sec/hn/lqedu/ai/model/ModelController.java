@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -51,6 +52,39 @@ public class ModelController {
             @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId
     ) {
         return service.createPromptTemplate(request, actorUserId);
+    }
+
+    @PostMapping("/ai-prompt-templates/{id}/archive")
+    public PromptTemplateRecord archivePromptTemplate(@PathVariable UUID id) {
+        return service.archivePromptTemplate(id);
+    }
+
+    @PostMapping("/ai-prompt-templates/{id}/activate")
+    public PromptTemplateRecord activatePromptTemplate(@PathVariable UUID id) {
+        return service.activatePromptTemplate(id);
+    }
+
+    /* ── 调用审计 ── */
+
+    /** 管理员视角：全部调用记录。 */
+    @GetMapping("/ai-call-logs")
+    public CallLogPageResponse listCallLogs(
+            @RequestParam(required = false) UUID modelId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize
+    ) {
+        return service.listCallLogs(null, modelId, page, pageSize);
+    }
+
+    /** 教师/学生视角：仅本人调用记录。 */
+    @GetMapping("/users/{userId}/ai-call-logs")
+    public CallLogPageResponse listUserCallLogs(
+            @PathVariable UUID userId,
+            @RequestParam(required = false) UUID modelId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize
+    ) {
+        return service.listCallLogs(userId, modelId, page, pageSize);
     }
 
     @PostMapping("/students/{studentId}/ai/chat")

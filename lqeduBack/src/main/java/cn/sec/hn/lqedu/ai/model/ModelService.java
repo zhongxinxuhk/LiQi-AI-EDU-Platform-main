@@ -51,6 +51,47 @@ public class ModelService {
         return repository.createPromptTemplate(request, createdBy);
     }
 
+    /** 归档提示词模板（归档后学生端不可见，教师可重新启用）。 */
+    public PromptTemplateRecord archivePromptTemplate(UUID id) {
+        return repository.updatePromptTemplateStatus(requireTemplateId(id), "ARCHIVED")
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "提示词模板不存在。"));
+    }
+
+    public PromptTemplateRecord activatePromptTemplate(UUID id) {
+        return repository.updatePromptTemplateStatus(requireTemplateId(id), "ACTIVE")
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "提示词模板不存在。"));
+    }
+
+    private UUID requireTemplateId(UUID id) {
+        if (id == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "模板不能为空。");
+        }
+        if (repository.findPromptTemplateById(id).isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "提示词模板不存在。");
+        }
+        return id;
+    }
+
+    /* ── 调用审计 ── */
+
+    /** 分页查询调用审计；userId 非空时只返回该用户的调用记录。 */
+    public CallLogPageResponse listCallLogs(UUID userId, UUID modelId, int page, int pageSize) {
+        int normalizedPage = Math.max(page, 1);
+        int normalizedPageSize = Math.min(Math.max(pageSize, 1), 100);
+        int offset = (normalizedPage - 1) * normalizedPageSize;
+        List<CallLogResponse> items = repository
+                .listCallLogs(userId, modelId, normalizedPageSize, offset)
+                .stream()
+                .map(row -> new CallLogResponse(
+                        row.id(), row.userName(), row.modelName(), row.providerName(), row.prompt(),
+                        row.inputTokens(), row.outputTokens(), row.status(), row.error(),
+                        row.latencyMs(), row.createdAt()))
+                .toList();
+        long total = repository.countCallLogs(userId, modelId);
+        long[] tokens = repository.sumTokens(userId, modelId);
+        return new CallLogPageResponse(items, total, normalizedPage, normalizedPageSize, tokens[0], tokens[1]);
+    }
+
     /* ── 学生模型调用（Mock） ── */
 
     /**
