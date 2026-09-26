@@ -61,8 +61,8 @@ public class GradingService {
         return results;
     }
 
-    /** Mock 评分规则：内容长度 / 500 按比例给分，保留两位小数。 */
-    BigDecimal mockScore(String content, BigDecimal totalScore) {
+    /** Mock 评分规则：内容长度 / 500 按比例给分，保留两位小数。评分引擎任务复用。 */
+    public BigDecimal mockScore(String content, BigDecimal totalScore) {
         if (totalScore == null || totalScore.signum() <= 0) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
