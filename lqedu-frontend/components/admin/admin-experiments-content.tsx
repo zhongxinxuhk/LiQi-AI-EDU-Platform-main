@@ -1,0 +1,362 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FlaskConical, Plus, RefreshCw, Upload, Archive } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+
+interface ExperimentTemplate {
+  id: string;
+  courseId?: string | null;
+  title: string;
+  type?: string | null;
+  imageId?: string | null;
+  imageName?: string | null;
+  datasetId?: string | null;
+  datasetName?: string | null;
+  cpuMilli: number;
+  memoryMb: number;
+  gpu: number;
+  instructions?: string | null;
+  status: string;
+}
+
+interface CourseOption {
+  id: string;
+  name: string;
+}
+
+interface LabImage {
+  id: string;
+  name: string;
+  tag?: string | null;
+}
+
+const EMPTY_FORM = {
+  title: "",
+  courseId: "",
+  type: "JUPYTER",
+  imageId: "",
+  cpuMilli: "2000",
+  memoryMb: "4096",
+  gpu: "0",
+  instructions: "",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  DRAFT: "草稿",
+  PUBLISHED: "已发布",
+  ARCHIVED: "已归档",
+};
+
+export function AdminExperimentsContent() {
+  const [templates, setTemplates] = useState<ExperimentTemplate[]>([]);
+  const [courses, setCourses] = useState<CourseOption[]>([]);
+  const [images, setImages] = useState<LabImage[]>([]);
+  const [total, setTotal] = useState(0);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  const courseNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const course of courses) map.set(course.id, course.name);
+    return map;
+  }, [courses]);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const query = statusFilter ? `?status=${encodeURIComponent(statusFilter)}&pageSize=100` : "?pageSize=100";
+      const [templatesRes, coursesRes, imagesRes] = await Promise.all([
+        fetch(`/api/admin/lab/experiment-templates${query}`, { cache: "no-store", credentials: "include" }),
+        fetch("/api/admin/courses?pageSize=100", { cache: "no-store", credentials: "include" }),
+        fetch("/api/admin/lab/lab-images", { cache: "no-store", credentials: "include" }),
+      ]);
+      const [templatesBody, coursesBody, imagesBody] = await Promise.all([
+        templatesRes.json(),
+        coursesRes.json(),
+        imagesRes.json(),
+      ]);
+      if (templatesRes.ok) {
+        setTemplates(Array.isArray(templatesBody.items) ? templatesBody.items : []);
+        setTotal(typeof templatesBody.total === "number" ? templatesBody.total : 0);
+      } else {
+        setError(templatesBody.message ?? "获取实验模板失败。");
+      }
+      if (coursesRes.ok && Array.isArray(coursesBody.items)) setCourses(coursesBody.items);
+      if (imagesRes.ok && Array.isArray(imagesBody)) setImages(imagesBody);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "加载实验模板失败。");
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadAll();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadAll]);
+
+  async function submit() {
+    setSubmitting(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch("/api/admin/lab/experiment-templates", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId: form.courseId,
+          chapterId: null,
+          title: form.title.trim(),
+          type: form.type,
+          imageId: form.imageId || null,
+          datasetId: null,
+          cpuMilli: Number(form.cpuMilli) || 2000,
+          memoryMb: Number(form.memoryMb) || 4096,
+          gpu: Number(form.gpu) || 0,
+          instructions: form.instructions.trim() || null,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message ?? "创建实验模板失败。");
+      setSuccess("实验模板已创建（草稿），发布后学生可见。");
+      setFormOpen(false);
+      setForm(EMPTY_FORM);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "创建实验模板失败。");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function changeStatus(template: ExperimentTemplate, action: "publish" | "archive") {
+    setActionId(template.id);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(`/api/admin/lab/experiment-templates/${template.id}/${action}`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message ?? "更新实验模板状态失败。");
+      setSuccess(action === "publish" ? "实验模板已发布。" : "实验模板已归档。");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "更新实验模板状态失败。");
+    } finally {
+      setActionId(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">实验管理</h1>
+          <p className="text-sm text-muted-foreground">
+            管理实验模板的镜像、数据集与资源配额，共 {total} 个模板。
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => void loadAll()} disabled={loading}>
+            <RefreshCw className="size-4" /> 刷新
+          </Button>
+          <Button className="gap-2" onClick={() => { setFormOpen(true); setError(""); setSuccess(""); }}>
+            <Plus className="size-4" /> 新建实验
+          </Button>
+        </div>
+      </div>
+
+      {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {success && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{success}</p>}
+
+      <div className="flex gap-3">
+        <select
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+          className="h-9 w-40 rounded-lg border border-input bg-background px-3 text-sm"
+        >
+          <option value="">全部状态</option>
+          <option value="DRAFT">草稿</option>
+          <option value="PUBLISHED">已发布</option>
+          <option value="ARCHIVED">已归档</option>
+        </select>
+      </div>
+
+      {formOpen && (
+        <Card>
+          <CardContent className="space-y-4 p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">新建实验模板</h2>
+              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>关闭</Button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">实验名称（必填）</span>
+                <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="CNN 图像分类实验" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">所属课程（必填）</span>
+                <select
+                  value={form.courseId}
+                  onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value }))}
+                  className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">请选择课程</option>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>{course.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">实验类型</span>
+                <select
+                  value={form.type}
+                  onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
+                  className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  <option value="JUPYTER">Jupyter Notebook</option>
+                  <option value="VSCODE">VS Code</option>
+                  <option value="TERMINAL">终端</option>
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">运行镜像</span>
+                <select
+                  value={form.imageId}
+                  onChange={(e) => setForm((f) => ({ ...f, imageId: e.target.value }))}
+                  className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">暂不指定</option>
+                  {images.map((image) => (
+                    <option key={image.id} value={image.id}>
+                      {image.name}{image.tag ? `:${image.tag}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">CPU（毫核，1000 = 1 核）</span>
+                <Input value={form.cpuMilli} onChange={(e) => setForm((f) => ({ ...f, cpuMilli: e.target.value }))} />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">内存（MB）</span>
+                <Input value={form.memoryMb} onChange={(e) => setForm((f) => ({ ...f, memoryMb: e.target.value }))} />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">GPU 卡数</span>
+                <Input value={form.gpu} onChange={(e) => setForm((f) => ({ ...f, gpu: e.target.value }))} />
+              </label>
+            </div>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">实验说明</span>
+              <textarea
+                value={form.instructions}
+                onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))}
+                className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                placeholder="实验目的、步骤与提交要求……"
+              />
+            </label>
+            <div className="flex justify-end">
+              <Button onClick={() => void submit()} disabled={submitting || !form.title.trim() || !form.courseId}>
+                创建实验模板
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {loading ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+      ) : templates.length === 0 ? (
+        <p className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
+          暂无实验模板。{courses.length === 0 && "（需先创建课程）"}
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {templates.map((template) => (
+            <Card key={template.id}>
+              <CardContent className="flex items-center gap-4 p-4">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-green-100 dark:bg-green-950">
+                  <FlaskConical className="size-6 text-green-600 dark:text-green-400" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate text-sm font-semibold">{template.title}</h3>
+                    <Badge
+                      variant={template.status === "PUBLISHED" ? "default" : "secondary"}
+                      className="shrink-0 text-[10px]"
+                    >
+                      {STATUS_LABELS[template.status] ?? template.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {courseNames.get(template.courseId ?? "") ?? "未关联课程"}
+                    {template.type ? ` · ${template.type}` : ""}
+                    {template.imageName ? ` · 镜像 ${template.imageName}` : " · 未指定镜像"}
+                    {template.datasetName ? ` · 数据集 ${template.datasetName}` : ""}
+                  </p>
+                </div>
+                <div className="hidden shrink-0 items-center gap-6 text-center sm:flex">
+                  <div>
+                    <p className="text-sm font-bold">{(template.cpuMilli / 1000).toFixed(1)} 核</p>
+                    <p className="text-xs text-muted-foreground">CPU</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold">{template.memoryMb} MB</p>
+                    <p className="text-xs text-muted-foreground">内存</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold">{template.gpu}</p>
+                    <p className="text-xs text-muted-foreground">GPU</p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  {template.status !== "PUBLISHED" && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 text-green-600"
+                      title="发布"
+                      disabled={actionId !== null}
+                      onClick={() => void changeStatus(template, "publish")}
+                    >
+                      <Upload className="size-4" />
+                    </Button>
+                  )}
+                  {template.status !== "ARCHIVED" && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 text-destructive"
+                      title="归档"
+                      disabled={actionId !== null}
+                      onClick={() => void changeStatus(template, "archive")}
+                    >
+                      <Archive className="size-4" />
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
