@@ -1,0 +1,154 @@
+package cn.sec.hn.lqedu.assignment;
+
+import cn.sec.hn.lqedu.course.CourseCurriculumRepository;
+import cn.sec.hn.lqedu.course.CourseRecord;
+import cn.sec.hn.lqedu.course.CourseRepository;
+import cn.sec.hn.lqedu.iam.ApiException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AssignmentServiceTest {
+
+    @Mock
+    private AssignmentRepository repository;
+
+    @Mock
+    private CourseRepository courseRepository;
+
+    @Mock
+    private CourseCurriculumRepository curriculumRepository;
+
+    @InjectMocks
+    private AssignmentService service;
+
+    private final UUID courseId = UUID.randomUUID();
+    private final UUID teacherId = UUID.randomUUID();
+    private final UUID studentId = UUID.randomUUID();
+    private final UUID assignmentId = UUID.randomUUID();
+    private final UUID submissionId = UUID.randomUUID();
+
+    private CourseRecord course() {
+        return new CourseRecord(courseId, null, "AI101", "深度学习", null, "ACTIVE", null,
+                OffsetDateTime.now(), OffsetDateTime.now(), 1, 1, 30);
+    }
+
+    private AssignmentRecord assignment(String status) {
+        return new AssignmentRecord(assignmentId, courseId, null, null, "第一次作业", "HOMEWORK",
+                "作业说明", BigDecimal.valueOf(100), OffsetDateTime.now().plusDays(7),
+                status, teacherId, OffsetDateTime.now(), OffsetDateTime.now(), 0);
+    }
+
+    @Test
+    void teacherPublishAssignment_foreignCourse_throwsForbidden() {
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment("DRAFT")));
+        when(courseRepository.findCourseById(courseId)).thenReturn(Optional.of(course()));
+        when(courseRepository.teacherOwnsCourse(courseId, teacherId)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.teacherPublishAssignment(teacherId, assignmentId))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void teacherPublishAssignment_alreadyPublished_throwsBadRequest() {
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment("PUBLISHED")));
+        when(courseRepository.findCourseById(courseId)).thenReturn(Optional.of(course()));
+        when(courseRepository.teacherOwnsCourse(courseId, teacherId)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.teacherPublishAssignment(teacherId, assignmentId))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void studentSubmit_unauthorized_throwsForbidden() {
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment("PUBLISHED")));
+        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(false);
+
+        SubmissionUpsertRequest request = new SubmissionUpsertRequest("我的答案", null);
+
+        assertThatThrownBy(() -> service.studentSubmit(studentId, assignmentId, request))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void studentSubmit_afterDeadline_marksLate() {
+        AssignmentRecord overdue = new AssignmentRecord(assignmentId, courseId, null, null, "作业", "HOMEWORK",
+                null, BigDecimal.valueOf(100), OffsetDateTime.now().minusDays(1),
+                "PUBLISHED", teacherId, OffsetDateTime.now(), OffsetDateTime.now(), 0);
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(overdue));
+        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(true);
+        when(repository.upsertSubmission(eq(assignmentId), eq(studentId), any(), eq("LATE")))
+                .thenReturn(new SubmissionRecord(submissionId, assignmentId, studentId, "张三",
+                        "答案", null, "LATE", OffsetDateTime.now(), null, null, null, null));
+
+        SubmissionResponse response = service.studentSubmit(
+                studentId, assignmentId, new SubmissionUpsertRequest("答案", null));
+
+        assertThat(response.status()).isEqualTo("LATE");
+    }
+
+    @Test
+    void studentSubmit_draft_throwsBadRequest() {
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment("DRAFT")));
+        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(true);
+
+        SubmissionUpsertRequest request = new SubmissionUpsertRequest("答案", null);
+
+        assertThatThrownBy(() -> service.studentSubmit(studentId, assignmentId, request))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void studentListAssignments_unauthorized_throwsForbidden() {
+        when(courseRepository.findCourseById(courseId)).thenReturn(Optional.of(course()));
+        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.studentListAssignments(studentId, courseId))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void teacherCreateAssignment_requiresTitle() {
+        AssignmentUpsertRequest request = new AssignmentUpsertRequest(
+                courseId, null, null, "  ", "HOMEWORK", null, null, null);
+
+        assertThatThrownBy(() -> service.teacherCreateAssignment(teacherId, request))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void studentGetSubmission_missing_returnsNull() {
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment("PUBLISHED")));
+        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(true);
+        when(repository.findSubmission(assignmentId, studentId)).thenReturn(Optional.empty());
+
+        assertThat(service.studentGetSubmission(studentId, assignmentId)).isNull();
+    }
+}
