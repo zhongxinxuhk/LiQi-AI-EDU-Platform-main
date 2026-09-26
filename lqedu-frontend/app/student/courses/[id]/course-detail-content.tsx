@@ -18,6 +18,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BackButton } from "@/components/back-button";
+import AssignmentSection from "./assignment-section";
 
 interface CourseResourceItem {
   id: string;
@@ -191,6 +192,9 @@ export default function CourseDetailContent({ courseId }: { courseId: string }) 
               ))}
             </div>
           )}
+
+          {/* 作业与任务 */}
+          <AssignmentSection courseId={courseId} />
         </>
       )}
     </div>
