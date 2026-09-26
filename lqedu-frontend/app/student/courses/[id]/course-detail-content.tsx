@@ -19,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BackButton } from "@/components/back-button";
 import AssignmentSection from "./assignment-section";
+import StudentProgressCard from "./student-progress-card";
 
 interface CourseResourceItem {
   id: string;
@@ -171,6 +172,9 @@ export default function CourseDetailContent({ courseId }: { courseId: string }) 
               )}
             </CardContent>
           </Card>
+
+          {/* 我的学习进度 */}
+          <StudentProgressCard courseId={courseId} />
 
           {/* 章节与资源 */}
           {chapters.length === 0 ? (
