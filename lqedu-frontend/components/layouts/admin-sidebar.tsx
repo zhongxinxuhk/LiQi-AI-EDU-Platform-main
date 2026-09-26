@@ -16,6 +16,7 @@ import {
   Activity,
   Server,
   GraduationCap,
+  Cpu,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -86,6 +87,12 @@ const NAV_ITEMS = [
       { key: "audit", labelKey: "nav.audit", href: "/admin/security/audit" },
       { key: "compliance", labelKey: "nav.compliance", href: "/admin/security/compliance" },
     ],
+  },
+  {
+    key: "aiModels",
+    icon: Cpu,
+    labelKey: "nav.aiModels",
+    href: "/admin/ai-models",
   },
   {
     key: "settings",

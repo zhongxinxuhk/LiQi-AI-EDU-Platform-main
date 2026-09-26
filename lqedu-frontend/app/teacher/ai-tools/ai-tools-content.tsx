@@ -13,6 +13,8 @@ import {
   FileText,
   Server,
   RefreshCw,
+  Activity,
+  RotateCcw,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-type TabKey = "prompt" | "rag" | "agent";
+type TabKey = "prompt" | "rag" | "agent" | "audit";
 
 interface CourseOption {
   id: string;
@@ -64,6 +66,29 @@ interface AgentFlow {
   runCount: number;
 }
 
+interface CallLogItem {
+  id: string;
+  userName: string;
+  modelName: string;
+  providerName: string;
+  prompt?: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  status: string;
+  error?: string | null;
+  latencyMs: number;
+  createdAt: string;
+}
+
+interface CallLogPage {
+  items: CallLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
 const SCOPE_LABELS: Record<string, string> = {
   PUBLIC: "公开",
   COURSE: "课程可见",
@@ -77,6 +102,17 @@ const STATUS_LABELS: Record<string, string> = {
   DRAFT: "草稿",
   PUBLISHED: "已发布",
 };
+
+const CALL_STATUS_LABELS: Record<string, string> = {
+  SUCCEEDED: "成功",
+  FAILED: "失败",
+};
+
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("zh-CN", { hour12: false });
+}
 
 export default function AiToolsContent() {
   const t = useTranslations("Teacher.aiTools");
@@ -92,6 +128,8 @@ export default function AiToolsContent() {
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [flows, setFlows] = useState<AgentFlow[]>([]);
   const [courses, setCourses] = useState<CourseOption[]>([]);
+  const [callLogs, setCallLogs] = useState<CallLogPage | null>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
 
   const [promptForm, setPromptForm] = useState({ code: "", title: "", template: "" });
   const [baseForm, setBaseForm] = useState({ name: "", scope: "PUBLIC", courseId: "" });
@@ -128,12 +166,29 @@ export default function AiToolsContent() {
     }
   }, []);
 
+  const loadAudit = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const response = await fetch("/api/teacher/ai/call-logs?page=1&pageSize=20", {
+        cache: "no-store",
+        credentials: "include",
+      });
+      const body = await response.json();
+      if (response.ok) setCallLogs(body);
+    } catch {
+      /* 调用审计加载失败不阻断其他模块 */
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadAll();
+      void loadAudit();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadAll]);
+  }, [loadAll, loadAudit]);
 
   function openForm() {
     setFormOpen(true);
@@ -288,10 +343,33 @@ export default function AiToolsContent() {
     }
   }
 
+  async function changeTemplateStatus(template: PromptTemplate, action: "archive" | "activate") {
+    setActionId(template.id);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(`/api/teacher/ai/prompt-templates/${template.id}/${action}`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.message ?? "更新模板状态失败。");
+      }
+      setSuccess(action === "archive" ? "模板已归档，学生端不再可见。" : "模板已重新启用。");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "更新模板状态失败。");
+    } finally {
+      setActionId(null);
+    }
+  }
+
   const tabs: { key: TabKey; label: string; desc: string; icon: typeof Wand2 }[] = [
     { key: "prompt", label: "Prompt 模板库", desc: "沉淀可复用提示词", icon: Wand2 },
     { key: "rag", label: "RAG 知识库", desc: "课程资料向量检索", icon: BookOpen },
     { key: "agent", label: "Agent 流程", desc: "多步编排与工具调用", icon: GitBranch },
+    { key: "audit", label: "调用审计", desc: "模型调用与用量统计", icon: Activity },
   ];
 
   const createLabel = tab === "prompt" ? "新建模板" : tab === "rag" ? "新建知识库" : "新建流程";
@@ -309,9 +387,11 @@ export default function AiToolsContent() {
           <Button variant="outline" className="gap-2" onClick={() => void loadAll()} disabled={loading}>
             <RefreshCw className="size-4" /> 刷新
           </Button>
-          <Button className="gap-2" onClick={openForm}>
-            <Plus className="size-4" /> {createLabel}
-          </Button>
+          {tab !== "audit" && (
+            <Button className="gap-2" onClick={openForm}>
+              <Plus className="size-4" /> {createLabel}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -348,7 +428,7 @@ export default function AiToolsContent() {
       </Card>
 
       {/* Tab 切换 */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tabs.map((item) => {
           const Icon = item.icon;
           const active = tab === item.key;
@@ -553,6 +633,29 @@ export default function AiToolsContent() {
                   <p className="line-clamp-3 whitespace-pre-wrap rounded-lg bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                     {template.template}
                   </p>
+                  <div className="flex justify-end gap-1 pt-1">
+                    {template.status === "ACTIVE" ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 gap-1 text-xs text-destructive"
+                        disabled={actionId !== null}
+                        onClick={() => void changeTemplateStatus(template, "archive")}
+                      >
+                        <Archive className="size-3.5" /> 归档
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 gap-1 text-xs text-green-600"
+                        disabled={actionId !== null}
+                        onClick={() => void changeTemplateStatus(template, "activate")}
+                      >
+                        <RotateCcw className="size-3.5" /> 启用
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))
@@ -599,7 +702,7 @@ export default function AiToolsContent() {
             ))
           )}
         </div>
-      ) : (
+      ) : tab === "agent" ? (
         <div className="space-y-3">
           {flows.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">暂无 Agent 流程。</p>
@@ -651,6 +754,87 @@ export default function AiToolsContent() {
                 </CardContent>
               </Card>
             ))
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <Card>
+            <CardContent className="flex flex-wrap items-center gap-4 p-4">
+              <div className="flex items-center gap-2">
+                <Activity className="size-4 text-primary" />
+                <h2 className="text-sm font-semibold">调用审计</h2>
+              </div>
+              <span className="text-xs text-muted-foreground">
+                共 {callLogs?.total ?? 0} 次调用 · 输入 {callLogs?.inputTokens ?? 0} tokens ·
+                输出 {callLogs?.outputTokens ?? 0} tokens
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-auto gap-1"
+                onClick={() => void loadAudit()}
+                disabled={auditLoading}
+              >
+                <RefreshCw className="size-3.5" /> {auditLoading ? "加载中" : "刷新"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          <p className="text-xs text-muted-foreground">
+            仅展示本人（教师账号）发起的模型调用，最近 {callLogs?.pageSize ?? 20} 条。
+          </p>
+
+          {!callLogs || callLogs.items.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              暂无调用记录。学生使用模型对话时也会产生调用审计。
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted/40 text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">时间</th>
+                    <th className="px-3 py-2 font-medium">调用者</th>
+                    <th className="px-3 py-2 font-medium">模型</th>
+                    <th className="px-3 py-2 font-medium">Token（入/出）</th>
+                    <th className="px-3 py-2 font-medium">耗时</th>
+                    <th className="px-3 py-2 font-medium">状态</th>
+                    <th className="px-3 py-2 font-medium">提示词</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {callLogs.items.map((item) => (
+                    <tr key={item.id} className="border-t">
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {formatDateTime(item.createdAt)}
+                      </td>
+                      <td className="px-3 py-2">{item.userName}</td>
+                      <td className="px-3 py-2">
+                        {item.modelName}
+                        <span className="ml-1 text-muted-foreground">（{item.providerName}）</span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {item.inputTokens} / {item.outputTokens}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {item.latencyMs} ms
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge
+                          variant={item.status === "SUCCEEDED" ? "default" : "secondary"}
+                          className="text-[10px]"
+                        >
+                          {CALL_STATUS_LABELS[item.status] ?? item.status}
+                        </Badge>
+                      </td>
+                      <td className="max-w-[18rem] truncate px-3 py-2 text-muted-foreground">
+                        {item.prompt ?? "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}

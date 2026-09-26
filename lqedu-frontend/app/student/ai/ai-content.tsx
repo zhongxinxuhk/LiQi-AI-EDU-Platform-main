@@ -10,6 +10,7 @@ import {
   Play,
   Sparkles,
   Info,
+  RefreshCw,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +57,17 @@ interface AgentFlow {
   status: string;
 }
 
+interface AgentRun {
+  id: string;
+  flowId: string;
+  flowName: string;
+  input?: string | null;
+  status: string;
+  output?: string | null;
+  error?: string | null;
+  createdAt: string;
+}
+
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -68,6 +80,19 @@ const SCOPE_LABELS: Record<string, string> = {
   TEAM: "团队可见",
   PERSONAL: "个人私有",
 };
+
+const RUN_STATUS_LABELS: Record<string, string> = {
+  SUCCEEDED: "成功",
+  FAILED: "失败",
+  RUNNING: "运行中",
+  PENDING: "排队中",
+};
+
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("zh-CN", { hour12: false });
+}
 
 export default function AiContent() {
   const t = useTranslations("Student");
@@ -98,6 +123,17 @@ export default function AiContent() {
   const [agentInput, setAgentInput] = useState("");
   const [agentOutput, setAgentOutput] = useState("");
   const [running, setRunning] = useState(false);
+  const [runs, setRuns] = useState<AgentRun[]>([]);
+
+  const refreshRuns = useCallback(async () => {
+    try {
+      const response = await fetch("/api/student/agent/runs", { cache: "no-store", credentials: "include" });
+      const body = await response.json();
+      if (response.ok && Array.isArray(body)) setRuns(body);
+    } catch {
+      /* 运行历史加载失败不阻断主流程 */
+    }
+  }, []);
 
   const loadOptions = useCallback(async () => {
     setError("");
@@ -134,9 +170,10 @@ export default function AiContent() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadOptions();
+      void refreshRuns();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadOptions]);
+  }, [loadOptions, refreshRuns]);
 
   function handleTemplateChange(value: string) {
     setTemplateId(value);
@@ -223,6 +260,7 @@ export default function AiContent() {
       }
       setAgentOutput(body.output ?? body.error ?? "（无输出）");
       setSuccess(`流程运行${body.status === "SUCCEEDED" ? "成功" : "结束"}（当前为 Mock 编排）。`);
+      await refreshRuns();
     } catch (err) {
       setError(err instanceof Error ? err.message : "流程运行失败。");
     } finally {
@@ -491,6 +529,43 @@ export default function AiContent() {
                 <p className="whitespace-pre-wrap text-sm">{agentOutput}</p>
               </div>
             )}
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground">运行历史（{runs.length}）</p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => void refreshRuns()}
+                >
+                  <RefreshCw className="size-3" /> 刷新
+                </Button>
+              </div>
+              {runs.length === 0 ? (
+                <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
+                  暂无运行记录。
+                </p>
+              ) : (
+                runs.map((run) => (
+                  <div key={run.id} className="rounded-lg border bg-muted/20 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-xs font-medium">{run.flowName}</p>
+                      <Badge
+                        variant={run.status === "SUCCEEDED" ? "default" : "secondary"}
+                        className="shrink-0 text-[10px]"
+                      >
+                        {RUN_STATUS_LABELS[run.status] ?? run.status}
+                      </Badge>
+                    </div>
+                    {run.input && (
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">输入：{run.input}</p>
+                    )}
+                    <p className="mt-1 text-[10px] text-muted-foreground">{formatDateTime(run.createdAt)}</p>
+                  </div>
+                ))
+              )}
+            </div>
           </CardContent>
         </Card>
       )}
