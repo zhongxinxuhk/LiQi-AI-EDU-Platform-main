@@ -385,11 +385,54 @@
   "Teacher": {
     "nav": {
       "home": "首页",
+      "classes": "我的班级",
       "courses": "课程管理",
       "experiments": "实验管理",
       "grading": "成绩管理",
       "monitor": "学生监控",
       "aiTools": "AI 工具"
+    },
+    "classes": {
+      "title": "我的班级",
+      "subtitle": "管理您负责的班级与学生名单",
+      "searchPlaceholder": "搜索班级名称或编码",
+      "manager": "管理学生",
+      "studentCount": "学生",
+      "pendingCount": "待处理",
+      "inviteStudents": "邀请学生",
+      "inviteHint": "粘贴学生 UUID 邀请入班，学生确认后成为正式成员",
+      "sendInvite": "发送邀请",
+      "stats": {
+        "memberCount": "正式成员",
+        "pendingCount": "待确认/待审核",
+        "activeAccounts": "活跃账号",
+        "frozenAccounts": "冻结账号",
+        "neverLoggedIn": "未登录"
+      },
+      "studentColumns": {
+        "name": "姓名",
+        "username": "用户名",
+        "identityNumber": "学号/证件号",
+        "mobile": "手机号",
+        "accountStatus": "账号状态",
+        "membershipStatus": "成员状态"
+      },
+      "accountStatus": {
+        "ACTIVE": "正常",
+        "FROZEN": "已冻结"
+      },
+      "membershipStatus": {
+        "ACTIVE": "正式成员",
+        "INVITED_PENDING_STUDENT": "已邀请待确认",
+        "JOIN_PENDING_TEACHER": "待教师审核"
+      },
+      "actions": {
+        "remove": "移出",
+        "approve": "通过",
+        "reject": "拒绝"
+      },
+      "empty": "暂无班级，请联系管理员分配。",
+      "loading": "加载中..."
     },
     "header": {
       "accountManage": "账号管理",

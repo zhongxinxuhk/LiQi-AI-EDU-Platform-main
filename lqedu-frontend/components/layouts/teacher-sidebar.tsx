@@ -5,6 +5,7 @@ import { useTranslations } from "@/lib/static-translations";
 import { useState } from "react";
 import {
   Home,
+  Users,
   BookOpen,
   FlaskConical,
   BarChart3,
@@ -22,6 +23,7 @@ interface TeacherSidebarProps {
 
 const NAV_ITEMS = [
   { key: "home", href: "/teacher/dashboard", icon: Home, labelKey: "nav.home" },
+  { key: "classes", href: "/teacher/classes", icon: Users, labelKey: "nav.classes" },
   { key: "courses", href: "/teacher/courses", icon: BookOpen, labelKey: "nav.courses" },
   { key: "experiments", href: "/teacher/experiments", icon: FlaskConical, labelKey: "nav.experiments" },
   { key: "grading", href: "/teacher/grading", icon: BarChart3, labelKey: "nav.grading" },
