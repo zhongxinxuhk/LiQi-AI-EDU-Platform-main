@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -67,6 +68,19 @@ public class AuditLogRepository {
                   FROM audit_log l
              LEFT JOIN app_user u ON u.id = l.actor_user_id
                 """ + where, Long.class, args.toArray());
+        return total == null ? 0 : total;
+    }
+
+    /**
+     * 统计指定时间点之后的审计事件数量。
+     *
+     * <p>供管理端数据看板聚合接口取「近 24h 审计量」使用；与
+     * {@link #count(AuditEventType, UUID, String)} 的区别是带上时间下界。
+     */
+    public long countSince(OffsetDateTime since) {
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE created_at >= ?",
+                Long.class, since);
         return total == null ? 0 : total;
     }
 

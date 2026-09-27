@@ -69,6 +69,24 @@ public class AcademicRepository {
                 """, this::mapClass, teacherId);
     }
 
+    /**
+     * 统计某教师名下全部有效班级的<b>去重</b>学生数。
+     *
+     * <p>供教师教学工作台聚合接口使用。必须去重：同一学生可能同时属于
+     * 该教师的多个班级，直接累加 {@code classStudentStats} 会重复计数。
+     */
+    public long countStudentsByTeacher(UUID teacherId) {
+        Long total = jdbcTemplate.queryForObject("""
+                SELECT COUNT(DISTINCT s.student_id)
+                  FROM edu_class_student s
+                  JOIN edu_class_teacher t ON t.class_id = s.class_id AND t.status = 'ACTIVE'
+                  JOIN edu_class c ON c.id = s.class_id AND c.status = 'ACTIVE'
+                 WHERE t.teacher_id = ?
+                   AND s.status = 'ACTIVE'
+                """, Long.class, teacherId);
+        return total == null ? 0 : total;
+    }
+
     public Optional<ClassRecord> findClassById(UUID id) {
         try {
             return Optional.ofNullable(jdbcTemplate.queryForObject("""

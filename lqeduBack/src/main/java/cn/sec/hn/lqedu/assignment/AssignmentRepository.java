@@ -94,6 +94,27 @@ public class AssignmentRepository {
     }
 
     /**
+     * 统计某教师名下「已提交但未批改」的提交数。
+     *
+     * <p>供教师教学工作台聚合接口取「待批改」指标使用。收窄范围的方式与
+     * {@link #listAssignmentsForTeacher} 完全一致（按教师的有效课程子查询），
+     * 避免跨教师统计。
+     */
+    public long countUngradedForTeacher(UUID teacherId) {
+        requireTeacherScope(teacherId);
+        Long total = jdbcTemplate.queryForObject("""
+                SELECT COUNT(s.id)
+                  FROM edu_submission s
+                  JOIN edu_assignment a ON a.id = s.assignment_id
+                 WHERE s.graded_at IS NULL
+                   AND a.course_id IN (
+                       SELECT ct.course_id FROM edu_course_teacher ct
+                        WHERE ct.teacher_id = ? AND ct.status = 'ACTIVE')
+                """, Long.class, teacherId);
+        return total == null ? 0 : total;
+    }
+
+    /**
      * 构造 WHERE 片段。{@code teacherId} 非空时追加「课程归属该教师」的子查询，
      * 确保教师维度查询不会泄露他人课程数据。
      *

@@ -115,6 +115,9 @@
       "today": "今天",
       "notifications": "通知",
       "myApplications": "我的申请",
+      "enrolledCourses": "在学课程",
+      "unreadNotifications": "未读通知",
+      "notIntegrated": "未接入",
       "quick": {
         "courses": "课程",
         "lab": "实验",
@@ -451,6 +454,10 @@
       "activityTrend": "本周活跃度",
       "last7Days": "近 7 天",
       "viewAll": "查看全部",
+      "publishedAssignments": "已发布作业",
+      "pendingGradingCount": "待批改数",
+      "notIntegrated": "未接入",
+      "gradingDetailHint": "批改明细请在「作业批改」中查看",
       "status": {
         "published": "已发布",
         "draft": "草稿"
@@ -592,7 +599,16 @@
       "last24h": "近 24 小时",
       "recentOperations": "最近操作",
       "serviceStatus": "服务状态",
-      "allServices": "全部服务"
+      "allServices": "全部服务",
+      "totalExperimentTemplates": "实验模板数",
+      "auditEventsLast24h": "近 24 小时操作",
+      "middleware": "中间件",
+      "resources": "资源指标",
+      "resourcesHint": "以下指标需接入时序指标库（Prometheus / Grafana）后才有真实数据源，当前未接入。",
+      "noAlerts": "暂无告警",
+      "notIntegrated": "未接入",
+      "checkedAt": "采集时间",
+      "detail": "明细"
     },
     "users": {
       "title": "用户管理",
