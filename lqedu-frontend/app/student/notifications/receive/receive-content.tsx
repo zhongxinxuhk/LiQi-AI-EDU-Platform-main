@@ -42,9 +42,7 @@ export function ReceiveManageContent() {
         <CardContent className="space-y-1 p-0">
           <div className="px-5 py-4">
             <p className="text-sm font-medium">消息接收管理</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              管理您接收消息的渠道，确保重要信息不遗漏。
-            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">管理您接收消息的渠道和方式，确保重要信息不遗漏。</p>
           </div>
 
           {loading ? (

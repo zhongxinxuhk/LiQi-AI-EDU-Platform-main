@@ -41,9 +41,7 @@ export function VoiceManageContent() {
         <CardContent className="space-y-1 p-0">
           <div className="px-5 py-4">
             <p className="text-sm font-medium">语音接收管理</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              开启语音通知后，重要消息将通过语音播报提醒。
-            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">开启语音通知后，重要消息将通过语音播报提醒。</p>
           </div>
 
           {loading ? (

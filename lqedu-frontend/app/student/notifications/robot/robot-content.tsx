@@ -47,9 +47,7 @@ export function RobotManageContent() {
         <CardContent className="space-y-1 p-0">
           <div className="px-5 py-4">
             <p className="text-sm font-medium">机器人接收管理</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              将消息推送到第三方平台群组。该能力尚未接入，暂无法配置。
-            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">配置机器人渠道，将消息推送到第三方平台。该能力尚未接入，暂无法配置。</p>
           </div>
 
           {ROBOTS.map((bot) => (

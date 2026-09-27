@@ -361,6 +361,12 @@
       "account": {
         "title": "账号与安全",
         "desc": "管理您的账号信息和安全设置",
+        "changePassword": "修改密码",
+        "currentPassword": "当前密码",
+        "newPassword": "新密码",
+        "confirmPassword": "确认新密码",
+        "passwordChanged": "密码已修改。",
+        "save": "保存设置",
         "twoFactor": "两步验证",
         "twoFactorDesc": "登录时需要验证码，提升账号安全性",
         "twoFactorAction": "开启两步验证",
@@ -384,7 +390,8 @@
         "emailNotify": "邮件通知",
         "emailNotifyDesc": "同时发送邮件副本",
         "browserNotify": "浏览器通知",
-        "browserNotifyDesc": "通过浏览器推送桌面通知"
+        "browserNotifyDesc": "通过浏览器推送桌面通知",
+        "save": "保存设置"
       },
       "privacy": {
         "title": "隐私设置",
@@ -398,7 +405,8 @@
         "learningData": "学习数据共享",
         "learningDataDesc": "允许教师查看您的学习进度和成绩",
         "activityStatus": "在线状态",
-        "activityStatusDesc": "显示您当前是否在线"
+        "activityStatusDesc": "显示您当前是否在线",
+        "save": "保存设置"
       }
     }
   },

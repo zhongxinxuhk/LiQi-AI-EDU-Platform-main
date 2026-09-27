@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, CalendarDays, Loader2, RefreshCw } from "lucide-react";
 import { useTranslations } from "@/lib/static-translations";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { NotIntegratedNote } from "@/components/student/preference-feedback";
@@ -17,6 +16,10 @@ import { cn } from "@/lib/utils";
  *
  * <p>下面这些常量是<b>纯展示配置</b>（星期文案、节次对应的钟点、配色），
  * 与原先 7×5 的 {@code SCHEDULE} 假课表有本质区别：它们不含任何课程 / 教室 / 教师信息。
+ *
+ * <p><b>视图形态与原版保持一致</b>：同一个 7 列 × 5 节的表格、同样的配色的课程卡、
+ * 同样的「今天」列高亮与「无课」占位。相对原版只保留三处新增控件
+ * （教学周下拉、刷新、失败重试），它们是数据落地的必要条件而非版式改动。
  */
 
 /* ── 节次 → 钟点（展示常量；缺标签的节次回落到「第 N 节」） ── */
@@ -83,12 +86,11 @@ type SchedulePayload = {
  * <p>这里是渲染侧的<b>契约边界</b>：只保留「字段完整到足以渲染」的行。
  * 校验项必须覆盖渲染期会被直接解引用的字段——
  * {@code courseId}（{@link colorForCourse} 会读其 {@code length}）、
- * {@code startWeek} / {@code endWeek}（直接插值展示）。
+ * {@code startWeek} / {@code endWeek}（周次选项推导时会参与循环）。
  *
  * <p>早期只校验 4 个字段，一条缺 {@code courseId} 的记录会让<b>整页白屏</b>
  * （渲染期 TypeError）而不是降级掉这一行；实测已复现。
- * {@code room} / {@code teacherName} / {@code className} 在渲染处已有
- * {@code ?? "教室待定"} 一类兜底，故无需在此校验。
+ * {@code room} / {@code teacherName} / {@code className} 在渲染处可空，故无需在此校验。
  */
 function readSlots(value: unknown): ScheduleSlot[] {
   if (!Array.isArray(value)) {
@@ -105,6 +107,33 @@ function readSlots(value: unknown): ScheduleSlot[] {
       && typeof slot.startWeek === "number"
       && typeof slot.endWeek === "number";
   });
+}
+
+/**
+ * 课程卡片。
+ *
+ * <p><b>必须是 {@code td} 的直接子节点</b>：卡片上的 {@code h-full} 依赖单元格的
+ * 行高来撑满，从而保证同一排的卡片等高（这是原版的既有行为）。
+ * 因此调用处只在「同一格确实有多节课」时才套一层 {@code space-y-1} 包装。
+ */
+function CourseCard({ entry }: { entry: ScheduleSlot }) {
+  const colors = COLOR_MAP[colorForCourse(entry.courseId)];
+  return (
+    <div
+      className={cn(
+        "flex h-full min-h-[52px] flex-col justify-center rounded-lg border px-2.5 py-2 transition-shadow hover:shadow-sm",
+        colors.bg,
+        colors.border
+      )}
+    >
+      <p className={cn("text-xs font-medium leading-snug", colors.text)}>
+        {entry.courseName}
+      </p>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        {entry.room}
+      </p>
+    </div>
+  );
 }
 
 export function ScheduleContent() {
@@ -138,8 +167,6 @@ export function ScheduleContent() {
     async (targetWeek: number | null, mode: "initial" | "switch" | "refresh") => {
       if (mode === "initial") {
         setLoading(true);
-      } else if (mode === "switch") {
-        setSwitching(true);
       } else {
         setSwitching(true);
       }
@@ -211,41 +238,39 @@ export function ScheduleContent() {
     void fetchSchedule(next, "switch");
   };
 
+  const busy = loading || switching;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <CalendarDays className="size-5 text-muted-foreground" />
-        <h1 className="text-lg font-semibold">{t("title")}</h1>
-
-        <div className="ml-auto flex items-center gap-2">
-          <label className="text-xs text-muted-foreground" htmlFor="schedule-week">
-            {t("weekLabel")}
-          </label>
-          <select
-            id="schedule-week"
-            value={week === null ? "all" : String(week)}
-            onChange={(event) => handleWeekChange(event.target.value)}
-            disabled={loading || weekOptions.length === 0}
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
-          >
-            <option value="all">{t("allWeeks")}</option>
-            {weekOptions.map((option) => (
-              <option key={option} value={option}>
-                {t("weekOption", { week: option })}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            disabled={loading || switching}
-            onClick={() => void fetchSchedule(week, "refresh")}
-          >
-            <RefreshCw className={cn("size-3.5", (loading || switching) && "animate-spin")} />
-            {t("refresh")}
-          </Button>
-        </div>
+      {/* 新增控件（非版式）：周次筛选 + 刷新。原版无此控件，为数据落地所需。 */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <label className="text-xs text-muted-foreground" htmlFor="schedule-week">
+          {t("weekLabel")}
+        </label>
+        <select
+          id="schedule-week"
+          value={week === null ? "all" : String(week)}
+          onChange={(event) => handleWeekChange(event.target.value)}
+          disabled={busy || weekOptions.length === 0}
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+        >
+          <option value="all">{t("allWeeks")}</option>
+          {weekOptions.map((option) => (
+            <option key={option} value={option}>
+              {t("weekOption", { week: option })}
+            </option>
+          ))}
+        </select>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={busy}
+          onClick={() => void fetchSchedule(week, "refresh")}
+        >
+          <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />
+          {t("refresh")}
+        </Button>
       </div>
 
       {loading ? (
@@ -289,7 +314,8 @@ export function ScheduleContent() {
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-sm">
+              <table className="w-full min-w-[700px] border-collapse text-sm">
+                {/* 表头 */}
                 <thead>
                   <tr>
                     <th className="sticky left-0 z-10 w-24 border-b border-r bg-muted/50 px-3 py-3 text-center text-xs font-medium text-muted-foreground">
@@ -304,13 +330,15 @@ export function ScheduleContent() {
                           className={cn(
                             "border-b border-r px-2 py-3 text-center text-xs font-medium last:border-r-0",
                             isToday
-                              ? "bg-primary/5 font-semibold text-primary"
-                              : "text-muted-foreground",
+                              ? "bg-primary/5 text-primary font-semibold"
+                              : "text-muted-foreground"
                           )}
                         >
                           <div className="flex flex-col items-center gap-1">
                             <span>{day}</span>
-                            {isToday && <span className="inline-block size-1.5 rounded-full bg-primary" />}
+                            {isToday && (
+                              <span className="inline-block size-1.5 rounded-full bg-primary" />
+                            )}
                           </div>
                         </th>
                       );
@@ -318,27 +346,27 @@ export function ScheduleContent() {
                   </tr>
                 </thead>
 
+                {/* 表体 */}
                 <tbody>
                   {periods.map((period) => (
                     <tr key={period}>
+                      {/* 时间列 */}
                       <td className="sticky left-0 z-10 border-b border-r bg-muted/50 px-3 py-4 text-center text-xs text-muted-foreground">
-                        <div>{PERIOD_LABELS[period] ?? t("periodFallback", { period })}</div>
-                        {PERIOD_LABELS[period] && (
-                          <div className="mt-1 text-[10px] opacity-70">
-                            {t("periodFallback", { period })}
-                          </div>
-                        )}
+                        {PERIOD_LABELS[period] ?? t("periodFallback", { period })}
                       </td>
 
+                      {/* 课程单元格 */}
                       {WEEKDAYS.map((_, index) => {
                         const weekday = index + 1;
                         const entries = grid.get(`${weekday}-${period}`) ?? [];
+                        const isToday = weekday === todayWeekday;
+
                         return (
                           <td
                             key={weekday}
                             className={cn(
-                              "border-b border-r px-1.5 py-1 align-top last:border-r-0",
-                              weekday === todayWeekday && "bg-primary/[0.02]",
+                              "border-b border-r px-1.5 py-1 last:border-r-0",
+                              isToday && "bg-primary/[0.02]"
                             )}
                           >
                             {entries.length === 0 ? (
@@ -347,36 +375,15 @@ export function ScheduleContent() {
                                   {t("noClass")}
                                 </span>
                               </div>
+                            ) : entries.length === 1 ? (
+                              // 单节：与原版 DOM 完全一致（卡片直接作为 td 的子节点）
+                              <CourseCard entry={entries[0]} />
                             ) : (
+                              // 同格多节（原版数据 1:1，不存在此情形）：才引入堆叠包装
                               <div className="space-y-1">
-                                {entries.map((entry) => {
-                                  const colors = COLOR_MAP[colorForCourse(entry.courseId)];
-                                  return (
-                                    <div
-                                      key={entry.id}
-                                      className={cn(
-                                        "flex min-h-[52px] flex-col justify-center rounded-lg border px-2.5 py-2",
-                                        colors.bg,
-                                        colors.border,
-                                      )}
-                                    >
-                                      <p className={cn("text-xs font-medium leading-snug", colors.text)}>
-                                        {entry.courseName}
-                                      </p>
-                                      <p className="mt-1 text-[11px] text-muted-foreground">
-                                        {[entry.room ?? "教室待定", entry.teacherName ?? "教师待定"]
-                                          .filter(Boolean)
-                                          .join(" · ")}
-                                      </p>
-                                      <Badge
-                                        variant="outline"
-                                        className="mt-1 w-fit px-1.5 py-0 text-[10px] font-normal"
-                                      >
-                                        第 {entry.startWeek}-{entry.endWeek} 周
-                                      </Badge>
-                                    </div>
-                                  );
-                                })}
+                                {entries.map((entry) => (
+                                  <CourseCard key={entry.id} entry={entry} />
+                                ))}
                               </div>
                             )}
                           </td>
@@ -386,15 +393,6 @@ export function ScheduleContent() {
                   ))}
                 </tbody>
               </table>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
-              <span className="text-xs text-muted-foreground">
-                {t("totalSlots", { count: slots.length })}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {week === null ? t("allWeeks") : t("weekOption", { week })}
-              </span>
             </div>
           </CardContent>
         </Card>

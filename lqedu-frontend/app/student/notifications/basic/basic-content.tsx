@@ -44,9 +44,7 @@ export function BasicManageContent() {
         <CardContent className="space-y-1 p-0">
           <div className="px-5 py-4">
             <p className="text-sm font-medium">基本接收管理</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              选择您希望接收的消息类型，开关即时保存。
-            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">选择您希望接收的消息类型。</p>
           </div>
 
           {loading ? (

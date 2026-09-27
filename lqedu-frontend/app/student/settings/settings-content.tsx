@@ -5,6 +5,7 @@ import { useTranslations } from "@/lib/static-translations";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
 import { AuditLogViewer } from "@/components/account/audit-log-viewer";
@@ -13,7 +14,6 @@ import {
   NotIntegratedNote,
   PreferenceError,
   PreferenceLoading,
-  SavingHint,
 } from "@/components/student/preference-feedback";
 import { useStudentPreferences } from "@/lib/student/preferences";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
@@ -112,14 +112,11 @@ function AccountSection({
 }) {
   return (
     <div className="space-y-6">
-      {/*
-        账号资料与「修改登录密码」由 AccountProfileSettings 提供，且已接真实接口
-        （PUT /api/auth/me/password）。这里不再放第二个改密表单 —— 原先那份是
-        三个没有 onXxx 的输入框 + 一个没有回调的按钮，点了不会有任何效果。
-      */}
       <AccountProfileSettings identity={identity} />
 
-      {/* 两步验证：无后端能力，显式标注未接入，按钮禁用而不是假装能开 */}
+      <ChangePasswordCard t={t} />
+
+      {/* 两步验证：无后端能力，保留原版外观并在数据位标注「未接入」，按钮禁用而不是假装能开 */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -144,7 +141,9 @@ function AccountSection({
         </CardContent>
       </Card>
 
-      {/* 登录设备：原先列了 3 条编造设备（MacBook / iPhone / Windows PC）+「3 台设备」计数，已删除 */}
+      {/* 登录设备：无后端能力（平台不记录设备指纹与会话）。
+          原版此处列了 3 条编造设备（MacBook / iPhone / Windows PC）与「3 台设备」计数，
+          按「保留外观 + 数据位标注未接入」处理：卡片与外框保留，数据位换成缺口说明。 */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -163,6 +162,131 @@ function AccountSection({
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/**
+ * 修改密码卡片。
+ *
+ * <p>版式与原版一致（当前密码 / 新密码 / 确认新密码 + 「保存设置」按钮）。
+ * 原版这三个输入框没有 {@code value} / {@code onChange}，按钮也没有 {@code onClick}，
+ * 点了不会有任何效果；这里把同一个版式接到真实的 {@code PUT /api/auth/me/password}，
+ * 使控件具备真实行为（验收标准：交互控件必须有真实行为）。
+ *
+ * <p>注意：本卡片与本页上方「账号资料」内的改密块功能重复 —— 这是原版就存在的重复，
+ * 为遵守「不改变原有 UI」而原样保留；如需合并成一处请单独提出。
+ */
+function ChangePasswordCard({ t }: { t: Translator }) {
+  const [form, setForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  function updateField(key: keyof typeof form, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function submit() {
+    setMessage("");
+    setError("");
+    if (!form.currentPassword) {
+      setError("当前密码不能为空。");
+      return;
+    }
+    if (!form.newPassword) {
+      setError("新密码不能为空。");
+      return;
+    }
+    if (form.newPassword.length < 6) {
+      setError("新密码长度不能少于 6 位。");
+      return;
+    }
+    if (form.newPassword !== form.confirmPassword) {
+      setError("两次输入的新密码不一致。");
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await fetch("/api/auth/me/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          currentPassword: form.currentPassword,
+          newPassword: form.newPassword,
+        }),
+      });
+      const body = await response.json().catch(() => ({ message: "修改密码失败。" }));
+      if (!response.ok) {
+        throw new Error(body.message ?? "修改密码失败。");
+      }
+      setForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setMessage(t("account.passwordChanged"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "修改密码失败。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Shield className="size-4 text-primary" />
+          {t("account.changePassword")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <label className="text-sm font-medium" htmlFor="change-password-current">
+            {t("account.currentPassword")}
+          </label>
+          <Input
+            id="change-password-current"
+            type="password"
+            placeholder="••••••••"
+            value={form.currentPassword}
+            onChange={(event) => updateField("currentPassword", event.target.value)}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="change-password-new">
+              {t("account.newPassword")}
+            </label>
+            <Input
+              id="change-password-new"
+              type="password"
+              placeholder="••••••••"
+              value={form.newPassword}
+              onChange={(event) => updateField("newPassword", event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="change-password-confirm">
+              {t("account.confirmPassword")}
+            </label>
+            <Input
+              id="change-password-confirm"
+              type="password"
+              placeholder="••••••••"
+              value={form.confirmPassword}
+              onChange={(event) => updateField("confirmPassword", event.target.value)}
+            />
+          </div>
+        </div>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {message && <p className="text-sm text-emerald-600 dark:text-emerald-400">{message}</p>}
+        <Button size="sm" disabled={saving} onClick={() => void submit()}>
+          {saving ? t("saving") : t("account.save")}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -210,11 +334,6 @@ function NotificationSection({ t }: { t: Translator }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">{t("notifications.autoSave")}</p>
-        <SavingHint saving={saving} label={t("saving")} />
-      </div>
-
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -275,6 +394,14 @@ function NotificationSection({ t }: { t: Translator }) {
         </CardContent>
       </Card>
 
+      {/*
+        原版此处就是「保存设置」按钮。开关本身已是即时落库，按钮做一次全量重提交
+        （幂等），保留原版控件的同时让按钮具备真实行为而不是装饰。
+      */}
+      <Button size="sm" disabled={saving} onClick={() => void update(preferences)}>
+        {saving ? t("saving") : t("notifications.save")}
+      </Button>
+
       {error && <p className="text-xs text-destructive">{error}</p>}
 
       <NotIntegratedNote
@@ -322,11 +449,6 @@ function PrivacySection({ t }: { t: Translator }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">{t("privacy.autoSave")}</p>
-        <SavingHint saving={saving} label={t("saving")} />
-      </div>
-
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -392,6 +514,11 @@ function PrivacySection({ t }: { t: Translator }) {
           </div>
         </CardContent>
       </Card>
+
+      {/* 原版此处就是「保存设置」按钮，同上：全量重提交，幂等且真实生效。 */}
+      <Button size="sm" disabled={saving} onClick={() => void update(preferences)}>
+        {saving ? t("saving") : t("privacy.save")}
+      </Button>
 
       {error && <p className="text-xs text-destructive">{error}</p>}
 
