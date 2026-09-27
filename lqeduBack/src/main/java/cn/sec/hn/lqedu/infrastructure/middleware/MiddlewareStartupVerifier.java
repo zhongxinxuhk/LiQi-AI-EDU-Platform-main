@@ -35,11 +35,10 @@ public class MiddlewareStartupVerifier implements ApplicationRunner {
 
         MiddlewareHealthResponse response = middlewareHealthService.checkAll();
         response.components().forEach(component -> log.info(
-                "Middleware {} status={}, latency={}ms, detail={}, error={}",
+                "Middleware {} status={}, latency={}ms, error={}",
                 component.name(),
                 component.status(),
                 component.latencyMs(),
-                component.detail(),
                 component.error()
         ));
 

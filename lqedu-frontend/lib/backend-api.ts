@@ -1,21 +1,27 @@
 import "server-only";
-import { requiredServerEnv } from "@/lib/server-env";
+import { requiredEnv } from "@/lib/server-env";
 import { getSession } from "@/lib/session";
 
-const DEV_BACKEND_API_URL = "http://127.0.0.1:8080";
-const PROD_BACKEND_API_URL = "https://eduspi.sec.hn.cn";
 const BACKEND_API_URL = process.env.BACKEND_API_URL;
 const BACKEND_API_INTERNAL_URL = process.env.BACKEND_API_INTERNAL_URL;
 const BACKEND_API_PUBLIC_URL = process.env.BACKEND_API_PUBLIC_URL;
 const BACKEND_ADMIN_USERNAME = process.env.BACKEND_ADMIN_USERNAME;
 const BACKEND_ADMIN_PASSWORD = process.env.BACKEND_ADMIN_PASSWORD;
 
+/** 后端基址必须由环境变量提供，不得内置开发 / 生产默认地址。 */
 function backendBaseUrl() {
-  const configured = process.env.NODE_ENV === "production"
-    ? BACKEND_API_PUBLIC_URL ?? BACKEND_API_URL ?? BACKEND_API_INTERNAL_URL
-    : BACKEND_API_URL ?? BACKEND_API_INTERNAL_URL ?? BACKEND_API_PUBLIC_URL;
+  const candidates = process.env.NODE_ENV === "production"
+    ? [BACKEND_API_PUBLIC_URL, BACKEND_API_URL, BACKEND_API_INTERNAL_URL]
+    : [BACKEND_API_URL, BACKEND_API_INTERNAL_URL, BACKEND_API_PUBLIC_URL];
 
-  return configured ?? (process.env.NODE_ENV === "production" ? PROD_BACKEND_API_URL : DEV_BACKEND_API_URL);
+  const configured = candidates.find((value) => value && value.trim());
+  if (!configured) {
+    throw new Error(
+      "Missing required frontend server environment variable: "
+      + "BACKEND_API_URL / BACKEND_API_INTERNAL_URL / BACKEND_API_PUBLIC_URL",
+    );
+  }
+  return configured;
 }
 
 export function backendUrl(path: string) {
@@ -76,8 +82,9 @@ export async function backendAdminJson<T>(path: string, init?: RequestInit): Pro
 }
 
 export async function backendAdminFetch(path: string, init?: RequestInit): Promise<Response> {
-  const username = requiredServerEnv(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME", "admin");
-  const password = requiredServerEnv(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD", "admin");
+  // 不得回退到默认凭据：缺失即抛错，避免以 admin/admin 静默调用后端
+  const username = requiredEnv(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME");
+  const password = requiredEnv(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD");
   const token = Buffer.from(`${username}:${password}`).toString("base64");
   const session = await getSession().catch(() => null);
   const actorHeaders = session

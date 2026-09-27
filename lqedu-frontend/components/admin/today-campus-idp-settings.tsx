@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Save, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+/** 浏览器来源在页面生命周期内不变，无需订阅。 */
+const subscribeBrowserOrigin = () => () => {};
+const getBrowserOrigin = () => window.location.origin;
+const getServerOrigin = () => "";
 
 interface TodayCampusConfig {
   enabled: boolean;
@@ -28,12 +33,10 @@ export function TodayCampusIdpSettings() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [currentCallbackUrl] = useState(() => {
-    if (typeof window === "undefined") {
-      return "http://localhost:3000/api/auth/oauth/today-campus";
-    }
-    return `${window.location.origin}/api/auth/oauth/today-campus`;
-  });
+  // 回调地址由运行时来源推导，禁止内置 localhost 兜底。
+  // 用 useSyncExternalStore 读取浏览器来源：SSR 快照回退空串，水合后自动更新，不存在 hydration 不一致。
+  const appOrigin = useSyncExternalStore(subscribeBrowserOrigin, getBrowserOrigin, getServerOrigin);
+  const currentCallbackUrl = appOrigin ? `${appOrigin}/api/auth/oauth/today-campus` : "";
 
   const load = useCallback(async () => {
     setLoading(true);

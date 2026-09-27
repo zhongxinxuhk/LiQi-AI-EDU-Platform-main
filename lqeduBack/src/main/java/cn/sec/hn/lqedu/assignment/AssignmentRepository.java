@@ -22,15 +22,7 @@ public class AssignmentRepository {
     public List<AssignmentRecord> listAssignments(
             UUID courseId, String status, int limit, int offset) {
         ArrayList<Object> args = new ArrayList<>();
-        List<String> clauses = new ArrayList<>();
-        if (courseId != null) {
-            clauses.add("a.course_id = ?");
-            args.add(courseId);
-        }
-        if (status != null && !status.isBlank()) {
-            clauses.add("a.status = ?");
-            args.add(status.trim());
-        }
+        List<String> clauses = scopedClauses("a.", null, courseId, status, args);
         args.add(limit);
         args.add(offset);
         String where = clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
@@ -50,19 +42,81 @@ public class AssignmentRepository {
 
     public long countAssignments(UUID courseId, String status) {
         ArrayList<Object> args = new ArrayList<>();
-        List<String> clauses = new ArrayList<>();
-        if (courseId != null) {
-            clauses.add("course_id = ?");
-            args.add(courseId);
-        }
-        if (status != null && !status.isBlank()) {
-            clauses.add("status = ?");
-            args.add(status.trim());
-        }
+        List<String> clauses = scopedClauses("", null, courseId, status, args);
         String where = clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
         Long total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM edu_assignment" + where, Long.class, args.toArray());
         return total == null ? 0 : total;
+    }
+
+    /**
+     * 教师维度作业列表：强制按「该教师的有效课程」收窄范围。
+     *
+     * <p>此处是越权修复点：未传 {@code courseId} 时不得退化为全平台作业查询。
+     */
+    public List<AssignmentRecord> listAssignmentsForTeacher(
+            UUID teacherId, UUID courseId, String status, int limit, int offset) {
+        requireTeacherScope(teacherId);
+        ArrayList<Object> args = new ArrayList<>();
+        List<String> clauses = scopedClauses("a.", teacherId, courseId, status, args);
+        args.add(limit);
+        args.add(offset);
+        String where = " WHERE " + String.join(" AND ", clauses);
+        return jdbcTemplate.query("""
+                SELECT a.id, a.course_id, a.chapter_id, a.template_id, a.title, a.type,
+                       a.description, a.total_score, a.deadline, a.status, a.created_by,
+                       a.created_at, a.updated_at,
+                       COUNT(s.id) AS submission_count
+                  FROM edu_assignment a
+                  LEFT JOIN edu_submission s ON s.assignment_id = a.id
+                """ + where + """
+                 GROUP BY a.id
+                 ORDER BY a.created_at DESC
+                 LIMIT ? OFFSET ?
+                """, this::mapAssignment, args.toArray());
+    }
+
+    /** 教师维度作业总数：与 {@link #listAssignmentsForTeacher} 口径严格一致。 */
+    public long countAssignmentsForTeacher(UUID teacherId, UUID courseId, String status) {
+        requireTeacherScope(teacherId);
+        ArrayList<Object> args = new ArrayList<>();
+        List<String> clauses = scopedClauses("", teacherId, courseId, status, args);
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM edu_assignment WHERE " + String.join(" AND ", clauses),
+                Long.class, args.toArray());
+        return total == null ? 0 : total;
+    }
+
+    private static void requireTeacherScope(UUID teacherId) {
+        if (teacherId == null) {
+            throw new IllegalArgumentException("teacherId must not be null for teacher-scoped queries");
+        }
+    }
+
+    /**
+     * 构造 WHERE 片段。{@code teacherId} 非空时追加「课程归属该教师」的子查询，
+     * 确保教师维度查询不会泄露他人课程数据。
+     *
+     * @param prefix 列名前缀，列表查询用 {@code "a."}，计数查询传空串
+     */
+    private static List<String> scopedClauses(
+            String prefix, UUID teacherId, UUID courseId, String status, List<Object> args) {
+        List<String> clauses = new ArrayList<>();
+        if (teacherId != null) {
+            clauses.add(prefix + "course_id IN ("
+                    + "SELECT ct.course_id FROM edu_course_teacher ct "
+                    + "WHERE ct.teacher_id = ? AND ct.status = 'ACTIVE')");
+            args.add(teacherId);
+        }
+        if (courseId != null) {
+            clauses.add(prefix + "course_id = ?");
+            args.add(courseId);
+        }
+        if (status != null && !status.isBlank()) {
+            clauses.add(prefix + "status = ?");
+            args.add(status.trim());
+        }
+        return clauses;
     }
 
     public Optional<AssignmentRecord> findAssignmentById(UUID id) {

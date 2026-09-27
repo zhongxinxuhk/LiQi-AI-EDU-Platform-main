@@ -13,13 +13,17 @@ import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -150,5 +154,40 @@ class AssignmentServiceTest {
         when(repository.findSubmission(assignmentId, studentId)).thenReturn(Optional.empty());
 
         assertThat(service.studentGetSubmission(studentId, assignmentId)).isNull();
+    }
+
+    /* ── P0-3：教师作业列表越权修复 ── */
+
+    @Test
+    void teacherListAssignments_withoutCourse_scopesToTeacher() {
+        when(repository.listAssignmentsForTeacher(teacherId, null, null, 20, 0)).thenReturn(List.of());
+        when(repository.countAssignmentsForTeacher(teacherId, null, null)).thenReturn(0L);
+
+        AssignmentPageResponse response = service.teacherListAssignments(teacherId, null, null, 1, 20);
+
+        assertThat(response.items()).isEmpty();
+        assertThat(response.total()).isZero();
+        // 必须走教师范围查询，且绝不能回落到不受限的 listAssignments
+        verify(repository).listAssignmentsForTeacher(teacherId, null, null, 20, 0);
+        verify(repository, never()).listAssignments(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void teacherListAssignments_withoutTeacher_throwsBadRequest() {
+        assertThatThrownBy(() -> service.teacherListAssignments(null, null, null, 1, 20))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void teacherListAssignments_foreignCourse_throwsForbidden() {
+        when(courseRepository.findCourseById(courseId)).thenReturn(Optional.of(course()));
+        when(courseRepository.teacherOwnsCourse(courseId, teacherId)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.teacherListAssignments(teacherId, courseId, null, 1, 20))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.FORBIDDEN);
     }
 }

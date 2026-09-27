@@ -28,16 +28,18 @@ public class AssignmentService {
 
     public AssignmentPageResponse teacherListAssignments(
             UUID teacherId, UUID courseId, String status, int page, int pageSize) {
+        requireNotNull(teacherId, "教师不能为空。");
         if (courseId != null) {
             ensureTeacherOwnsCourse(teacherId, courseId);
         }
         int normalizedPage = Math.max(page, 1);
         int normalizedPageSize = Math.min(Math.max(pageSize, 1), 100);
         int offset = (normalizedPage - 1) * normalizedPageSize;
+        // 无条件按「该教师的有效课程」收窄：未传 courseId 时也不得返回全平台作业
         List<AssignmentResponse> items = repository
-                .listAssignments(courseId, clean(status), normalizedPageSize, offset)
+                .listAssignmentsForTeacher(teacherId, courseId, clean(status), normalizedPageSize, offset)
                 .stream().map(this::toResponse).toList();
-        long total = repository.countAssignments(courseId, clean(status));
+        long total = repository.countAssignmentsForTeacher(teacherId, courseId, clean(status));
         return new AssignmentPageResponse(items, total, normalizedPage, normalizedPageSize);
     }
 

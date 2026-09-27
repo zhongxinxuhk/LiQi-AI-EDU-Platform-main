@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { JWTPayload } from "jose";
-import { requiredServerEnv } from "@/lib/server-env";
+import { requiredSecretEnv } from "@/lib/server-env";
 import type { SessionPayload, UserRole } from "@/shared/types/auth";
 
 const SESSION_SECRET = process.env.SESSION_SECRET;
@@ -65,7 +65,10 @@ function normalizePayload(payload: RawSessionPayload): SessionPayload | null {
 
 function getEncodedKey() {
   encodedKey ??= new TextEncoder().encode(
-    requiredServerEnv(SESSION_SECRET, "SESSION_SECRET", "lqedu-dev-secret-key-change-in-production"),
+    requiredSecretEnv(SESSION_SECRET, "SESSION_SECRET", {
+      minLength: 32,
+      developmentFallback: "lqedu-dev-secret-key-change-in-production",
+    }),
   );
   return encodedKey;
 }

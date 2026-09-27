@@ -1,5 +1,5 @@
 import { sm2, sm3, sm4 } from "sm-crypto";
-import { requiredServerEnv } from "@/lib/server-env";
+import { requiredSecretEnv } from "@/lib/server-env";
 import type { LoginRole, SecureLoginEnvelope } from "@/lib/auth/secure-login";
 
 interface ChallengeRecord {
@@ -27,7 +27,10 @@ const challenges = new Map<string, ChallengeRecord>();
 
 function getKeypair() {
   keypair ??= sm2.generateKeyPairHex(
-    requiredServerEnv(AUTH_SM2_SEED, "AUTH_SM2_SEED", "lqedu-auth-dev-sm2-seed"),
+    requiredSecretEnv(AUTH_SM2_SEED, "AUTH_SM2_SEED", {
+      minLength: 16,
+      developmentFallback: "lqedu-auth-dev-sm2-seed",
+    }),
   );
   return keypair;
 }
