@@ -10,7 +10,6 @@ import {
   Calendar,
   ChevronRight,
   ClipboardCheck,
-  Clock,
   FileText,
   FlaskConical,
   Info,
@@ -25,15 +24,19 @@ import { Button } from "@/components/ui/button";
  *
  * <p>对应方案文档 §4.1「学生·学习工作台」：本页<b>不新增后端接口</b>，
  * 复用既有 A 类能力——{@code GET /api/admin/students/{id}/courses}（经
- * {@code /api/student/courses} 转发，服务端强制取会话 userId）与
- * {@code /api/student/notifications}（列表 + 未读数）。
+ * {@code /api/student/courses} 转发，服务端强制取会话 userId）、
+ * {@code /api/student/notifications}（列表 + 未读数），
+ * 以及第 2 期接入的 {@code GET /api/admin/students/{id}/schedule}
+ * （经 {@code /api/student/schedule} 转发，服务端强制取会话 userId）。
  *
  * <p>与原写死版本的差异（接线即纠错）：原 mock 的 {@code COURSES.progress}
- * （学习进度 %）、{@code SCHEDULE_TODAY}（今日课表）、{@code APPLICATIONS}
- * （申请进度）后端均无数据源，课程进度更不在 {@code CourseResponse} 中，
- * 因此不再展示假进度条；课表与申请按方案文档安排顺延至第 2 期，
- * 当前显式标注「未接入」。快捷入口由死按钮改为真实 {@code Link}，
- * 避免「点了没反应」。
+ * （学习进度 %）后端无数据源（{@code CourseResponse} 不含该字段），故不再展示假进度条；
+ * {@code SCHEDULE_TODAY} 已于第 2 期改为真实课表（{@code edu_schedule_slot}）——
+ * 因教学周历未接入、无法推算「当前教学周」，今日课表按<b>星期</b>匹配，
+ * 每条附真实周次区间，缺口明细来自后端 {@code notIntegrated}；
+ * {@code APPLICATIONS}（申请进度）仍无数据源，顺延至第 4 期
+ * （动表前需先确认审批层级规则），当前显式标注「未接入」。
+ * 快捷入口由死按钮改为真实 {@code Link}，避免「点了没反应」。
  */
 type StudentCourse = {
   id: string;
@@ -57,6 +60,23 @@ type NotificationPage = {
   total: number;
 };
 
+/** 课表时段（字段与后端 ScheduleSlotResponse 对齐；这里只取展示需要的部分）。 */
+type ScheduleSlot = {
+  id: string;
+  courseName: string;
+  room: string | null;
+  teacherName: string | null;
+  weekday: number;
+  period: number;
+  startWeek: number;
+  endWeek: number;
+};
+
+type SchedulePayload = {
+  slots?: unknown;
+  notIntegrated?: unknown;
+};
+
 function formatTime(value: string | null) {
   if (!value) return "—";
   const date = new Date(value);
@@ -74,6 +94,24 @@ function courseStatusMeta(status: string, published: string, draft: string) {
     : { label: draft, variant: "secondary" as const };
 }
 
+function readScheduleSlots(value: unknown): ScheduleSlot[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((item): item is ScheduleSlot => {
+    if (!item || typeof item !== "object") return false;
+    const slot = item as Partial<ScheduleSlot>;
+    return typeof slot.id === "string"
+      && typeof slot.courseName === "string"
+      && typeof slot.weekday === "number"
+      && typeof slot.period === "number";
+  });
+}
+
+function readStringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
 export function StudentDashboardContent() {
   const t = useTranslations("Student");
 
@@ -81,6 +119,8 @@ export function StudentDashboardContent() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notificationTotal, setNotificationTotal] = useState(0);
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [scheduleSlots, setScheduleSlots] = useState<ScheduleSlot[]>([]);
+  const [scheduleNotIntegrated, setScheduleNotIntegrated] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -93,10 +133,12 @@ export function StudentDashboardContent() {
     }
     setError("");
     try {
-      const [courseResult, notificationResult, unreadResult] = await Promise.allSettled([
+      const [courseResult, notificationResult, unreadResult, scheduleResult] = await Promise.allSettled([
         fetchJson<StudentCourse[]>("/api/student/courses"),
         fetchJson<NotificationPage>("/api/student/notifications?page=1&pageSize=5"),
         fetchJson<{ count: number }>("/api/student/notifications/unread-count"),
+        // 不传 week：后端返回全部生效时段（教学周历未接入，无法推算「当前周」）
+        fetchJson<SchedulePayload>("/api/student/schedule"),
       ]);
 
       const failures: string[] = [];
@@ -121,7 +163,14 @@ export function StudentDashboardContent() {
         failures.push("未读数");
       }
 
-      if (failures.length === 3) {
+      if (scheduleResult.status === "fulfilled") {
+        setScheduleSlots(readScheduleSlots(scheduleResult.value.slots));
+        setScheduleNotIntegrated(readStringList(scheduleResult.value.notIntegrated));
+      } else {
+        failures.push("课表");
+      }
+
+      if (failures.length === 4) {
         setError("获取工作台数据失败。");
       } else if (failures.length > 0) {
         setError(`部分数据获取失败：${failures.join("、")}。`);
@@ -141,13 +190,25 @@ export function StudentDashboardContent() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  // JS getDay(): 0=周日 … 6=周六 → 后端约定 1=周一 … 7=周日
+  const jsDay = new Date().getDay();
+  const todayWeekday = jsDay === 0 ? 7 : jsDay;
+  const todaySlots = scheduleSlots
+    .filter((slot) => slot.weekday === todayWeekday)
+    .sort((a, b) => a.period - b.period);
+
   const quickApps = [
     { icon: BookOpen, label: t("dashboard.quick.courses"), href: "/student/courses", value: courses.length > 0 ? `${courses.length} 门` : "—" },
     { icon: FlaskConical, label: t("dashboard.quick.lab"), href: "/student/lab", value: t("dashboard.notIntegrated") },
     { icon: Brain, label: t("dashboard.quick.ai"), href: "/student/ai", value: t("dashboard.notIntegrated") },
     { icon: ClipboardCheck, label: t("dashboard.quick.exam"), href: "/student/exam", value: t("dashboard.notIntegrated") },
     { icon: Trophy, label: t("dashboard.quick.competition"), href: "/student/competition", value: t("dashboard.notIntegrated") },
-    { icon: Calendar, label: t("dashboard.quick.schedule"), href: "/student/schedule", value: t("dashboard.notIntegrated") },
+    {
+      icon: Calendar,
+      label: t("dashboard.quick.schedule"),
+      href: "/student/schedule",
+      value: scheduleSlots.length > 0 ? `今日 ${todaySlots.length} 节` : "暂无排课",
+    },
   ];
 
   const heroStats: [string, string][] = [
@@ -164,8 +225,8 @@ export function StudentDashboardContent() {
             <Badge variant="secondary" className="mb-3">Learning Workspace</Badge>
             <h1 className="text-2xl font-semibold tracking-tight">学习控制台</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              聚合您在学课程与站内通知，全部按当前登录学生维度实时统计；
-              课表、申请与实验进度等能力尚未接入，均显式标注，不以假数据填充。
+              聚合您在学课程、今日课表与站内通知，全部按当前登录学生维度实时统计；
+              申请与实验进度等能力尚未接入，均显式标注，不以假数据填充。
             </p>
           </div>
           <div className="flex flex-col items-stretch gap-2">
@@ -296,14 +357,48 @@ export function StudentDashboardContent() {
           <section className="grid gap-4 xl:grid-cols-2">
             <div className="console-panel">
               <PanelHeader icon={Calendar} title={t("dashboard.mySchedule")} href="/student/schedule" action={t("dashboard.viewAll")} />
-              <div className="mt-4 rounded-lg border border-dashed px-3 py-10 text-center">
-                <Clock className="mx-auto mb-3 size-8 opacity-40 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">
-                  课表数据（排课 / 教室 / 时段）后端尚未接入，计划第 2 期实现。
-                </p>
-                <Badge variant="secondary" className="mt-3 text-[10px]">
-                  {t("dashboard.notIntegrated")}
-                </Badge>
+              <div className="mt-4 space-y-2">
+                {todaySlots.length > 0 ? (
+                  todaySlots.map((slot) => (
+                    <div
+                      key={slot.id}
+                      className="flex items-start gap-3 rounded-lg border px-3 py-2"
+                    >
+                      <span className="mt-0.5 shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium">
+                        第 {slot.period} 节
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-1 text-sm font-medium">{slot.courseName}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {[slot.room ?? "教室待定", slot.teacherName ?? "教师待定"].join(" · ")}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                        第 {slot.startWeek}-{slot.endWeek} 周
+                      </span>
+                    </div>
+                  ))
+                ) : scheduleSlots.length > 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">今天没有排课。</p>
+                ) : (
+                  <p className="py-8 text-center text-sm text-muted-foreground">暂无排课记录。</p>
+                )}
+
+                {/*
+                  教学周历未接入 → 无法推算「当前教学周」，因此今日课表按星期匹配，
+                  周次范围以标签形式附在每条上；缺口明细来自后端 notIntegrated。
+                */}
+                {scheduleNotIntegrated.length > 0 && (
+                  <div className="flex items-start gap-2 rounded-lg border border-dashed px-3 py-2">
+                    <Info className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                    <p className="line-clamp-2 flex-1 text-[11px] leading-relaxed text-muted-foreground">
+                      {scheduleNotIntegrated[0]}
+                    </p>
+                    <Badge variant="outline" className="shrink-0 text-[10px]">
+                      {t("dashboard.notIntegrated")}
+                    </Badge>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -312,7 +407,7 @@ export function StudentDashboardContent() {
               <div className="mt-4 rounded-lg border border-dashed px-3 py-10 text-center">
                 <Info className="mx-auto mb-3 size-8 opacity-40 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  资源申请与审批流后端尚未接入，计划第 2 期实现。
+                  资源申请与审批流后端尚未接入，计划第 4 期实现（动表前需先确认审批层级规则）。
                 </p>
                 <Badge variant="secondary" className="mt-3 text-[10px]">
                   {t("dashboard.notIntegrated")}

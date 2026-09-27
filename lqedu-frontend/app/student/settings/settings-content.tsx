@@ -5,10 +5,17 @@ import { useTranslations } from "@/lib/static-translations";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
 import { AuditLogViewer } from "@/components/account/audit-log-viewer";
+import { PreferenceToggle } from "@/components/student/preference-toggle";
+import {
+  NotIntegratedNote,
+  PreferenceError,
+  PreferenceLoading,
+  SavingHint,
+} from "@/components/student/preference-feedback";
+import { useStudentPreferences } from "@/lib/student/preferences";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import {
   Shield,
@@ -24,6 +31,15 @@ import {
 import { cn } from "@/lib/utils";
 
 type TabKey = "account" | "audit" | "notifications" | "privacy";
+
+type Translator = ReturnType<typeof useTranslations>;
+
+/** 资料可见性取值：与后端枚举 `privacy.profileVisibility` 一一对应（大写）。 */
+const VISIBILITY_OPTIONS = [
+  { value: "ALL", labelKey: "visibleAll" },
+  { value: "SCHOOL", labelKey: "visibleSchool" },
+  { value: "NONE", labelKey: "visibleNone" },
+] as const;
 
 export default function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = useTranslations("Student.settings");
@@ -87,39 +103,23 @@ export default function SettingsContent({ identity }: { identity: AuthenticatedI
 }
 
 /* ── Account & Security ── */
-function AccountSection({ t, identity }: { t: ReturnType<typeof useTranslations>; identity: AuthenticatedIdentity | null }) {
+function AccountSection({
+  t,
+  identity,
+}: {
+  t: Translator;
+  identity: AuthenticatedIdentity | null;
+}) {
   return (
     <div className="space-y-6">
+      {/*
+        账号资料与「修改登录密码」由 AccountProfileSettings 提供，且已接真实接口
+        （PUT /api/auth/me/password）。这里不再放第二个改密表单 —— 原先那份是
+        三个没有 onXxx 的输入框 + 一个没有回调的按钮，点了不会有任何效果。
+      */}
       <AccountProfileSettings identity={identity} />
 
-      {/* Change Password */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Shield className="size-4 text-primary" />
-            {t("account.changePassword")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">{t("account.currentPassword")}</label>
-            <Input type="password" placeholder="••••••••" />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t("account.newPassword")}</label>
-              <Input type="password" placeholder="••••••••" />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t("account.confirmPassword")}</label>
-              <Input type="password" placeholder="••••••••" />
-            </div>
-          </div>
-          <Button size="sm">{t("account.save")}</Button>
-        </CardContent>
-      </Card>
-
-      {/* Two-Factor Auth */}
+      {/* 两步验证：无后端能力，显式标注未接入，按钮禁用而不是假装能开 */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -127,16 +127,24 @@ function AccountSection({ t, identity }: { t: ReturnType<typeof useTranslations>
               <Smartphone className="size-4 text-primary" />
               {t("account.twoFactor")}
             </CardTitle>
-            <Badge variant="outline">未开启</Badge>
+            <Badge variant="outline">{t("notIntegrated")}</Badge>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{t("account.twoFactorDesc")}</p>
-          <Button variant="outline" size="sm" className="mt-4">开启两步验证</Button>
+          <p className="text-xs text-muted-foreground">{t("account.twoFactorNotIntegrated")}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled
+            title={t("account.twoFactorNotIntegrated")}
+          >
+            {t("account.twoFactorAction")}
+          </Button>
         </CardContent>
       </Card>
 
-      {/* Login Devices */}
+      {/* 登录设备：原先列了 3 条编造设备（MacBook / iPhone / Windows PC）+「3 台设备」计数，已删除 */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -144,26 +152,14 @@ function AccountSection({ t, identity }: { t: ReturnType<typeof useTranslations>
               <Monitor className="size-4 text-primary" />
               {t("account.loginDevices")}
             </CardTitle>
-            <Badge variant="secondary">3 {t("account.deviceCount")}</Badge>
+            <Badge variant="outline">{t("notIntegrated")}</Badge>
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {[
-            { device: "MacBook Pro · Chrome", location: "北京 · 当前设备", time: "现在在线" },
-            { device: "iPhone 15 · Safari", location: "北京 · 朝阳区", time: "2 小时前" },
-            { device: "Windows PC · Edge", location: "北京 · 海淀区", time: "昨天" },
-          ].map((d, i) => (
-            <div key={i}>
-              {i > 0 && <Separator className="mb-3" />}
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">{d.device}</p>
-                  <p className="text-xs text-muted-foreground">{d.location}</p>
-                </div>
-                <span className="text-xs text-muted-foreground">{d.time}</span>
-              </div>
-            </div>
-          ))}
+        <CardContent>
+          <p className="text-sm text-muted-foreground">{t("account.loginDevicesDesc")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t("account.loginDevicesNotIntegrated")}
+          </p>
         </CardContent>
       </Card>
     </div>
@@ -171,23 +167,54 @@ function AccountSection({ t, identity }: { t: ReturnType<typeof useTranslations>
 }
 
 /* ── Notification Preferences ── */
-function NotificationSection({ t }: { t: ReturnType<typeof useTranslations> }) {
-  const [prefs, setPrefs] = useState({
-    course: true,
-    experiment: true,
-    system: true,
-    approval: true,
-    email: false,
-    browser: true,
-  });
+function NotificationSection({ t }: { t: Translator }) {
+  const { preferences, notIntegrated, loading, saving, error, update, reload } =
+    useStudentPreferences();
+  const hasData = Object.keys(preferences).length > 0;
 
-  const toggle = (key: keyof typeof prefs) => {
-    setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  const types = [
+    { key: "notify.course", label: t("notifications.courseNotify"), desc: t("notifications.courseNotifyDesc") },
+    { key: "notify.experiment", label: t("notifications.experimentNotify"), desc: t("notifications.experimentNotifyDesc") },
+    { key: "notify.system", label: t("notifications.systemNotify"), desc: t("notifications.systemNotifyDesc") },
+    { key: "notify.approval", label: t("notifications.approvalNotify"), desc: t("notifications.approvalNotifyDesc") },
+  ];
+
+  const channels = [
+    { key: "channel.email", icon: Mail, label: t("notifications.emailNotify"), desc: t("notifications.emailNotifyDesc") },
+    { key: "channel.browser", icon: Monitor, label: t("notifications.browserNotify"), desc: t("notifications.browserNotifyDesc") },
+  ];
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <PreferenceLoading label={t("loading")} />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!hasData) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <PreferenceError
+            message={error ?? t("loadFailed")}
+            retryLabel={t("retry")}
+            onRetry={() => void reload()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      {/* Notification Types */}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">{t("notifications.autoSave")}</p>
+        <SavingHint saving={saving} label={t("saving")} />
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -196,12 +223,7 @@ function NotificationSection({ t }: { t: ReturnType<typeof useTranslations> }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {[
-            { key: "course" as const, label: t("notifications.courseNotify"), desc: t("notifications.courseNotifyDesc") },
-            { key: "experiment" as const, label: t("notifications.experimentNotify"), desc: t("notifications.experimentNotifyDesc") },
-            { key: "system" as const, label: t("notifications.systemNotify"), desc: t("notifications.systemNotifyDesc") },
-            { key: "approval" as const, label: t("notifications.approvalNotify"), desc: t("notifications.approvalNotifyDesc") },
-          ].map((item, i) => (
+          {types.map((item, i) => (
             <div key={item.key}>
               {i > 0 && <Separator className="mb-4" />}
               <div className="flex items-center justify-between">
@@ -209,14 +231,17 @@ function NotificationSection({ t }: { t: ReturnType<typeof useTranslations> }) {
                   <p className="text-sm font-medium">{item.label}</p>
                   <p className="text-xs text-muted-foreground">{item.desc}</p>
                 </div>
-                <ToggleSwitch enabled={prefs[item.key]} onToggle={() => toggle(item.key)} />
+                <PreferenceToggle
+                  checked={preferences[item.key] === true}
+                  label={item.label}
+                  onChange={(next) => void update({ [item.key]: next })}
+                />
               </div>
             </div>
           ))}
         </CardContent>
       </Card>
 
-      {/* Delivery Methods */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -225,44 +250,83 @@ function NotificationSection({ t }: { t: ReturnType<typeof useTranslations> }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Mail className="size-4 text-muted-foreground" />
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium">{t("notifications.emailNotify")}</p>
-                <p className="text-xs text-muted-foreground">{t("notifications.emailNotifyDesc")}</p>
+          {channels.map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.key}>
+                {i > 0 && <Separator className="mb-4" />}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Icon className="size-4 text-muted-foreground" />
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium">{item.label}</p>
+                      <p className="text-xs text-muted-foreground">{item.desc}</p>
+                    </div>
+                  </div>
+                  <PreferenceToggle
+                    checked={preferences[item.key] === true}
+                    label={item.label}
+                    onChange={(next) => void update({ [item.key]: next })}
+                  />
+                </div>
               </div>
-            </div>
-            <ToggleSwitch enabled={prefs.email} onToggle={() => toggle("email")} />
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Monitor className="size-4 text-muted-foreground" />
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium">{t("notifications.browserNotify")}</p>
-                <p className="text-xs text-muted-foreground">{t("notifications.browserNotifyDesc")}</p>
-              </div>
-            </div>
-            <ToggleSwitch enabled={prefs.browser} onToggle={() => toggle("browser")} />
-          </div>
+            );
+          })}
         </CardContent>
       </Card>
 
-      <Button size="sm">{t("notifications.save")}</Button>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+
+      <NotIntegratedNote
+        items={notIntegrated}
+        badgeLabel={t("notIntegrated")}
+        title={t("notIntegratedTitle")}
+      />
     </div>
   );
 }
 
 /* ── Privacy Settings ── */
-function PrivacySection({ t }: { t: ReturnType<typeof useTranslations> }) {
-  const [profileVisible, setProfileVisible] = useState<"all" | "school" | "none">("school");
-  const [learningData, setLearningData] = useState(true);
-  const [activityStatus, setActivityStatus] = useState(true);
+function PrivacySection({ t }: { t: Translator }) {
+  const { preferences, notIntegrated, loading, saving, error, update, reload } =
+    useStudentPreferences();
+  const hasData = Object.keys(preferences).length > 0;
+
+  // 取值直接来自后端，前端不写默认值：数据未到位时不预选任何一项
+  const rawVisibility = preferences["privacy.profileVisibility"];
+  const profileVisibility = typeof rawVisibility === "string" ? rawVisibility : null;
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <PreferenceLoading label={t("loading")} />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!hasData) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <PreferenceError
+            message={error ?? t("loadFailed")}
+            retryLabel={t("retry")}
+            onRetry={() => void reload()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      {/* Profile Visibility */}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">{t("privacy.autoSave")}</p>
+        <SavingHint saving={saving} label={t("saving")} />
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -273,29 +337,28 @@ function PrivacySection({ t }: { t: ReturnType<typeof useTranslations> }) {
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{t("privacy.profileVisibleDesc")}</p>
           <div className="grid gap-2 sm:grid-cols-3">
-            {[
-              { key: "all" as const, label: t("privacy.visibleAll") },
-              { key: "school" as const, label: t("privacy.visibleSchool") },
-              { key: "none" as const, label: t("privacy.visibleNone") },
-            ].map((opt) => (
+            {VISIBILITY_OPTIONS.map((opt) => (
               <button
-                key={opt.key}
-                onClick={() => setProfileVisible(opt.key)}
+                key={opt.value}
+                type="button"
+                // 选中态必须可被辅助技术识别：早期只用 text-primary 这类样式表达，
+                // 屏幕阅读器读不出「当前选的是哪一项」。
+                aria-pressed={profileVisibility === opt.value}
+                onClick={() => void update({ "privacy.profileVisibility": opt.value })}
                 className={cn(
                   "rounded-lg border px-4 py-3 text-sm font-medium transition-colors",
-                  profileVisible === opt.key
+                  profileVisibility === opt.value
                     ? "border-primary bg-primary/5 text-primary"
                     : "border-border text-muted-foreground hover:bg-accent"
                 )}
               >
-                {opt.label}
+                {t(`privacy.${opt.labelKey}`)}
               </button>
             ))}
           </div>
         </CardContent>
       </Card>
 
-      {/* Learning Data */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("privacy.learningData")}</CardTitle>
@@ -303,12 +366,16 @@ function PrivacySection({ t }: { t: ReturnType<typeof useTranslations> }) {
         <CardContent>
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">{t("privacy.learningDataDesc")}</p>
-            <ToggleSwitch enabled={learningData} onToggle={() => setLearningData(!learningData)} />
+            <PreferenceToggle
+              size="md"
+              checked={preferences["privacy.learningData"] === true}
+              label={t("privacy.learningData")}
+              onChange={(next) => void update({ "privacy.learningData": next })}
+            />
           </div>
         </CardContent>
       </Card>
 
-      {/* Activity Status */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("privacy.activityStatus")}</CardTitle>
@@ -316,34 +383,23 @@ function PrivacySection({ t }: { t: ReturnType<typeof useTranslations> }) {
         <CardContent>
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">{t("privacy.activityStatusDesc")}</p>
-            <ToggleSwitch enabled={activityStatus} onToggle={() => setActivityStatus(!activityStatus)} />
+            <PreferenceToggle
+              size="md"
+              checked={preferences["privacy.activityStatus"] === true}
+              label={t("privacy.activityStatus")}
+              onChange={(next) => void update({ "privacy.activityStatus": next })}
+            />
           </div>
         </CardContent>
       </Card>
 
-      <Button size="sm">{t("privacy.save")}</Button>
-    </div>
-  );
-}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
-/* ── Simple Toggle Switch ── */
-function ToggleSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
-  return (
-    <button
-      onClick={onToggle}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors",
-        enabled ? "bg-primary" : "bg-muted-foreground/20"
-      )}
-      role="switch"
-      aria-checked={enabled}
-    >
-      <span
-        className={cn(
-          "pointer-events-none inline-block size-5 rounded-full bg-white shadow-sm transition-transform",
-          enabled ? "translate-x-5" : "translate-x-0"
-        )}
+      <NotIntegratedNote
+        items={notIntegrated}
+        badgeLabel={t("notIntegrated")}
+        title={t("notIntegratedTitle")}
       />
-    </button>
+    </div>
   );
 }

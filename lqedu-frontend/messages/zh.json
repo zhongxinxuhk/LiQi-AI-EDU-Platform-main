@@ -320,7 +320,21 @@
     },
     "schedule": {
       "title": "我的课表",
-      "subtitle": "查看本周课程安排",
+      "subtitle": "查看课程安排",
+      "weekLabel": "教学周",
+      "allWeeks": "全部周次",
+      "weekOption": "第 {week} 周",
+      "loading": "正在加载课表…",
+      "loadFailed": "课表加载失败。",
+      "retry": "重试",
+      "refresh": "刷新",
+      "empty": "暂无排课记录",
+      "emptyHint": "教务尚未为本学期录入排课数据。课表只展示真实排课，不会用示例数据填充。",
+      "timeColumn": "时间",
+      "periodFallback": "第 {period} 节",
+      "totalSlots": "共 {count} 条排课",
+      "notIntegrated": "未接入",
+      "notIntegratedTitle": "以下能力尚未接入",
       "thisWeek": "本周",
       "today": "今天",
       "noClass": "无课"
@@ -333,6 +347,12 @@
     "settings": {
       "title": "设置",
       "subtitle": "管理账号安全、通知偏好和隐私设置",
+      "loading": "正在加载设置…",
+      "loadFailed": "设置加载失败。",
+      "saving": "保存中…",
+      "retry": "重试",
+      "notIntegrated": "未接入",
+      "notIntegratedTitle": "以下能力尚未接入，偏好仅记录您的意愿",
       "tabs": {
         "account": "账号与安全",
         "notifications": "通知偏好",
@@ -341,20 +361,18 @@
       "account": {
         "title": "账号与安全",
         "desc": "管理您的账号信息和安全设置",
-        "changePassword": "修改密码",
-        "currentPassword": "当前密码",
-        "newPassword": "新密码",
-        "confirmPassword": "确认新密码",
         "twoFactor": "两步验证",
         "twoFactorDesc": "登录时需要验证码，提升账号安全性",
+        "twoFactorAction": "开启两步验证",
+        "twoFactorNotIntegrated": "两步验证（TOTP / 短信二次校验）尚未接入：平台没有校验因子与备用码的存储，暂无法开启。",
         "loginDevices": "登录设备管理",
         "loginDevicesDesc": "查看并管理已登录的设备",
-        "deviceCount": "台设备",
-        "save": "保存设置"
+        "loginDevicesNotIntegrated": "登录设备与会话列表尚未接入：平台未记录设备指纹与会话，无法列出登录设备，因此本页不展示任何设备记录。"
       },
       "notifications": {
         "title": "通知偏好",
         "desc": "设置您希望接收的通知类型和方式",
+        "autoSave": "开关即时保存，刷新后仍然生效。",
         "courseNotify": "课程通知",
         "courseNotifyDesc": "课程更新、新作业、考试安排等",
         "experimentNotify": "实验通知",
@@ -366,12 +384,12 @@
         "emailNotify": "邮件通知",
         "emailNotifyDesc": "同时发送邮件副本",
         "browserNotify": "浏览器通知",
-        "browserNotifyDesc": "通过浏览器推送桌面通知",
-        "save": "保存设置"
+        "browserNotifyDesc": "通过浏览器推送桌面通知"
       },
       "privacy": {
         "title": "隐私设置",
         "desc": "管理您的隐私偏好和数据使用",
+        "autoSave": "选择即时保存，刷新后仍然生效。",
         "profileVisible": "个人资料可见性",
         "profileVisibleDesc": "控制其他用户是否可以查看您的个人资料",
         "visibleAll": "所有人可见",
@@ -380,8 +398,7 @@
         "learningData": "学习数据共享",
         "learningDataDesc": "允许教师查看您的学习进度和成绩",
         "activityStatus": "在线状态",
-        "activityStatusDesc": "显示您当前是否在线",
-        "save": "保存设置"
+        "activityStatusDesc": "显示您当前是否在线"
       }
     }
   },
