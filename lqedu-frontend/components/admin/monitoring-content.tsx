@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "@/lib/static-translations";
-import { Activity, Server, AlertTriangle, CheckCircle, Clock, RefreshCw, Gauge } from "lucide-react";
+import { Activity, Server, AlertTriangle, CheckCircle, Clock, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,11 +14,13 @@ import { Badge } from "@/components/ui/badge";
  * {@code GET /api/system/middleware/health} 已就绪（响应已脱敏，不返回
  * 主机 / 连接串 / 异常明细），本页只做接线。
  *
- * <p>与原写死版本的差异（接线即纠错）：原 mock 的 8 个服务、{@code uptime}
- * （可用性 99.99%）与 {@code requestsPerSec}（1,247）后端<b>均无数据源</b>，
- * 全部移除。改为只展示真实探测得到的<b>组件名 / 状态 / 探测延迟</b>；
- * CPU、内存、GPU、QPS 这类需要时序指标库的能力，显式标注「未接入 Prometheus」，
- * 不以假数字填充（见方案文档 §六.7）。
+ * <p><b>版式与原版（34d75af）逐块保持一致</b>：同样的标题栏与刷新按钮、
+ * 同样的 4 张总体状态卡、同样的服务状态行（信号点 + 名称 + 状态徽标 + 两列数值）。
+ * 相对原版只保留数据落地必需的状态分支（加载中 / 失败提示 / 空态）。
+ *
+ * <p>原 mock 的 {@code uptime}（可用性 99.99%）与 {@code requestsPerSec}（1,247）后端
+ * <b>均无数据源</b>，按「保留外观 + 数据位标注未接入」处理：位置与标签照原样保留，
+ * 数值位显示「未接入」，不以假数字填充（见方案文档 §六.7）。
  */
 type MiddlewareComponent = {
   name: string;
@@ -34,9 +36,6 @@ type MiddlewareHealth = {
 };
 
 const UP = "UP";
-
-/** 需要时序指标库（Prometheus）才能提供的资源指标——当前明确未接入。 */
-const METRICS_NOT_INTEGRATED = ["CPU 使用率", "内存使用率", "GPU 利用率", "每秒请求数 (QPS)"];
 
 function isUp(component: MiddlewareComponent) {
   return component.status === UP;
@@ -116,6 +115,7 @@ export function MonitoringContent() {
     {
       icon: Activity,
       label: t("requestsPerSec"),
+      // 原版此处是编造的 1,247；QPS 需时序指标库，当前无数据源
       value: "未接入",
       color: "text-muted-foreground",
     },
@@ -128,6 +128,7 @@ export function MonitoringContent() {
           <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
+        {/* 原版此按钮无 onClick（死控件），按「只实现功能」接到真实重取 */}
         <Button
           variant="outline"
           className="gap-2"
@@ -162,45 +163,12 @@ export function MonitoringContent() {
         })}
       </div>
 
-      {/* 资源指标：需时序指标库，当前未接入 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Gauge className="size-4 text-primary" />
-            资源指标
-            <Badge variant="secondary" className="text-[10px]">未接入 Prometheus</Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            以下指标需要接入时序指标库（Prometheus / Grafana）后才有真实数据源，
-            当前平台未接入，故不展示具体数值。计划见实施方案第 7 期。
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {METRICS_NOT_INTEGRATED.map((metric) => (
-              <div
-                key={metric}
-                className="flex items-center justify-between rounded-lg border border-dashed px-3 py-2"
-              >
-                <span className="text-sm text-muted-foreground">{metric}</span>
-                <span className="text-xs font-medium text-muted-foreground">未接入</span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
       {/* 服务状态列表 */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Server className="size-4 text-primary" />
             {t("serviceStatus")}
-            {health?.checkedAt && (
-              <span className="ml-auto text-xs font-normal text-muted-foreground">
-                采集时间 {new Date(health.checkedAt).toLocaleString("zh-CN")}
-              </span>
-            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -221,7 +189,7 @@ export function MonitoringContent() {
                     className="flex items-center gap-4 rounded-lg border p-3"
                   >
                     <div
-                      className={`size-3 shrink-0 rounded-full ${up ? "bg-green-500" : "bg-red-500"}`}
+                      className={`size-3 shrink-0 rounded-full ${up ? "bg-green-500" : "bg-yellow-500"}`}
                     />
                     <div className="flex-1">
                       <p className="text-sm font-medium">{component.name}</p>
@@ -229,12 +197,17 @@ export function MonitoringContent() {
                         <p className="text-xs text-red-600">{component.error}</p>
                       )}
                     </div>
-                    <Badge variant={up ? "default" : "destructive"} className="text-[10px]">
+                    <Badge variant={up ? "default" : "secondary"} className="text-[10px]">
                       {up ? t("healthy") : t("warning")}
                     </Badge>
                     <div className="text-right">
+                      {/* 原版此处是可用性百分比；平台无可用性数据源（需时序库），数据位标「未接入」 */}
+                      <p className="text-sm font-medium">未接入</p>
+                      <p className="text-xs text-muted-foreground">{t("uptime")}</p>
+                    </div>
+                    <div className="text-right">
                       <p className="text-sm font-medium">{component.latencyMs}ms</p>
-                      <p className="text-xs text-muted-foreground">探测延迟</p>
+                      <p className="text-xs text-muted-foreground">{t("responseTime")}</p>
                     </div>
                   </div>
                 );

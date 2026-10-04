@@ -10,11 +10,15 @@ import {
   Calendar,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   FileText,
   FlaskConical,
   Info,
+  LayoutGrid,
   RefreshCw,
+  Sparkles,
   Trophy,
+  Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,14 +33,24 @@ import { Button } from "@/components/ui/button";
  * 以及第 2 期接入的 {@code GET /api/admin/students/{id}/schedule}
  * （经 {@code /api/student/schedule} 转发，服务端强制取会话 userId）。
  *
- * <p>与原写死版本的差异（接线即纠错）：原 mock 的 {@code COURSES.progress}
- * （学习进度 %）后端无数据源（{@code CourseResponse} 不含该字段），故不再展示假进度条；
- * {@code SCHEDULE_TODAY} 已于第 2 期改为真实课表（{@code edu_schedule_slot}）——
- * 因教学周历未接入、无法推算「当前教学周」，今日课表按<b>星期</b>匹配，
- * 每条附真实周次区间，缺口明细来自后端 {@code notIntegrated}；
- * {@code APPLICATIONS}（申请进度）仍无数据源，顺延至第 4 期
- * （动表前需先确认审批层级规则），当前显式标注「未接入」。
- * 快捷入口由死按钮改为真实 {@code Link}，避免「点了没反应」。
+ * <p><b>版式与原版（34d75af）逐块保持一致</b>（技术约定 §六.7：只实现功能、不改原 UI）：
+ * 同样的 hero 三格概览、同样的 6 格快捷入口（{@code xl:grid-cols-6}）、
+ * 同样的「我的课程 / 我的课表」两栏（{@code xl:grid-cols-[1.45fr_0.55fr]}）、
+ * 同样的「应用中心 /（通知 + 我的申请）」两栏（{@code xl:grid-cols-[0.9fr_1.1fr]}，
+ * 右栏为 {@code md:grid-cols-2}），以及三处 {@code console-status-row} 行式布局。
+ * 相对原版只新增落地必需的状态分支（加载中 / 失败提示 / 空态）与刷新按钮。
+ *
+ * <p>原 mock 的编造数据已全部移除，无数据源者按「保留外观 + 数据位标注未接入」处理：
+ * <ul>
+ *   <li>hero 的 待完成实验 / AI 调用：无数据源，数据位标注「未接入」；
+ *       首格改为真实今日排课数，中间格改为真实未读通知数；</li>
+ *   <li>{@code COURSES.progress}（学习进度 %）：{@code CourseResponse} 不含该字段，已移除假进度条；</li>
+ *   <li>{@code SCHEDULE_TODAY}：已改为真实课表（{@code edu_schedule_slot}）。因教学周历未接入、
+ *       无法推算「当前教学周」，今日课表按<b>星期</b>匹配，每条附真实周次区间，
+ *       缺口明细来自后端 {@code notIntegrated}；</li>
+ *   <li>{@code APPLICATIONS}（申请进度）：无数据源，顺延第 4 期（动表前需先确认审批层级规则），
+ *       按原版行式布局标注「未接入」。</li>
+ * </ul>
  */
 type StudentCourse = {
   id: string;
@@ -77,6 +91,20 @@ type SchedulePayload = {
   notIntegrated?: unknown;
 };
 
+/**
+ * 原版写死的「应用中心」四格。
+ *
+ * <p>这四项不是业务数据，而是平台「应用中心」（{@code /student/apps}）内
+ * 真实存在的应用入口（该页共 8 个应用，此处取原版的四个）。
+ * 原版是无 onClick 的死按钮，现改为跳转真实路由，避免「点了没反应」。
+ */
+const APP_CENTER_ENTRIES = [
+  { name: "JupyterLab", desc: "在线编程", icon: FlaskConical },
+  { name: "VS Code Web", desc: "代码编辑", icon: Sparkles },
+  { name: "模型训练", desc: "GPU 任务", icon: Zap },
+  { name: "知识库", desc: "RAG 实验", icon: Brain },
+] as const;
+
 function formatTime(value: string | null) {
   if (!value) return "—";
   const date = new Date(value);
@@ -88,10 +116,10 @@ function formatTime(value: string | null) {
   return date.toLocaleDateString("zh-CN");
 }
 
-function courseStatusMeta(status: string, published: string, draft: string) {
+function courseStatusMeta(status: string, active: string, inactive: string) {
   return status === "ACTIVE"
-    ? { label: published, variant: "default" as const }
-    : { label: draft, variant: "secondary" as const };
+    ? { label: active, variant: "default" as const }
+    : { label: inactive, variant: "secondary" as const };
 }
 
 function readScheduleSlots(value: unknown): ScheduleSlot[] {
@@ -121,6 +149,7 @@ export function StudentDashboardContent() {
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [scheduleSlots, setScheduleSlots] = useState<ScheduleSlot[]>([]);
   const [scheduleNotIntegrated, setScheduleNotIntegrated] = useState<string[]>([]);
+  const [scheduleReady, setScheduleReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -166,7 +195,9 @@ export function StudentDashboardContent() {
       if (scheduleResult.status === "fulfilled") {
         setScheduleSlots(readScheduleSlots(scheduleResult.value.slots));
         setScheduleNotIntegrated(readStringList(scheduleResult.value.notIntegrated));
+        setScheduleReady(true);
       } else {
+        setScheduleReady(false);
         failures.push("课表");
       }
 
@@ -211,8 +242,13 @@ export function StudentDashboardContent() {
     },
   ];
 
+  /**
+   * hero 右侧三格。原版为编造的「今日课程 4 / 待完成实验 7 / AI 调用 34」：
+   * 首格改为真实今日排课数，中间格改为真实未读通知数，
+   * 末格「待完成实验」无数据源，数据位标注「未接入」。
+   */
   const heroStats: [string, string][] = [
-    [t("dashboard.enrolledCourses"), courses.length > 0 ? `${courses.length} 门` : "—"],
+    ["今日课程", scheduleReady ? String(todaySlots.length) : "—"],
     [t("dashboard.unreadNotifications"), unreadCount === null ? "—" : String(unreadCount)],
     ["待完成实验", t("dashboard.notIntegrated")],
   ];
@@ -229,7 +265,8 @@ export function StudentDashboardContent() {
               申请与实验进度等能力尚未接入，均显式标注，不以假数据填充。
             </p>
           </div>
-          <div className="flex flex-col items-stretch gap-2">
+          <div className="flex flex-col items-end gap-2">
+            {/* 原版 hero 无按钮；刷新为落地必需的功能控件（重取真实接口） */}
             <Button
               variant="outline"
               size="sm"
@@ -245,8 +282,8 @@ export function StudentDashboardContent() {
                   key={label}
                   className="rounded-xl border border-border/70 bg-background/50 px-4 py-3 text-center"
                 >
-                  <p className="truncate text-lg font-semibold">{value}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+                  <p className="text-lg font-semibold">{value}</p>
+                  <p className="text-[11px] text-muted-foreground">{label}</p>
                 </div>
               ))}
             </div>
@@ -286,7 +323,7 @@ export function StudentDashboardContent() {
             })}
           </section>
 
-          <section className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
+          <section className="grid gap-4 xl:grid-cols-[1.45fr_0.55fr]">
             <div className="console-panel">
               <PanelHeader icon={BookOpen} title={t("dashboard.myCourses")} href="/student/courses" action={t("dashboard.viewAll")} />
               <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -297,12 +334,13 @@ export function StudentDashboardContent() {
                       <Link
                         key={course.id}
                         href={`/student/courses/${course.id}`}
-                        className="console-module-card overflow-hidden p-0 transition-shadow hover:shadow-md"
+                        className="console-module-card overflow-hidden p-0"
                       >
                         <div className="flex h-16 items-center justify-between border-b bg-muted/35 px-4">
                           <span className="console-icon-tile">
                             <BookOpen className="size-5" />
                           </span>
+                          {/* 原版徽标为编造的学习进度 %；CourseResponse 无该字段，改为真实开课状态 */}
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </div>
                         <div className="p-4">
@@ -323,70 +361,38 @@ export function StudentDashboardContent() {
             </div>
 
             <div className="console-panel">
-              <PanelHeader icon={Bell} title={t("dashboard.notifications")} href="/student/notifications" action={t("dashboard.viewAll")} />
+              <PanelHeader icon={Calendar} title={t("dashboard.mySchedule")} href="/student/schedule" action={t("dashboard.today")} />
               <div className="mt-4 space-y-3">
-                {notifications.length > 0 ? (
-                  notifications.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/50"
-                    >
-                      <span
-                        className={`mt-1.5 size-2.5 shrink-0 rounded-full ${item.unread ? "bg-red-500" : "bg-muted-foreground/30"}`}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className={`line-clamp-1 text-sm ${item.unread ? "font-medium" : "text-muted-foreground"}`}>
-                          {item.title}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">{formatTime(item.createdAt)}</p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="py-8 text-center text-sm text-muted-foreground">暂无通知。</p>
-                )}
-                {notificationTotal > notifications.length && (
-                  <p className="text-center text-xs text-muted-foreground">
-                    共 {notificationTotal} 条，仅展示最近 {notifications.length} 条
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-
-          <section className="grid gap-4 xl:grid-cols-2">
-            <div className="console-panel">
-              <PanelHeader icon={Calendar} title={t("dashboard.mySchedule")} href="/student/schedule" action={t("dashboard.viewAll")} />
-              <div className="mt-4 space-y-2">
                 {todaySlots.length > 0 ? (
                   todaySlots.map((slot) => (
                     <div
                       key={slot.id}
-                      className="flex items-start gap-3 rounded-lg border px-3 py-2"
+                      className="console-status-row flex items-start gap-3 p-3"
                     >
-                      <span className="mt-0.5 shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium">
-                        第 {slot.period} 节
-                      </span>
+                      <div className="mt-1 flex h-10 w-1 shrink-0 rounded-full bg-primary/45" />
                       <div className="min-w-0 flex-1">
-                        <p className="line-clamp-1 text-sm font-medium">{slot.courseName}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {[slot.room ?? "教室待定", slot.teacherName ?? "教师待定"].join(" · ")}
-                        </p>
+                        <p className="truncate text-sm font-medium">{slot.courseName}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <Clock className="size-3" />
+                          <span>第 {slot.period} 节</span>
+                          <span>{slot.room ?? "教室待定"}</span>
+                          {/* 原版此处为编造的「理论/实验/实训」；后端无该字段，改为真实生效周次 */}
+                          <Badge variant="outline" className="h-5 text-[10px]">
+                            第 {slot.startWeek}-{slot.endWeek} 周
+                          </Badge>
+                        </div>
                       </div>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
-                        第 {slot.startWeek}-{slot.endWeek} 周
-                      </span>
                     </div>
                   ))
-                ) : scheduleSlots.length > 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">今天没有排课。</p>
                 ) : (
-                  <p className="py-8 text-center text-sm text-muted-foreground">暂无排课记录。</p>
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    {scheduleReady ? "今天没有排课。" : "暂无排课记录。"}
+                  </p>
                 )}
 
                 {/*
                   教学周历未接入 → 无法推算「当前教学周」，因此今日课表按星期匹配，
-                  周次范围以标签形式附在每条上；缺口明细来自后端 notIntegrated。
+                  周次范围以徽标形式附在每条上；缺口明细来自后端 notIntegrated。
                 */}
                 {scheduleNotIntegrated.length > 0 && (
                   <div className="flex items-start gap-2 rounded-lg border border-dashed px-3 py-2">
@@ -401,17 +407,82 @@ export function StudentDashboardContent() {
                 )}
               </div>
             </div>
+          </section>
 
+          <section className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
             <div className="console-panel">
-              <PanelHeader icon={FileText} title={t("dashboard.myApplications")} href="/student/applications" action={t("dashboard.viewAll")} />
-              <div className="mt-4 rounded-lg border border-dashed px-3 py-10 text-center">
-                <Info className="mx-auto mb-3 size-8 opacity-40 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">
-                  资源申请与审批流后端尚未接入，计划第 4 期实现（动表前需先确认审批层级规则）。
-                </p>
-                <Badge variant="secondary" className="mt-3 text-[10px]">
-                  {t("dashboard.notIntegrated")}
-                </Badge>
+              <PanelHeader icon={LayoutGrid} title={t("dashboard.appCenter")} href="/student/apps" action={t("dashboard.viewAll")} />
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {APP_CENTER_ENTRIES.map((app) => {
+                  const Icon = app.icon;
+                  return (
+                    /* 原版此四项为无 onClick 的死按钮，按「保留外观 + 接真实路由」处理 */
+                    <Link
+                      key={app.name}
+                      href="/student/apps"
+                      className="console-status-row flex items-center gap-3 p-3 text-left"
+                    >
+                      <span className="console-icon-tile">
+                        <Icon className="size-4" />
+                      </span>
+                      <span>
+                        <span className="block text-sm font-medium">{app.name}</span>
+                        <span className="block text-xs text-muted-foreground">{app.desc}</span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="console-panel">
+                <PanelHeader icon={Bell} title={t("dashboard.notifications")} href="/student/notifications" action={t("dashboard.viewAll")} />
+                <div className="mt-4 space-y-3">
+                  {notifications.length > 0 ? (
+                    notifications.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-muted/50"
+                      >
+                        <span
+                          className={`mt-1.5 size-2.5 shrink-0 rounded-full ${item.unread ? "bg-red-500" : "bg-muted-foreground/30"}`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className={`line-clamp-1 text-sm ${item.unread ? "font-medium" : "text-muted-foreground"}`}>
+                            {item.title}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">{formatTime(item.createdAt)}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="py-8 text-center text-sm text-muted-foreground">暂无通知。</p>
+                  )}
+                  {notificationTotal > notifications.length && (
+                    <p className="text-center text-xs text-muted-foreground">
+                      共 {notificationTotal} 条，仅展示最近 {notifications.length} 条
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="console-panel">
+                <PanelHeader icon={FileText} title={t("dashboard.myApplications")} href="/student/applications" action={t("dashboard.viewAll")} />
+                <div className="mt-4 space-y-3">
+                  {/* 原版 4 条申请均为编造数据；审批流后端尚未接入，按原行式布局标注「未接入」 */}
+                  <div className="console-status-row flex items-center gap-3 p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-1 text-sm font-medium">资源申请与审批流</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        后端尚未接入，计划第 4 期实现（动表前需先确认审批层级规则）。
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="text-[11px]">
+                      {t("dashboard.notIntegrated")}
+                    </Badge>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
