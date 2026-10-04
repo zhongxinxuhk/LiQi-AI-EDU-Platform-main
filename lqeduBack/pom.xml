@@ -29,6 +29,13 @@
     <properties>
         <java.version>17</java.version>
         <spring-cloud.version>2025.1.2</spring-cloud.version>
+
+        <!--
+          嵌入式 PostgreSQL（*IT 用真实 PG 执行 Flyway 迁移与聚合 SQL）。
+          二进制版本与 docker/docker-compose.yml 的 postgres:16.6-alpine 保持同一大版本。
+        -->
+        <embedded-postgres.version>2.1.0</embedded-postgres.version>
+        <embedded-postgres-binaries.version>16.9.0</embedded-postgres-binaries.version>
     </properties>
     <dependencies>
         <dependency>
@@ -133,6 +140,19 @@
             <artifactId>reactor-test</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!--
+          第 3 期收尾补测：在真实 PostgreSQL 上跑 Flyway 迁移与聚合 SQL，堵住
+          「SQL 与 V15 迁移从未在真实库上执行过」这一验证缺口。
+          ⚠️ 仅 test 作用域，且用例命名为 *IT —— 默认 `mvn test`（surefire）不加载，
+             需 `mvn verify`（failsafe）才会执行，以免给日常回归加上十几秒的库启动开销。
+        -->
+        <dependency>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-postgres</artifactId>
+            <version>${embedded-postgres.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <dependencyManagement>
         <dependencies>
@@ -140,6 +160,22 @@
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
                 <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!--
+              ⚠️ 这个 BOM 是必须的，不是可选优化：
+              io.zonky.test:embedded-postgres 会把四个平台的二进制以 14.15.0 传递进来，
+              而 Zonky 是按**类路径资源名**（postgres-windows-x86_64.txz / postgres-linux-x86_64.txz）
+              选二进制的 —— 同架构上出现两个版本会直接抛
+              "Duplicate embedded postgres binaries"。
+              用 BOM 统一抬到 16.x 后，四平台只有一个版本，且跨平台一致（无需 exclude）。
+            -->
+            <dependency>
+                <groupId>io.zonky.test.postgres</groupId>
+                <artifactId>embedded-postgres-binaries-bom</artifactId>
+                <version>${embedded-postgres-binaries.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -174,6 +210,20 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!--
+              集成测试阶段：只跑 *IT（需要真实 PostgreSQL 的用例）。
+              执行绑定（integration-test + verify）与版本由 spring-boot-starter-parent
+              的 pluginManagement 提供，这里只负责「启用」并显式声明扫描范围。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <includes>
+                        <include>**/*IT.java</include>
+                    </includes>
+                </configuration>
             </plugin>
         </plugins>
     </build>
