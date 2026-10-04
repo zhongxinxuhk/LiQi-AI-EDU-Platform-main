@@ -5,6 +5,8 @@ import cn.sec.hn.lqedu.assignment.AssignmentRepository;
 import cn.sec.hn.lqedu.assignment.SubmissionRecord;
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.ApiException;
+import cn.sec.hn.lqedu.learning.LearningEventRepository;
+import cn.sec.hn.lqedu.learning.LearningEventType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,13 +25,16 @@ public class GradingService {
     private final GradingRepository repository;
     private final AssignmentRepository assignmentRepository;
     private final CourseRepository courseRepository;
+    private final LearningEventRepository learningEventRepository;
 
     public GradingService(GradingRepository repository,
                           AssignmentRepository assignmentRepository,
-                          CourseRepository courseRepository) {
+                          CourseRepository courseRepository,
+                          LearningEventRepository learningEventRepository) {
         this.repository = repository;
         this.assignmentRepository = assignmentRepository;
         this.courseRepository = courseRepository;
+        this.learningEventRepository = learningEventRepository;
     }
 
     /** 人工评分：教师对单一提交打分并填写评语。 */
@@ -39,6 +44,9 @@ public class GradingService {
         BigDecimal score = normalizeManualScore(request.score(), context.totalScore());
         repository.updateSubmissionGrade(submissionId, score, clean(request.feedback()), teacherId);
         GradingRecord record = repository.recordGrading(submissionId, "MANUAL", score, clean(request.feedback()));
+        // 学习轨迹记在「提交者」名下：教师的评分动作，构成该学生的一条学习记录
+        learningEventRepository.record(context.submission().studentId(),
+                LearningEventType.ASSIGNMENT_GRADED, context.submission().assignmentId());
         return toResponse(record);
     }
 
@@ -56,6 +64,9 @@ public class GradingService {
             String detail = "Mock 自动评分（评分 Pod 接入前）：按提交内容长度比例计算。";
             repository.updateSubmissionGrade(submission.id(), score, detail, teacherId);
             GradingRecord record = repository.recordGrading(submission.id(), "AUTO", score, detail);
+            // 每条被自动评分的提交都产生一条轨迹，与人工评分保持同一口径
+            learningEventRepository.record(submission.studentId(),
+                    LearningEventType.ASSIGNMENT_GRADED, assignmentId);
             results.add(toResponse(record));
         }
         return results;

@@ -3,8 +3,11 @@ package cn.sec.hn.lqedu.assignment;
 import cn.sec.hn.lqedu.course.CourseCurriculumRepository;
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.ApiException;
+import cn.sec.hn.lqedu.learning.LearningEventRepository;
+import cn.sec.hn.lqedu.learning.LearningEventType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -15,13 +18,16 @@ public class AssignmentService {
     private final AssignmentRepository repository;
     private final CourseRepository courseRepository;
     private final CourseCurriculumRepository curriculumRepository;
+    private final LearningEventRepository learningEventRepository;
 
     public AssignmentService(AssignmentRepository repository,
                              CourseRepository courseRepository,
-                             CourseCurriculumRepository curriculumRepository) {
+                             CourseCurriculumRepository curriculumRepository,
+                             LearningEventRepository learningEventRepository) {
         this.repository = repository;
         this.courseRepository = courseRepository;
         this.curriculumRepository = curriculumRepository;
+        this.learningEventRepository = learningEventRepository;
     }
 
     /* ── 教师维度 ── */
@@ -91,6 +97,14 @@ public class AssignmentService {
                 .stream().map(this::toResponse).toList();
     }
 
+    /**
+     * 学生提交作业。
+     *
+     * <p>标注 {@code @Transactional} 是为了让「写入提交记录」与「追加学习轨迹事件」
+     * 落在同一事务：否则提交已落库、事件写入失败时会返回 500，而学生实际上提交成功了
+     * —— 既误导用户，也让学习轨迹静默缺失。
+     */
+    @Transactional
     public SubmissionResponse studentSubmit(
             UUID studentId, UUID assignmentId, SubmissionUpsertRequest request) {
         requireNotNull(studentId, "学生不能为空。");
@@ -106,6 +120,8 @@ public class AssignmentService {
             status = "LATE";
         }
         SubmissionRecord saved = repository.upsertSubmission(assignmentId, studentId, request, status);
+        // 学习轨迹：只记录真实发生的行为（重复提交同样是一次真实提交）
+        learningEventRepository.record(studentId, LearningEventType.ASSIGNMENT_SUBMITTED, assignmentId);
         return toResponse(saved);
     }
 

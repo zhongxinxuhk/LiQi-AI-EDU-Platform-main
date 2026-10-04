@@ -4,6 +4,8 @@ import cn.sec.hn.lqedu.course.CourseCurriculumRepository;
 import cn.sec.hn.lqedu.course.CourseRecord;
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.ApiException;
+import cn.sec.hn.lqedu.learning.LearningEventRepository;
+import cn.sec.hn.lqedu.learning.LearningEventType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -37,6 +39,9 @@ class AssignmentServiceTest {
 
     @Mock
     private CourseCurriculumRepository curriculumRepository;
+
+    @Mock
+    private LearningEventRepository learningEventRepository;
 
     @InjectMocks
     private AssignmentService service;
@@ -110,6 +115,8 @@ class AssignmentServiceTest {
                 studentId, assignmentId, new SubmissionUpsertRequest("答案", null));
 
         assertThat(response.status()).isEqualTo("LATE");
+        // 真实提交必须同时留下一条学习轨迹（第 3 期）
+        verify(learningEventRepository).record(studentId, LearningEventType.ASSIGNMENT_SUBMITTED, assignmentId);
     }
 
     @Test
@@ -123,6 +130,9 @@ class AssignmentServiceTest {
                 .isInstanceOf(ApiException.class)
                 .extracting(e -> ((ApiException) e).status())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        // 提交被拒时不得留下轨迹事件：否则「学习轨迹」会记录从未发生的行为
+        verify(learningEventRepository, never()).record(any(), any(), any());
     }
 
     @Test

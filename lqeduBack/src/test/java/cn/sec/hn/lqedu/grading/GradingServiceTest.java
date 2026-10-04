@@ -5,6 +5,8 @@ import cn.sec.hn.lqedu.assignment.AssignmentRepository;
 import cn.sec.hn.lqedu.assignment.SubmissionRecord;
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.ApiException;
+import cn.sec.hn.lqedu.learning.LearningEventRepository;
+import cn.sec.hn.lqedu.learning.LearningEventType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -37,6 +39,9 @@ class GradingServiceTest {
 
     @Mock
     private CourseRepository courseRepository;
+
+    @Mock
+    private LearningEventRepository learningEventRepository;
 
     @InjectMocks
     private GradingService service;
@@ -100,6 +105,8 @@ class GradingServiceTest {
         assertThat(response.mode()).isEqualTo("MANUAL");
         assertThat(response.score()).isEqualByComparingTo("88.00");
         verify(repository).updateSubmissionGrade(submissionId, new BigDecimal("88.00"), "很好", teacherId);
+        // 评分动作记在「提交者」名下
+        verify(learningEventRepository).record(studentId, LearningEventType.ASSIGNMENT_GRADED, assignmentId);
     }
 
     @Test
@@ -122,6 +129,7 @@ class GradingServiceTest {
         assertThat(responses).hasSize(1);
         assertThat(responses.get(0).score()).isEqualByComparingTo("80.00");
         verify(repository).updateSubmissionGrade(eq(submissionId), eq(new BigDecimal("80.00")), any(), eq(teacherId));
+        verify(learningEventRepository).record(studentId, LearningEventType.ASSIGNMENT_GRADED, assignmentId);
     }
 
     private GradingRepository.SubmissionContext context() {
