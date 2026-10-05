@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
+import { withBff } from "@/lib/bff";
 
 async function requireStudentSession() {
   const session = await getSession();
@@ -10,36 +11,26 @@ async function requireStudentSession() {
   return session;
 }
 
-export async function GET() {
-  try {
-    const session = await requireStudentSession();
-    if (!session) {
-      return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
-    }
-    return NextResponse.json(
-      await backendAdminJson(`/api/admin/students/${session.userId}/agent/runs`)
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "获取运行记录失败。";
-    return NextResponse.json({ message }, { status: 400 });
+export const GET = withBff(async () => {
+  const session = await requireStudentSession();
+  if (!session) {
+    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
   }
-}
+  return NextResponse.json(
+    await backendAdminJson(`/api/admin/students/${session.userId}/agent/runs`)
+  );
+}, "获取运行记录失败。");
 
-export async function POST(request: Request) {
-  try {
-    const session = await requireStudentSession();
-    if (!session) {
-      return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
-    }
-    const body = await request.json();
-    return NextResponse.json(
-      await backendAdminJson(`/api/admin/students/${session.userId}/agent/runs`, {
-        method: "POST",
-        body: JSON.stringify(body),
-      })
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "运行流程失败。";
-    return NextResponse.json({ message }, { status: 400 });
+export const POST = withBff(async (request: Request) => {
+  const session = await requireStudentSession();
+  if (!session) {
+    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
   }
-}
+  const body = await request.json();
+  return NextResponse.json(
+    await backendAdminJson(`/api/admin/students/${session.userId}/agent/runs`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    })
+  );
+}, "运行流程失败。");

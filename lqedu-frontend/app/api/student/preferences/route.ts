@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
+import { withBff } from "@/lib/bff";
 
 /**
  * 学生偏好（通知 / 渠道 / 语音 / 隐私开关）转发。
@@ -22,41 +23,31 @@ function isValidPreferences(value: unknown): value is Preferences {
   );
 }
 
-export async function GET() {
-  try {
-    const session = await getSession();
-    if (!session || session.role !== "student" || !session.roles.includes("student")) {
-      return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
-    }
-    return NextResponse.json(
-      await backendAdminJson(`/api/admin/students/${session.userId}/preferences`),
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "获取偏好设置失败。";
-    return NextResponse.json({ message }, { status: 400 });
+export const GET = withBff(async () => {
+  const session = await getSession();
+  if (!session || session.role !== "student" || !session.roles.includes("student")) {
+    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
   }
-}
+  return NextResponse.json(
+    await backendAdminJson(`/api/admin/students/${session.userId}/preferences`),
+  );
+}, "获取偏好设置失败。");
 
-export async function PUT(request: Request) {
-  try {
-    const session = await getSession();
-    if (!session || session.role !== "student" || !session.roles.includes("student")) {
-      return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
-    }
-
-    const body = (await request.json().catch(() => null)) as { preferences?: unknown } | null;
-    if (!isValidPreferences(body?.preferences)) {
-      return NextResponse.json({ message: "请求体需要包含 preferences 对象。" }, { status: 400 });
-    }
-
-    return NextResponse.json(
-      await backendAdminJson(`/api/admin/students/${session.userId}/preferences`, {
-        method: "PUT",
-        body: JSON.stringify({ preferences: body.preferences }),
-      }),
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "保存偏好设置失败。";
-    return NextResponse.json({ message }, { status: 400 });
+export const PUT = withBff(async (request: Request) => {
+  const session = await getSession();
+  if (!session || session.role !== "student" || !session.roles.includes("student")) {
+    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
   }
-}
+
+  const body = (await request.json().catch(() => null)) as { preferences?: unknown } | null;
+  if (!isValidPreferences(body?.preferences)) {
+    return NextResponse.json({ message: "请求体需要包含 preferences 对象。" }, { status: 400 });
+  }
+
+  return NextResponse.json(
+    await backendAdminJson(`/api/admin/students/${session.userId}/preferences`, {
+      method: "PUT",
+      body: JSON.stringify({ preferences: body.preferences }),
+    }),
+  );
+}, "保存偏好设置失败。");

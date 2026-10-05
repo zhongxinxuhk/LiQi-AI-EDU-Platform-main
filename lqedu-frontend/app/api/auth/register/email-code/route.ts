@@ -1,15 +1,11 @@
 import { NextResponse } from "next/server";
 import { backendJson } from "@/lib/backend-api";
+import { withBff } from "@/lib/bff";
 
-export async function POST(request: Request) {
-  try {
-    const body = await request.json() as { email?: string };
-    return NextResponse.json(await backendJson("/api/auth/register/email-code", {
-      method: "POST",
-      body: JSON.stringify({ email: body.email }),
-    }));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "验证码发送失败，请稍后重试。";
-    return NextResponse.json({ message }, { status: 400 });
-  }
-}
+export const POST = withBff(async (request: Request) => {
+  const body = await request.json() as { email?: string };
+  return NextResponse.json(await backendJson("/api/auth/register/email-code", {
+    method: "POST",
+    body: JSON.stringify({ email: body.email }),
+  }));
+}, "验证码发送失败，请稍后重试。");

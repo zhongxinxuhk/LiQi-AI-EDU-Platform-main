@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { backendAdminFetch } from "@/lib/backend-api";
+import { bffError, withBff } from "@/lib/bff";
 import { getSession } from "@/lib/session";
 
-export async function GET(
+/**
+ * 实验工具代理：把当前会话的请求透传给后端工作区代理。
+ *
+ * <p>⚠️ 本路由刻意<b>保留内层 try/catch</b>：它要把后端的流式响应**原样透传**
+ * （状态码、响应体、筛选后的响应头），因此错误契约与普通 JSON 路由不同 ——
+ * 上游不可达时按网关语义回 <b>502</b>，而不是通用映射的 503。
+ * 外层 `withBff` 负责兜住内层之外的意外（如会话读取失败）。
+ */
+export const GET = withBff(async (
   request: Request,
   { params }: { params: Promise<{ sessionId: string; tool: string; path?: string[] }> }
-) {
+) => {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ message: "未登录。" }, { status: 401 });
@@ -30,10 +39,9 @@ export async function GET(
       headers: filterProxyHeaders(response.headers),
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "实验工具代理暂不可用。";
-    return NextResponse.json({ message }, { status: 502 });
+    return bffError(error, "实验工具代理暂不可用。", 502);
   }
-}
+}, "实验工具代理暂不可用。");
 
 function filterProxyHeaders(headers: Headers) {
   const nextHeaders = new Headers();

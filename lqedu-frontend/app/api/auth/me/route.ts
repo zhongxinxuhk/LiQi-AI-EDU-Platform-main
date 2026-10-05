@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
+import { withBff } from "@/lib/bff";
 
 type ProfilePayload = {
   displayNameZh?: unknown;
@@ -20,45 +21,35 @@ function textOrNull(value: unknown) {
   return typeof value === "string" ? value : null;
 }
 
-export async function GET() {
-  try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ message: "未登录。" }, { status: 401 });
-    }
-    return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${session.userId}`));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "获取账号资料失败。";
-    return NextResponse.json({ message }, { status: 400 });
+export const GET = withBff(async () => {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ message: "未登录。" }, { status: 401 });
   }
-}
+  return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${session.userId}`));
+}, "获取账号资料失败。");
 
-export async function PUT(request: Request) {
-  try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ message: "未登录。" }, { status: 401 });
-    }
-    const body = await request.json() as ProfilePayload;
-    const payload = {
-      displayNameZh: textOrNull(body.displayNameZh),
-      displayNameEn: textOrNull(body.displayNameEn),
-      avatarUrl: textOrNull(body.avatarUrl),
-      mobile: textOrNull(body.mobile),
-      email: textOrNull(body.email),
-      departmentInfo: textOrNull(body.departmentInfo),
-      identityNumber: textOrNull(body.identityNumber),
-      schoolName: textOrNull(body.schoolName),
-      collegeName: textOrNull(body.collegeName),
-      majorName: textOrNull(body.majorName),
-      activeIdentityId: textOrNull(body.activeIdentityId),
-    };
-    return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${session.userId}/profile`, {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    }));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "保存账号资料失败。";
-    return NextResponse.json({ message }, { status: 400 });
+export const PUT = withBff(async (request: Request) => {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ message: "未登录。" }, { status: 401 });
   }
-}
+  const body = await request.json() as ProfilePayload;
+  const payload = {
+    displayNameZh: textOrNull(body.displayNameZh),
+    displayNameEn: textOrNull(body.displayNameEn),
+    avatarUrl: textOrNull(body.avatarUrl),
+    mobile: textOrNull(body.mobile),
+    email: textOrNull(body.email),
+    departmentInfo: textOrNull(body.departmentInfo),
+    identityNumber: textOrNull(body.identityNumber),
+    schoolName: textOrNull(body.schoolName),
+    collegeName: textOrNull(body.collegeName),
+    majorName: textOrNull(body.majorName),
+    activeIdentityId: textOrNull(body.activeIdentityId),
+  };
+  return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${session.userId}/profile`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  }));
+}, "保存账号资料失败。");

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
-import { getSession } from "@/lib/session";
+import { requireRole, withBff } from "@/lib/bff";
 
 /**
  * 教师教学工作台聚合转发。
@@ -11,17 +11,9 @@ import { getSession } from "@/lib/session";
  * {@code app/api/teacher/courses/route.ts} 的既有约定一致，
  * 从根上消除「改 URL 就能看别人工作台」的越权面。
  */
-export async function GET() {
-  try {
-    const session = await getSession();
-    if (!session || session.role !== "teacher" || !session.roles.includes("teacher")) {
-      return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
-    }
-    return NextResponse.json(
-      await backendAdminJson(`/api/admin/teachers/${session.userId}/dashboard`),
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "获取教学工作台数据失败。";
-    return NextResponse.json({ message }, { status: message.includes("教师") ? 403 : 400 });
-  }
-}
+export const GET = withBff(async () => {
+  const session = await requireRole("teacher");
+  return NextResponse.json(
+    await backendAdminJson(`/api/admin/teachers/${session.userId}/dashboard`),
+  );
+}, "获取教学工作台数据失败。");

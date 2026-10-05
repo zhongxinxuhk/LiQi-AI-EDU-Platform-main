@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSession } from "@/lib/session";
 import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
+import { bffMessage } from "@/lib/bff";
 import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
 
 const CHAOXING_OAUTH_URL = process.env.CHAOXING_OAUTH_URL;
@@ -70,8 +71,10 @@ export async function GET(
         response.cookies.delete(managedProvider.stateCookie);
         return response;
       } catch (err) {
-        const message = err instanceof Error ? err.message : managedProvider.failureMessage;
         console.error(`${provider} OAuth callback failed`, err);
+        // 本路由的错误契约是「302 回登录页」而非 JSON，故不能套 withBff；
+        // 但文案仍走统一分类，避免把 Node 原始错误文本塞进 URL。
+        const message = bffMessage(err, managedProvider.failureMessage);
         return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, request.url));
       }
     }
@@ -95,8 +98,8 @@ export async function GET(
       });
       return response;
     } catch (err) {
-      const message = err instanceof Error ? err.message : managedProvider.unconfiguredMessage;
       console.error(`${provider} OAuth authorization failed`, err);
+      const message = bffMessage(err, managedProvider.unconfiguredMessage);
       return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, request.url));
     }
   }

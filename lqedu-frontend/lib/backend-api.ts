@@ -26,6 +26,24 @@ export class BackendUnavailableError extends Error {
   }
 }
 
+/**
+ * 后端返回了非 2xx。
+ *
+ * <p>与 {@link BackendUnavailableError} 严格区分：它意味着请求<b>送达了</b>，
+ * 后端明确回了错误。携带后端原始状态码，供 {@code lib/bff.ts} 映射为对客户端的
+ * 状态码 —— 这样上层就不必再靠「错误文案里有没有某个词」来猜。
+ */
+export class BackendResponseError extends Error {
+  /** 后端返回的原始 HTTP 状态码。 */
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "BackendResponseError";
+    this.status = status;
+  }
+}
+
 /** 后端请求超时上限（毫秒）。与方案 §六.5 约定的 8~10s 对齐。 */
 const BACKEND_TIMEOUT_MS = 10_000;
 
@@ -55,8 +73,9 @@ function requireAdminCredential(value: string | undefined, name: string): string
   const resolved = value?.trim();
   if (!resolved) {
     console.error("Missing required frontend server environment variable", { missing: name });
-    // ⚠️ 措辞注意：全站有 47 处 BFF 用 `message.includes("管理员")` 决定 403/400，
-    // 这里刻意避开「管理员」三字，否则「服务端配置缺失」会被误报成「权限不足」。
+    // 措辞说明：这条文案会被 lib/bff.ts 原样透传给浏览器（它是 4xx 业务文案）。
+    // 全站的错误→状态码映射已改为按错误类型判定，不再依赖文案里有没有某个词，
+    // 因此这里措辞自由；但仍刻意不写「权限」二字，避免运维误读成权限问题。
     throw new Error("服务端未配置后端管理凭据，请联系运维。");
   }
   return resolved;
@@ -106,7 +125,7 @@ async function readBackendJson<T>(response: Response): Promise<T> {
       : typeof body.message === "string"
         ? body.message
         : `后端服务请求失败（HTTP ${response.status}）。`;
-    throw new Error(message);
+    throw new BackendResponseError(response.status, message);
   }
 
   return body as T;

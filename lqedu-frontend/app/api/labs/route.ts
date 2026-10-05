@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { listLabExperiments } from "@/lib/labs/catalog";
+import { withBff } from "@/lib/bff";
 import type { LabType } from "@/lib/student-labs";
 
-export async function GET(request: Request) {
+export const GET = withBff(async (request: Request) => {
   const url = new URL(request.url);
   const typeParam = url.searchParams.get("type");
   const q = url.searchParams.get("q") ?? undefined;
@@ -19,4 +20,4 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json(listLabExperiments({ type: type ?? "all", q }));
-}
+}, "获取实验列表失败。");
