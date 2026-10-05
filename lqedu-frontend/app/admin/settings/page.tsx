@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { useTranslations } from "@/lib/static-translations";
 import { Save, Globe, Bell, Shield, Palette } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,8 +8,7 @@ import { FeishuIdpSettings } from "@/components/admin/feishu-idp-settings";
 import { TodayCampusIdpSettings } from "@/components/admin/today-campus-idp-settings";
 import { SmtpMailSettings } from "@/components/admin/smtp-mail-settings";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
-import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
-import { deleteSession } from "@/lib/session";
+import { getCurrentIdentity, redirectToLoginAfterUserRemoved, UserNotFoundError } from "@/lib/auth/current-user";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 
 
@@ -20,8 +18,8 @@ export default async function AdminSettingsPage() {
     identity = await getCurrentIdentity();
   } catch (error) {
     if (error instanceof UserNotFoundError) {
-      await deleteSession();
-      redirect("/login");
+      // 不能在此直接 deleteSession()（RSC 渲染期写 cookie 会 500），见该函数注释
+      redirectToLoginAfterUserRemoved();
     }
     throw error;
   }

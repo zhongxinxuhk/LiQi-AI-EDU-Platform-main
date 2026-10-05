@@ -22,7 +22,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
-import { getActiveIdentityOption, getDisplayName, getInitial } from "@/lib/auth/user-display";
+import { getActiveIdentityOption, getDisplayName, getInitial, IDENTITY_UNAVAILABLE } from "@/lib/auth/user-display";
 
 interface StudentSidebarProps {
   className?: string;
@@ -52,7 +52,14 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
   const displayName = getDisplayName(identity);
   const initial = getInitial(identity);
   const activeIdentity = getActiveIdentityOption(identity);
-  const unitLine = activeIdentity?.collegeName || activeIdentity?.majorName || "未设置单位";
+  // 「未设置…」= 已登录但资料里该字段为空；「身份信息不可用」= 压根没取到身份。
+  // 两者不能混用（见 lib/auth/user-display.ts 的 IDENTITY_UNAVAILABLE 说明）。
+  const identityNumberLine = activeIdentity
+    ? activeIdentity.identityNumber || "未设置学工号"
+    : IDENTITY_UNAVAILABLE;
+  const unitLine = activeIdentity
+    ? activeIdentity.collegeName || activeIdentity.majorName || "未设置单位"
+    : IDENTITY_UNAVAILABLE;
 
   const isActive = (href: string) => {
     const stripped = pathname.replace(/^\/(zh|en)/, "");
@@ -104,7 +111,7 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
           <div className="flex flex-col items-center gap-0.5 text-center">
             <span className="text-sm font-semibold leading-tight text-foreground">{displayName}</span>
             <span className="text-[11px] leading-tight text-muted-foreground">
-              {activeIdentity?.identityNumber || "未设置学工号"}
+              {identityNumberLine}
             </span>
             <span className="text-[11px] leading-tight text-muted-foreground">
               {unitLine}

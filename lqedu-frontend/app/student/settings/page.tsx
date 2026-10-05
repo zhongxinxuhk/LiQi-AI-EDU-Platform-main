@@ -1,7 +1,5 @@
-import { redirect } from "next/navigation";
 import SettingsContent from "./settings-content";
-import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
-import { deleteSession } from "@/lib/session";
+import { getCurrentIdentity, redirectToLoginAfterUserRemoved, UserNotFoundError } from "@/lib/auth/current-user";
 
 
 export default async function SettingsPage() {
@@ -10,8 +8,8 @@ export default async function SettingsPage() {
     identity = await getCurrentIdentity();
   } catch (error) {
     if (error instanceof UserNotFoundError) {
-      await deleteSession();
-      redirect("/login");
+      // 不能在此直接 deleteSession()（RSC 渲染期写 cookie 会 500），见该函数注释
+      redirectToLoginAfterUserRemoved();
     }
     throw error;
   }
