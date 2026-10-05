@@ -44,7 +44,16 @@ import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 /* ── 响应契约 ── */
 
 type ScoreSummary = {
-  /** 百分制加权均分；无已评分作业时为 null */
+  /**
+   * 百分制加权均分；无已评分作业时为 null。
+   *
+   * <p><b>本字段只做契约校验，故意不渲染</b>（2026-10-05 用户拍板，见
+   * `docs/第3期交付与自检报告.md` §4.2）。原版个人中心只有 GPA / 总学分 / 已修课程三格，
+   * 全是学业「总量」槽位，而均分是「质量」指标：塞进 GPA 格须连标签一起改（借位），
+   * 新增第 4 格又会破坏版式（1280–1440px 下格内容宽仅 53–71px，见下方 GPA 格注释）；
+   * 且逐门课均分已在「课程成绩」列表全部呈现，页级再聚合属冗余。
+   * <b>要给它加数据位，请先重新征得同意。</b>
+   */
   averageScore: number | null;
   gradedCourseCount: number;
   enrolledCourseCount: number;
