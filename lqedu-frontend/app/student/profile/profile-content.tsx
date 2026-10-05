@@ -443,23 +443,37 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
                 <div className="flex flex-col items-center rounded-lg bg-muted/50 p-3">
                   <TrendingUp className="size-5 text-emerald-500 mb-1" />
                   {/*
-                    GPA 无数据源：全库没有课程学分字段，也没有绩点换算规则，
-                    算不出来就标注「未接入」，不给近似值。
-                    字号由 text-2xl 降为 text-base：占位文案是 3 个全角汉字（text-2xl 下宽约
-                    72px），而该格内容宽在 1280–1440px 视口下仅 53–71px，原字号会折行并撑高
-                    整排卡片，破坏原版版式。
+                    GPA 无数据源：全库没有课程学分字段，也没有绩点换算规则，算不出来就不给近似值。
+
+                    占位记号用「—」而非文案「未接入」，是为了**不动原版字号**（用户 2026-10-05 定案）。
+                    注意字号的实际值：本项目 globals.css 把根字号钉在 14px，故
+                    text-2xl(1.5rem) = 21px，行高 28px —— **不是 Tailwind 默认的 24px/32px**。
+
+                    实测（1024–1600px 五档视口，2026-10-05）：
+                      格内可用宽   42px(1024) / 51(1100) / 71(1280) / 89(1440) / 106(1600)
+                      「未接入」   63px 宽 → 在 ≤1100px 下折成 2 行（数据位 28px→56px，撑高整排卡片）
+                      「—」        19px 宽 → 任何宽度都是 1 行
+                    中日韩文字允许逐字断行，所以「未接入」是**折行**而不是像原版的 96/160 那样横向溢出。
+                    「—」既与 notIntegrated 的说明互为呼应，又使字号/行高与原版（原内容 3.72）逐像素一致。
+
+                    具体原因不在此重复：后端 notIntegrated 第 1 条已给出（口子只有一个真源）。
                   */}
-                  <span className="text-base font-bold text-foreground">未接入</span>
+                  <span className="text-2xl font-bold text-foreground">—</span>
                   <span className="text-xs text-muted-foreground">GPA</span>
                 </div>
                 <div className="flex flex-col items-center rounded-lg bg-muted/50 p-3">
                   <BookOpen className="size-5 text-blue-500 mb-1" />
-                  {/* 学分进度同样无数据源（无培养方案、无课程学分），标注「未接入」 */}
-                  <span className="text-base font-bold text-foreground">未接入</span>
+                  {/* 学分进度同样无数据源（无培养方案、无课程学分）；理由见 notIntegrated 第 2 条 */}
+                  <span className="text-2xl font-bold text-foreground">—</span>
                   <span className="text-xs text-muted-foreground">总学分</span>
                 </div>
                 <div className="flex flex-col items-center rounded-lg bg-muted/50 p-3">
                   <GraduationCap className="size-5 text-purple-500 mb-1" />
+                  {/*
+                    这里的「—」语义与上面两格不同：上面是「该能力永久不可得」，
+                    这里是「数据还没回来」。两者都是「无值」，但只有本格会随后变成数字。
+                    底部 notIntegrated 说明了前者的原因，故共用同一记号不会造成误解。
+                  */}
                   <span className="text-2xl font-bold text-foreground">
                     {score ? score.gradedCourseCount : "—"}
                     {/* 未取到数据时不显示单位，避免出现「—门」 */}
