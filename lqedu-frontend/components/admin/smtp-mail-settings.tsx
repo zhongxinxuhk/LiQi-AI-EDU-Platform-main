@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 import { Mail, Plus, Save, Trash2, Send, Settings } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,40 +43,43 @@ interface SmtpConfig {
 }
 
 const PURPOSE_OPTIONS = [
-  { value: "register", label: "注册/登录验证码" },
-  { value: "notification", label: "站内通知" },
-  { value: "billing", label: "账单通知" },
+  { value: "register", labelKey: "purposeRegister" },
+  { value: "notification", labelKey: "purposeNotification" },
+  { value: "billing", labelKey: "purposeBilling" },
 ];
 
-const defaultConfig: SmtpConfig = {
-  id: null,
-  enabled: false,
-  host: "",
-  port: 465,
-  username: "",
-  password: "",
-  configured: false,
-  protocol: "smtps",
-  fromAddress: "",
-  fromName: "LiQi AI 实训平台",
-  authEnabled: true,
-  starttlsEnabled: false,
-  sslEnabled: true,
-  connectionTimeoutMs: 5000,
-  readTimeoutMs: 5000,
-  writeTimeoutMs: 5000,
-  description: "",
-  priority: 0,
-  dailySentCount: 0,
-  lastSentDate: null,
-  maxDailySends: 400,
-  imapHost: "",
-  imapPort: 993,
-  imapSslEnabled: true,
-  purposes: "register",
-};
+function buildDefaultConfig(t: Translator): SmtpConfig {
+  return {
+    id: null,
+    enabled: false,
+    host: "",
+    port: 465,
+    username: "",
+    password: "",
+    configured: false,
+    protocol: "smtps",
+    fromAddress: "",
+    fromName: t("defaultFromName"),
+    authEnabled: true,
+    starttlsEnabled: false,
+    sslEnabled: true,
+    connectionTimeoutMs: 5000,
+    readTimeoutMs: 5000,
+    writeTimeoutMs: 5000,
+    description: "",
+    priority: 0,
+    dailySentCount: 0,
+    lastSentDate: null,
+    maxDailySends: 400,
+    imapHost: "",
+    imapPort: 993,
+    imapSslEnabled: true,
+    purposes: "register",
+  };
+}
 
 export function SmtpMailSettings() {
+  const t = getTranslations("Admin.smtpMail");
   const [servers, setServers] = useState<SmtpConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -84,7 +88,7 @@ export function SmtpMailSettings() {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [editing, setEditing] = useState<SmtpConfig>({ ...defaultConfig });
+  const [editing, setEditing] = useState<SmtpConfig>(() => buildDefaultConfig(t));
   const [testEmail, setTestEmail] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<"success" | "error" | null>(null);
@@ -98,16 +102,17 @@ export function SmtpMailSettings() {
       const response = await fetch("/api/admin/iam/smtp", { cache: "no-store", credentials: "include" });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取 SMTP 配置失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       const list = Array.isArray(body) ? body : [body];
-      setServers(list.map((item: SmtpConfig) => ({ ...defaultConfig, ...item, id: item.id || null })));
+      const defaults = buildDefaultConfig(t);
+      setServers(list.map((item: SmtpConfig) => ({ ...defaults, ...item, id: item.id || null })));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取 SMTP 配置失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -130,12 +135,12 @@ export function SmtpMailSettings() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存 SMTP 配置失败。");
+        throw new Error(body.message ?? t("saveFailed"));
       }
       await load();
-      setMessage("SMTP 发件配置已保存。");
+      setMessage(t("saved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存 SMTP 配置失败。");
+      setError(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -143,7 +148,7 @@ export function SmtpMailSettings() {
 
   function openAddDrawer() {
     setEditingIndex(null);
-    setEditing({ ...defaultConfig });
+    setEditing(buildDefaultConfig(t));
     setTestEmail("");
     setTestResult(null);
     setTestMessage("");
@@ -194,13 +199,13 @@ export function SmtpMailSettings() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "测试发送失败。");
+        throw new Error(body.message ?? t("testFailed"));
       }
       setTestResult("success");
-      setTestMessage("测试邮件发送成功，请查收邮箱。");
+      setTestMessage(t("testSuccess"));
     } catch (err) {
       setTestResult("error");
-      setTestMessage(err instanceof Error ? err.message : "测试发送失败。");
+      setTestMessage(err instanceof Error ? err.message : t("testFailed"));
     } finally {
       setTesting(false);
     }
@@ -228,10 +233,10 @@ export function SmtpMailSettings() {
   };
 
   const formatPurposes = (purposes: string | null) => {
-    if (!purposes) return "未设置";
+    if (!purposes) return t("purposesUnset");
     return purposes.split(",").map((p) => {
       const opt = PURPOSE_OPTIONS.find((o) => o.value === p.trim());
-      return opt ? opt.label : p;
+      return opt ? t(opt.labelKey) : p;
     }).join("、");
   };
 
@@ -240,16 +245,16 @@ export function SmtpMailSettings() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Mail className="size-4 text-primary" />
-          邮件发件服务 / SMTP 多服务器配置
+          {t("title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {loading ? (
-          <p className="text-sm text-muted-foreground">加载配置中...</p>
+          <p className="text-sm text-muted-foreground">{t("loading")}</p>
         ) : (
           <>
             {servers.length === 0 && (
-              <p className="text-sm text-muted-foreground">尚未配置发件服务器，请添加至少一个 SMTP 服务器。</p>
+              <p className="text-sm text-muted-foreground">{t("empty")}</p>
             )}
 
             {servers.map((server, index) => {
@@ -266,11 +271,11 @@ export function SmtpMailSettings() {
                       >
                         <Settings className="size-4 shrink-0 text-muted-foreground" />
                         <span className="text-sm font-medium truncate">
-                          {server.description || server.host || `服务器 ${index + 1}`}
+                          {server.description || server.host || t("serverFallback", { index: index + 1 })}
                         </span>
                         {server.configured && sentInfo && (
                           <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground shrink-0">
-                            今日已发: {sentInfo}
+                            {t("sentToday", { info: sentInfo })}
                           </span>
                         )}
                       </button>
@@ -283,7 +288,7 @@ export function SmtpMailSettings() {
                         type="button"
                         onClick={() => patchServer(index, { enabled: !server.enabled })}
                         className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${server.enabled ? "bg-primary" : "bg-muted"}`}
-                        aria-label="启用或停用此服务器"
+                        aria-label={t("toggleServerAria")}
                       >
                         <span className={`size-5 rounded-full bg-white transition ${server.enabled ? "translate-x-5" : ""}`} />
                       </button>
@@ -291,7 +296,7 @@ export function SmtpMailSettings() {
                         type="button"
                         onClick={() => removeServer(index)}
                         className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="删除此服务器"
+                        aria-label={t("removeServerAria")}
                       >
                         <Trash2 className="size-4" />
                       </button>
@@ -307,11 +312,11 @@ export function SmtpMailSettings() {
             <div className="flex gap-2">
               <Button type="button" variant="outline" className="gap-2" onClick={openAddDrawer} disabled={loading}>
                 <Plus className="size-4" />
-                添加发件服务器
+                {t("addServer")}
               </Button>
               <Button type="button" className="gap-2" onClick={() => void save()} disabled={loading || saving}>
                 <Save className="size-4" />
-                {saving ? "保存中..." : "保存 SMTP 配置"}
+                {saving ? t("saving") : t("saveConfig")}
               </Button>
             </div>
           </>
@@ -322,23 +327,23 @@ export function SmtpMailSettings() {
         <SheetContent side="right" className="w-full gap-0 overflow-y-auto border-l data-[side=right]:sm:max-w-none data-[side=right]:w-1/3">
           <SheetHeader className="px-6 py-4">
             <SheetTitle className="text-lg font-semibold">
-              {editingIndex != null ? "编辑发件服务器" : "添加发件服务器"}
+              {editingIndex != null ? t("sheetEditTitle") : t("sheetAddTitle")}
             </SheetTitle>
             <SheetDescription>
-              {editingIndex != null ? "修改服务器配置后点击保存。" : "填写 SMTP 配置信息并添加服务器。"}
+              {editingIndex != null ? t("sheetEditHint") : t("sheetAddHint")}
             </SheetDescription>
           </SheetHeader>
 
           <div className="flex-1 space-y-3 px-6 pb-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="描述 / 备注">
+              <Field label={t("fieldDescription")}>
                 <Input
                   value={editing.description ?? ""}
                   onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                  placeholder="如：飞书邮箱"
+                  placeholder={t("descriptionPlaceholder")}
                 />
               </Field>
-              <Field label="优先级（越小越优先）">
+              <Field label={t("fieldPriority")}>
                 <Input
                   value={editing.priority}
                   onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value || 0) })}
@@ -349,16 +354,16 @@ export function SmtpMailSettings() {
             </div>
 
             <div className="border-t pt-3">
-              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">SMTP 发件配置</p>
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{t("sectionSmtp")}</p>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="SMTP 服务器地址">
+                <Field label={t("fieldHost")}>
                   <Input
                     value={editing.host ?? ""}
                     onChange={(e) => setEditing({ ...editing, host: e.target.value })}
                     placeholder="smtp.feishu.cn"
                   />
                 </Field>
-                <Field label="端口">
+                <Field label={t("fieldPort")}>
                   <Input
                     value={editing.port}
                     onChange={(e) => setEditing({ ...editing, port: Number(e.target.value || 465) })}
@@ -367,7 +372,7 @@ export function SmtpMailSettings() {
                     max={65535}
                   />
                 </Field>
-                <Field label="日发送上限">
+                <Field label={t("fieldMaxDaily")}>
                   <Input
                     value={editing.maxDailySends}
                     onChange={(e) => setEditing({ ...editing, maxDailySends: Number(e.target.value || 400) })}
@@ -375,7 +380,7 @@ export function SmtpMailSettings() {
                     min={1}
                   />
                 </Field>
-                <Field label="发件邮箱地址">
+                <Field label={t("fieldFromAddress")}>
                   <Input
                     value={editing.fromAddress ?? ""}
                     onChange={(e) => setEditing({ ...editing, fromAddress: e.target.value })}
@@ -383,14 +388,14 @@ export function SmtpMailSettings() {
                     placeholder="no-reply@feishu.cn"
                   />
                 </Field>
-                <Field label="发件人名称">
+                <Field label={t("fieldFromName")}>
                   <Input
                     value={editing.fromName ?? ""}
                     onChange={(e) => setEditing({ ...editing, fromName: e.target.value })}
-                    placeholder="LiQi AI 实训平台"
+                    placeholder={t("defaultFromName")}
                   />
                 </Field>
-                <Field label="连接超时（毫秒）">
+                <Field label={t("fieldConnectionTimeout")}>
                   <Input
                     value={editing.connectionTimeoutMs}
                     onChange={(e) => setEditing({ ...editing, connectionTimeoutMs: Number(e.target.value || 5000) })}
@@ -399,23 +404,23 @@ export function SmtpMailSettings() {
                     max={60000}
                   />
                 </Field>
-                <Field label="用户名（邮箱）">
+                <Field label={t("fieldUsername")}>
                   <Input
                     value={editing.username ?? ""}
                     onChange={(e) => setEditing({ ...editing, username: e.target.value })}
-                    placeholder="通常为发件邮箱"
+                    placeholder={t("usernamePlaceholder")}
                   />
                 </Field>
-                <Field label="SMTP 密码 / 授权码">
+                <Field label={t("fieldPassword")}>
                   <Input
                     value={editing.password ?? ""}
                     onChange={(e) => setEditing({ ...editing, password: e.target.value })}
-                    placeholder={editing.configured ? "保持原密码可不修改" : "请输入 SMTP 密码或授权码"}
+                    placeholder={editing.configured ? t("passwordPlaceholderKeep") : t("passwordPlaceholderNew")}
                   />
                 </Field>
               </div>
               <div className="mt-2 flex gap-3">
-                <Toggle label="SMTP 认证" checked={editing.authEnabled} onClick={() => setEditing({ ...editing, authEnabled: !editing.authEnabled })} />
+                <Toggle label={t("toggleAuth")} checked={editing.authEnabled} onClick={() => setEditing({ ...editing, authEnabled: !editing.authEnabled })} />
                 <Toggle label="SSL/TLS" checked={editing.sslEnabled} onClick={() => {
                   const ssl = !editing.sslEnabled;
                   setEditing({ ...editing, sslEnabled: ssl, protocol: ssl ? "smtps" : "smtp", starttlsEnabled: ssl ? false : editing.starttlsEnabled });
@@ -424,17 +429,17 @@ export function SmtpMailSettings() {
             </div>
 
             <div className="border-t pt-3">
-              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">IMAP 收件配置（可选）</p>
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{t("sectionImap")}</p>
               <div className="flex items-start gap-3">
                 <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                  <Field label="IMAP 服务器">
+                  <Field label={t("fieldImapHost")}>
                     <Input
                       value={editing.imapHost ?? ""}
                       onChange={(e) => setEditing({ ...editing, imapHost: e.target.value })}
                       placeholder="imap.feishu.cn"
                     />
                   </Field>
-                  <Field label="IMAP 端口">
+                  <Field label={t("fieldImapPort")}>
                     <Input
                       value={editing.imapPort}
                       onChange={(e) => setEditing({ ...editing, imapPort: Number(e.target.value || 993) })}
@@ -451,7 +456,7 @@ export function SmtpMailSettings() {
             </div>
 
             <div className="border-t pt-3">
-              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">邮件使用范围</p>
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{t("sectionPurposes")}</p>
               <div className="flex flex-wrap gap-2">
                 {PURPOSE_OPTIONS.map((opt) => (
                   <button
@@ -464,19 +469,19 @@ export function SmtpMailSettings() {
                         : "bg-background text-muted-foreground"
                     }`}
                   >
-                    {opt.label}
+                    {t(opt.labelKey)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="border-t pt-3">
-              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">测试发送</p>
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{t("sectionTest")}</p>
               <div className="flex gap-2">
                 <Input
                   value={testEmail}
                   onChange={(e) => setTestEmail(e.target.value)}
-                  placeholder="输入接收测试邮件的邮箱"
+                  placeholder={t("testEmailPlaceholder")}
                   type="email"
                   className="flex-1"
                 />
@@ -488,7 +493,7 @@ export function SmtpMailSettings() {
                   disabled={testing || !testEmail.trim()}
                 >
                   <Send className="size-3.5" />
-                  {testing ? "发送中..." : "测试发送"}
+                  {testing ? t("sending") : t("testSend")}
                 </Button>
               </div>
               {testResult && (
@@ -501,7 +506,7 @@ export function SmtpMailSettings() {
 
           <div className="border-t px-6 py-3">
             <Button type="button" className="w-full gap-2" onClick={handleDrawerConfirm}>
-              {editingIndex != null ? "保存修改" : "添加服务器"}
+              {editingIndex != null ? t("saveChanges") : t("submitAdd")}
             </Button>
           </div>
         </SheetContent>
