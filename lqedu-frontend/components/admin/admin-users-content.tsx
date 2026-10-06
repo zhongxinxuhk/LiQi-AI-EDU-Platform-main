@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getTranslations } from "@/lib/static-translations";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 import {
   Download,
   Plus,
@@ -90,28 +90,28 @@ const EMPTY_FORM: UserFormState = {
   majorName: "",
 };
 
-const ROLE_OPTIONS: Array<{ value: Role; label: string }> = [
-  { value: "student", label: "学生" },
-  { value: "teacher", label: "教师" },
-  { value: "admin", label: "管理员" },
+const ROLE_OPTIONS: Array<{ value: Role; labelKey: string }> = [
+  { value: "student", labelKey: "roleStudent" },
+  { value: "teacher", labelKey: "roleTeacher" },
+  { value: "admin", labelKey: "roleAdmin" },
 ];
 
 const QUERY_TYPES = [
-  { value: "all", label: "全部字段" },
-  { value: "uuid", label: "UUID" },
-  { value: "username", label: "账户" },
-  { value: "name", label: "姓名" },
-  { value: "identityNumber", label: "学工号" },
-  { value: "email", label: "邮箱" },
-  { value: "mobile", label: "手机号" },
+  { value: "all", labelKey: "queryAll" },
+  { value: "uuid", labelKey: "queryUuid" },
+  { value: "username", labelKey: "queryUsername" },
+  { value: "name", labelKey: "queryName" },
+  { value: "identityNumber", labelKey: "queryIdentityNumber" },
+  { value: "email", labelKey: "queryEmail" },
+  { value: "mobile", labelKey: "queryMobile" },
 ];
 
 const PAGE_SIZE_OPTIONS = [15, 30, 50, 100];
 
 const EXTERNAL_IDENTITY_PROVIDERS = [
-  { provider: "feishu", label: "飞书" },
-  { provider: "today-campus", label: "今日校园" },
-  { provider: "chaoxing", label: "学习通" },
+  { provider: "feishu", labelKey: "providerFeishu" },
+  { provider: "today-campus", labelKey: "providerTodayCampus" },
+  { provider: "chaoxing", labelKey: "providerChaoxing" },
 ];
 
 function formFromUser(user: AdminUser): UserFormState {
@@ -140,22 +140,22 @@ function displayName(user: AdminUser) {
   return user.profile?.displayNameZh || user.profile?.displayNameEn || "-";
 }
 
-function avatarText(user: AdminUser | null) {
-  if (!user) return "新";
+function avatarText(user: AdminUser | null, t: Translator) {
+  if (!user) return t("avatarNew");
   const name = user.profile?.displayNameZh || user.profile?.displayNameEn || user.username;
   return name.slice(0, 2).toUpperCase();
 }
 
-function drawerTitle(form: UserFormState) {
-  return form.displayNameZh || form.displayNameEn || form.username || "未命名用户";
+function drawerTitle(form: UserFormState, t: Translator) {
+  return form.displayNameZh || form.displayNameEn || form.username || t("unnamedUser");
 }
 
-function providerLabel(provider?: string | null, displayLabel?: string | null) {
+function providerLabel(provider: string | null | undefined, displayLabel: string | null | undefined, t: Translator) {
   if (displayLabel) return displayLabel;
-  if (provider === "feishu") return "飞书";
-  if (provider === "chaoxing") return "学习通";
-  if (provider === "today-campus") return "今日校园";
-  return provider ?? "外部身份";
+  if (provider === "feishu") return t("providerFeishu");
+  if (provider === "chaoxing") return t("providerChaoxing");
+  if (provider === "today-campus") return t("providerTodayCampus");
+  return provider ?? t("externalIdentity");
 }
 
 function organizationLine(form: UserFormState) {
@@ -244,18 +244,18 @@ export function AdminUsersContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取用户列表失败。");
+        throw new Error(body.message ?? t("loadUsersFailed"));
       }
       const pageResponse = parseUserPage(body, page, pageSize);
       setUsers(pageResponse.items);
       setTotal(pageResponse.total);
       setSelectedIds((current) => current.filter((id) => pageResponse.items.some((user) => user.userId === id)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取用户列表失败。");
+      setError(err instanceof Error ? err.message : t("loadUsersFailed"));
     } finally {
       setLoading(false);
     }
-  }, [collegeFilter, majorFilter, page, pageSize, query, queryType, roleFilter, statusFilter, unitFilter]);
+  }, [collegeFilter, majorFilter, page, pageSize, query, queryType, roleFilter, statusFilter, unitFilter, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -301,7 +301,7 @@ export function AdminUsersContent() {
 
   function toggleRole(role: Role) {
     if (selectedUserIsRoot && role === "admin" && selectedRoles.includes("admin")) {
-      setError("不能移除根管理员的管理员角色。");
+      setError(t("cannotRemoveRootAdminRole"));
       return;
     }
     setSelectedRoles((current) => {
@@ -350,14 +350,14 @@ export function AdminUsersContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取用户详情失败。");
+        throw new Error(body.message ?? t("loadDetailFailed"));
       }
       const user = body as AdminUser;
       setSelectedUser(user);
       setForm(formFromUser(user));
       setSelectedRoles(user.roles.length > 0 ? user.roles : ["student"]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取用户详情失败。");
+      setError(err instanceof Error ? err.message : t("loadDetailFailed"));
     } finally {
       setActionUserId(null);
     }
@@ -376,7 +376,7 @@ export function AdminUsersContent() {
     try {
       if (!isCreate) {
         await submitRoles(false);
-        setSuccess("用户角色已保存。");
+        setSuccess(t("rolesSaved"));
         await loadUsers();
         return;
       }
@@ -403,17 +403,17 @@ export function AdminUsersContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存用户失败。");
+        throw new Error(body.message ?? t("saveUserFailed"));
       }
       const saved = body as AdminUser;
-      setSuccess("用户已创建。");
+      setSuccess(t("userCreated"));
       setSelectedUser(saved);
       setForm(formFromUser(saved));
       setDrawerMode("detail");
       setSelectedRoles(saved.roles.length > 0 ? saved.roles : selectedRoles);
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存用户失败。");
+      setError(err instanceof Error ? err.message : t("saveUserFailed"));
     } finally {
       setActionUserId(null);
     }
@@ -429,24 +429,24 @@ export function AdminUsersContent() {
     });
     const body = await response.json();
     if (!response.ok) {
-      throw new Error(body.message ?? "更新角色失败。");
+      throw new Error(body.message ?? t("updateRolesFailed"));
     }
     const updated = body as AdminUser;
     setSelectedUser(updated);
     setSelectedRoles(updated.roles);
     if (showMessage) {
-      setSuccess("用户角色已更新。");
+      setSuccess(t("rolesUpdated"));
       await loadUsers();
     }
   }
 
   async function updateStatus(user: AdminUser, action: "freeze" | "unfreeze") {
     if (user.userId === currentUserId) {
-      setError(action === "freeze" ? "不能禁用自己的账户。" : "不能启用自己的账户。");
+      setError(action === "freeze" ? t("cannotFreezeSelf") : t("cannotUnfreezeSelf"));
       return;
     }
     if (isRootAdmin(user)) {
-      setError("不能启用或禁用根管理员账户。");
+      setError(t("cannotToggleRootAdmin"));
       return;
     }
     setActionUserId(user.userId);
@@ -459,15 +459,15 @@ export function AdminUsersContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "操作失败。");
+        throw new Error(body.message ?? t("actionFailed"));
       }
       const updated = body as AdminUser;
       setSelectedUser(updated);
       setForm(formFromUser(updated));
-      setSuccess(action === "freeze" ? "账号已禁用。" : "账号已解冻。");
+      setSuccess(action === "freeze" ? t("accountDisabled") : t("accountUnfrozen"));
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "操作失败。");
+      setError(err instanceof Error ? err.message : t("actionFailed"));
     } finally {
       setActionUserId(null);
     }
@@ -485,14 +485,14 @@ export function AdminUsersContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "解绑外部账号失败。");
+        throw new Error(body.message ?? t("unbindFailed"));
       }
       const updated = body as AdminUser;
       setSelectedUser(updated);
-      setSuccess("外部账号已解绑。");
+      setSuccess(t("unbindSuccess"));
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "解绑外部账号失败。");
+      setError(err instanceof Error ? err.message : t("unbindFailed"));
     } finally {
       setActionUserId(null);
     }
@@ -503,10 +503,10 @@ export function AdminUsersContent() {
     const idSet = new Set(ids);
     const protectedUser = users.find((user) => idSet.has(user.userId) && (user.userId === currentUserId || isRootAdmin(user)));
     if (protectedUser) {
-      setError(protectedUser.userId === currentUserId ? "不能删除自己的账户。" : "不能删除根管理员账户。");
+      setError(protectedUser.userId === currentUserId ? t("cannotDeleteSelf") : t("cannotDeleteRootAdmin"));
       return;
     }
-    const confirmed = window.confirm(ids.length === 1 ? "确定删除该用户？删除后不可恢复。" : `确定删除选中的 ${ids.length} 个用户？删除后不可恢复。`);
+    const confirmed = window.confirm(ids.length === 1 ? t("confirmDeleteOne") : t("confirmDeleteMany", { count: ids.length }));
     if (!confirmed) return;
     setActionUserId("delete");
     setError("");
@@ -521,14 +521,14 @@ export function AdminUsersContent() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.message ?? "删除用户失败。");
+        throw new Error(body.message ?? t("deleteFailed"));
       }
       setSelectedIds([]);
-      setSuccess(ids.length === 1 ? "用户已删除。" : "选中用户已删除。");
+      setSuccess(ids.length === 1 ? t("userDeleted") : t("usersDeleted"));
       closeDrawer();
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "删除用户失败。");
+      setError(err instanceof Error ? err.message : t("deleteFailed"));
     } finally {
       setActionUserId(null);
     }
@@ -561,20 +561,20 @@ export function AdminUsersContent() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">分页拉取用户数据，支持按单位、院系、专业、角色和账号字段组合筛选。</p>
+          <p className="text-sm text-muted-foreground">{t("listHint")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" className="gap-2" onClick={exportCurrentPage} disabled={users.length === 0}>
-            <Download className="size-4" /> 导出当前页
+            <Download className="size-4" /> {t("exportCurrentPage")}
           </Button>
           <Button
             variant="destructive"
             className="gap-2"
             onClick={() => void deleteUsers(selectedIds)}
             disabled={selectedIds.length === 0 || actionUserId === "delete" || selectedHasProtectedUser}
-            title={selectedHasProtectedUser ? "已选择自己的账户或根管理员账户，不能删除。" : undefined}
+            title={selectedHasProtectedUser ? t("deleteSelectedProtected") : undefined}
           >
-            <Trash2 className="size-4" /> 删除选中
+            <Trash2 className="size-4" /> {t("deleteSelected")}
           </Button>
           <Button className="gap-2" onClick={openCreateDrawer}>
             <Plus className="size-4" /> {t("createUser")}
@@ -583,9 +583,9 @@ export function AdminUsersContent() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="总记录" value={stats.total} />
-        <Stat label="当前页" value={stats.currentPage} />
-        <Stat label="已选中" value={stats.selected} />
+        <Stat label={t("stats.total")} value={stats.total} />
+        <Stat label={t("stats.currentPage")} value={stats.currentPage} />
+        <Stat label={t("stats.selected")} value={stats.selected} />
       </div>
 
       <Card>
@@ -599,7 +599,7 @@ export function AdminUsersContent() {
               }}
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
             >
-              {QUERY_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              {QUERY_TYPES.map((item) => <option key={item.value} value={item.value}>{t(item.labelKey)}</option>)}
             </select>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -609,7 +609,7 @@ export function AdminUsersContent() {
                   resetToFirstPage();
                   setQuery(event.target.value);
                 }}
-                placeholder="搜索 UUID、账户、姓名、学工号、邮箱、手机号"
+                placeholder={t("searchPlaceholderFull")}
                 className="h-9 pl-9"
               />
             </div>
@@ -621,8 +621,8 @@ export function AdminUsersContent() {
               }}
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
             >
-              <option value="">全部角色</option>
-              {ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+              <option value="">{t("allRoles")}</option>
+              {ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{t(role.labelKey)}</option>)}
             </select>
             <select
               value={statusFilter}
@@ -632,9 +632,9 @@ export function AdminUsersContent() {
               }}
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
             >
-              <option value="">全部状态</option>
-              <option value="ACTIVE">正常</option>
-              <option value="FROZEN">禁用</option>
+              <option value="">{t("allStatuses")}</option>
+              <option value="ACTIVE">{t("statusActive")}</option>
+              <option value="FROZEN">{t("statusFrozen")}</option>
             </select>
           </div>
           <div className="grid gap-3 lg:grid-cols-[1fr_1fr_1fr_130px_auto]">
@@ -644,7 +644,7 @@ export function AdminUsersContent() {
                 resetToFirstPage();
                 setUnitFilter(event.target.value);
               }}
-              placeholder="单位 / 学校"
+              placeholder={t("unitPlaceholder")}
               className="h-9"
             />
             <Input
@@ -653,7 +653,7 @@ export function AdminUsersContent() {
                 resetToFirstPage();
                 setCollegeFilter(event.target.value);
               }}
-              placeholder="院系"
+              placeholder={t("collegePlaceholder")}
               className="h-9"
             />
             <Input
@@ -662,7 +662,7 @@ export function AdminUsersContent() {
                 resetToFirstPage();
                 setMajorFilter(event.target.value);
               }}
-              placeholder="专业"
+              placeholder={t("majorPlaceholder")}
               className="h-9"
             />
             <select
@@ -673,9 +673,9 @@ export function AdminUsersContent() {
               }}
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
             >
-              {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} 条/页</option>)}
+              {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{t("pageSizeOption", { size })}</option>)}
             </select>
-            <Button variant="outline" onClick={() => void loadUsers()}>刷新</Button>
+            <Button variant="outline" onClick={() => void loadUsers()}>{t("refresh")}</Button>
           </div>
         </CardContent>
       </Card>
@@ -690,12 +690,12 @@ export function AdminUsersContent() {
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                   <th className="w-10 px-4 py-3">
-                    <input type="checkbox" checked={allCurrentPageSelected} onChange={toggleCurrentPage} aria-label="选择当前页" />
+                    <input type="checkbox" checked={allCurrentPageSelected} onChange={toggleCurrentPage} aria-label={t("selectCurrentPageAria")} />
                   </th>
-                  <th className="px-4 py-3">账户</th>
-                  <th className="px-4 py-3">姓名</th>
-                  <th className="px-4 py-3">联系方式</th>
-                  <th className="w-28 px-4 py-3">详情</th>
+                  <th className="px-4 py-3">{t("table.account")}</th>
+                  <th className="px-4 py-3">{t("table.name")}</th>
+                  <th className="px-4 py-3">{t("table.contact")}</th>
+                  <th className="w-28 px-4 py-3">{t("table.detail")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -706,15 +706,15 @@ export function AdminUsersContent() {
                         type="checkbox"
                         checked={selectedIds.includes(user.userId)}
                         onChange={() => toggleRow(user.userId)}
-                        aria-label={`选择 ${user.username}`}
+                        aria-label={t("selectRowAria", { name: user.username })}
                       />
                     </td>
                     <td className="px-4 py-3">
                       <button className="text-left text-sm font-medium hover:text-primary" onClick={() => void openDetailDrawer(user.userId)}>
                         {user.username}
                       </button>
-                      {isRootAdmin(user) && <Tag color="gold" className="ml-2">超级管理员</Tag>}
-                      {user.userId === currentUserId && <Tag color="blue" className="ml-2">当前账户</Tag>}
+                      {isRootAdmin(user) && <Tag color="gold" className="ml-2">{t("rootAdminBadge")}</Tag>}
+                      {user.userId === currentUserId && <Tag color="blue" className="ml-2">{t("currentAccountBadge")}</Tag>}
                     </td>
                     <td className="px-4 py-3 text-sm">{displayName(user)}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">
@@ -723,32 +723,32 @@ export function AdminUsersContent() {
                     </td>
                     <td className="px-4 py-3">
                       <Button variant="outline" size="sm" onClick={() => void openDetailDrawer(user.userId)}>
-                        详情
+                        {t("table.detail")}
                       </Button>
                     </td>
                   </tr>
                 ))}
                 {!loading && users.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">暂无用户数据</td>
+                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("empty")}</td>
                   </tr>
                 )}
                 {loading && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">加载中...</td>
+                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("loading")}</td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
           <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>共 {total} 条，当前第 {page} / {totalPages} 页</span>
+            <span>{t("pagerSummary", { total, page, totalPages })}</span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(current - 1, 1))}>
-                上一页
+                {t("prevPage")}
               </Button>
               <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>
-                下一页
+                {t("nextPage")}
               </Button>
             </div>
           </div>
@@ -760,12 +760,12 @@ export function AdminUsersContent() {
         onClose={closeDrawer}
         size="min(1180px, calc(100vw - 32px))"
         rootClassName="admin-user-drawer"
-        title={drawerMode === "create" ? "新增用户" : "用户详情管理"}
+        title={drawerMode === "create" ? t("createTitle") : t("detailTitle")}
         extra={(
           <Space size={[8, 8]} wrap>
-            {selectedUserIsRoot && <Tag color="gold">超级管理员 / 根管理员</Tag>}
-            {selectedUserIsSelf && <Tag color="blue">当前登录账户</Tag>}
-            <Tag color={selectedUser?.status === "ACTIVE" ? "success" : "default"}>{selectedUser?.status === "ACTIVE" ? "正常" : selectedUser ? "已禁用" : "待创建"}</Tag>
+            {selectedUserIsRoot && <Tag color="gold">{t("rootAdminFull")}</Tag>}
+            {selectedUserIsSelf && <Tag color="blue">{t("currentLoginAccount")}</Tag>}
+            <Tag color={selectedUser?.status === "ACTIVE" ? "success" : "default"}>{selectedUser?.status === "ACTIVE" ? t("statusActive") : selectedUser ? t("statusDisabled") : t("statusPending")}</Tag>
           </Space>
         )}
         footer={(
@@ -775,14 +775,14 @@ export function AdminUsersContent() {
               className="gap-2"
               onClick={() => selectedUser && void deleteUsers([selectedUser.userId])}
               disabled={drawerMode === "create" || !selectedUser || selectedUserDangerActionDisabled}
-              title={selectedUserIsSelf ? "不能删除自己的账户。" : selectedUserIsRoot ? "不能删除根管理员账户。" : undefined}
+              title={selectedUserIsSelf ? t("cannotDeleteSelf") : selectedUserIsRoot ? t("cannotDeleteRootAdmin") : undefined}
             >
-              <Trash2 className="size-4" /> 删除
+              <Trash2 className="size-4" /> {t("delete")}
             </Button>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={closeDrawer}>取消</Button>
+              <Button variant="outline" onClick={closeDrawer}>{t("cancel")}</Button>
               <Button onClick={() => void submitUser()} disabled={actionUserId !== null}>
-                {drawerMode === "create" ? "创建用户" : "保存角色"}
+                {drawerMode === "create" ? t("createUser") : t("saveRoles")}
               </Button>
             </div>
           </div>
@@ -796,22 +796,25 @@ export function AdminUsersContent() {
                 src={form.avatarUrl || undefined}
                 className="admin-user-avatar"
               >
-                {drawerMode === "create" ? "新" : avatarText(selectedUser)}
+                {drawerMode === "create" ? t("avatarNew") : avatarText(selectedUser, t)}
               </AntAvatar>
-              <h3 className="mt-4 text-xl font-semibold">{drawerTitle(form)}</h3>
-              <p className="mt-1 text-sm font-medium text-muted-foreground">{form.username || "待设置账户"}</p>
-              <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{selectedUser?.userId ?? "UUID 保存后生成"}</p>
+              <h3 className="mt-4 text-xl font-semibold">{drawerTitle(form, t)}</h3>
+              <p className="mt-1 text-sm font-medium text-muted-foreground">{form.username || t("accountPending")}</p>
+              <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{selectedUser?.userId ?? t("uuidPending")}</p>
               <div className="mt-4 rounded-lg border border-white/55 bg-white/70 px-3 py-2 text-left shadow-sm dark:border-white/10 dark:bg-white/5">
-                <p className="text-[11px] text-muted-foreground">学工号</p>
+                <p className="text-[11px] text-muted-foreground">{t("fieldIdentityNumber")}</p>
                 <p className="mt-0.5 break-all text-sm font-semibold">{form.identityNumber || "-"}</p>
               </div>
               <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-                {selectedUserIsRoot && <Tag color="gold">超级管理员</Tag>}
-                {selectedRoles.map((role) => (
-                  <Badge key={role} variant={role === "admin" ? "default" : role === "teacher" ? "secondary" : "outline"}>
-                    {ROLE_OPTIONS.find((item) => item.value === role)?.label ?? role}
-                  </Badge>
-                ))}
+                {selectedUserIsRoot && <Tag color="gold">{t("rootAdminBadge")}</Tag>}
+                {selectedRoles.map((role) => {
+                  const option = ROLE_OPTIONS.find((item) => item.value === role);
+                  return (
+                    <Badge key={role} variant={role === "admin" ? "default" : role === "teacher" ? "secondary" : "outline"}>
+                      {option ? t(option.labelKey) : role}
+                    </Badge>
+                  );
+                })}
               </div>
             </section>
 
@@ -819,11 +822,11 @@ export function AdminUsersContent() {
               <section className="admin-user-side-section">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold">账户控制</h3>
-                    <p className="text-xs text-muted-foreground">仅支持启用或禁用账户。</p>
+                    <h3 className="text-sm font-semibold">{t("accountControl")}</h3>
+                    <p className="text-xs text-muted-foreground">{t("accountControlHint")}</p>
                   </div>
                   <Tag color={selectedUser.status === "ACTIVE" ? "success" : "default"}>
-                    {selectedUser.status === "ACTIVE" ? "已启用" : "已禁用"}
+                    {selectedUser.status === "ACTIVE" ? t("accountEnabled") : t("statusDisabled")}
                   </Tag>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -832,9 +835,9 @@ export function AdminUsersContent() {
                       icon={<Unlock className="size-4" />}
                       onClick={() => void updateStatus(selectedUser, "unfreeze")}
                       disabled={selectedUserDangerActionDisabled}
-                      title={selectedUserIsSelf ? "不能启用自己的账户。" : selectedUserIsRoot ? "不能启用根管理员账户。" : undefined}
+                      title={selectedUserIsSelf ? t("cannotUnfreezeSelf") : selectedUserIsRoot ? t("cannotEnableRootAdmin") : undefined}
                     >
-                      启用账户
+                      {t("enableAccount")}
                     </AntButton>
                   ) : (
                     <AntButton
@@ -842,9 +845,9 @@ export function AdminUsersContent() {
                       icon={<Snowflake className="size-4" />}
                       onClick={() => void updateStatus(selectedUser, "freeze")}
                       disabled={selectedUserDangerActionDisabled}
-                      title={selectedUserIsSelf ? "不能禁用自己的账户。" : selectedUserIsRoot ? "不能禁用根管理员账户。" : undefined}
+                      title={selectedUserIsSelf ? t("cannotFreezeSelf") : selectedUserIsRoot ? t("cannotDisableRootAdmin") : undefined}
                     >
-                      禁用账户
+                      {t("disableAccount")}
                     </AntButton>
                   )}
                 </div>
@@ -856,29 +859,29 @@ export function AdminUsersContent() {
             {drawerMode === "create" ? (
               <section className="admin-user-content-section">
                 <div className="mb-3">
-                  <h3 className="text-sm font-semibold">基础资料</h3>
-                  <p className="text-xs text-muted-foreground">创建用户时录入账户、姓名、联系方式和组织归属信息。</p>
+                  <h3 className="text-sm font-semibold">{t("basicInfo")}</h3>
+                  <p className="text-xs text-muted-foreground">{t("basicInfoCreateHint")}</p>
                 </div>
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  <Field label="账户" value={form.username} onChange={(value) => patchForm("username", value)} required />
-                  <Field label="初始密码" value={form.password} onChange={(value) => patchForm("password", value)} type="password" required />
-                  <Field label="中文姓名" value={form.displayNameZh} onChange={(value) => patchForm("displayNameZh", value)} />
-                  <Field label="英文姓名" value={form.displayNameEn} onChange={(value) => patchForm("displayNameEn", value)} />
-                  <Field label="头像 URL" value={form.avatarUrl} onChange={(value) => patchForm("avatarUrl", value)} />
-                  <Field label="手机号" value={form.mobile} onChange={(value) => patchForm("mobile", value)} />
-                  <Field label="邮箱" value={form.email} onChange={(value) => patchForm("email", value)} />
-                  <Field label="部门信息" value={form.departmentInfo} onChange={(value) => patchForm("departmentInfo", value)} />
-                  <Field label="学工号" value={form.identityNumber} onChange={(value) => patchForm("identityNumber", value)} />
-                  <Field label="单位 / 学校" value={form.schoolName} onChange={(value) => patchForm("schoolName", value)} />
-                  <Field label="院系" value={form.collegeName} onChange={(value) => patchForm("collegeName", value)} />
-                  <Field label="专业" value={form.majorName} onChange={(value) => patchForm("majorName", value)} />
+                  <Field label={t("fieldAccount")} value={form.username} onChange={(value) => patchForm("username", value)} required />
+                  <Field label={t("fieldPassword")} value={form.password} onChange={(value) => patchForm("password", value)} type="password" required />
+                  <Field label={t("fieldNameZh")} value={form.displayNameZh} onChange={(value) => patchForm("displayNameZh", value)} />
+                  <Field label={t("fieldNameEn")} value={form.displayNameEn} onChange={(value) => patchForm("displayNameEn", value)} />
+                  <Field label={t("fieldAvatar")} value={form.avatarUrl} onChange={(value) => patchForm("avatarUrl", value)} />
+                  <Field label={t("fieldMobile")} value={form.mobile} onChange={(value) => patchForm("mobile", value)} />
+                  <Field label={t("fieldEmail")} value={form.email} onChange={(value) => patchForm("email", value)} />
+                  <Field label={t("fieldDepartment")} value={form.departmentInfo} onChange={(value) => patchForm("departmentInfo", value)} />
+                  <Field label={t("fieldIdentityNumber")} value={form.identityNumber} onChange={(value) => patchForm("identityNumber", value)} />
+                  <Field label={t("fieldSchool")} value={form.schoolName} onChange={(value) => patchForm("schoolName", value)} />
+                  <Field label={t("fieldCollege")} value={form.collegeName} onChange={(value) => patchForm("collegeName", value)} />
+                  <Field label={t("fieldMajor")} value={form.majorName} onChange={(value) => patchForm("majorName", value)} />
                 </div>
               </section>
             ) : (
               <section className="admin-user-content-section">
                 <div className="mb-3">
-                  <h3 className="text-sm font-semibold">基础资料</h3>
-                  <p className="text-xs text-muted-foreground">账户、姓名、联系方式和组织归属信息。管理员不可编辑这些资料。</p>
+                  <h3 className="text-sm font-semibold">{t("basicInfo")}</h3>
+                  <p className="text-xs text-muted-foreground">{t("basicInfoDetailHint")}</p>
                 </div>
                 <Descriptions
                   bordered
@@ -886,18 +889,18 @@ export function AdminUsersContent() {
                   size="middle"
                   className="admin-user-descriptions"
                 >
-                  <Descriptions.Item label="账户">{form.username || "-"}</Descriptions.Item>
-                  <Descriptions.Item label="姓名">{drawerTitle(form)}</Descriptions.Item>
-                  <Descriptions.Item label="联系方式">{[form.mobile, form.email].filter(Boolean).join(" / ") || "-"}</Descriptions.Item>
-                  <Descriptions.Item label="部门信息">{form.departmentInfo || "-"}</Descriptions.Item>
-                  <Descriptions.Item label="组织归属" span={2}>{organizationLine(form)}</Descriptions.Item>
+                  <Descriptions.Item label={t("fieldAccount")}>{form.username || "-"}</Descriptions.Item>
+                  <Descriptions.Item label={t("table.name")}>{drawerTitle(form, t)}</Descriptions.Item>
+                  <Descriptions.Item label={t("table.contact")}>{[form.mobile, form.email].filter(Boolean).join(" / ") || "-"}</Descriptions.Item>
+                  <Descriptions.Item label={t("fieldDepartment")}>{form.departmentInfo || "-"}</Descriptions.Item>
+                  <Descriptions.Item label={t("organization")} span={2}>{organizationLine(form)}</Descriptions.Item>
                 </Descriptions>
               </section>
             )}
 
             <section className="admin-user-content-section">
-              <h3 className="text-sm font-semibold">角色权限</h3>
-              <p className="mt-1 text-xs text-muted-foreground">可为用户增加或减少学生、教师、管理员角色。</p>
+              <h3 className="text-sm font-semibold">{t("rolePermissions")}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{t("rolePermissionsHint")}</p>
               <div className="mt-3">
                 <RoleCheckboxes roles={selectedRoles} onToggle={toggleRole} />
               </div>
@@ -905,7 +908,7 @@ export function AdminUsersContent() {
 
             {drawerMode === "detail" && selectedUser && (
               <section className="admin-user-content-section">
-                <h3 className="text-sm font-semibold">外部身份绑定</h3>
+                <h3 className="text-sm font-semibold">{t("externalIdentities")}</h3>
                 <div className="mt-3 grid gap-3 lg:grid-cols-3">
                   {EXTERNAL_IDENTITY_PROVIDERS.map((provider) => {
                     const identity = selectedUser.externalIdentities?.find((item) => item.provider === provider.provider && item.status !== "UNBOUND");
@@ -913,8 +916,8 @@ export function AdminUsersContent() {
                       <div key={provider.provider} className="admin-identity-card">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="font-medium">{identity ? providerLabel(identity.provider, identity.displayLabel) : provider.label}</p>
-                            <Tag className="mt-2" color={identity ? "success" : "default"}>{identity ? "已绑定" : "未绑定"}</Tag>
+                            <p className="font-medium">{identity ? providerLabel(identity.provider, identity.displayLabel, t) : t(provider.labelKey)}</p>
+                            <Tag className="mt-2" color={identity ? "success" : "default"}>{identity ? t("bound") : t("unbound")}</Tag>
                           </div>
                           {identity && (
                             <AntButton
@@ -924,17 +927,17 @@ export function AdminUsersContent() {
                               onClick={() => void unbindIdentity(identity.id)}
                               disabled={actionUserId !== null}
                             >
-                              解绑
+                              {t("unbind")}
                             </AntButton>
                           )}
                         </div>
                         {identity ? (
                           <div className="mt-4 space-y-2 text-xs text-muted-foreground">
                             <p className="break-all font-mono">{identitySubject(identity)}</p>
-                            <p>{[identity.employeeNo, identity.tenantKey].filter(Boolean).join(" / ") || "无扩展标识"}</p>
+                            <p>{[identity.employeeNo, identity.tenantKey].filter(Boolean).join(" / ") || t("noExtension")}</p>
                           </div>
                         ) : (
-                          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未绑定" className="my-2" />
+                          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("unbound")} className="my-2" />
                         )}
                       </div>
                     );
@@ -942,13 +945,13 @@ export function AdminUsersContent() {
                 </div>
                 {(selectedUser.externalIdentities ?? []).some((identity) => !EXTERNAL_IDENTITY_PROVIDERS.some((provider) => provider.provider === identity.provider)) && (
                   <div className="mt-3 rounded-lg border border-dashed p-3">
-                    <p className="text-xs font-medium text-muted-foreground">其他身份</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t("otherIdentities")}</p>
                     <Space className="mt-2 flex flex-wrap" size={[8, 8]}>
                       {(selectedUser.externalIdentities ?? [])
                         .filter((identity) => !EXTERNAL_IDENTITY_PROVIDERS.some((provider) => provider.provider === identity.provider))
                         .map((identity) => (
                           <Tag key={identity.id} color={identity.status === "UNBOUND" ? "default" : "blue"}>
-                            {providerLabel(identity.provider, identity.displayLabel)}：{identity.status === "UNBOUND" ? "未绑定" : "已绑定"}
+                            {t("identityLine", { provider: providerLabel(identity.provider, identity.displayLabel, t), status: identity.status === "UNBOUND" ? t("unbound") : t("bound") })}
                           </Tag>
                         ))}
                     </Space>
@@ -999,6 +1002,7 @@ function Field({
 }
 
 function RoleCheckboxes({ roles, onToggle }: { roles: Role[]; onToggle: (role: Role) => void }) {
+  const t = getTranslations("Admin.users");
   return (
     <div className="flex flex-wrap gap-2">
       {ROLE_OPTIONS.map((role) => (
@@ -1009,7 +1013,7 @@ function RoleCheckboxes({ roles, onToggle }: { roles: Role[]; onToggle: (role: R
             onChange={() => onToggle(role.value)}
             className="size-4"
           />
-          {role.label}
+          {t(role.labelKey)}
         </label>
       ))}
     </div>
