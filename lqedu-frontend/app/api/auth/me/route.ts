@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
+const tc = getTranslations("Api.common");
 
 type ProfilePayload = {
   displayNameZh?: unknown;
@@ -24,15 +28,15 @@ function textOrNull(value: unknown) {
 export const GET = withBff(async () => {
   const session = await getSession();
   if (!session) {
-    return NextResponse.json({ message: "未登录。" }, { status: 401 });
+    return NextResponse.json({ message: tc("unauthorized") }, { status: 401 });
   }
   return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${session.userId}`));
-}, "获取账号资料失败。");
+}, t("profileLoadFailed"));
 
 export const PUT = withBff(async (request: Request) => {
   const session = await getSession();
   if (!session) {
-    return NextResponse.json({ message: "未登录。" }, { status: 401 });
+    return NextResponse.json({ message: tc("unauthorized") }, { status: 401 });
   }
   const body = await request.json() as ProfilePayload;
   const payload = {
@@ -52,4 +56,4 @@ export const PUT = withBff(async (request: Request) => {
     method: "PUT",
     body: JSON.stringify(payload),
   }));
-}, "保存账号资料失败。");
+}, t("profileSaveFailed"));

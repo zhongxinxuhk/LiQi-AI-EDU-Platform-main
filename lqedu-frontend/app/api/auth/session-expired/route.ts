@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { withBff } from "@/lib/bff";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/session-token";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 /**
  * 「会话还在，但后端说这个用户不存在」的出口。
@@ -31,4 +34,4 @@ export const GET = withBff(async (request: Request) => {
   response.cookies.delete("today_campus_oauth_state");
 
   return response;
-}, "清理失效会话失败。");
+}, t("sessionCleanupFailed"));

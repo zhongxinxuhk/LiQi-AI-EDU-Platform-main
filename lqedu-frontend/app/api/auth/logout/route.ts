@@ -3,6 +3,9 @@ import { cookies } from "next/headers";
 import { backendAdminJson } from "@/lib/backend-api";
 import { withBff } from "@/lib/bff";
 import { deleteSession, getSession } from "@/lib/session";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 export const POST = withBff(async () => {
   const session = await getSession();
@@ -12,8 +15,8 @@ export const POST = withBff(async () => {
       method: "POST",
       body: JSON.stringify({
         eventType: "LOGIN",
-        action: "退出登录",
-        target: session.role ?? "未选择身份",
+        action: t("auditActionLogout"),
+        target: session.role ?? t("auditNoActiveRole"),
         success: true,
       }),
     }).catch(() => null);
@@ -26,4 +29,4 @@ export const POST = withBff(async () => {
   cookieStore.delete("today_campus_oauth_state");
 
   return NextResponse.json({ success: true, redirectTo: "/login" });
-}, "退出登录失败。");
+}, t("logoutFailed"));

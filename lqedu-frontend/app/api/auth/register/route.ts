@@ -3,6 +3,9 @@ import { createSession } from "@/lib/session";
 import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
 import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 export const POST = withBff(async (request: Request) => {
   const body = await request.json() as {
@@ -39,4 +42,4 @@ export const POST = withBff(async (request: Request) => {
     requiresRoleSelection: activeRole == null,
     redirectTo,
   });
-}, "注册失败，请稍后重试。");
+}, t("registerFailed"));

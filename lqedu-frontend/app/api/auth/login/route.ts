@@ -6,6 +6,9 @@ import { authenticateIdentity, getDefaultRole } from "@/lib/auth/identity";
 import { verifySingleDeviceLogin } from "@/lib/auth/session-guard";
 import type { SecureLoginEnvelope } from "@/lib/auth/secure-login";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 type ConflictStrategy = "reject" | "replace";
 
@@ -16,12 +19,12 @@ export const POST = withBff(async (request: Request) => {
   };
 
   if (!body.envelope) {
-    return NextResponse.json({ message: "登录报文不能为空。" }, { status: 400 });
+    return NextResponse.json({ message: t("loginEnvelopeRequired") }, { status: 400 });
   }
 
   const payload = decryptLoginEnvelope(body.envelope);
   if (!payload.username || !payload.password) {
-    return NextResponse.json({ message: "账号和密码不能为空。" }, { status: 400 });
+    return NextResponse.json({ message: t("credentialsRequired") }, { status: 400 });
   }
 
   const identity = await authenticateIdentity({
@@ -51,4 +54,4 @@ export const POST = withBff(async (request: Request) => {
     requiresRoleSelection: identity.roles.length > 1,
     redirectTo: "/login/roles",
   });
-}, "登录失败，请稍后重试。");
+}, t("loginFailedShort"));

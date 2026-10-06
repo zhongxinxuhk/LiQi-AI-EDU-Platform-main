@@ -4,6 +4,9 @@ import { createSession } from "@/lib/session";
 import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
 import { bffMessage } from "@/lib/bff";
 import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 const CHAOXING_OAUTH_URL = process.env.CHAOXING_OAUTH_URL;
 
@@ -16,17 +19,17 @@ const MANAGED_OAUTH_PROVIDERS = {
     stateCookie: "feishu_oauth_state",
     authorizationPath: "/api/auth/feishu/authorization",
     callbackPath: "/api/auth/feishu/callback",
-    cancelMessage: "用户取消飞书授权。",
-    unconfiguredMessage: "飞书登录尚未配置。",
-    failureMessage: "飞书登录失败。",
+    cancelMessage: t("oauthCancelFeishu"),
+    unconfiguredMessage: t("oauthUnconfiguredFeishu"),
+    failureMessage: t("oauthFailedFeishu"),
   },
   "today-campus": {
     stateCookie: "today_campus_oauth_state",
     authorizationPath: "/api/auth/today-campus/authorization",
     callbackPath: "/api/auth/today-campus/callback",
-    cancelMessage: "用户取消今日校园授权。",
-    unconfiguredMessage: "今日校园登录尚未配置。",
-    failureMessage: "今日校园登录失败。",
+    cancelMessage: t("oauthCancelTodayCampus"),
+    unconfiguredMessage: t("oauthUnconfiguredTodayCampus"),
+    failureMessage: t("oauthFailedTodayCampus"),
   },
 } as const;
 
@@ -55,7 +58,7 @@ export async function GET(
       const cookieStore = await cookies();
       const expectedState = cookieStore.get(managedProvider.stateCookie)?.value;
       if (!state || !expectedState || state !== expectedState) {
-        return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent("第三方登录状态校验失败。")}`, request.url));
+        return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(t("oauthStateMismatch"))}`, request.url));
       }
 
       try {
@@ -109,7 +112,7 @@ export async function GET(
   if (!authUrl) {
     return NextResponse.json(
       {
-        message: "第三方登录尚未配置授权地址。",
+        message: t("oauthAuthUrlMissing"),
         provider,
         role,
       },
