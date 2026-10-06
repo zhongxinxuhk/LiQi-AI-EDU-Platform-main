@@ -14,34 +14,35 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { getTranslations } from "@/lib/static-translations";
 import type { UserRole } from "@/shared/types/auth";
 
 type SelectableRole = Extract<UserRole, "student" | "teacher" | "admin">;
 
 const ROLE_META: Record<SelectableRole, {
-  title: string;
-  subtitle: string;
+  titleKey: string;
+  subtitleKey: string;
   tag: string;
   icon: ElementType;
   tone: string;
 }> = {
   student: {
-    title: "学生空间",
-    subtitle: "课程 · 实验 · 考试",
+    titleKey: "roleStudentTitle",
+    subtitleKey: "roleStudentSubtitle",
     tag: "Learning",
     icon: GraduationCap,
     tone: "role-login-card-student",
   },
   teacher: {
-    title: "教师空间",
-    subtitle: "课程 · 批阅 · 学情",
+    titleKey: "roleTeacherTitle",
+    subtitleKey: "roleTeacherSubtitle",
     tag: "Teaching",
     icon: BookOpen,
     tone: "role-login-card-teacher",
   },
   admin: {
-    title: "管理空间",
-    subtitle: "组织 · 资源 · 安全",
+    titleKey: "roleAdminTitle",
+    subtitleKey: "roleAdminSubtitle",
     tag: "Admin",
     icon: ShieldCheck,
     tone: "role-login-card-admin",
@@ -64,6 +65,7 @@ export function RoleSelection({
   roles: SelectableRole[];
   autoRedirectRole?: SelectableRole | null;
 }) {
+  const t = getTranslations("Login.roleSelection");
   const router = useRouter();
   const redirectTimersRef = useRef<number[]>([]);
   const [pendingRole, setPendingRole] = useState<SelectableRole | null>(autoRedirectRole);
@@ -130,16 +132,16 @@ export function RoleSelection({
         credentials: "include",
         body: JSON.stringify({ role }),
       });
-      const body = await response.json().catch(() => ({ message: "角色切换失败，请稍后重试。" }));
+      const body = await response.json().catch(() => ({ message: t("roleSwitchFailed") }));
 
       if (!response.ok) {
-        throw new Error(body.message ?? "角色切换失败，请稍后重试。");
+        throw new Error(body.message ?? t("roleSwitchFailed"));
       }
 
       setConfirmedRole(role);
       scheduleEntryNavigation(body.redirectTo ?? fallbackRedirectTo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "角色切换失败，请稍后重试。");
+      setError(err instanceof Error ? err.message : t("roleSwitchFailed"));
       setPendingRole(null);
       setConfirmedRole(null);
       clearRedirectTimers();
@@ -168,14 +170,14 @@ export function RoleSelection({
             <div className="mt-12 max-w-sm">
               <p className="role-login-eyebrow inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
                 <Sparkles className="size-3.5" />
-                身份已验证
+                {t("verified")}
               </p>
               <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-                {isAutoEntry ? "登录成功，正在进入空间" : "选择本次登录角色"}
+                {isAutoEntry ? t("autoEntryHeading") : t("selectRoleHeading")}
               </h1>
               {selectedMeta && (
                 <p className="mt-4 text-sm leading-6 text-muted-foreground">
-                  正在为你打开{selectedMeta.title}，请稍候。
+                  {t("openingWithTitle", { title: t(selectedMeta.titleKey) })}
                 </p>
               )}
             </div>
@@ -186,8 +188,8 @@ export function RoleSelection({
               <div className="flex items-center gap-3">
                 <CheckCircle2 className="size-5 text-emerald-600" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground">账号状态正常</p>
-                  <p className="text-xs text-muted-foreground">{roles.length} 个可用空间</p>
+                  <p className="text-sm font-semibold text-foreground">{t("accountNormal")}</p>
+                  <p className="text-xs text-muted-foreground">{t("spacesAvailable", { count: roles.length })}</p>
                 </div>
               </div>
             </div>
@@ -195,7 +197,7 @@ export function RoleSelection({
               <div className="flex items-center gap-3">
                 <ShieldCheck className="size-5 text-primary" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground">会话安全保护</p>
+                  <p className="text-sm font-semibold text-foreground">{t("sessionProtected")}</p>
                   <p className="text-xs text-muted-foreground">HTTP-only Session</p>
                 </div>
               </div>
@@ -208,7 +210,7 @@ export function RoleSelection({
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Workspace Access</p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-                {selectedMeta ? `进入${selectedMeta.title}` : "进入空间"}
+                {selectedMeta ? t("enterWithTitle", { title: t(selectedMeta.titleKey) }) : t("enterSpace")}
               </h2>
             </div>
           </div>
@@ -240,23 +242,23 @@ export function RoleSelection({
 
                     <span className="min-w-0 flex-1">
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-xl font-semibold text-foreground">{meta.title}</span>
+                        <span className="truncate text-xl font-semibold text-foreground">{t(meta.titleKey)}</span>
                         <span className="role-login-tag rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em]">
                           {meta.tag}
                         </span>
                       </span>
-                      <span className="mt-1 block truncate text-sm text-muted-foreground">{meta.subtitle}</span>
+                      <span className="mt-1 block truncate text-sm text-muted-foreground">{t(meta.subtitleKey)}</span>
                     </span>
 
                     <span className="role-login-action inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold">
                       {loading || confirmed ? (
                         <>
                           <LoaderCircle className="size-4 animate-spin" />
-                          进入中
+                          {t("entering")}
                         </>
                       ) : (
                         <>
-                          进入
+                          {t("enter")}
                           <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                         </>
                       )}

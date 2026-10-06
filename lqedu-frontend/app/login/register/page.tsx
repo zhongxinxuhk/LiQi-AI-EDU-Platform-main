@@ -15,11 +15,13 @@ import {
   UserRound,
   UserPlus,
 } from "lucide-react";
+import { getTranslations } from "@/lib/static-translations";
 import styles from "./register.module.css";
 
 type RegisterRole = "student" | "teacher";
 
 export default function RegisterPage() {
+  const t = getTranslations("Login.register");
   const router = useRouter();
   const [role, setRole] = useState<RegisterRole>("student");
   const [form, setForm] = useState({
@@ -50,7 +52,7 @@ export default function RegisterPage() {
 
   async function sendEmailCode() {
     if (!form.email.trim()) {
-      setError("请先填写邮箱地址。");
+      setError(t("errEmailRequired"));
       return;
     }
 
@@ -65,16 +67,16 @@ export default function RegisterPage() {
         credentials: "include",
         body: JSON.stringify({ email: form.email }),
       });
-      const body = await response.json().catch(() => ({ message: "验证码发送失败，请稍后重试。" }));
+      const body = await response.json().catch(() => ({ message: t("errCodeSendFailed") }));
 
       if (!response.ok) {
-        throw new Error(body.message ?? "验证码发送失败，请稍后重试。");
+        throw new Error(body.message ?? t("errCodeSendFailed"));
       }
 
       setCooldown(Number(body.cooldownSeconds ?? 60));
-      setMessage("验证码已发送，请查收邮箱。");
+      setMessage(t("codeSent"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "验证码发送失败，请稍后重试。");
+      setError(err instanceof Error ? err.message : t("errCodeSendFailed"));
     } finally {
       setSendingCode(false);
     }
@@ -84,11 +86,11 @@ export default function RegisterPage() {
     event.preventDefault();
 
     if (!agreed) {
-      setError("请先阅读并同意用户协议和隐私政策。");
+      setError(t("errAgreement"));
       return;
     }
     if (!form.email.trim() || !form.emailCode.trim()) {
-      setError("请填写邮箱和验证码。");
+      setError(t("errEmailCodeRequired"));
       return;
     }
 
@@ -107,16 +109,16 @@ export default function RegisterPage() {
           emailCode: form.emailCode.trim(),
         }),
       });
-      const body = await response.json().catch(() => ({ message: "注册失败，请稍后重试。" }));
+      const body = await response.json().catch(() => ({ message: t("errRegisterFailed") }));
 
       if (!response.ok) {
-        throw new Error(body.message ?? "注册失败，请稍后重试。");
+        throw new Error(body.message ?? t("errRegisterFailed"));
       }
 
       beginNavigationFeedback("register-success");
       router.replace(body.redirectTo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "注册失败，请稍后重试。");
+      setError(err instanceof Error ? err.message : t("errRegisterFailed"));
     } finally {
       setLoading(false);
     }
@@ -126,14 +128,14 @@ export default function RegisterPage() {
     <div className={styles.page}>
       <Link href="/" className={styles.homeLink}>
         <Home size={18} />
-        <span>返回首页</span>
+        <span>{t("backHome")}</span>
       </Link>
 
       <main className={styles.registerStage}>
-        <section className={styles.card} aria-label={role === "teacher" ? "注册教师账号" : "注册学生账号"} data-loading={loading}>
+        <section className={styles.card} aria-label={role === "teacher" ? t("cardAriaTeacher") : t("cardAriaStudent")} data-loading={loading}>
           <div className={styles.cardActions}>
             <Link href="/login?from=register" className={styles.backLink}>
-              <span>前往登录</span>
+              <span>{t("goLogin")}</span>
               <ArrowRight size={18} />
             </Link>
           </div>
@@ -144,31 +146,31 @@ export default function RegisterPage() {
             </span>
             <div>
               <p className={styles.eyebrow}>{role === "teacher" ? "Teacher Account" : "Student Account"}</p>
-              <h1>{role === "teacher" ? "注册教师身份" : "注册学生身份"}</h1>
-              <p>先用邮箱完成注册并进入系统，姓名、密码和学校院系稍后到账户设置补全。</p>
+              <h1>{role === "teacher" ? t("titleTeacher") : t("titleStudent")}</h1>
+              <p>{t("intro")}</p>
             </div>
           </div>
 
           <form className={styles.form} onSubmit={submit}>
-            <div className={styles.roleSwitch} aria-label="选择注册账号类型">
+            <div className={styles.roleSwitch} aria-label={t("roleSwitchAria")}>
               <button type="button" data-active={role === "student"} onClick={() => selectRole("student")}>
                 <UserRound size={18} />
-                <span>学生账号</span>
+                <span>{t("roleStudent")}</span>
               </button>
               <button type="button" data-active={role === "teacher"} onClick={() => selectRole("teacher")}>
                 <GraduationCap size={18} />
-                <span>教师账号</span>
+                <span>{t("roleTeacher")}</span>
               </button>
             </div>
 
             <div className={styles.fieldGrid}>
-              <Field icon={<Mail size={18} />} label="邮箱" required>
+              <Field icon={<Mail size={18} />} label={t("fieldEmail")} required>
                 <div className={styles.codeField}>
                   <input
                     type="email"
                     value={form.email}
                     onChange={(event) => setForm({ ...form, email: event.target.value })}
-                    placeholder="学校邮箱"
+                    placeholder={t("emailPlaceholder")}
                     autoComplete="email"
                     required
                   />
@@ -177,17 +179,17 @@ export default function RegisterPage() {
                     onClick={() => void sendEmailCode()}
                     disabled={sendingCode || cooldown > 0 || !form.email.trim()}
                   >
-                    {cooldown > 0 ? `${cooldown}s` : sendingCode ? "发送中" : "验证码"}
+                    {cooldown > 0 ? `${cooldown}s` : sendingCode ? t("sendCodeSending") : t("sendCodeLabel")}
                   </button>
                 </div>
               </Field>
-              <Field icon={<MailCheck size={18} />} label="邮箱验证码" required>
+              <Field icon={<MailCheck size={18} />} label={t("fieldEmailCode")} required>
                 <input
                   inputMode="numeric"
                   maxLength={6}
                   value={form.emailCode}
                   onChange={(event) => setForm({ ...form, emailCode: event.target.value.replace(/\D/g, "").slice(0, 6) })}
-                  placeholder="6 位数字"
+                  placeholder={t("emailCodePlaceholder")}
                   autoComplete="one-time-code"
                   required
                 />
@@ -196,7 +198,7 @@ export default function RegisterPage() {
             <label className={styles.consent}>
               <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
               <span>
-                我已阅读并同意 <Link href="#">用户协议</Link> 和 <Link href="#">隐私政策</Link>
+                {t("agreePrefix")} <Link href="#">{t("userAgreement")}</Link> {t("and")} <Link href="#">{t("privacyPolicy")}</Link>
               </span>
             </label>
 
@@ -212,30 +214,34 @@ export default function RegisterPage() {
               {loading ? (
                 <span className={styles.buttonBusy}>
                   <LoaderCircle size={20} />
-                  注册中
+                  {t("registerBusy")}
                 </span>
-              ) : "验证邮箱并进入"}
+              ) : t("registerSubmit")}
             </button>
           </form>
         </section>
       </main>
 
-      <aside className={styles.brandPanel} aria-label="平台介绍">
+      <aside className={styles.brandPanel} aria-label={t("brandAria")}>
         <div className={styles.brandFlow}>
           <p className={styles.eyebrow}>AI Education Platform</p>
-          <h2>高校 AI 教学实验室</h2>
+          <h2>{t("brandTitle")}</h2>
           <p className={styles.brandText}>
-            连接课程、算力与模型，为高校师生打造从理论到实践的一站式 AI 教学协作空间。
+            {t("brandText")}
           </p>
-          <div className={styles.flowSteps} aria-label="注册流程">
-            <Step number="01" title="选择身份" text="选择学生或教师角色" />
-            <Step number="02" title="邮箱校验" text="验证码确认本人邮箱" />
-            <Step number="03" title="补全资料" text={`进入${role === "teacher" ? "教师" : "学生"}设置页后补全账号信息`} />
+          <div className={styles.flowSteps} aria-label={t("flowAria")}>
+            <Step number="01" title={t("stepSelectRoleTitle")} text={t("stepSelectRoleText")} />
+            <Step number="02" title={t("stepEmailTitle")} text={t("stepEmailText")} />
+            <Step
+              number="03"
+              title={t("stepProfileTitle")}
+              text={t("stepProfileText", { role: role === "teacher" ? t("roleNameTeacher") : t("roleNameStudent") })}
+            />
           </div>
         </div>
         <div className={styles.securityLine}>
           <ShieldCheck size={16} />
-          <span>邮箱验证 / 统一身份会话 / 设置页补全资料</span>
+          <span>{t("securityLine")}</span>
         </div>
       </aside>
     </div>

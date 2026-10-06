@@ -5,6 +5,7 @@
 
 import Image, { type ImageProps } from "next/image";
 import type { SVGProps } from "react";
+import { getTranslations } from "@/lib/static-translations";
 
 type IconProps = SVGProps<SVGSVGElement>;
 type ImageIconProps = Omit<ImageProps, "alt" | "height" | "src" | "width"> & {
@@ -75,18 +76,21 @@ export function DouyinIcon(props: IconProps) {
 }
 
 /** 飞书 */
-export function FeishuIcon({ alt = "飞书", size = 64, ...props }: ImageIconProps) {
-  return <Image src="/feishu-logo.png" alt={alt} width={size} height={size} {...props} />;
+export function FeishuIcon({ alt, size = 64, ...props }: ImageIconProps) {
+  const t = getTranslations("Login.university");
+  return <Image src="/feishu-logo.png" alt={alt ?? t("methodFeishu")} width={size} height={size} {...props} />;
 }
 
 /** 学习通 */
-export function ChaoxingIcon({ alt = "超星学习通", size = 64, ...props }: ImageIconProps) {
-  return <Image src="/chaoxing-logo.png" alt={alt} width={size} height={size} {...props} />;
+export function ChaoxingIcon({ alt, size = 64, ...props }: ImageIconProps) {
+  const t = getTranslations("Login.university");
+  return <Image src="/chaoxing-logo.png" alt={alt ?? t("methodChaoxing")} width={size} height={size} {...props} />;
 }
 
 /** 今日校园 */
-export function TodayCampusIcon({ alt = "今日校园", size = 64, ...props }: ImageIconProps) {
-  return <Image src="/today-campus-logo.png" alt={alt} width={size} height={size} {...props} />;
+export function TodayCampusIcon({ alt, size = 64, ...props }: ImageIconProps) {
+  const t = getTranslations("Login.university");
+  return <Image src="/today-campus-logo.png" alt={alt ?? t("methodTodayCampus")} width={size} height={size} {...props} />;
 }
 
 /** 国家网络身份认证 */
