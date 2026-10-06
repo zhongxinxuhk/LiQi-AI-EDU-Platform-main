@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { getTranslations } from "@/lib/static-translations";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 import {
   Bell,
   BookOpen,
@@ -99,20 +99,20 @@ type SchedulePayload = {
  * 原版是无 onClick 的死按钮，现改为跳转真实路由，避免「点了没反应」。
  */
 const APP_CENTER_ENTRIES = [
-  { name: "JupyterLab", desc: "在线编程", icon: FlaskConical },
-  { name: "VS Code Web", desc: "代码编辑", icon: Sparkles },
-  { name: "模型训练", desc: "GPU 任务", icon: Zap },
-  { name: "知识库", desc: "RAG 实验", icon: Brain },
+  { key: "jupyter", nameKey: "dashboard.apps.jupyter", descKey: "dashboard.apps.jupyterDesc", icon: FlaskConical },
+  { key: "vscode", nameKey: "dashboard.apps.vscode", descKey: "dashboard.apps.vscodeDesc", icon: Sparkles },
+  { key: "training", nameKey: "dashboard.apps.training", descKey: "dashboard.apps.trainingDesc", icon: Zap },
+  { key: "kb", nameKey: "dashboard.apps.kb", descKey: "dashboard.apps.kbDesc", icon: Brain },
 ] as const;
 
-function formatTime(value: string | null) {
+function formatTime(value: string | null, t: Translator) {
   if (!value) return "—";
   const date = new Date(value);
   const diffMinutes = Math.round((Date.now() - date.getTime()) / 60000);
-  if (diffMinutes < 1) return "刚刚";
-  if (diffMinutes < 60) return `${diffMinutes} 分钟前`;
-  if (diffMinutes < 60 * 24) return `${Math.round(diffMinutes / 60)} 小时前`;
-  if (diffMinutes < 60 * 24 * 2) return "昨天";
+  if (diffMinutes < 1) return t("dashboard.time.justNow");
+  if (diffMinutes < 60) return t("dashboard.time.minutesAgo", { count: diffMinutes });
+  if (diffMinutes < 60 * 24) return t("dashboard.time.hoursAgo", { count: Math.round(diffMinutes / 60) });
+  if (diffMinutes < 60 * 24 * 2) return t("dashboard.time.yesterday");
   return date.toLocaleDateString("zh-CN");
 }
 
@@ -163,11 +163,11 @@ export function StudentDashboardContent() {
     setError("");
     try {
       const [courseResult, notificationResult, unreadResult, scheduleResult] = await Promise.allSettled([
-        fetchJson<StudentCourse[]>("/api/student/courses"),
-        fetchJson<NotificationPage>("/api/student/notifications?page=1&pageSize=5"),
-        fetchJson<{ count: number }>("/api/student/notifications/unread-count"),
+        fetchJson<StudentCourse[]>("/api/student/courses", t),
+        fetchJson<NotificationPage>("/api/student/notifications?page=1&pageSize=5", t),
+        fetchJson<{ count: number }>("/api/student/notifications/unread-count", t),
         // 不传 week：后端返回全部生效时段（教学周历未接入，无法推算「当前周」）
-        fetchJson<SchedulePayload>("/api/student/schedule"),
+        fetchJson<SchedulePayload>("/api/student/schedule", t),
       ]);
 
       const failures: string[] = [];
@@ -175,7 +175,7 @@ export function StudentDashboardContent() {
       if (courseResult.status === "fulfilled") {
         setCourses(Array.isArray(courseResult.value) ? courseResult.value : []);
       } else {
-        failures.push("课程列表");
+        failures.push(t("dashboard.failureLabels.courses"));
       }
 
       if (notificationResult.status === "fulfilled") {
@@ -183,13 +183,13 @@ export function StudentDashboardContent() {
         setNotifications(Array.isArray(page.items) ? page.items : []);
         setNotificationTotal(typeof page.total === "number" ? page.total : 0);
       } else {
-        failures.push("通知列表");
+        failures.push(t("dashboard.failureLabels.notifications"));
       }
 
       if (unreadResult.status === "fulfilled") {
         setUnreadCount(typeof unreadResult.value.count === "number" ? unreadResult.value.count : 0);
       } else {
-        failures.push("未读数");
+        failures.push(t("dashboard.failureLabels.unread"));
       }
 
       if (scheduleResult.status === "fulfilled") {
@@ -198,21 +198,21 @@ export function StudentDashboardContent() {
         setScheduleReady(true);
       } else {
         setScheduleReady(false);
-        failures.push("课表");
+        failures.push(t("dashboard.failureLabels.schedule"));
       }
 
       if (failures.length === 4) {
-        setError("获取工作台数据失败。");
+        setError(t("dashboard.loadFailed"));
       } else if (failures.length > 0) {
-        setError(`部分数据获取失败：${failures.join("、")}。`);
+        setError(t("dashboard.partialFailure", { items: failures.join("、") }));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取工作台数据失败。");
+      setError(err instanceof Error ? err.message : t("dashboard.loadFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -229,7 +229,7 @@ export function StudentDashboardContent() {
     .sort((a, b) => a.period - b.period);
 
   const quickApps = [
-    { icon: BookOpen, label: t("dashboard.quick.courses"), href: "/student/courses", value: courses.length > 0 ? `${courses.length} 门` : "—" },
+    { icon: BookOpen, label: t("dashboard.quick.courses"), href: "/student/courses", value: courses.length > 0 ? t("dashboard.coursesCount", { count: courses.length }) : "—" },
     { icon: FlaskConical, label: t("dashboard.quick.lab"), href: "/student/lab", value: t("dashboard.notIntegrated") },
     { icon: Brain, label: t("dashboard.quick.ai"), href: "/student/ai", value: t("dashboard.notIntegrated") },
     { icon: ClipboardCheck, label: t("dashboard.quick.exam"), href: "/student/exam", value: t("dashboard.notIntegrated") },
@@ -238,7 +238,7 @@ export function StudentDashboardContent() {
       icon: Calendar,
       label: t("dashboard.quick.schedule"),
       href: "/student/schedule",
-      value: scheduleSlots.length > 0 ? `今日 ${todaySlots.length} 节` : "暂无排课",
+      value: scheduleSlots.length > 0 ? t("dashboard.todayClasses", { count: todaySlots.length }) : t("dashboard.noScheduleShort"),
     },
   ];
 
@@ -248,9 +248,9 @@ export function StudentDashboardContent() {
    * 末格「待完成实验」无数据源，数据位标注「未接入」。
    */
   const heroStats: [string, string][] = [
-    ["今日课程", scheduleReady ? String(todaySlots.length) : "—"],
+    [t("dashboard.heroTodayCourses"), scheduleReady ? String(todaySlots.length) : "—"],
     [t("dashboard.unreadNotifications"), unreadCount === null ? "—" : String(unreadCount)],
-    ["待完成实验", t("dashboard.notIntegrated")],
+    [t("dashboard.heroPendingExperiments"), t("dashboard.notIntegrated")],
   ];
 
   return (
@@ -259,10 +259,9 @@ export function StudentDashboardContent() {
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <Badge variant="secondary" className="mb-3">Learning Workspace</Badge>
-            <h1 className="text-2xl font-semibold tracking-tight">学习控制台</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("dashboard.heroTitle")}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              聚合您在学课程、今日课表与站内通知，全部按当前登录学生维度实时统计；
-              申请与实验进度等能力尚未接入，均显式标注，不以假数据填充。
+              {t("dashboard.heroSubtitle")}
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -274,7 +273,7 @@ export function StudentDashboardContent() {
               onClick={() => void load(true)}
               disabled={refreshing || loading}
             >
-              <RefreshCw className={`size-4${refreshing ? " animate-spin" : ""}`} /> 刷新
+              <RefreshCw className={`size-4${refreshing ? " animate-spin" : ""}`} /> {t("dashboard.refresh")}
             </Button>
             <div className="grid gap-2 sm:grid-cols-3">
               {heroStats.map(([label, value]) => (
@@ -298,7 +297,7 @@ export function StudentDashboardContent() {
       )}
 
       {loading && courses.length === 0 && notifications.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">加载中...</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">{t("dashboard.loading")}</p>
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
@@ -329,7 +328,7 @@ export function StudentDashboardContent() {
               <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {courses.length > 0 ? (
                   courses.map((course) => {
-                    const meta = courseStatusMeta(course.status, "进行中", "未开课");
+                    const meta = courseStatusMeta(course.status, t("dashboard.statusActive"), t("dashboard.statusInactive"));
                     return (
                       <Link
                         key={course.id}
@@ -346,7 +345,7 @@ export function StudentDashboardContent() {
                         <div className="p-4">
                           <p className="line-clamp-1 text-sm font-semibold">{course.name}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {course.code ?? "未编码"}
+                            {course.code ?? t("dashboard.noCode")}
                           </p>
                         </div>
                       </Link>
@@ -354,7 +353,7 @@ export function StudentDashboardContent() {
                   })
                 ) : (
                   <p className="py-8 text-center text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
-                    暂无在学课程。
+                    {t("dashboard.emptyCourses")}
                   </p>
                 )}
               </div>
@@ -374,11 +373,11 @@ export function StudentDashboardContent() {
                         <p className="truncate text-sm font-medium">{slot.courseName}</p>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           <Clock className="size-3" />
-                          <span>第 {slot.period} 节</span>
-                          <span>{slot.room ?? "教室待定"}</span>
+                          <span>{t("dashboard.period", { period: slot.period })}</span>
+                          <span>{slot.room ?? t("dashboard.roomTbd")}</span>
                           {/* 原版此处为编造的「理论/实验/实训」；后端无该字段，改为真实生效周次 */}
                           <Badge variant="outline" className="h-5 text-[10px]">
-                            第 {slot.startWeek}-{slot.endWeek} 周
+                            {t("dashboard.weekRange", { start: slot.startWeek, end: slot.endWeek })}
                           </Badge>
                         </div>
                       </div>
@@ -386,7 +385,7 @@ export function StudentDashboardContent() {
                   ))
                 ) : (
                   <p className="py-8 text-center text-sm text-muted-foreground">
-                    {scheduleReady ? "今天没有排课。" : "暂无排课记录。"}
+                    {scheduleReady ? t("dashboard.emptyToday") : t("dashboard.emptySchedule")}
                   </p>
                 )}
 
@@ -418,7 +417,7 @@ export function StudentDashboardContent() {
                   return (
                     /* 原版此四项为无 onClick 的死按钮，按「保留外观 + 接真实路由」处理 */
                     <Link
-                      key={app.name}
+                      key={app.key}
                       href="/student/apps"
                       className="console-status-row flex items-center gap-3 p-3 text-left"
                     >
@@ -426,8 +425,8 @@ export function StudentDashboardContent() {
                         <Icon className="size-4" />
                       </span>
                       <span>
-                        <span className="block text-sm font-medium">{app.name}</span>
-                        <span className="block text-xs text-muted-foreground">{app.desc}</span>
+                        <span className="block text-sm font-medium">{t(app.nameKey)}</span>
+                        <span className="block text-xs text-muted-foreground">{t(app.descKey)}</span>
                       </span>
                     </Link>
                   );
@@ -452,16 +451,16 @@ export function StudentDashboardContent() {
                           <p className={`line-clamp-1 text-sm ${item.unread ? "font-medium" : "text-muted-foreground"}`}>
                             {item.title}
                           </p>
-                          <p className="mt-1 text-xs text-muted-foreground">{formatTime(item.createdAt)}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{formatTime(item.createdAt, t)}</p>
                         </div>
                       </div>
                     ))
                   ) : (
-                    <p className="py-8 text-center text-sm text-muted-foreground">暂无通知。</p>
+                    <p className="py-8 text-center text-sm text-muted-foreground">{t("dashboard.emptyNotifications")}</p>
                   )}
                   {notificationTotal > notifications.length && (
                     <p className="text-center text-xs text-muted-foreground">
-                      共 {notificationTotal} 条，仅展示最近 {notifications.length} 条
+                      {t("dashboard.notificationsTruncated", { total: notificationTotal, shown: notifications.length })}
                     </p>
                   )}
                 </div>
@@ -473,9 +472,9 @@ export function StudentDashboardContent() {
                   {/* 原版 4 条申请均为编造数据；审批流后端尚未接入，按原行式布局标注「未接入」 */}
                   <div className="console-status-row flex items-center gap-3 p-3">
                     <div className="min-w-0 flex-1">
-                      <p className="line-clamp-1 text-sm font-medium">资源申请与审批流</p>
+                      <p className="line-clamp-1 text-sm font-medium">{t("dashboard.applicationEntryTitle")}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        后端尚未接入，计划第 4 期实现（动表前需先确认审批层级规则）。
+                        {t("dashboard.applicationEntryDesc")}
                       </p>
                     </div>
                     <Badge variant="secondary" className="text-[11px]">
@@ -493,11 +492,11 @@ export function StudentDashboardContent() {
 }
 
 /** 统一的后端 BFF 取数：非 2xx 即抛错，错误信息优先取后端 message。 */
-async function fetchJson<T>(url: string): Promise<T> {
+async function fetchJson<T>(url: string, t: Translator): Promise<T> {
   const response = await fetch(url, { cache: "no-store", credentials: "include" });
   const body = (await response.json()) as T & { message?: string };
   if (!response.ok) {
-    throw new Error(body?.message ?? "请求失败。");
+    throw new Error(body?.message ?? t("dashboard.requestFailed"));
   }
   return body;
 }

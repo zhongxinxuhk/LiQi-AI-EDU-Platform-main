@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ClipboardList, Award } from "lucide-react";
+import { getTranslations } from "@/lib/static-translations";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface AnalyticsData {
@@ -12,6 +13,7 @@ interface AnalyticsData {
 }
 
 export default function StudentProgressCard({ courseId }: { courseId: string }) {
+  const t = getTranslations("Student.courses");
   const [data, setData] = useState<AnalyticsData | null>(null);
 
   const load = useCallback(async () => {
@@ -44,21 +46,21 @@ export default function StudentProgressCard({ courseId }: { courseId: string }) 
   return (
     <Card>
       <CardContent className="space-y-3 p-5">
-        <h2 className="text-sm font-semibold text-muted-foreground">我的学习进度</h2>
+        <h2 className="text-sm font-semibold text-muted-foreground">{t("progressTitle")}</h2>
         <div className="flex flex-wrap items-center gap-6">
           <span className="flex items-center gap-2 text-sm">
             <ClipboardList className="size-4 text-blue-600" />
-            已提交 {data.submittedCount} / {data.totalAssignments} 项任务
+            {t("progressSubmitted", { submitted: data.submittedCount, total: data.totalAssignments })}
           </span>
           {data.averageScore != null && (
             <span className="flex items-center gap-2 text-sm">
               <Award className="size-4 text-green-600" />
-              平均分 {data.averageScore}
+              {t("progressAverage", { score: data.averageScore })}
             </span>
           )}
           <span className="flex items-center gap-2 text-sm">
             <CheckCircle2 className="size-4 text-purple-600" />
-            完成度 {percent}%
+            {t("progressCompletion", { percent })}
           </span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

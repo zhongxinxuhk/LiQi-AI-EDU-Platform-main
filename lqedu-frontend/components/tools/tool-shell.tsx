@@ -5,6 +5,7 @@ import { Badge, Button, ConfigProvider, Result, Skeleton, Tabs, Tooltip } from "
 import type { BadgeProps, TabsProps } from "antd";
 import { ArrowLeft, Expand, Minimize2, RefreshCw } from "lucide-react";
 import { Link } from "@/lib/navigation";
+import { getTranslations } from "@/lib/static-translations";
 import styles from "./tool-shell.module.css";
 
 type ToolStatusTone = "success" | "processing" | "warning" | "error" | "default";
@@ -54,6 +55,7 @@ export function ToolShell({
   tools,
   initialToolKey,
 }: ToolShellProps) {
+  const t = getTranslations("Common.toolShell");
   const shellRef = useRef<HTMLDivElement>(null);
   const [activeKey, setActiveKey] = useState(initialToolKey ?? tools[0]?.key);
   const [retryMap, setRetryMap] = useState<Record<string, number>>({});
@@ -125,7 +127,7 @@ export function ToolShell({
         <header className={styles.toolbar}>
           <div className={styles.identity}>
             <div className={styles.logo}>{logoText}</div>
-            <div className={styles.breadcrumbs} aria-label="实验路径">
+            <div className={styles.breadcrumbs} aria-label={t("labPath")}>
               <span>{courseName}</span>
               <span className={styles.separator}>/</span>
               <span>{taskName}</span>
@@ -142,7 +144,7 @@ export function ToolShell({
           />
 
           <div className={styles.actions}>
-            <div className={styles.statusCluster} aria-label="资源状态">
+            <div className={styles.statusCluster} aria-label={t("resourceStatus")}>
               <Badge status={badgeStatus[activeTool.statusTone ?? "processing"]} text={activeTool.statusLabel} />
               {(activeTool.resources ?? []).map((resource) => (
                 <span key={resource.label} className={styles.metric} data-tone={resource.tone ?? "default"}>
@@ -152,9 +154,9 @@ export function ToolShell({
               ))}
             </div>
 
-            <Tooltip title={isFullscreen ? "退出全屏" : "全屏"}>
+            <Tooltip title={isFullscreen ? t("exitFullscreen") : t("fullscreen")}>
               <Button
-                aria-label={isFullscreen ? "退出全屏" : "全屏"}
+                aria-label={isFullscreen ? t("exitFullscreen") : t("fullscreen")}
                 className={styles.iconButton}
                 icon={isFullscreen ? <Minimize2 size={15} /> : <Expand size={15} />}
                 onClick={toggleFullscreen}
@@ -163,7 +165,7 @@ export function ToolShell({
 
             <Link href={backHref} className={styles.backLink}>
               <ArrowLeft size={15} />
-              返回列表
+              {t("backToList")}
             </Link>
           </div>
         </header>
@@ -192,6 +194,7 @@ function ToolFrame({
   active: boolean;
   onRetry: () => void;
 }) {
+  const t = getTranslations("Common.toolShell");
   const [status, setStatus] = useState<FrameStatus>("loading");
   const [errorReason, setErrorReason] = useState("");
 
@@ -203,7 +206,7 @@ function ToolFrame({
       if (cancelled) return;
       setStatus((current) => {
         if (current === "ready") return current;
-        setErrorReason(`${tool.title} 在 ${Math.round(timeoutMs / 1000)} 秒内未响应，可能仍在启动或代理未连通。`);
+        setErrorReason(t("timeout", { tool: tool.title, seconds: Math.round(timeoutMs / 1000) }));
         return "error";
       });
     }, timeoutMs);
@@ -218,7 +221,7 @@ function ToolFrame({
         .catch((error: Error) => {
           if (cancelled) return;
           window.clearTimeout(timeout);
-          setErrorReason(`${tool.title} 健康检查失败：${error.message}。请确认反向代理和后端服务已就绪。`);
+          setErrorReason(t("healthcheckFailed", { tool: tool.title, message: error.message }));
           setStatus("error");
         });
     }
@@ -227,7 +230,7 @@ function ToolFrame({
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [tool.healthcheckUrl, tool.timeoutMs, tool.title]);
+  }, [tool.healthcheckUrl, tool.timeoutMs, tool.title, t]);
 
   return (
     <section className={styles.framePane} data-active={active}>
@@ -245,7 +248,7 @@ function ToolFrame({
         sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
         onLoad={() => setStatus((current) => (current === "error" ? current : "ready"))}
         onError={() => {
-          setErrorReason(`${tool.title} 无法加载，请检查服务端口、代理路径和访问权限。`);
+          setErrorReason(t("loadFailed", { tool: tool.title }));
           setStatus("error");
         }}
       />
@@ -262,11 +265,11 @@ function ToolFrame({
         <div className={styles.overlay}>
           <Result
             status="warning"
-            title={`${tool.title} 暂不可用`}
+            title={t("unavailableTitle", { tool: tool.title })}
             subTitle={errorReason}
             extra={
               <Button icon={<RefreshCw size={15} />} onClick={onRetry}>
-                重试
+                {t("retry")}
               </Button>
             }
           />

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, Skeleton } from "antd";
 import { ToolShell, type ToolShellTool } from "@/components/tools/tool-shell";
+import { getTranslations } from "@/lib/static-translations";
 import { getLab, getWorkspaceCapability, startWorkspace } from "@/lib/labs/api";
 import { getInitialToolKey } from "@/lib/labs/workbench";
 import type {
@@ -26,6 +27,7 @@ export default function LabWorkspace({
   labId: string;
   workbenchType: WorkbenchType;
 }) {
+  const t = getTranslations("Student.lab");
   const [lab, setLab] = useState<LabExperiment | null>(null);
   const [capability, setCapability] = useState<WorkspaceCapability | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceSession | null>(null);
@@ -48,18 +50,18 @@ export default function LabWorkspace({
 
       if (!capabilityState.available) {
         setWorkspace(null);
-        setError(capabilityState.message ?? "实验环境未部署（容器平台尚未接入），暂无法启动实验工作区。");
+        setError(capabilityState.message ?? t("workspace.notDeployed"));
         return;
       }
 
       setWorkspace(await startWorkspace(labId, { workbenchType }));
     } catch (err) {
       setWorkspace(null);
-      setError(err instanceof Error ? err.message : "启动实验工作区失败。");
+      setError(err instanceof Error ? err.message : t("workspace.startFailed"));
     } finally {
       setLoading(false);
     }
-  }, [labId, workbenchType]);
+  }, [labId, workbenchType, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -82,11 +84,11 @@ export default function LabWorkspace({
           <Alert
             type="error"
             showIcon
-            message={notDeployed ? "实验环境未部署" : "实验工作区启动失败"}
+            message={notDeployed ? t("workspace.errorTitleNotDeployed") : t("workspace.errorTitleStartFailed")}
             description={error}
           />
           <Button type="primary" onClick={() => void bootWorkspace()}>
-            {notDeployed ? "重新检查" : "重试启动"}
+            {notDeployed ? t("workspace.recheck") : t("workspace.retryStart")}
           </Button>
         </div>
       </div>
@@ -109,13 +111,14 @@ export default function LabWorkspace({
 }
 
 function WorkspaceLoading({ lab }: { lab: LabExperiment | null }) {
+  const t = getTranslations("Student.lab");
   return (
     <div className="flex h-dvh items-center justify-center bg-[#fbfaf7] p-6">
       <div className="w-full max-w-2xl rounded-lg border border-[#e8ded2] bg-[#fffdfa] p-6">
         <div className="mb-5">
-          <p className="text-sm text-[#6f6258]">{lab?.course ?? "实验平台"}</p>
+          <p className="text-sm text-[#6f6258]">{lab?.course ?? t("workspace.platformFallback")}</p>
           <h1 className="text-xl font-semibold text-[#2d211b]">
-            {lab?.name ?? "正在加载实验信息..."}
+            {lab?.name ?? t("workspace.loadingLabInfo")}
           </h1>
         </div>
         <Skeleton active paragraph={{ rows: 4 }} />

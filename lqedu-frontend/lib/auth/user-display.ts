@@ -1,4 +1,7 @@
 import type { AuthRole, AuthenticatedIdentity } from "@/lib/auth/identity";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Common.identity");
 
 export type IdentitySource = "profile" | "external";
 
@@ -16,17 +19,17 @@ export interface DisplayIdentityOption {
 }
 
 export const ROLE_LABELS: Record<AuthRole, string> = {
-  student: "学生",
-  teacher: "教师",
-  admin: "管理员",
+  student: t("roleStudent"),
+  teacher: t("roleTeacher"),
+  admin: t("roleAdmin"),
 };
 
 export function providerLabel(provider?: string, displayLabel?: string) {
   if (displayLabel) return displayLabel;
-  if (provider === "feishu") return "飞书";
-  if (provider === "chaoxing") return "学习通";
-  if (provider === "today-campus") return "今日校园";
-  return provider ?? "账号资料";
+  if (provider === "feishu") return t("providerFeishu");
+  if (provider === "chaoxing") return t("providerChaoxing");
+  if (provider === "today-campus") return t("providerTodayCampus");
+  return provider ?? t("providerProfile");
 }
 
 /**
@@ -44,18 +47,18 @@ export function providerLabel(provider?: string, displayLabel?: string) {
  * 文案同时被顶栏 / 侧栏 / 资料卡复用，长度控制在 8 个汉字以内，
  * 免得在侧栏资料卡（内宽约 164px）里折行。
  */
-export const IDENTITY_UNAVAILABLE = "身份信息不可用";
+export const IDENTITY_UNAVAILABLE = t("unavailable");
 
 export function getDisplayName(identity: AuthenticatedIdentity | null | undefined) {
   if (!identity) return IDENTITY_UNAVAILABLE;
-  return identity.profile?.displayNameZh || identity.profile?.displayNameEn || identity.username || "未命名用户";
+  return identity.profile?.displayNameZh || identity.profile?.displayNameEn || identity.username || t("unnamedUser");
 }
 
 export function getInitial(identity: AuthenticatedIdentity | null | undefined) {
   // 取不到身份时不要拿占位文案的首字去当头图（会显示成一个毫无意义的「身」），用问号表意。
   if (!identity) return "?";
   const name = getDisplayName(identity).trim();
-  return name ? Array.from(name)[0] : "用";
+  return name ? Array.from(name)[0] : t("initialFallback");
 }
 
 export function getIdentityOptions(identity: AuthenticatedIdentity | null | undefined): DisplayIdentityOption[] {
@@ -64,8 +67,8 @@ export function getIdentityOptions(identity: AuthenticatedIdentity | null | unde
   const base: DisplayIdentityOption = {
     id: "profile",
     source: "profile",
-    providerLabel: "账号资料",
-    title: "自定义展示资料",
+    providerLabel: t("providerProfile"),
+    title: t("customProfile"),
     identityNumber: profile?.identityNumber ?? "",
     schoolName: profile?.schoolName ?? "",
     collegeName: profile?.collegeName ?? profile?.departmentInfo ?? "",
@@ -106,14 +109,14 @@ export function getActiveIdentityOption(identity: AuthenticatedIdentity | null |
 export function formatIdentityLine(option: DisplayIdentityOption | null | undefined) {
   if (!option) return IDENTITY_UNAVAILABLE;
   const parts = [option.identityNumber, option.collegeName || option.majorName].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : "未设置学工号/单位";
+  return parts.length > 0 ? parts.join(" · ") : t("noIdentityNumberOrUnit");
 }
 
 /** 顶栏面包屑（学校 › 院系）。null 分支的语义同 {@link formatIdentityLine}。 */
 export function formatUnitBreadcrumb(option: DisplayIdentityOption | null | undefined) {
   if (!option) return { school: IDENTITY_UNAVAILABLE, unit: IDENTITY_UNAVAILABLE };
   return {
-    school: option.schoolName || "未设置学校",
-    unit: option.collegeName || option.majorName || "未设置院系",
+    school: option.schoolName || t("noSchool"),
+    unit: option.collegeName || option.majorName || t("noUnit"),
   };
 }

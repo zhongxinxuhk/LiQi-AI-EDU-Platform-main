@@ -55,10 +55,10 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
   // 「未设置…」= 已登录但资料里该字段为空；「身份信息不可用」= 压根没取到身份。
   // 两者不能混用（见 lib/auth/user-display.ts 的 IDENTITY_UNAVAILABLE 说明）。
   const identityNumberLine = activeIdentity
-    ? activeIdentity.identityNumber || "未设置学工号"
+    ? activeIdentity.identityNumber || t("nav.noIdentityNumber")
     : IDENTITY_UNAVAILABLE;
   const unitLine = activeIdentity
-    ? activeIdentity.collegeName || activeIdentity.majorName || "未设置单位"
+    ? activeIdentity.collegeName || activeIdentity.majorName || t("nav.noUnit")
     : IDENTITY_UNAVAILABLE;
 
   const isActive = (href: string) => {
@@ -188,10 +188,10 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
             "console-bottom-collapse console-collapse-button flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border/70 bg-background/45 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
             collapsed && "px-0"
           )}
-          aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+          aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
         >
           {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
-          {!collapsed && <span>收起侧栏</span>}
+          {!collapsed && <span>{t("nav.collapseSidebar")}</span>}
         </button>
       </div>
     </aside>

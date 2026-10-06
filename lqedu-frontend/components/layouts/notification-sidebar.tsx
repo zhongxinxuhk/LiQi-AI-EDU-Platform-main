@@ -1,6 +1,7 @@
 "use client";
 
 import { Link, usePathname } from "@/lib/navigation";
+import { getTranslations } from "@/lib/static-translations";
 import {
   MessageSquare,
   Settings,
@@ -18,14 +19,15 @@ interface NotificationSidebarProps {
 }
 
 const NAV_ITEMS = [
-  { key: "messages", href: "/student/notifications", icon: MessageSquare, label: "站内消息" },
-  { key: "receive", href: "/student/notifications/receive", icon: Settings, label: "消息接收管理" },
-  { key: "basic", href: "/student/notifications/basic", icon: Filter, label: "基本接收管理" },
-  { key: "voice", href: "/student/notifications/voice", icon: Volume2, label: "语音接收管理" },
-  { key: "robot", href: "/student/notifications/robot", icon: Bot, label: "机器人接收管理" },
+  { key: "messages", href: "/student/notifications", icon: MessageSquare, labelKey: "sidebar.messages" },
+  { key: "receive", href: "/student/notifications/receive", icon: Settings, labelKey: "sidebar.receive" },
+  { key: "basic", href: "/student/notifications/basic", icon: Filter, labelKey: "sidebar.basic" },
+  { key: "voice", href: "/student/notifications/voice", icon: Volume2, labelKey: "sidebar.voice" },
+  { key: "robot", href: "/student/notifications/robot", icon: Bot, labelKey: "sidebar.robot" },
 ] as const;
 
 export function NotificationSidebar({ className }: NotificationSidebarProps) {
+  const t = getTranslations("Student.notifications");
   const pathname = usePathname();
 
   const isActive = (href: string) => {
@@ -50,7 +52,7 @@ export function NotificationSidebar({ className }: NotificationSidebarProps) {
         </div>
         <div className="flex flex-col">
           <span className="text-sm font-semibold leading-tight text-foreground">LiQi</span>
-          <span className="text-[10px] leading-tight text-muted-foreground">AI 实训平台</span>
+          <span className="text-[10px] leading-tight text-muted-foreground">{t("sidebar.brandSubtitle")}</span>
         </div>
       </div>
 
@@ -75,7 +77,7 @@ export function NotificationSidebar({ className }: NotificationSidebarProps) {
                   <span className="sidebar-active-bar absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
                 )}
                 <Icon className="size-4 shrink-0" />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </Link>
             );
           })}
@@ -89,7 +91,7 @@ export function NotificationSidebar({ className }: NotificationSidebarProps) {
           className="flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
         >
           <ArrowLeft className="size-4 shrink-0" />
-          <span>返回工作台</span>
+          <span>{t("sidebar.backToDashboard")}</span>
         </Link>
       </div>
 

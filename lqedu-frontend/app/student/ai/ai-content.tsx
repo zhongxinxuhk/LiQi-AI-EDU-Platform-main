@@ -86,18 +86,18 @@ function createMessageId(): string {
   return `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-const SCOPE_LABELS: Record<string, string> = {
-  PUBLIC: "公开",
-  COURSE: "课程可见",
-  TEAM: "团队可见",
-  PERSONAL: "个人私有",
+const SCOPE_LABEL_KEYS: Record<string, string> = {
+  PUBLIC: "scopePublic",
+  COURSE: "scopeCourse",
+  TEAM: "scopeTeam",
+  PERSONAL: "scopePersonal",
 };
 
-const RUN_STATUS_LABELS: Record<string, string> = {
-  SUCCEEDED: "成功",
-  FAILED: "失败",
-  RUNNING: "运行中",
-  PENDING: "排队中",
+const RUN_STATUS_LABEL_KEYS: Record<string, string> = {
+  SUCCEEDED: "statusSucceeded",
+  FAILED: "statusFailed",
+  RUNNING: "running",
+  PENDING: "statusPending",
 };
 
 function formatDateTime(value: string) {
@@ -107,7 +107,7 @@ function formatDateTime(value: string) {
 }
 
 export default function AiContent() {
-  const t = getTranslations("Student");
+  const t = getTranslations("Student.ai");
   const [tab, setTab] = useState<TabKey>("chat");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -144,17 +144,17 @@ export default function AiContent() {
       const response = await fetch("/api/student/agent/runs", { cache: "no-store", credentials: "include" });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body?.message ?? "获取运行历史失败。");
+        throw new Error(body?.message ?? t("runsLoadFailed"));
       }
       if (!Array.isArray(body)) {
-        throw new Error("运行历史数据格式异常，请联系管理员。");
+        throw new Error(t("runsInvalid"));
       }
       setRuns(body);
     } catch (err) {
       // 运行历史是辅助面板：失败不阻断主流程，但必须在原位可见，不能装作「暂无记录」。
-      setRunsError(err instanceof Error ? err.message : "获取运行历史失败。");
+      setRunsError(err instanceof Error ? err.message : t("runsLoadFailed"));
     }
-  }, []);
+  }, [t]);
 
   const loadOptions = useCallback(async () => {
     setError("");
@@ -176,47 +176,47 @@ export default function AiContent() {
           setModels(modelsBody);
           setModelId((current) => current || modelsBody[0]?.id || "");
         } else {
-          malformed.push("模型列表");
+          malformed.push(t("malformedModels"));
         }
       } else {
-        setError(modelsBody.message ?? "获取模型列表失败。");
+        setError(modelsBody.message ?? t("modelsLoadFailed"));
       }
       if (templatesRes.ok) {
         if (Array.isArray(templatesBody)) {
           setTemplates(templatesBody);
         } else {
-          malformed.push("提示词模板");
+          malformed.push(t("malformedTemplates"));
         }
       } else {
-        setError(templatesBody.message ?? "获取提示词模板失败。");
+        setError(templatesBody.message ?? t("templatesLoadFailed"));
       }
       if (basesRes.ok) {
         if (Array.isArray(basesBody)) {
           setBases(basesBody);
           setBaseId((current) => current || basesBody[0]?.id || "");
         } else {
-          malformed.push("知识库列表");
+          malformed.push(t("malformedBases"));
         }
       } else {
-        setError(basesBody.message ?? "获取知识库列表失败。");
+        setError(basesBody.message ?? t("basesLoadFailed"));
       }
       if (flowsRes.ok) {
         if (Array.isArray(flowsBody)) {
           setFlows(flowsBody);
           setFlowId((current) => current || flowsBody[0]?.id || "");
         } else {
-          malformed.push("流程列表");
+          malformed.push(t("malformedFlows"));
         }
       } else {
-        setError(flowsBody.message ?? "获取流程列表失败。");
+        setError(flowsBody.message ?? t("flowsLoadFailed"));
       }
       if (malformed.length > 0) {
-        setError(`${malformed.join("、")}数据格式异常，请联系管理员。`);
+        setError(t("malformed", { items: malformed.join("、") }));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载 AI 配置失败。");
+      setError(err instanceof Error ? err.message : t("loadOptionsFailed"));
     }
-  }, [setError, setModelId, setBaseId, setFlowId]);
+  }, [setError, setModelId, setBaseId, setFlowId, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -251,18 +251,18 @@ export default function AiContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "模型调用失败。");
+        throw new Error(body.message ?? t("chatFailed"));
       }
       setMessages((current) => [...current, {
         id: createMessageId(),
         role: "assistant",
         content: body.reply,
-        meta: `${body.modelCode} · 输入 ${body.inputTokens} / 输出 ${body.outputTokens} tokens`,
+        meta: t("chatMeta", { model: body.modelCode, input: body.inputTokens, output: body.outputTokens }),
       }]);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "模型调用失败。";
+      const message = err instanceof Error ? err.message : t("chatFailed");
       setError(message);
-      setMessages((current) => [...current, { id: createMessageId(), role: "assistant", content: `调用失败：${message}` }]);
+      setMessages((current) => [...current, { id: createMessageId(), role: "assistant", content: t("callFailed", { message }) }]);
     } finally {
       setChatting(false);
     }
@@ -283,7 +283,7 @@ export default function AiContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "知识库问答失败。");
+        throw new Error(body.message ?? t("ragFailed"));
       }
       setAnswer(body.answer ?? "");
       setHits(
@@ -292,7 +292,7 @@ export default function AiContent() {
           : [],
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "知识库问答失败。");
+      setError(err instanceof Error ? err.message : t("ragFailed"));
     } finally {
       setQuerying(false);
     }
@@ -312,22 +312,22 @@ export default function AiContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "流程运行失败。");
+        throw new Error(body.message ?? t("flowRunFailed"));
       }
-      setAgentOutput(body.output ?? body.error ?? "（无输出）");
-      setSuccess(`流程运行${body.status === "SUCCEEDED" ? "成功" : "结束"}（当前为 Mock 编排）。`);
+      setAgentOutput(body.output ?? body.error ?? t("noOutput"));
+      setSuccess(body.status === "SUCCEEDED" ? t("flowRunSucceeded") : t("flowRunEnded"));
       await refreshRuns();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "流程运行失败。");
+      setError(err instanceof Error ? err.message : t("flowRunFailed"));
     } finally {
       setRunning(false);
     }
   }
 
   const tabs: { key: TabKey; label: string; icon: typeof MessageSquare }[] = [
-    { key: "chat", label: t("ai.promptLab"), icon: MessageSquare },
-    { key: "rag", label: t("ai.ragWorkbench"), icon: Database },
-    { key: "agent", label: t("ai.agentStudio"), icon: GitBranch },
+    { key: "chat", label: t("promptLab"), icon: MessageSquare },
+    { key: "rag", label: t("ragWorkbench"), icon: Database },
+    { key: "agent", label: t("agentStudio"), icon: GitBranch },
   ];
 
   return (
@@ -362,9 +362,9 @@ export default function AiContent() {
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{item.label}</span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {item.key === "chat" && "在线调用平台模型服务"}
-                  {item.key === "rag" && "基于课程知识库问答"}
-                  {item.key === "agent" && "运行编排流程并查看轨迹"}
+                  {item.key === "chat" && t("tabChatDesc")}
+                  {item.key === "rag" && t("tabRagDesc")}
+                  {item.key === "agent" && t("tabAgentDesc")}
                 </span>
               </span>
             </button>
@@ -381,18 +381,18 @@ export default function AiContent() {
           <CardContent className="space-y-4 p-4">
             <div className="flex flex-wrap items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-3.5 shrink-0" />
-              当前为接口预留模式：模型调用返回 Mock 结果并写入调用审计，接入 OpenAI 兼容模型服务后自动切换为真实推理。
+              {t("chatNotice")}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">模型</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("modelLabel")}</span>
                 <select
                   value={modelId}
                   onChange={(event) => setModelId(event.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
-                  <option value="">请选择模型</option>
+                  <option value="">{t("selectModel")}</option>
                   {models.map((model) => (
                     <option key={model.id} value={model.id}>
                       {model.name}（{model.providerName}）
@@ -401,13 +401,13 @@ export default function AiContent() {
                 </select>
               </label>
               <label className="space-y-1.5 sm:col-span-2">
-                <span className="text-xs font-medium text-muted-foreground">提示词模板（可选）</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("templateLabel")}</span>
                 <select
                   value={templateId}
                   onChange={(event) => handleTemplateChange(event.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
-                  <option value="">不使用模板</option>
+                  <option value="">{t("noTemplate")}</option>
                   {templates.map((template) => (
                     <option key={template.id} value={template.id}>{template.title}</option>
                   ))}
@@ -419,7 +419,7 @@ export default function AiContent() {
             <div className="min-h-56 space-y-3 rounded-lg border bg-muted/20 p-3">
               {messages.length === 0 ? (
                 <p className="py-16 text-center text-sm text-muted-foreground">
-                  输入问题开始对话。选择模板可自动填充提示词。
+                  {t("chatEmpty")}
                 </p>
               ) : (
                 messages.map((message) => (
@@ -455,10 +455,10 @@ export default function AiContent() {
                     void send();
                   }
                 }}
-                placeholder="输入你的问题，Enter 发送"
+                placeholder={t("chatPlaceholder")}
               />
               <Button className="gap-1" onClick={() => void send()} disabled={chatting || !prompt.trim() || !modelId}>
-                <Send className="size-4" /> {chatting ? "生成中" : "发送"}
+                <Send className="size-4" /> {chatting ? t("generating") : t("send")}
               </Button>
             </div>
           </CardContent>
@@ -471,20 +471,20 @@ export default function AiContent() {
           <CardContent className="space-y-4 p-4">
             <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-3.5 shrink-0" />
-              当前为词法检索 Mock（Embedding 向量检索接入后替换），仅返回你有权限访问的知识库。
+              {t("ragNotice")}
             </div>
 
             <label className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">知识库</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("kbLabel")}</span>
               <select
                 value={baseId}
                 onChange={(event) => setBaseId(event.target.value)}
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
               >
-                <option value="">请选择知识库</option>
+                <option value="">{t("selectKb")}</option>
                 {bases.map((base) => (
                   <option key={base.id} value={base.id}>
-                    {base.name}（{SCOPE_LABELS[base.scope] ?? base.scope} · {base.documentCount} 文档）
+                    {t("kbOption", { name: base.name, scope: SCOPE_LABEL_KEYS[base.scope] ? t(SCOPE_LABEL_KEYS[base.scope]) : base.scope, count: base.documentCount })}
                   </option>
                 ))}
               </select>
@@ -492,7 +492,7 @@ export default function AiContent() {
 
             {bases.length === 0 && (
               <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
-                暂无可访问的知识库，请联系教师创建并授权。
+                {t("emptyKb")}
               </p>
             )}
 
@@ -500,26 +500,26 @@ export default function AiContent() {
               <Input
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
-                placeholder="针对知识库提问"
+                placeholder={t("ragPlaceholder")}
               />
               <Button
                 className="gap-1"
                 onClick={() => void ask()}
                 disabled={querying || !question.trim() || !baseId}
               >
-                <Sparkles className="size-4" /> {querying ? "检索中" : "提问"}
+                <Sparkles className="size-4" /> {querying ? t("retrieving") : t("ask")}
               </Button>
             </div>
 
             {answer && (
               <div className="space-y-3">
                 <div className="rounded-lg border bg-background p-3">
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">回答</p>
+                  <p className="mb-1 text-xs font-medium text-muted-foreground">{t("answerLabel")}</p>
                   <p className="whitespace-pre-wrap text-sm">{answer}</p>
                 </div>
                 {hits.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-xs font-medium text-muted-foreground">命中片段（{hits.length}）</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t("hitsLabel", { count: hits.length })}</p>
                     {hits.map((hit) => (
                       <div key={hit.key} className="rounded-lg border bg-muted/20 p-3">
                         <p className="text-xs font-medium">{hit.title}</p>
@@ -540,17 +540,17 @@ export default function AiContent() {
           <CardContent className="space-y-4 p-4">
             <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-3.5 shrink-0" />
-              当前为 Mock 编排：按流程定义顺序输出执行轨迹，接入自研编排引擎后返回真实结果。
+              {t("agentNotice")}
             </div>
 
             <label className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">流程</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("flowLabel")}</span>
               <select
                 value={flowId}
                 onChange={(event) => setFlowId(event.target.value)}
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
               >
-                <option value="">请选择流程</option>
+                <option value="">{t("selectFlow")}</option>
                 {flows.map((flow) => (
                   <option key={flow.id} value={flow.id}>{flow.name}</option>
                 ))}
@@ -559,43 +559,43 @@ export default function AiContent() {
 
             {flows.length === 0 && (
               <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
-                暂无可运行的流程，请联系教师创建并发布。
+                {t("emptyFlows")}
               </p>
             )}
 
             <label className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">输入内容</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("agentInputLabel")}</span>
               <textarea
                 value={agentInput}
                 onChange={(event) => setAgentInput(event.target.value)}
-                placeholder="例如：分析这份实验报告的结论是否合理"
+                placeholder={t("agentInputPlaceholder")}
                 className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
             </label>
 
             <div className="flex justify-end">
               <Button className="gap-1" onClick={() => void runFlow()} disabled={running || !flowId}>
-                <Play className="size-4" /> {running ? "运行中" : "运行流程"}
+                <Play className="size-4" /> {running ? t("running") : t("runFlow")}
               </Button>
             </div>
 
             {agentOutput && (
               <div className="rounded-lg border bg-background p-3">
-                <p className="mb-1 text-xs font-medium text-muted-foreground">执行轨迹</p>
+                <p className="mb-1 text-xs font-medium text-muted-foreground">{t("traceLabel")}</p>
                 <p className="whitespace-pre-wrap text-sm">{agentOutput}</p>
               </div>
             )}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">运行历史（{runs.length}）</p>
+                <p className="text-xs font-medium text-muted-foreground">{t("historyLabel", { count: runs.length })}</p>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-7 gap-1 text-xs"
                   onClick={() => void refreshRuns()}
                 >
-                  <RefreshCw className="size-3" /> 刷新
+                  <RefreshCw className="size-3" /> {t("refresh")}
                 </Button>
               </div>
               {runsError ? (
@@ -604,7 +604,7 @@ export default function AiContent() {
                 </p>
               ) : runs.length === 0 ? (
                 <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
-                  暂无运行记录。
+                  {t("emptyRuns")}
                 </p>
               ) : (
                 runs.map((run) => (
@@ -615,11 +615,11 @@ export default function AiContent() {
                         variant={run.status === "SUCCEEDED" ? "default" : "secondary"}
                         className="shrink-0 text-[10px]"
                       >
-                        {RUN_STATUS_LABELS[run.status] ?? run.status}
+                        {RUN_STATUS_LABEL_KEYS[run.status] ? t(RUN_STATUS_LABEL_KEYS[run.status]) : run.status}
                       </Badge>
                     </div>
                     {run.input && (
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">输入：{run.input}</p>
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{t("runInput", { input: run.input })}</p>
                     )}
                     <p className="mt-1 text-[10px] text-muted-foreground">{formatDateTime(run.createdAt)}</p>
                   </div>
@@ -633,8 +633,8 @@ export default function AiContent() {
       {/* 权限说明 */}
       <Card>
         <CardContent className="flex items-center gap-2 p-4 text-xs text-muted-foreground">
-          <Badge variant="outline" className="text-[10px]">数据权限</Badge>
-          知识库与流程仅展示你所在班级授权课程范围内、已发布的内容；模型调用会记录调用审计。
+          <Badge variant="outline" className="text-[10px]">{t("permBadge")}</Badge>
+          {t("permNotice")}
         </CardContent>
       </Card>
     </div>

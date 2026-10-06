@@ -111,7 +111,7 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b px-4 py-2.5">
-                <span className="text-sm font-semibold">最近消息</span>
+                <span className="text-sm font-semibold">{t("header.recentMessages")}</span>
                 <button
                   className="flex items-center gap-1 text-xs text-primary hover:underline"
                   onClick={() => {
@@ -119,7 +119,7 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
                     router.push("/student/notifications");
                   }}
                 >
-                  查看全部
+                  {t("header.viewAll")}
                   <ArrowRight className="size-3" />
                 </button>
               </div>
@@ -188,7 +188,7 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
                     <p className="text-xs font-medium">{activeRole.label}</p>
                     <p className="text-[11px] text-muted-foreground">{breadcrumb.unit}</p>
                   </div>
-                  <Badge variant="secondary" className="text-[10px]">当前</Badge>
+                  <Badge variant="secondary" className="text-[10px]">{t("header.current")}</Badge>
                 </div>
               </div>
               <DropdownMenuSeparator />
