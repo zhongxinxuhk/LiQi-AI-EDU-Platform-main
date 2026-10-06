@@ -2058,6 +2058,47 @@
       "detailRuntimeIsolation": "gVisor 沙箱",
       "detailMlps3": "整改中，预计 Q3 完成"
     },
+    "courseTemplates": {
+      "title": "课程模板",
+      "subtitle": "管理课程标准模板，快速创建新课程",
+      "createTemplate": "新建模板",
+      "disabledHint": "课程模板将在第 5 期接入，暂不可用",
+      "statusActive": "启用",
+      "statusDraft": "草稿",
+      "tpl1Name": "Python 机器学习标准课程模板",
+      "tpl2Name": "深度学习基础课程模板",
+      "tpl3Name": "大模型应用开发课程模板",
+      "tpl4Name": "AI Agent 工程实训模板",
+      "chaptersUnit": "{count} 章",
+      "experimentsUnit": "{count} 实验",
+      "usageCount": "已使用 {count} 次"
+    },
+    "storage": {
+      "title": "存储管理",
+      "subtitle": "管理平台存储资源、用量和清理策略",
+      "refresh": "刷新",
+      "refreshDisabledHint": "存储数据依赖外部存储接入（见第 7 期），暂不可用",
+      "statTotal": "总容量",
+      "statUsed": "已使用",
+      "statAvailable": "可用",
+      "statUsage": "使用率",
+      "poolsTitle": "存储池",
+      "poolSettingsDisabledHint": "存储池设置依赖外部存储接入（见第 7 期），暂不可用",
+      "pool1Name": "对象存储 (MinIO)",
+      "pool1Type": "课程资源、数据集、模型权重",
+      "pool2Name": "用户目录 (PVC)",
+      "pool2Type": "学生实验文件、代码",
+      "pool3Name": "镜像仓库 (Harbor)",
+      "pool3Type": "容器镜像、依赖缓存",
+      "pool4Name": "数据库 (PostgreSQL)",
+      "pool4Type": "用户数据、课程数据、成绩"
+    },
+    "audit": {
+      "title": "审计日志",
+      "subtitle": "查看全量登录与操作审计记录。",
+      "viewerTitle": "全量审计日志",
+      "viewerDescription": "管理员可查看所有用户的登录日志和操作日志。"
+    },
     "settings": {
       "title": "系统设置",
       "subtitle": "管理平台基础配置、通知、安全和外观",
@@ -2086,7 +2127,13 @@
       "themeLight": "浅色",
       "themeDark": "深色",
       "themeSystem": "跟随系统",
-      "primaryColor": "主题色"
+      "primaryColor": "主题色",
+      "saveDisabledHint": "平台设置持久化将在第 5 期接入，暂不可用",
+      "platformNameDefault": "LiQi AI 实训平台",
+      "icpDefault": "京ICP备xxxxxxxx号",
+      "toggleDisabledHint": "开关项将在第 5 期接入，暂不可用",
+      "themeDisabledHint": "主题配置将在第 5 期接入，暂不可用",
+      "primaryColorDisabledHint": "主题色将在第 5 期接入，暂不可用"
     }
   }
 }
