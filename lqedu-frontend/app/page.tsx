@@ -36,43 +36,43 @@ export default function HomePage() {
 const CAPABILITIES = [
   {
     icon: BookOpen,
-    title: "教学管理",
-    desc: "课程编排、作业分发、学情追踪、考试评测 — 一站式教学闭环管理",
+    titleKey: "capTeachTitle",
+    descKey: "capTeachDesc",
     gradient: "from-violet-500/20 to-purple-600/10",
     iconBg: "bg-violet-500/10 text-violet-500",
   },
   {
     icon: FlaskConical,
-    title: "在线实验",
-    desc: "JupyterLab、VSCode、终端 — 云端即开即用的开发环境，按需启动隔离工作空间",
+    titleKey: "capLabTitle",
+    descKey: "capLabDesc",
     gradient: "from-fuchsia-500/20 to-pink-600/10",
     iconBg: "bg-fuchsia-500/10 text-fuchsia-500",
   },
   {
     icon: Brain,
-    title: "AI 实训",
-    desc: "Prompt 调试、RAG 构建、Agent 编排 — 覆盖从入门到企业级的 AI 工程实践",
+    titleKey: "capAiTitle",
+    descKey: "capAiDesc",
     gradient: "from-indigo-500/20 to-blue-600/10",
     iconBg: "bg-indigo-500/10 text-indigo-500",
   },
   {
     icon: Globe,
-    title: "多身份认证",
-    desc: "飞书 · 超星 · 今日校园 — 多 IdP 统一身份认证，SM2/SM4 国密加密保障安全",
+    titleKey: "capIdentityTitle",
+    descKey: "capIdentityDesc",
     gradient: "from-sky-500/20 to-cyan-600/10",
     iconBg: "bg-sky-500/10 text-sky-500",
   },
   {
     icon: Cpu,
-    title: "算力调度",
-    desc: "GPU 资源池管理、任务队列调度、镜像分发 — 弹性伸缩的算力基础设施",
+    titleKey: "capComputeTitle",
+    descKey: "capComputeDesc",
     gradient: "from-violet-500/20 to-purple-600/10",
     iconBg: "bg-violet-500/10 text-violet-500",
   },
   {
     icon: ShieldCheck,
-    title: "安全合规",
-    desc: "SM2 + SM4 混合加密、单设备会话策略、等保合规审计 — 全方位安全防护",
+    titleKey: "capSecurityTitle",
+    descKey: "capSecurityDesc",
     gradient: "from-fuchsia-500/20 to-pink-600/10",
     iconBg: "bg-fuchsia-500/10 text-fuchsia-500",
   },
@@ -81,26 +81,26 @@ const CAPABILITIES = [
 const ARCHITECTURE = [
   {
     icon: Server,
-    title: "后端服务",
-    items: ["Spring Boot 4.1", "gRPC 微服务", "PostgreSQL 16", "Redis 7.4", "RabbitMQ 3.13"],
+    titleKey: "archBackendTitle",
+    itemKeys: ["archBackendItem1", "archBackendItem2", "archBackendItem3", "archBackendItem4", "archBackendItem5"],
   },
   {
     icon: Monitor,
-    title: "前端应用",
-    items: ["Next.js 16", "React 19", "Ant Design 6", "Tailwind CSS 4", "shadcn/ui"],
+    titleKey: "archFrontendTitle",
+    itemKeys: ["archFrontendItem1", "archFrontendItem2", "archFrontendItem3", "archFrontendItem4", "archFrontendItem5"],
   },
   {
     icon: Cloud,
-    title: "基础设施",
-    items: ["Docker Compose", "Nginx 反向代理", "GPU 算力池", "WebSocket 实时通信", "SM2/SM4 国密"],
+    titleKey: "archInfraTitle",
+    itemKeys: ["archInfraItem1", "archInfraItem2", "archInfraItem3", "archInfraItem4", "archInfraItem5"],
   },
 ];
 
 const COURSES = [
   {
     icon: Sparkles,
-    title: "深度学习原理与实践",
-    desc: "从神经网络基础到 CNN/RNN/Transformer，覆盖图像识别、序列建模等核心算法，配套 6 个 GPU 云端实验",
+    titleKey: "courseDlTitle",
+    descKey: "courseDlDesc",
     gradient: "from-violet-500/20 to-purple-600/10",
     iconBg: "bg-violet-500/10 text-violet-500",
     chapters: 12,
@@ -108,8 +108,8 @@ const COURSES = [
   },
   {
     icon: Brain,
-    title: "Python 机器学习",
-    desc: "系统学习监督学习、无监督学习与特征工程，掌握 Scikit-learn / XGBoost 等主流框架的工程实践",
+    titleKey: "courseMlTitle",
+    descKey: "courseMlDesc",
     gradient: "from-fuchsia-500/20 to-pink-600/10",
     iconBg: "bg-fuchsia-500/10 text-fuchsia-500",
     chapters: 10,
@@ -117,8 +117,8 @@ const COURSES = [
   },
   {
     icon: Bot,
-    title: "大语言模型应用开发",
-    desc: "深入 Prompt Engineering、RAG 检索增强生成、Agent 编排，基于 LangChain 构建企业级 LLM 应用",
+    titleKey: "courseLlmTitle",
+    descKey: "courseLlmDesc",
     gradient: "from-indigo-500/20 to-blue-600/10",
     iconBg: "bg-indigo-500/10 text-indigo-500",
     chapters: 8,
@@ -126,8 +126,8 @@ const COURSES = [
   },
   {
     icon: Eye,
-    title: "计算机视觉基础",
-    desc: "涵盖图像分类、目标检测、语义分割等经典任务，基于 PyTorch 实战 CV 模型训练与部署",
+    titleKey: "courseCvTitle",
+    descKey: "courseCvDesc",
     gradient: "from-sky-500/20 to-cyan-600/10",
     iconBg: "bg-sky-500/10 text-sky-500",
     chapters: 9,
@@ -135,8 +135,8 @@ const COURSES = [
   },
   {
     icon: MessageSquare,
-    title: "自然语言处理",
-    desc: "从词向量到预训练语言模型，覆盖文本分类、命名实体识别、机器翻译等 NLP 核心任务",
+    titleKey: "courseNlpTitle",
+    descKey: "courseNlpDesc",
     gradient: "from-emerald-500/20 to-teal-600/10",
     iconBg: "bg-emerald-500/10 text-emerald-500",
     chapters: 11,
@@ -144,8 +144,8 @@ const COURSES = [
   },
   {
     icon: Network,
-    title: "AI Agent 工程实训",
-    desc: "多智能体协作、工具调用、记忆管理 — 从零构建可落地的自主 AI Agent 系统",
+    titleKey: "courseAgentTitle",
+    descKey: "courseAgentDesc",
     gradient: "from-orange-500/20 to-amber-600/10",
     iconBg: "bg-orange-500/10 text-orange-500",
     chapters: 6,
@@ -155,6 +155,7 @@ const COURSES = [
 
 function HomeContent() {
   const tCommon = getTranslations("Common");
+  const t = getTranslations("Home");
   const mounted = useClientMounted();
   const [scrolled, setScrolled] = useState(false);
 
@@ -188,12 +189,12 @@ function HomeContent() {
           <Link href="/login/register">
             <div className="group inline-flex h-9 items-center gap-2 overflow-hidden rounded-lg border border-border/50 bg-background/70 px-4 text-sm font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.97]">
               <UserPlus className="size-3.5" />
-              <span>去注册</span>
+              <span>{t("goRegister")}</span>
             </div>
           </Link>
           <Link href="/login">
             <div className="group inline-flex h-9 items-center gap-2 overflow-hidden rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/25 active:scale-[0.97]">
-              <span>统一登录</span>
+              <span>{t("unifyLogin")}</span>
               <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </div>
           </Link>
@@ -219,25 +220,25 @@ function HomeContent() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
               </span>
-              面向高校的下一代 AI 教学实训平台
+              {t("heroBadge")}
             </span>
           </div>
 
           <h1
             className={`mt-8 w-full font-heading text-5xl leading-[1.06] tracking-tight transition-all duration-1000 delay-100 sm:text-6xl lg:text-7xl xl:text-8xl ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
-            连接教学与产业，
+            {t("heroTitleLine1")}
             <br />
             <span className="bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 bg-clip-text text-transparent">
-              培养 AI 时代人才
+              {t("heroTitleLine2")}
             </span>
           </h1>
 
           <p
             className={`mt-6 max-w-2xl text-base text-muted-foreground leading-relaxed transition-all duration-1000 delay-200 sm:text-lg ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
-            集成课程管理、在线实验、AI 模型实训、算力调度与安全合规的一体化平台。
-            支持多身份提供者统一认证，采用国密混合加密保障数据安全。
+            {t("heroDescLine1")}
+            {t("heroDescLine2")}
           </p>
 
           <div
@@ -245,13 +246,13 @@ function HomeContent() {
           >
             <Link href="/login">
               <div className="group inline-flex h-12 items-center gap-2.5 rounded-xl bg-primary px-8 text-base font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:shadow-xl hover:shadow-primary/30 active:scale-[0.97]">
-                统一登录
+                {t("unifyLogin")}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
               </div>
             </Link>
             <Link href="/login/register">
               <div className="group inline-flex h-12 items-center gap-2.5 rounded-xl border border-border/50 bg-background/70 px-8 text-base font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.97]">
-                去注册
+                {t("goRegister")}
                 <UserPlus className="size-4 transition-transform group-hover:scale-110" />
               </div>
             </Link>
@@ -265,10 +266,10 @@ function HomeContent() {
               className={`mb-16 transition-all duration-1000 delay-400 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                平台核心能力
+                {t("overviewTitle")}
               </h2>
               <p className="mt-3 max-w-xl text-muted-foreground">
-                LiQi AI 教育平台围绕六大核心能力构建，覆盖 AI 教学全生命周期
+                {t("overviewDesc")}
               </p>
             </div>
 
@@ -277,7 +278,7 @@ function HomeContent() {
                 const Icon = cap.icon;
                 return (
                   <div
-                    key={cap.title}
+                    key={cap.titleKey}
                     className={`group relative overflow-hidden rounded-2xl border border-border/40 bg-card/60 p-6 backdrop-blur-sm transition-all duration-500 hover:border-border hover:bg-card hover:shadow-2xl ${
                       mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
                     }`}
@@ -295,10 +296,10 @@ function HomeContent() {
                         <Icon className="size-5" />
                       </div>
                       <h3 className="mt-4 font-heading text-lg tracking-tight">
-                        {cap.title}
+                        {t(cap.titleKey)}
                       </h3>
                       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                        {cap.desc}
+                        {t(cap.descKey)}
                       </p>
                     </div>
                   </div>
@@ -315,10 +316,10 @@ function HomeContent() {
               className={`mb-16 transition-all duration-1000 delay-500 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                系统技术架构
+                {t("archTitle")}
               </h2>
               <p className="mt-3 max-w-xl text-muted-foreground">
-                前后端分离、微服务架构、国产加密标准，构建坚实的技术底座
+                {t("archDesc")}
               </p>
             </div>
 
@@ -327,7 +328,7 @@ function HomeContent() {
                 const Icon = arch.icon;
                 return (
                   <div
-                    key={arch.title}
+                    key={arch.titleKey}
                     className={`rounded-2xl border border-border/40 bg-card/60 p-6 backdrop-blur-sm transition-all duration-500 ${
                       mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
                     }`}
@@ -339,13 +340,13 @@ function HomeContent() {
                       <Icon className="size-6 text-primary" />
                     </div>
                     <h3 className="font-heading text-xl tracking-tight">
-                      {arch.title}
+                      {t(arch.titleKey)}
                     </h3>
                     <ul className="mt-4 space-y-2">
-                      {arch.items.map((item) => (
-                        <li key={item} className="flex items-center gap-2 text-sm text-muted-foreground">
+                      {arch.itemKeys.map((itemKey) => (
+                        <li key={itemKey} className="flex items-center gap-2 text-sm text-muted-foreground">
                           <span className="h-1 w-1 rounded-full bg-primary/40 flex-shrink-0" />
-                          {item}
+                          {t(itemKey)}
                         </li>
                       ))}
                     </ul>
@@ -363,10 +364,10 @@ function HomeContent() {
               className={`mb-12 text-center transition-all duration-1000 delay-530 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                安全与资质认证
+                {t("certTitle")}
               </h2>
               <p className="mt-3 text-muted-foreground">
-                国家级安全标准，权威资质认证，为教学数据保驾护航
+                {t("certDesc")}
               </p>
             </div>
 
@@ -374,27 +375,27 @@ function HomeContent() {
               {[
                 {
                   icon: Lock,
-                  title: "国密算法加密",
-                  subtitle: "SM2/SM4",
-                  desc: "非对称与对称混合加密体系，通过国家密码管理局认证的商用密码算法，保障数据传输与存储安全",
+                  titleKey: "certCryptoTitle",
+                  subtitleKey: "certCryptoSubtitle",
+                  descKey: "certCryptoDesc",
                 },
                 {
                   icon: ShieldCheck,
-                  title: "等保三级",
-                  subtitle: "GB/T 22239",
-                  desc: "信息安全技术网络安全等级保护第三级认证，涵盖物理安全、网络安全、主机安全、应用安全与数据安全",
+                  titleKey: "certLevelTitle",
+                  subtitleKey: "certLevelSubtitle",
+                  descKey: "certLevelDesc",
                 },
                 {
                   icon: Award,
-                  title: "CMMI 三级",
-                  subtitle: "能力成熟度模型集成",
-                  desc: "软件能力与项目管理成熟度三级认证，标准化研发流程与质量管控体系，确保平台持续稳定交付",
+                  titleKey: "certCmmiTitle",
+                  subtitleKey: "certCmmiSubtitle",
+                  descKey: "certCmmiDesc",
                 },
               ].map((cert, i) => {
                 const Icon = cert.icon;
                 return (
                   <div
-                    key={cert.title}
+                    key={cert.titleKey}
                     className={`group relative overflow-hidden rounded-2xl border border-border/40 bg-card/60 p-6 backdrop-blur-sm text-center transition-all duration-500 hover:border-border hover:bg-card hover:shadow-2xl ${
                       mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
                     }`}
@@ -409,13 +410,13 @@ function HomeContent() {
                       </div>
                       <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-border/40 bg-background/60 px-3 py-0.5 text-xs font-medium text-muted-foreground backdrop-blur-sm">
                         <BadgeCheck className="size-3 text-primary" />
-                        {cert.subtitle}
+                        {t(cert.subtitleKey)}
                       </div>
                       <h3 className="mt-3 font-heading text-lg tracking-tight">
-                        {cert.title}
+                        {t(cert.titleKey)}
                       </h3>
                       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                        {cert.desc}
+                        {t(cert.descKey)}
                       </p>
                     </div>
                   </div>
@@ -432,10 +433,10 @@ function HomeContent() {
               className={`mb-16 text-center transition-all duration-1000 delay-550 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                AI 核心课程
+                {t("coursesTitle")}
               </h2>
               <p className="mt-3 text-muted-foreground">
-                从机器学习基础到大模型前沿应用，涵盖 AI 全技术栈的体系化课程
+                {t("coursesDesc")}
               </p>
             </div>
 
@@ -444,7 +445,7 @@ function HomeContent() {
                 const Icon = course.icon;
                 return (
                   <div
-                    key={course.title}
+                    key={course.titleKey}
                     className={`group relative overflow-hidden rounded-2xl border border-border/40 bg-card/60 p-6 backdrop-blur-sm transition-all duration-500 hover:border-border hover:bg-card hover:shadow-2xl ${
                       mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
                     }`}
@@ -465,19 +466,19 @@ function HomeContent() {
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <BookOpen className="size-3" />
-                            {course.chapters} 章
+                            {t("unitChapters", { count: course.chapters })}
                           </span>
                           <span className="flex items-center gap-1">
                             <FlaskConical className="size-3" />
-                            {course.experiments} 实验
+                            {t("unitExperiments", { count: course.experiments })}
                           </span>
                         </div>
                       </div>
                       <h3 className="mt-4 font-heading text-lg tracking-tight">
-                        {course.title}
+                        {t(course.titleKey)}
                       </h3>
                       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                        {course.desc}
+                        {t(course.descKey)}
                       </p>
                     </div>
                   </div>
@@ -493,21 +494,21 @@ function HomeContent() {
             className={`mx-auto max-w-3xl text-center transition-all duration-1000 delay-700 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
             <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-              准备好开始了吗？
+              {t("ctaTitle")}
             </h2>
             <p className="mt-4 text-muted-foreground">
-              统一身份认证，一次登录即可访问全部功能
+              {t("ctaDesc")}
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/login">
                 <div className="group inline-flex h-12 w-fit items-center gap-2.5 rounded-xl bg-primary px-10 text-base font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.97]">
-                  统一登录
+                  {t("unifyLogin")}
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
                 </div>
               </Link>
               <Link href="/login/register">
                 <div className="group inline-flex h-12 w-fit items-center gap-2.5 rounded-xl border border-border/50 bg-background/70 px-10 text-base font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.97]">
-                  注册账号
+                  {t("registerAccount")}
                   <UserPlus className="size-4 transition-transform group-hover:scale-110" />
                 </div>
               </Link>
@@ -521,18 +522,18 @@ function HomeContent() {
           className={`mx-auto max-w-4xl text-center transition-all duration-1000 delay-900 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
         >
           <p className="text-sm font-medium tracking-widest text-muted-foreground uppercase">
-            共建单位
+            {t("partnersTitle")}
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-10 sm:flex-row sm:gap-20">
             <div className="flex flex-col items-center gap-3">
               <Image
                 src="/xseclogo.png"
-                alt="海口希灵赛斯网络科技有限责任公司"
+                alt={t("partnerName")}
                 width={160}
                 height={80}
                 className="h-20 w-auto object-contain transition-all duration-300 hover:scale-105 dark:brightness-[2]"
               />
-              <span className="text-sm text-muted-foreground">海口希灵赛斯网络科技有限责任公司</span>
+              <span className="text-sm text-muted-foreground">{t("partnerName")}</span>
             </div>
           </div>
         </div>

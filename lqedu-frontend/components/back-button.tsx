@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
+import { getTranslations } from "@/lib/static-translations";
 
 interface BackButtonProps {
   variant?: "default" | "outline" | "secondary" | "ghost" | "destructive" | "link";
@@ -11,6 +12,7 @@ interface BackButtonProps {
 }
 
 export function BackButton({ variant = "outline", size = "lg", className, children }: BackButtonProps) {
+  const t = getTranslations("Common.errorPages");
   return (
     <Button
       variant={variant}
@@ -21,7 +23,7 @@ export function BackButton({ variant = "outline", size = "lg", className, childr
       {children || (
         <>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          返回上一页
+          {t("backPrevious")}
         </>
       )}
     </Button>

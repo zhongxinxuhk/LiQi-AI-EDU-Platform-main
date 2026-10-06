@@ -5,6 +5,7 @@ import "antd/dist/reset.css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { NavigationProgress } from "@/components/navigation/navigation-progress";
+import { getTranslations } from "@/lib/static-translations";
 
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
@@ -23,9 +24,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const tMetadata = getTranslations("Metadata");
+
 export const metadata: Metadata = {
-  title: "LiQi AI 教育平台",
-  description: "面向高校的 AI 教学演示与实训平台",
+  title: tMetadata("title"),
+  description: tMetadata("description"),
 };
 
 export default function RootLayout({

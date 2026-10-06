@@ -2,8 +2,10 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/back-button";
 import { Home, ShieldAlert } from "lucide-react";
+import { getTranslations } from "@/lib/static-translations";
 
 export default function ForbiddenPage() {
+  const t = getTranslations("Common.errorPages");
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
       <div className="mx-auto max-w-md text-center">
@@ -21,12 +23,12 @@ export default function ForbiddenPage() {
 
         {/* 标题 */}
         <h2 className="mb-2 text-2xl font-semibold tracking-tight">
-          访问被拒绝
+          {t("forbiddenTitle")}
         </h2>
 
         {/* 描述 */}
         <p className="mb-8 text-muted-foreground">
-          抱歉，您没有权限访问此页面。如果您认为这是一个错误，请联系管理员获取相应权限。
+          {t("forbiddenDesc")}
         </p>
 
         {/* 操作按钮 */}
@@ -34,7 +36,7 @@ export default function ForbiddenPage() {
           <Link href="/">
             <Button size="lg">
               <Home className="mr-2 h-4 w-4" />
-              返回首页
+              {t("backHome")}
             </Button>
           </Link>
           <BackButton />

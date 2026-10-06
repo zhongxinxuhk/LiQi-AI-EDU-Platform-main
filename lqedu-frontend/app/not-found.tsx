@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { Home, ArrowLeft } from "lucide-react";
 import { useClientMounted } from "@/lib/use-client-mounted";
+import { getTranslations } from "@/lib/static-translations";
 
 export default function NotFound() {
+  const t = getTranslations("Common.errorPages");
   const mounted = useClientMounted();
 
   return (
@@ -18,10 +20,10 @@ export default function NotFound() {
 
         <div className="-mt-8">
           <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-            页面未找到
+            {t("notFoundTitle")}
           </h2>
           <p className="mx-auto mt-3 max-w-sm text-sm text-muted-foreground leading-relaxed">
-            抱歉，您访问的页面不存在或已被移除。请检查 URL 是否正确。
+            {t("notFoundDesc")}
           </p>
         </div>
 
@@ -29,13 +31,13 @@ export default function NotFound() {
           <Link href="/">
             <div className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:shadow-xl hover:shadow-primary/25 active:scale-[0.97]">
               <Home className="size-4" />
-              返回首页
+              {t("backHome")}
             </div>
           </Link>
           <Link href="/login">
             <div className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-5 text-sm font-medium text-foreground transition-all hover:border-primary/30 active:scale-[0.97]">
               <ArrowLeft className="size-4" />
-              前往登录
+              {t("goLogin")}
             </div>
           </Link>
         </div>
