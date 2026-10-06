@@ -2,6 +2,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { Badge } from "@/components/ui/badge";
+import { getTranslations } from "@/lib/static-translations";
 
 
 export default async function AdminCompliancePage() {
@@ -9,29 +10,30 @@ export default async function AdminCompliancePage() {
 }
 
 const COMPLIANCE_ITEMS = [
-  { category: "身份认证", item: "统一身份认证接入", status: "passed", detail: "已对接校园 CAS" },
-  { category: "身份认证", item: "多因素认证 (MFA)", status: "partial", detail: "管理员已启用，教师/学生待推广" },
-  { category: "数据安全", item: "数据传输加密 (TLS 1.3)", status: "passed", detail: "全站 HTTPS" },
-  { category: "数据安全", item: "数据存储加密", status: "passed", detail: "AES-256 加密" },
-  { category: "数据安全", item: "数据备份与恢复", status: "passed", detail: "每日自动备份，恢复演练通过" },
-  { category: "网络安全", item: "网络隔离策略", status: "passed", detail: "容器网络与宿主隔离" },
-  { category: "网络安全", item: "防火墙规则", status: "passed", detail: "最小权限原则" },
-  { category: "日志审计", item: "操作日志完整性", status: "passed", detail: "全量操作日志，保留 180 天" },
-  { category: "日志审计", item: "异常行为检测", status: "partial", detail: "基础规则已配置，AI 检测待接入" },
-  { category: "容器安全", item: "容器镜像扫描", status: "passed", detail: "Harbor 集成 Trivy 扫描" },
-  { category: "容器安全", item: "容器运行时隔离", status: "passed", detail: "gVisor 沙箱" },
-  { category: "等保合规", item: "等保 2.0 三级", status: "in_progress", detail: "整改中，预计 Q3 完成" },
+  { categoryKey: "catIdentity", itemKey: "itemSso", status: "passed", detailKey: "detailSso" },
+  { categoryKey: "catIdentity", itemKey: "itemMfa", status: "partial", detailKey: "detailMfa" },
+  { categoryKey: "catDataSecurity", itemKey: "itemTls", status: "passed", detailKey: "detailTls" },
+  { categoryKey: "catDataSecurity", itemKey: "itemStorageEncryption", status: "passed", detailKey: "detailStorageEncryption" },
+  { categoryKey: "catDataSecurity", itemKey: "itemBackup", status: "passed", detailKey: "detailBackup" },
+  { categoryKey: "catNetworkSecurity", itemKey: "itemNetworkIsolation", status: "passed", detailKey: "detailNetworkIsolation" },
+  { categoryKey: "catNetworkSecurity", itemKey: "itemFirewall", status: "passed", detailKey: "detailFirewall" },
+  { categoryKey: "catLogAudit", itemKey: "itemLogIntegrity", status: "passed", detailKey: "detailLogIntegrity" },
+  { categoryKey: "catLogAudit", itemKey: "itemAnomalyDetection", status: "partial", detailKey: "detailAnomalyDetection" },
+  { categoryKey: "catContainerSecurity", itemKey: "itemImageScan", status: "passed", detailKey: "detailImageScan" },
+  { categoryKey: "catContainerSecurity", itemKey: "itemRuntimeIsolation", status: "passed", detailKey: "detailRuntimeIsolation" },
+  { categoryKey: "catCompliance", itemKey: "itemMlps3", status: "in_progress", detailKey: "detailMlps3" },
 ];
 
 function ComplianceContent() {
+  const t = getTranslations("Admin.compliance");
   const passed = COMPLIANCE_ITEMS.filter((i) => i.status === "passed").length;
   const total = COMPLIANCE_ITEMS.length;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">等保合规</h1>
-        <p className="text-sm text-muted-foreground">网络安全等级保护 2.0 合规检查与整改跟踪</p>
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
       {/* 合规概览 */}
@@ -39,25 +41,25 @@ function ComplianceContent() {
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-green-600">{passed}/{total}</p>
-            <p className="text-xs text-muted-foreground">通过项</p>
+            <p className="text-xs text-muted-foreground">{t("statPassed")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-yellow-600">2</p>
-            <p className="text-xs text-muted-foreground">部分通过</p>
+            <p className="text-xs text-muted-foreground">{t("statPartial")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-blue-600">1</p>
-            <p className="text-xs text-muted-foreground">整改中</p>
+            <p className="text-xs text-muted-foreground">{t("statInProgress")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold">{Math.round((passed / total) * 100)}%</p>
-            <p className="text-xs text-muted-foreground">合规率</p>
+            <p className="text-xs text-muted-foreground">{t("statRate")}</p>
           </CardContent>
         </Card>
       </div>
@@ -65,22 +67,22 @@ function ComplianceContent() {
       {/* 合规检查项 */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">合规检查项</CardTitle>
+          <CardTitle className="text-base">{t("itemsTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
             {COMPLIANCE_ITEMS.map((item) => (
-              <div key={item.item} className="flex items-center gap-4 rounded-lg border p-3">
+              <div key={item.itemKey} className="flex items-center gap-4 rounded-lg border p-3">
                 <div className={`size-3 shrink-0 rounded-full ${item.status === "passed" ? "bg-green-500" : item.status === "partial" ? "bg-yellow-500" : "bg-blue-500"}`} />
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{item.item}</span>
-                    <Badge variant="outline" className="text-[10px]">{item.category}</Badge>
+                    <span className="text-sm font-medium">{t(item.itemKey)}</span>
+                    <Badge variant="outline" className="text-[10px]">{t(item.categoryKey)}</Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground">{item.detail}</p>
+                  <p className="text-xs text-muted-foreground">{t(item.detailKey)}</p>
                 </div>
                 <Badge variant={item.status === "passed" ? "default" : item.status === "partial" ? "secondary" : "outline"} className="text-[10px]">
-                  {item.status === "passed" ? "通过" : item.status === "partial" ? "部分通过" : "整改中"}
+                  {item.status === "passed" ? t("statusPassed") : item.status === "partial" ? t("statusPartial") : t("statusInProgress")}
                 </Badge>
               </div>
             ))}
