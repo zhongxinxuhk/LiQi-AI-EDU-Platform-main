@@ -554,7 +554,9 @@
       "alertAcknowledgeFailed": "确认告警失败。",
       "courseTemplatesLoadFailed": "获取课程模板列表失败。",
       "complianceItemsLoadFailed": "获取合规检查项失败。",
-      "complianceSummaryLoadFailed": "获取合规汇总失败。"
+      "complianceSummaryLoadFailed": "获取合规汇总失败。",
+      "platformSettingsLoadFailed": "获取平台设置失败。",
+      "platformSettingsSaveFailed": "保存平台设置失败。"
     },
     "teacher": {
       "unsupportedAction": "不支持的操作。",
@@ -2628,12 +2630,13 @@
       "themeDark": "深色",
       "themeSystem": "跟随系统",
       "primaryColor": "主题色",
-      "saveDisabledHint": "平台设置持久化将在第 5 期接入，暂不可用",
-      "platformNameDefault": "LiQi AI 实训平台",
-      "icpDefault": "京ICP备xxxxxxxx号",
-      "toggleDisabledHint": "开关项将在第 5 期接入，暂不可用",
-      "themeDisabledHint": "主题配置将在第 5 期接入，暂不可用",
-      "primaryColorDisabledHint": "主题色将在第 5 期接入，暂不可用"
+      "loading": "正在加载平台设置…",
+      "loadFailed": "获取平台设置失败。",
+      "saving": "保存中…",
+      "saved": "设置已保存。",
+      "saveFailed": "保存平台设置失败。",
+      "notIntegratedTitle": "未接入能力说明",
+      "notIntegratedBadge": "未接入"
     }
   }
 }
