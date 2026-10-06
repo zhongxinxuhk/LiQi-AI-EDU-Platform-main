@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireRole, withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.teacher");
 
 /**
  * 教师教学工作台聚合转发。
@@ -16,4 +19,4 @@ export const GET = withBff(async () => {
   return NextResponse.json(
     await backendAdminJson(`/api/admin/teachers/${session.userId}/dashboard`),
   );
-}, "获取教学工作台数据失败。");
+}, t("dashboardLoadFailed"));

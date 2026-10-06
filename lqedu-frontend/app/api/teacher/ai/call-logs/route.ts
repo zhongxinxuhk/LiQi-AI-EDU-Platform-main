@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.teacher");
+const tc = getTranslations("Api.common");
 
 export const GET = withBff(async (request: Request) => {
   const session = await getSession();
   if (!session || session.role !== "teacher" || !session.roles.includes("teacher")) {
-    return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needTeacher") }, { status: 403 });
   }
   const { searchParams } = new URL(request.url);
   const page = searchParams.get("page") ?? "1";
@@ -16,4 +20,4 @@ export const GET = withBff(async (request: Request) => {
       `/api/admin/users/${session.userId}/ai-call-logs?page=${page}&pageSize=${pageSize}`
     )
   );
-}, "获取调用审计失败。");
+}, t("callLogsLoadFailed"));

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.teacher");
+const tc = getTranslations("Api.common");
 
 type RouteContext = { params: Promise<{ chapterId: string }> };
 
@@ -16,7 +20,7 @@ async function requireTeacherSession() {
 export const GET = withBff(async (request: Request, context: RouteContext) => {
   const session = await requireTeacherSession();
   if (!session) {
-    return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needTeacher") }, { status: 403 });
   }
   const { chapterId } = await context.params;
   const url = new URL(request.url);
@@ -31,12 +35,12 @@ export const GET = withBff(async (request: Request, context: RouteContext) => {
       `/api/admin/teachers/${session.userId}/chapters/${chapterId}/resources${query ? `?${query}` : ""}`
     )
   );
-}, "获取资源列表失败。");
+}, t("resourcesLoadFailed"));
 
 export const POST = withBff(async (request: Request, context: RouteContext) => {
   const session = await requireTeacherSession();
   if (!session) {
-    return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needTeacher") }, { status: 403 });
   }
   const { chapterId } = await context.params;
   const body = await request.json();
@@ -46,4 +50,4 @@ export const POST = withBff(async (request: Request, context: RouteContext) => {
       body: JSON.stringify(body),
     })
   );
-}, "添加资源失败。");
+}, t("resourceAddFailed"));

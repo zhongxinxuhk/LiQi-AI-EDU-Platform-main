@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.teacher");
+const tc = getTranslations("Api.common");
 
 async function requireTeacherSession() {
   const session = await getSession();
@@ -14,7 +18,7 @@ async function requireTeacherSession() {
 export const GET = withBff(async (request: Request) => {
   const session = await requireTeacherSession();
   if (!session) {
-    return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needTeacher") }, { status: 403 });
   }
   const url = new URL(request.url);
   const params = new URLSearchParams();
@@ -28,12 +32,12 @@ export const GET = withBff(async (request: Request) => {
       `/api/admin/teachers/${session.userId}/experiment-templates${query ? `?${query}` : ""}`
     )
   );
-}, "获取实验模板列表失败。");
+}, t("experimentTemplatesLoadFailed"));
 
 export const POST = withBff(async (request: Request) => {
   const session = await requireTeacherSession();
   if (!session) {
-    return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needTeacher") }, { status: 403 });
   }
   const body = await request.json();
   return NextResponse.json(
@@ -42,4 +46,4 @@ export const POST = withBff(async (request: Request) => {
       body: JSON.stringify(body),
     })
   );
-}, "创建实验模板失败。");
+}, t("experimentTemplateCreateFailed"));

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.teacher");
+const tc = getTranslations("Api.common");
 
 async function requireTeacherSession() {
   const session = await getSession();
@@ -14,15 +18,15 @@ async function requireTeacherSession() {
 export const GET = withBff(async () => {
   const session = await requireTeacherSession();
   if (!session) {
-    return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needTeacher") }, { status: 403 });
   }
   return NextResponse.json(await backendAdminJson("/api/admin/lab-images"));
-}, "获取镜像列表失败。");
+}, t("imagesLoadFailed"));
 
 export const POST = withBff(async (request: Request) => {
   const session = await requireTeacherSession();
   if (!session) {
-    return NextResponse.json({ message: "需要教师权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needTeacher") }, { status: 403 });
   }
   const body = await request.json();
   return NextResponse.json(
@@ -31,4 +35,4 @@ export const POST = withBff(async (request: Request) => {
       body: JSON.stringify(body),
     })
   );
-}, "创建镜像失败。");
+}, t("imageCreateFailed"));
