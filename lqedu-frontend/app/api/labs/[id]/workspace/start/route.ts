@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { BffError, requireRole, withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.labs");
+
 import { WORKBENCH_TYPES, type WorkbenchType } from "@/lib/student-labs";
 
 function parseWorkbenchType(value: unknown): WorkbenchType | null {
@@ -23,13 +27,13 @@ export const POST = withBff(async (
   const session = await requireRole("student");
   const { id } = await params;
   if (!id) {
-    throw BffError.badRequest("实验编号不能为空。");
+    throw BffError.badRequest(t("labIdRequired"));
   }
 
   const body = await request.json().catch(() => ({}));
   const workbenchType = parseWorkbenchType(body.workbenchType);
   if (!workbenchType) {
-    throw BffError.badRequest("请选择有效的实验模块类型。");
+    throw BffError.badRequest(t("invalidModuleType"));
   }
 
   return NextResponse.json(
@@ -42,4 +46,4 @@ export const POST = withBff(async (
       }),
     })
   );
-}, "启动实验工作区失败。");
+}, t("workspaceStartFailed"));

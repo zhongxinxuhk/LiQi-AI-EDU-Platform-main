@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.student");
+const tc = getTranslations("Api.common");
+
 
 /**
  * 学生课表转发。
@@ -13,16 +18,16 @@ import { withBff } from "@/lib/bff";
 export const GET = withBff(async (request: Request) => {
   const session = await getSession();
   if (!session || session.role !== "student" || !session.roles.includes("student")) {
-    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
 
   const week = new URL(request.url).searchParams.get("week");
   if (week !== null && !/^\d{1,2}$/.test(week)) {
-    return NextResponse.json({ message: "周次参数不合法。" }, { status: 400 });
+    return NextResponse.json({ message: t("invalidWeekParam") }, { status: 400 });
   }
 
   const query = week === null ? "" : `?week=${week}`;
   return NextResponse.json(
     await backendAdminJson(`/api/admin/students/${session.userId}/schedule${query}`),
   );
-}, "获取课表失败。");
+}, t("scheduleLoadFailed"));

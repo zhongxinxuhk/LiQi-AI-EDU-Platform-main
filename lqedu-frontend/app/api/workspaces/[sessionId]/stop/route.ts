@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { BffError, requireRole, withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.workspaces");
+
 
 /**
  * 停止工作区（第 6 期：真实实现，替代原前端 stub）。
@@ -15,7 +19,7 @@ export const POST = withBff(async (
   const session = await requireRole("student");
   const { sessionId } = await params;
   if (!sessionId) {
-    throw BffError.badRequest("会话编号不能为空。");
+    throw BffError.badRequest(t("sessionIdRequired"));
   }
 
   return NextResponse.json(
@@ -24,4 +28,4 @@ export const POST = withBff(async (
       body: JSON.stringify({ userId: session.userId }),
     })
   );
-}, "停止工作区失败。");
+}, t("workspaceStopFailed"));

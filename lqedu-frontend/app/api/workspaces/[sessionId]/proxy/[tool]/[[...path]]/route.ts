@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { backendAdminFetch } from "@/lib/backend-api";
 import { BffError, bffError, withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.workspaces");
+const tc = getTranslations("Api.common");
+
 import { getSession } from "@/lib/session";
 
 /**
@@ -34,16 +39,16 @@ export const GET = withBff(async (
 ) => {
   const session = await getSession();
   if (!session) {
-    return NextResponse.json({ message: "未登录。" }, { status: 401 });
+    return NextResponse.json({ message: tc("unauthorized") }, { status: 401 });
   }
 
   const { sessionId, tool, path = [] } = await params;
   if (!TOOL_PATTERN.test(tool)) {
-    throw BffError.badRequest("无效的实验工具标识。");
+    throw BffError.badRequest(t("invalidTool"));
   }
   const segments = sanitizePathSegments(path);
   if (!segments) {
-    throw BffError.badRequest("无效的代理路径。");
+    throw BffError.badRequest(t("invalidProxyPath"));
   }
 
   const suffix = segments.map(encodeURIComponent).join("/");
@@ -68,9 +73,9 @@ export const GET = withBff(async (
       headers: filterProxyHeaders(response.headers),
     });
   } catch (error) {
-    return bffError(error, "实验工具代理暂不可用。", 502);
+    return bffError(error, t("proxyUnavailable"), 502);
   }
-}, "实验工具代理暂不可用。");
+}, t("proxyUnavailable"));
 
 function filterProxyHeaders(headers: Headers) {
   const nextHeaders = new Headers();

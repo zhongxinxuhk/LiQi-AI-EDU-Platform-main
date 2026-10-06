@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.student");
+const tc = getTranslations("Api.common");
+
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -16,18 +21,18 @@ async function requireStudentSession() {
 export const GET = withBff(async (_request: Request, context: RouteContext) => {
   const session = await requireStudentSession();
   if (!session) {
-    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
   const { id } = await context.params;
   return NextResponse.json(
     await backendAdminJson(`/api/admin/students/${session.userId}/assignments/${id}/submissions`)
   );
-}, "获取提交记录失败。");
+}, t("submissionsLoadFailed"));
 
 export const POST = withBff(async (request: Request, context: RouteContext) => {
   const session = await requireStudentSession();
   if (!session) {
-    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
   const { id } = await context.params;
   const body = await request.json();
@@ -37,4 +42,4 @@ export const POST = withBff(async (request: Request, context: RouteContext) => {
       body: JSON.stringify(body),
     })
   );
-}, "提交作业失败。");
+}, t("submissionCreateFailed"));

@@ -2,11 +2,16 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.student");
+const tc = getTranslations("Api.common");
+
 
 export const POST = withBff(async (request: Request) => {
   const session = await getSession();
   if (!session || session.role !== "student" || !session.roles.includes("student")) {
-    return NextResponse.json({ message: "需要学生权限。" }, { status: 403 });
+    return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
   const body = await request.json();
   return NextResponse.json(await backendAdminJson("/api/admin/academic/classes/join", {
@@ -17,4 +22,4 @@ export const POST = withBff(async (request: Request) => {
       requestMessage: body.requestMessage,
     }),
   }));
-}, "加入班级失败。");
+}, t("joinClassFailed"));

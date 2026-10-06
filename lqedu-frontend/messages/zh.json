@@ -460,12 +460,45 @@
       "resourceImage": "镜像",
       "resourceDataset": "数据集",
       "unitCores": "{count} 核",
-      "unitCards": "{count} 卡"
+      "unitCards": "{count} 卡",
+      "labIdRequired": "实验编号不能为空。",
+      "invalidModuleType": "请选择有效的实验模块类型。",
+      "invalidLabType": "无效的实验类型。",
+      "labLoadFailed": "获取实验详情失败。",
+      "workspaceStartFailed": "启动实验工作区失败。",
+      "labsLoadFailed": "获取实验列表失败。"
     },
     "student": {
       "preferencesLoadFailed": "获取偏好设置失败。",
       "preferencesEmpty": "偏好设置响应缺少内容。",
-      "preferencesSaveFailed": "保存偏好设置失败。"
+      "preferencesSaveFailed": "保存偏好设置失败。",
+      "preferencesBodyInvalid": "请求体需要包含 preferences 对象。",
+      "flowListLoadFailed": "获取流程列表失败。",
+      "runsLoadFailed": "获取运行记录失败。",
+      "runFlowFailed": "运行流程失败。",
+      "chatCallFailed": "模型调用失败。",
+      "modelsLoadFailed": "获取模型列表失败。",
+      "promptTemplatesLoadFailed": "获取提示词模板失败。",
+      "submissionsLoadFailed": "获取提交记录失败。",
+      "submissionCreateFailed": "提交作业失败。",
+      "acceptInvitationFailed": "确认班级邀请失败。",
+      "rejectInvitationFailed": "拒绝班级邀请失败。",
+      "joinClassFailed": "加入班级失败。",
+      "analyticsLoadFailed": "获取学习进度失败。",
+      "assignmentsLoadFailed": "获取作业列表失败。",
+      "courseNotOpen": "该课程未对您开放。",
+      "curriculumLoadFailed": "获取课程大纲失败。",
+      "coursesLoadFailed": "获取课程列表失败。",
+      "markReadFailed": "标记已读失败。",
+      "notificationLoadFailed": "获取通知详情失败。",
+      "markAllReadFailed": "标记全部已读失败。",
+      "notificationsLoadFailed": "获取通知列表失败。",
+      "unreadCountLoadFailed": "获取未读数失败。",
+      "profileLoadFailed": "获取学业档案失败。",
+      "ragQueryFailed": "知识库问答失败。",
+      "ragBasesLoadFailed": "获取知识库列表失败。",
+      "scheduleLoadFailed": "获取课表失败。",
+      "invalidWeekParam": "周次参数不合法。"
     },
     "admin": {
       "unsupportedAction": "不支持的操作。",
@@ -566,6 +599,18 @@
       "resourceArchiveFailed": "归档资源失败。",
       "studentSearchFailed": "搜索学生失败。",
       "submissionGradeFailed": "提交评分失败。"
+    },
+    "workspaces": {
+      "sessionIdRequired": "会话编号不能为空。",
+      "invalidTool": "无效的实验工具标识。",
+      "invalidProxyPath": "无效的代理路径。",
+      "proxyUnavailable": "实验工具代理暂不可用。",
+      "workspaceStopFailed": "停止工作区失败。",
+      "capabilityLoadFailed": "获取实验环境状态失败。"
+    },
+    "system": {
+      "healthCheckFailed": "中间件健康检查失败（HTTP {status}）。",
+      "healthLoadFailed": "获取中间件健康状态失败。"
     }
   },
   "Student": {

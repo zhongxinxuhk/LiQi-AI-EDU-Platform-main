@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { backendAdminFetch } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.system");
+
 
 /**
  * 中间件健康转发。
@@ -20,7 +24,7 @@ export const GET = withBff(async () => {
 
   if (!response.ok && response.status !== 503) {
     return NextResponse.json(
-      { message: `中间件健康检查失败（HTTP ${response.status}）。` },
+      { message: t("healthCheckFailed", { status: response.status }) },
       { status: response.status === 401 || response.status === 403 ? 403 : 400 },
     );
   }
@@ -28,4 +32,4 @@ export const GET = withBff(async () => {
   return NextResponse.json(
     body ?? { status: "UNKNOWN", checkedAt: null, components: [] },
   );
-}, "获取中间件健康状态失败。");
+}, t("healthLoadFailed"));

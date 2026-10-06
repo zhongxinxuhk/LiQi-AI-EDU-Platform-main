@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { BffError, requireRole, withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.labs");
+
 
 const LAB_TYPES = new Set(["coding", "training", "data"]);
 
@@ -18,7 +22,7 @@ export const GET = withBff(async (request: Request) => {
 
   const type = typeParam && typeParam !== "all" ? typeParam : undefined;
   if (type && !LAB_TYPES.has(type)) {
-    throw BffError.badRequest("无效的实验类型。");
+    throw BffError.badRequest(t("invalidLabType"));
   }
 
   const params = new URLSearchParams();
@@ -33,4 +37,4 @@ export const GET = withBff(async (request: Request) => {
   return NextResponse.json(
     await backendAdminJson(`/api/admin/students/${session.userId}/labs${suffix ? `?${suffix}` : ""}`)
   );
-}, "获取实验列表失败。");
+}, t("labsLoadFailed"));
