@@ -54,7 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class StudentProfileDbIT {
 
     /** 迁移链上应有的版本数（V1..V15）。新增迁移时必须同步改这里，否则本测试会失败提醒。 */
-    private static final int EXPECTED_MIGRATIONS = 16;
+    private static final int EXPECTED_MIGRATIONS = 17;
 
     private static EmbeddedPostgres postgres;
     private static DataSource dataSource;
@@ -136,7 +136,7 @@ class StudentProfileDbIT {
         Integer failed = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE NOT success", Integer.class);
 
-        assertThat(applied).as("V1..V16 应全部成功").isEqualTo(EXPECTED_MIGRATIONS);
+        assertThat(applied).as("V1..V17 应全部成功").isEqualTo(EXPECTED_MIGRATIONS);
         assertThat(failed).as("不应有失败的迁移").isZero();
 
         // 与 docker/docker-compose.yml 的 postgres:16.6-alpine 对齐；大版本漂移时这条会失败

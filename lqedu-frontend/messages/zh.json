@@ -551,7 +551,8 @@
       "labImageCreateFailed": "创建镜像失败。",
       "alertsLoadFailed": "获取告警列表失败。",
       "alertsSummaryLoadFailed": "获取告警汇总失败。",
-      "alertAcknowledgeFailed": "确认告警失败。"
+      "alertAcknowledgeFailed": "确认告警失败。",
+      "courseTemplatesLoadFailed": "获取课程模板列表失败。"
     },
     "teacher": {
       "unsupportedAction": "不支持的操作。",
@@ -2576,14 +2577,17 @@
     "courseTemplates": {
       "title": "课程模板",
       "subtitle": "管理课程标准模板，快速创建新课程",
+      "subtitleCount": "（共 {count} 个）",
       "createTemplate": "新建模板",
-      "disabledHint": "课程模板将在第 5 期接入，暂不可用",
       "statusActive": "启用",
       "statusDraft": "草稿",
-      "tpl1Name": "Python 机器学习标准课程模板",
-      "tpl2Name": "深度学习基础课程模板",
-      "tpl3Name": "大模型应用开发课程模板",
-      "tpl4Name": "AI Agent 工程实训模板",
+      "loadFailed": "获取课程模板失败。",
+      "createDisabledHint": "新建课程模板将在后续期次接入",
+      "detailDisabledHint": "详情将在后续期次接入",
+      "editDisabledHint": "编辑将在后续期次接入",
+      "copyDisabledHint": "复制将在后续期次接入",
+      "loading": "加载中...",
+      "empty": "暂无课程模板，创建能力将在后续期次接入。",
       "chaptersUnit": "{count} 章",
       "experimentsUnit": "{count} 实验",
       "usageCount": "已使用 {count} 次"
