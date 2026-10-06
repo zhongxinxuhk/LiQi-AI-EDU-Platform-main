@@ -15,8 +15,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { formatRelativeTime } from "@/lib/relative-time";
 import {
-  formatNotificationTime,
   NOTIFICATION_CATEGORY_LABEL_KEYS,
   resolveNotificationCategory,
   type NotificationCategoryKey,
@@ -201,7 +201,7 @@ export function NotificationsContent() {
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.content}</p>
                   )}
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{formatNotificationTime(item.createdAt, t)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatRelativeTime(item.createdAt, t)}</span>
               </button>
             );
           })}

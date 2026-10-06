@@ -1,10 +1,8 @@
-import type { Translator } from "@/lib/static-translations";
-
 /**
- * 学生通知的展示映射与相对时间渲染。
+ * 学生通知的展示映射。
  *
  * <p>学生通知页与顶栏消息预览共用同一份映射，避免「类型 → 分类」与时间格式
- * 在两处各写一套而悄悄漂移。
+ * 在两处各写一套而悄悄漂移；相对时间渲染已抽到 {@code lib/relative-time}。
  */
 export type NotificationCategoryKey = "course" | "activity" | "service" | "finance";
 
@@ -29,20 +27,4 @@ export const NOTIFICATION_CATEGORY_LABEL_KEYS: Record<NotificationCategoryKey, s
   finance: "categories.finance",
 };
 
-/** 相对时间渲染；传入的取词函数须为 `Student.notifications` 命名空间。 */
-export function formatNotificationTime(value: string | null | undefined, t: Translator): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const now = Date.now();
-  const diff = now - date.getTime();
-  const minute = 60 * 1000;
-  const hour = 60 * minute;
-  const day = 24 * hour;
-  if (diff < minute) return t("time.justNow");
-  if (diff < hour) return t("time.minutesAgo", { count: Math.floor(diff / minute) });
-  if (diff < day) return t("time.hoursAgo", { count: Math.floor(diff / hour) });
-  if (diff < 7 * day) return t("time.daysAgo", { count: Math.floor(diff / day) });
-  return date.toLocaleDateString("zh-CN");
-}
 

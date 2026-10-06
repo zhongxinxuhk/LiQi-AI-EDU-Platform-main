@@ -37,8 +37,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatRelativeTime } from "@/lib/relative-time";
 import {
-  formatNotificationTime,
   NOTIFICATION_CATEGORY_LABEL_KEYS,
   resolveNotificationCategory,
 } from "@/lib/student-notifications";
@@ -231,7 +231,7 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
                         <div className="mt-1 flex items-center gap-2">
                           <Clock className="size-3 text-muted-foreground/60" />
                           <span className="text-[11px] text-muted-foreground/60">
-                            {formatNotificationTime(msg.createdAt, tNotif)}
+                            {formatRelativeTime(msg.createdAt, tNotif)}
                           </span>
                           <Badge variant="outline" className="text-[10px] px-1 py-0">
                             {tNotif(NOTIFICATION_CATEGORY_LABEL_KEYS[category])}
