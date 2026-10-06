@@ -1,4 +1,7 @@
 import type { LabExperiment, LabResource, LabType } from "@/lib/student-labs";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.labs");
 
 /**
  * 学生实验的数据契约：后端 DTO（{@code StudentLabSummaryResponse} /
@@ -121,15 +124,15 @@ export function toLabExperiment(dto: LabSummaryDto, notIntegrated: string[] = []
 
 function buildResources(dto: LabSummaryDto): LabResource[] {
   const resources: LabResource[] = [
-    { label: "CPU", value: `${(dto.cpuMilli / 1000).toFixed(1)} 核` },
-    { label: "内存", value: formatMemory(dto.memoryMb) },
-    { label: "GPU", value: `${dto.gpu} 卡` },
+    { label: "CPU", value: t("unitCores", { count: (dto.cpuMilli / 1000).toFixed(1) }) },
+    { label: t("resourceMemory"), value: formatMemory(dto.memoryMb) },
+    { label: "GPU", value: t("unitCards", { count: dto.gpu }) },
   ];
   if (dto.imageName) {
-    resources.push({ label: "镜像", value: dto.imageName });
+    resources.push({ label: t("resourceImage"), value: dto.imageName });
   }
   if (dto.datasetName) {
-    resources.push({ label: "数据集", value: dto.datasetName });
+    resources.push({ label: t("resourceDataset"), value: dto.datasetName });
   }
   return resources;
 }

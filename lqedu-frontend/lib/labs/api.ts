@@ -11,6 +11,9 @@ import type {
   WorkspaceCapability,
   WorkspaceSession,
 } from "@/lib/labs/types";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.labs");
 
 async function parseJson(response: Response): Promise<unknown> {
   const body = await response.json().catch(() => ({}));
@@ -18,7 +21,7 @@ async function parseJson(response: Response): Promise<unknown> {
     const message =
       typeof body === "object" && body && "message" in body && typeof body.message === "string"
         ? body.message
-        : `请求失败（HTTP ${response.status}）`;
+        : t("requestFailedHttp", { status: response.status });
     throw new Error(message);
   }
   return body;
@@ -44,7 +47,7 @@ export async function listLabs(query: LabListQuery = {}): Promise<LabExperiment[
   });
   const body = await parseJson(response);
   if (!Array.isArray(body)) {
-    throw new Error("实验列表数据格式不正确。");
+    throw new Error(t("listDataInvalid"));
   }
   return body
     .map(readLabSummary)
@@ -59,7 +62,7 @@ export async function getLab(id: string): Promise<LabExperiment> {
   });
   const dto = readLabDetail(await parseJson(response));
   if (!dto) {
-    throw new Error("实验详情数据格式不正确。");
+    throw new Error(t("detailDataInvalid"));
   }
   return toLabExperiment(dto, dto.notIntegrated);
 }
@@ -71,11 +74,11 @@ export async function getWorkspaceCapability(): Promise<WorkspaceCapability> {
   });
   const body = await parseJson(response);
   if (typeof body !== "object" || body === null) {
-    throw new Error("实验环境状态数据格式不正确。");
+    throw new Error(t("envDataInvalid"));
   }
   const record = body as Record<string, unknown>;
   if (typeof record.available !== "boolean") {
-    throw new Error("实验环境状态数据格式不正确。");
+    throw new Error(t("envDataInvalid"));
   }
   return {
     available: record.available,

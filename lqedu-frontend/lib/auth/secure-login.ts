@@ -1,7 +1,10 @@
 "use client";
 
 import { sm2, sm3, sm4 } from "sm-crypto";
+import { getTranslations } from "@/lib/static-translations";
 import type { UserRole } from "@/shared/types/auth";
+
+const t = getTranslations("Api.auth");
 
 export type LoginRole = Extract<UserRole, "student" | "teacher" | "admin">;
 
@@ -77,7 +80,7 @@ export async function fetchAuthChallenge(role: LoginRole): Promise<AuthChallenge
   });
 
   if (!response.ok) {
-    throw new Error("认证挑战获取失败，请稍后重试。");
+    throw new Error(t("challengeFetchFailed"));
   }
 
   return response.json();
@@ -97,7 +100,7 @@ export async function createSecureLoginEnvelope({
   challenge: AuthChallenge;
 }): Promise<SecureLoginEnvelope> {
   if (!sm2.verifyPublicKey(challenge.publicKey)) {
-    throw new Error("认证公钥无效，请刷新页面后重试。");
+    throw new Error(t("publicKeyInvalid"));
   }
 
   const sm4Key = randomHex(16);
@@ -155,8 +158,8 @@ export async function submitSecureLogin({
   }
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ message: "登录失败，请检查账号或稍后重试。" }));
-    throw new Error(body.message ?? "登录失败，请检查账号或稍后重试。");
+    const body = await response.json().catch(() => ({ message: t("loginFailed") }));
+    throw new Error(body.message ?? t("loginFailed"));
   }
 
   return {

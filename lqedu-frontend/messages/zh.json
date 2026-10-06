@@ -390,6 +390,50 @@
       "next": "下一页"
     }
   },
+  "Api": {
+    "common": {
+      "unauthorized": "未登录。",
+      "forbidden": "无权执行此操作。",
+      "notFound": "请求的资源不存在。",
+      "backendUnavailable": "后端服务暂时不可用，请稍后重试。",
+      "internal": "服务端处理请求时出错，请稍后重试。",
+      "badRequest": "请求体格式不正确。",
+      "needAdmin": "需要管理员权限。",
+      "needTeacher": "需要教师权限。",
+      "needStudent": "需要学生权限。",
+      "backendCredentialsMissing": "服务端未配置后端管理凭据，请联系运维。",
+      "backendBaseUrlMissing": "服务端未配置后端服务地址，请联系运维。",
+      "backendRequestFailed": "后端服务处理请求时出错，请稍后重试。",
+      "backendHttpFailed": "后端服务请求失败（HTTP {status}）。"
+    },
+    "auth": {
+      "challengeFetchFailed": "认证挑战获取失败，请稍后重试。",
+      "publicKeyInvalid": "认证公钥无效，请刷新页面后重试。",
+      "loginFailed": "登录失败，请检查账号或稍后重试。",
+      "cryptoUnsupported": "不支持的登录加密算法。",
+      "challengeExpired": "认证挑战已过期，请刷新后重试。",
+      "integrityFailed": "登录报文完整性校验失败。",
+      "userNotFound": "用户不存在",
+      "credentialsRequired": "账号和密码不能为空。",
+      "deviceConflict": "该账号已在其他设备登录。为避免多地登录，请确认是否替换原会话。"
+    },
+    "labs": {
+      "requestFailedHttp": "请求失败（HTTP {status}）",
+      "listDataInvalid": "实验列表数据格式不正确。",
+      "detailDataInvalid": "实验详情数据格式不正确。",
+      "envDataInvalid": "实验环境状态数据格式不正确。",
+      "resourceMemory": "内存",
+      "resourceImage": "镜像",
+      "resourceDataset": "数据集",
+      "unitCores": "{count} 核",
+      "unitCards": "{count} 卡"
+    },
+    "student": {
+      "preferencesLoadFailed": "获取偏好设置失败。",
+      "preferencesEmpty": "偏好设置响应缺少内容。",
+      "preferencesSaveFailed": "保存偏好设置失败。"
+    }
+  },
   "Student": {
     "nav": {
       "home": "首页",
@@ -2093,7 +2137,10 @@
       "online": "在线",
       "offline": "离线",
       "memory": "显存",
-      "tasks": "任务数"
+      "tasks": "任务数",
+      "refreshDisabledTitle": "算力数据依赖外部算力平台接入（见第 7 期），暂不可用",
+      "settingsDisabledTitle": "节点设置依赖外部算力平台接入（见第 7 期），暂不可用",
+      "nodeAscendName": "华为昇腾 910B x4"
     },
     "monitoring": {
       "title": "运维监控",

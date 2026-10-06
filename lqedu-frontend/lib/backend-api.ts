@@ -1,5 +1,8 @@
 import "server-only";
 import { getSession } from "@/lib/session";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.common");
 
 const BACKEND_API_URL = process.env.BACKEND_API_URL;
 const BACKEND_API_INTERNAL_URL = process.env.BACKEND_API_INTERNAL_URL;
@@ -20,7 +23,7 @@ export class BackendUnavailableError extends Error {
   readonly detail: string;
 
   constructor(detail: string) {
-    super("后端服务暂时不可用，请稍后重试。");
+    super(t("backendUnavailable"));
     this.name = "BackendUnavailableError";
     this.detail = detail;
   }
@@ -76,7 +79,7 @@ function requireAdminCredential(value: string | undefined, name: string): string
     // 措辞说明：这条文案会被 lib/bff.ts 原样透传给浏览器（它是 4xx 业务文案）。
     // 全站的错误→状态码映射已改为按错误类型判定，不再依赖文案里有没有某个词，
     // 因此这里措辞自由；但仍刻意不写「权限」二字，避免运维误读成权限问题。
-    throw new Error("服务端未配置后端管理凭据，请联系运维。");
+    throw new Error(t("backendCredentialsMissing"));
   }
   return resolved;
 }
@@ -94,7 +97,7 @@ function backendBaseUrl() {
       expected: ["BACKEND_API_URL", "BACKEND_API_INTERNAL_URL", "BACKEND_API_PUBLIC_URL"],
       nodeEnv: process.env.NODE_ENV,
     });
-    throw new Error("服务端未配置后端服务地址，请联系运维。");
+    throw new Error(t("backendBaseUrlMissing"));
   }
   return configured;
 }
@@ -121,10 +124,10 @@ async function readBackendJson<T>(response: Response): Promise<T> {
     // 完整信息只留在服务端日志里（上面已 console.error）。4xx 属调用方可修正的
     // 业务错误，透传后端的中文提示。
     const message = response.status >= 500
-      ? "后端服务处理请求时出错，请稍后重试。"
+      ? t("backendRequestFailed")
       : typeof body.message === "string"
         ? body.message
-        : `后端服务请求失败（HTTP ${response.status}）。`;
+        : t("backendHttpFailed", { status: response.status });
     throw new BackendResponseError(response.status, message);
   }
 

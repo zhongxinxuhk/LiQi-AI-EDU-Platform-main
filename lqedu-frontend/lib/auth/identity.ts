@@ -1,6 +1,9 @@
 import "server-only";
 import { backendJson } from "@/lib/backend-api";
+import { getTranslations } from "@/lib/static-translations";
 import type { UserRole } from "@/shared/types/auth";
+
+const t = getTranslations("Api.auth");
 
 export type AuthRole = Extract<UserRole, "student" | "teacher" | "admin">;
 
@@ -62,7 +65,7 @@ export async function authenticateIdentity({
   headers?: Record<string, string>;
 }): Promise<AuthenticatedIdentity> {
   if (!username.trim() || !password) {
-    throw new Error("账号和密码不能为空。");
+    throw new Error(t("credentialsRequired"));
   }
 
   return backendJson<AuthenticatedIdentity>("/api/auth/password-login", {

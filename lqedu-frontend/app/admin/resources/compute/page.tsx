@@ -10,10 +10,10 @@ export default async function AdminComputePage() {
 }
 
 const GPU_NODES = [
-  { id: "gpu-01", name: "NVIDIA A100 x4", status: "online", gpuUsage: 85, memUsage: 72, tasks: 12 },
-  { id: "gpu-02", name: "NVIDIA A100 x4", status: "online", gpuUsage: 62, memUsage: 58, tasks: 8 },
-  { id: "gpu-03", name: "NVIDIA V100 x8", status: "offline", gpuUsage: 0, memUsage: 0, tasks: 0 },
-  { id: "gpu-04", name: "华为昇腾 910B x4", status: "online", gpuUsage: 45, memUsage: 38, tasks: 5 },
+  { id: "gpu-01", name: "NVIDIA A100 x4", nameKey: "", status: "online", gpuUsage: 85, memUsage: 72, tasks: 12 },
+  { id: "gpu-02", name: "NVIDIA A100 x4", nameKey: "", status: "online", gpuUsage: 62, memUsage: 58, tasks: 8 },
+  { id: "gpu-03", name: "NVIDIA V100 x8", nameKey: "", status: "offline", gpuUsage: 0, memUsage: 0, tasks: 0 },
+  { id: "gpu-04", nameKey: "nodeAscendName", status: "online", gpuUsage: 45, memUsage: 38, tasks: 5 },
 ];
 
 function ComputeContent() {
@@ -27,7 +27,7 @@ function ComputeContent() {
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         {/* 原版即死控件；算力数据依赖外部算力平台接入（C 类，见第 7 期），先置灰 */}
-        <Button variant="outline" className="gap-2" disabled title="算力数据依赖外部算力平台接入（见第 7 期），暂不可用">
+        <Button variant="outline" className="gap-2" disabled title={t("refreshDisabledTitle")}>
           <RefreshCw className="size-4" /> {t("refresh")}
         </Button>
       </div>
@@ -68,7 +68,7 @@ function ComputeContent() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{node.id}</span>
-                    <span className="text-xs text-muted-foreground">{node.name}</span>
+                    <span className="text-xs text-muted-foreground">{node.nameKey ? t(node.nameKey) : node.name}</span>
                     <Badge variant={node.status === "online" ? "default" : "destructive"} className="text-[10px]">
                       {node.status === "online" ? t("online") : t("offline")}
                     </Badge>
@@ -100,7 +100,7 @@ function ComputeContent() {
                     </div>
                   )}
                 </div>
-                <Button variant="ghost" size="icon" className="size-8" disabled title="节点设置依赖外部算力平台接入（见第 7 期），暂不可用">
+                <Button variant="ghost" size="icon" className="size-8" disabled title={t("settingsDisabledTitle")}>
                   <Settings className="size-4" />
                 </Button>
               </div>

@@ -1,4 +1,7 @@
 import type { LoginRole } from "@/lib/auth/secure-login";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 interface ActiveLogin {
   username: string;
@@ -35,7 +38,7 @@ export function verifySingleDeviceLogin({
       ok: false as const,
       conflict: {
         code: "SESSION_CONFLICT" as const,
-        message: "该账号已在其他设备登录。为避免多地登录，请确认是否替换原会话。",
+        message: t("deviceConflict"),
         deviceLabel: existing.deviceLabel,
         lastSeenAt: existing.lastSeenAt,
       },

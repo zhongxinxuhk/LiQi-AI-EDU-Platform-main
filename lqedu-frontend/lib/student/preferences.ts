@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.student");
 
 /**
  * 学生偏好值：布尔开关或枚举字符串（与后端白名单的类型一一对应）。
@@ -82,18 +85,18 @@ export function useStudentPreferences(): UseStudentPreferencesResult {
       const response = await fetch("/api/student/preferences", { cache: "no-store" });
       const body = (await response.json().catch(() => null)) as PreferencesPayload | null;
       if (!response.ok) {
-        throw new Error(readMessage(body, "获取偏好设置失败。"));
+        throw new Error(readMessage(body, t("preferencesLoadFailed")));
       }
       // 契约保护：后端恒定返回全量偏好键；响应为空说明契约被破坏，
       // 若直接沿用会让所有开关显示为「关闭」，误导用户。
       const parsed = readPreferences(body?.preferences);
       if (!parsed || Object.keys(parsed).length === 0) {
-        throw new Error("偏好设置响应缺少内容。");
+        throw new Error(t("preferencesEmpty"));
       }
       applyLocal(parsed);
       setNotIntegrated((current) => readNotIntegrated(body?.notIntegrated, current));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "获取偏好设置失败。");
+      setError(caught instanceof Error ? caught.message : t("preferencesLoadFailed"));
     } finally {
       setLoading(false);
     }
@@ -125,7 +128,7 @@ export function useStudentPreferences(): UseStudentPreferencesResult {
         });
         const body = (await response.json().catch(() => null)) as PreferencesPayload | null;
         if (!response.ok) {
-          throw new Error(readMessage(body, "保存偏好设置失败。"));
+          throw new Error(readMessage(body, t("preferencesSaveFailed")));
         }
         if (seq !== requestSeqRef.current) {
           // 已有更新的写入在途，本次响应已过期，丢弃以免覆盖新状态
@@ -141,7 +144,7 @@ export function useStudentPreferences(): UseStudentPreferencesResult {
           return;
         }
         applyLocal(snapshot);
-        setError(caught instanceof Error ? caught.message : "保存偏好设置失败。");
+        setError(caught instanceof Error ? caught.message : t("preferencesSaveFailed"));
       } finally {
         if (seq === requestSeqRef.current) {
           setSaving(false);

@@ -2,7 +2,10 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { BackendResponseError, BackendUnavailableError } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
+import { getTranslations } from "@/lib/static-translations";
 import type { SessionPayload, UserRole } from "@/shared/types/auth";
+
+const t = getTranslations("Api.common");
 
 /**
  * BFF 统一错误与处理器封装。
@@ -47,11 +50,11 @@ export class BffError extends Error {
     this.detail = detail;
   }
 
-  static unauthorized(message = "未登录。") {
+  static unauthorized(message = t("unauthorized")) {
     return new BffError(401, "UNAUTHORIZED", message);
   }
 
-  static forbidden(message = "无权执行此操作。") {
+  static forbidden(message = t("forbidden")) {
     return new BffError(403, "FORBIDDEN", message);
   }
 
@@ -59,7 +62,7 @@ export class BffError extends Error {
     return new BffError(400, "BAD_REQUEST", message);
   }
 
-  static notFound(message = "请求的资源不存在。") {
+  static notFound(message = t("notFound")) {
     return new BffError(404, "NOT_FOUND", message);
   }
 
@@ -72,11 +75,11 @@ export class BffError extends Error {
     return new BffError(status >= 400 && status < 500 ? status : 502, "UPSTREAM", message);
   }
 
-  static unavailable(message = "后端服务暂时不可用，请稍后重试。") {
+  static unavailable(message = t("backendUnavailable")) {
     return new BffError(503, "UNAVAILABLE", message);
   }
 
-  static internal(message = "服务端处理请求时出错，请稍后重试。") {
+  static internal(message = t("internal")) {
     return new BffError(500, "INTERNAL", message);
   }
 }
@@ -101,7 +104,7 @@ function normalizeError(error: unknown, fallback: string): BffError {
   }
   // JSON 解析失败等，属调用方输入问题。
   if (error instanceof SyntaxError) {
-    return BffError.badRequest("请求体格式不正确。");
+    return BffError.badRequest(t("badRequest"));
   }
   return BffError.internal(fallback);
 }
@@ -186,7 +189,7 @@ function ensureNoStore(response: Response): Response {
  */
 export function withBff<TArgs extends unknown[]>(
   handler: (request: Request, ...args: TArgs) => Promise<Response> | Response,
-  fallback = "服务端处理请求时出错，请稍后重试。",
+  fallback = t("internal"),
 ): (request: Request, ...args: TArgs) => Promise<Response> {
   return async (request: Request, ...args: TArgs) => {
     try {
@@ -212,10 +215,10 @@ export async function requireRole(role: UserRole): Promise<SessionPayload> {
   if (session.role !== role || !session.roles.includes(role)) {
     throw BffError.forbidden(
       role === "admin"
-        ? "需要管理员权限。"
+        ? t("needAdmin")
         : role === "teacher"
-          ? "需要教师权限。"
-          : "需要学生权限。",
+          ? t("needTeacher")
+          : t("needStudent"),
     );
   }
   return session;

@@ -4,10 +4,13 @@ import { redirect } from "next/navigation";
 import { BackendResponseError, backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 export class UserNotFoundError extends Error {
   constructor(public userId: string) {
-    super("用户不存在");
+    super(t("userNotFound"));
     this.name = "UserNotFoundError";
   }
 }

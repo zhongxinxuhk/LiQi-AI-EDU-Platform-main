@@ -1,6 +1,9 @@
 import { sm2, sm3, sm4 } from "sm-crypto";
 import { requiredSecretEnv } from "@/lib/server-env";
 import type { LoginRole, SecureLoginEnvelope } from "@/lib/auth/secure-login";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.auth");
 
 interface ChallengeRecord {
   challengeId: string;
@@ -64,12 +67,12 @@ export function createAuthChallenge(role: LoginRole) {
 
 export function decryptLoginEnvelope(envelope: SecureLoginEnvelope): DecryptedCredentialPayload {
   if (envelope.algorithm !== "SM2-SM4" || envelope.cipherMode !== "C1C3C2") {
-    throw new Error("不支持的登录加密算法。");
+    throw new Error(t("cryptoUnsupported"));
   }
 
   const challenge = challenges.get(envelope.challengeId);
   if (!challenge || challenge.expiresAt < Date.now()) {
-    throw new Error("认证挑战已过期，请刷新后重试。");
+    throw new Error(t("challengeExpired"));
   }
 
   const keyMaterialText = sm2.doDecrypt(envelope.encryptedKey, getKeypair().privateKey, 1);
@@ -82,7 +85,7 @@ export function decryptLoginEnvelope(envelope: SecureLoginEnvelope): DecryptedCr
   const digest = sm3(`${payload.challengeId}.${payload.nonce}.${payloadText}`);
 
   if (digest !== envelope.digest || payload.nonce !== challenge.nonce || payload.role !== challenge.role) {
-    throw new Error("登录报文完整性校验失败。");
+    throw new Error(t("integrityFailed"));
   }
 
   challenges.delete(envelope.challengeId);
