@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { Shield, GraduationCap, BookOpen, Info, RefreshCw, Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,8 +28,8 @@ type UserPage = {
 
 type RoleMeta = {
   key: RoleKey;
-  name: string;
-  desc: string;
+  nameKey: string;
+  descKey: string;
   icon: typeof Shield;
   tone: string;
 };
@@ -37,28 +38,29 @@ type RoleMeta = {
 const ROLE_META: RoleMeta[] = [
   {
     key: "admin",
-    name: "管理员",
-    desc: "平台全量管理权限",
+    nameKey: "roleAdmin",
+    descKey: "roleAdminDesc",
     icon: Shield,
     tone: "bg-purple-100 text-purple-600 dark:bg-purple-950",
   },
   {
     key: "teacher",
-    name: "教师",
-    desc: "课程、实验、成绩管理",
+    nameKey: "roleTeacher",
+    descKey: "roleTeacherDesc",
     icon: BookOpen,
     tone: "bg-blue-100 text-blue-600 dark:bg-blue-950",
   },
   {
     key: "student",
-    name: "学生",
-    desc: "学习、在线实验、考试考核",
+    nameKey: "roleStudent",
+    descKey: "roleStudentDesc",
     icon: GraduationCap,
     tone: "bg-teal-100 text-teal-600 dark:bg-teal-950",
   },
 ];
 
 export function RolesContent() {
+  const t = getTranslations("Admin.roles");
   const [counts, setCounts] = useState<Record<RoleKey, number | null>>({
     admin: null,
     teacher: null,
@@ -79,7 +81,7 @@ export function RolesContent() {
           );
           const body: UserPage | { message?: string } = await response.json();
           if (!response.ok) {
-            throw new Error((body as { message?: string }).message ?? "获取角色人数失败。");
+            throw new Error((body as { message?: string }).message ?? t("loadOneFailed"));
           }
           const page = body as UserPage;
           return typeof page.total === "number" ? page.total : 0;
@@ -100,16 +102,16 @@ export function RolesContent() {
       setCounts(next);
 
       if (failed === ROLE_META.length) {
-        setError("获取各角色人数失败。");
+        setError(t("loadAllFailed"));
       } else if (failed > 0) {
-        setError("部分角色人数获取失败，已用「—」标注。");
+        setError(t("loadPartialFailed"));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取各角色人数失败。");
+      setError(err instanceof Error ? err.message : t("loadAllFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -125,16 +127,16 @@ export function RolesContent() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">角色权限</h1>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">
-            平台内置角色及其用户分布
-            {hasAnyCount && !loading ? `（共 ${totalUsers} 人）` : ""}
+            {t("subtitle")}
+            {hasAnyCount && !loading ? t("subtitleCount", { total: totalUsers }) : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="text-[10px]">系统内置 3 种角色</Badge>
+          <Badge variant="secondary" className="text-[10px]">{t("builtinBadge")}</Badge>
           <Button variant="outline" className="gap-2" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={`size-4${loading ? " animate-spin" : ""}`} /> 刷新
+            <RefreshCw className={`size-4${loading ? " animate-spin" : ""}`} /> {t("refresh")}
           </Button>
         </div>
       </div>
@@ -150,12 +152,10 @@ export function RolesContent() {
         <Info className="mt-0.5 size-4 shrink-0" />
         <div className="space-y-1">
           <p>
-            角色由后端 <code className="rounded bg-blue-100 px-1">AuthRole</code> 枚举定义，
-            平台暂不支持自定义角色，因此不再提供「新建角色」入口。
+            {t("infoRolePrefix")} <code className="rounded bg-blue-100 px-1">AuthRole</code> {t("infoRoleSuffix")}
           </p>
           <p>
-            <b>权限矩阵未接入</b>：后端尚无「角色-权限目录」接口，故不展示具体权限点，
-            避免以假数据误导。细粒度权限模型属于独立立项范围（见实施方案 P0-2）。
+            <b>{t("infoMatrixBold")}</b>{t("infoMatrixRest")}
           </p>
         </div>
       </div>
@@ -173,26 +173,26 @@ export function RolesContent() {
                       <Icon className="size-5" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold">{role.name}</h3>
-                      <p className="text-xs text-muted-foreground">{role.desc}</p>
+                      <h3 className="text-sm font-semibold">{t(role.nameKey)}</h3>
+                      <p className="text-xs text-muted-foreground">{t(role.descKey)}</p>
                     </div>
                   </div>
                   <Badge variant="secondary" className="gap-1 text-[10px]">
                     <Users className="size-3" />
-                    {loading && count === null ? "…" : count === null ? "—" : `${count} 人`}
+                    {loading && count === null ? "…" : count === null ? "—" : t("countUnit", { count })}
                   </Badge>
                 </div>
 
                 <div className="mt-4 rounded-lg border border-dashed px-3 py-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">权限明细</span>
-                    <span className="text-xs font-medium text-muted-foreground">未接入</span>
+                    <span className="text-xs text-muted-foreground">{t("permissionDetail")}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{t("notIntegrated")}</span>
                   </div>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between">
                   <span className="text-[11px] text-muted-foreground">
-                    角色标识 <code className="rounded bg-muted px-1">{role.key}</code>
+                    {t("roleIdLabel")} <code className="rounded bg-muted px-1">{role.key}</code>
                   </span>
                 </div>
               </CardContent>
