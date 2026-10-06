@@ -89,23 +89,23 @@ interface CallLogPage {
   outputTokens: number;
 }
 
-const SCOPE_LABELS: Record<string, string> = {
-  PUBLIC: "公开",
-  COURSE: "课程可见",
-  PERSONAL: "个人私有",
-  TEAM: "团队可见",
+const SCOPE_LABEL_KEYS: Record<string, string> = {
+  PUBLIC: "scopeLabels.PUBLIC",
+  COURSE: "scopeLabels.COURSE",
+  PERSONAL: "scopeLabels.PERSONAL",
+  TEAM: "scopeLabels.TEAM",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "启用中",
-  ARCHIVED: "已归档",
-  DRAFT: "草稿",
-  PUBLISHED: "已发布",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  ACTIVE: "statusLabels.ACTIVE",
+  ARCHIVED: "statusLabels.ARCHIVED",
+  DRAFT: "statusLabels.DRAFT",
+  PUBLISHED: "statusLabels.PUBLISHED",
 };
 
-const CALL_STATUS_LABELS: Record<string, string> = {
-  SUCCEEDED: "成功",
-  FAILED: "失败",
+const CALL_STATUS_LABEL_KEYS: Record<string, string> = {
+  SUCCEEDED: "callStatusLabels.SUCCEEDED",
+  FAILED: "callStatusLabels.FAILED",
 };
 
 function formatDateTime(value: string) {
@@ -158,14 +158,14 @@ export default function AiToolsContent() {
       if (flowsRes.ok && Array.isArray(flowsBody)) setFlows(flowsBody);
       if (coursesRes.ok && Array.isArray(coursesBody)) setCourses(coursesBody);
       if (!basesRes.ok) {
-        setError(basesBody.message ?? "加载 AI 资源失败。");
+          setError(basesBody.message ?? t("loadFailed"));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载 AI 资源失败。");
+        setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [setError]);
+    }, [t]);
 
   const loadAudit = useCallback(async () => {
     setAuditLoading(true);
@@ -177,19 +177,19 @@ export default function AiToolsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取调用审计失败。");
+          throw new Error(body.message ?? t("auditLoadFailed"));
       }
       if (!body || !Array.isArray(body.items)) {
-        throw new Error("调用审计数据格式异常，请联系管理员。");
+          throw new Error(t("auditInvalid"));
       }
       setCallLogs(body);
     } catch (err) {
       // 审计加载失败不阻断其他模块，但必须在原位可见，不能显示成「暂无调用记录」。
-      setAuditError(err instanceof Error ? err.message : "获取调用审计失败。");
+        setAuditError(err instanceof Error ? err.message : t("auditLoadFailed"));
     } finally {
       setAuditLoading(false);
     }
-  }, []);
+    }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -222,14 +222,14 @@ export default function AiToolsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建提示词模板失败。");
+          throw new Error(body.message ?? t("createPromptFailed"));
       }
-      setSuccess("提示词模板已创建。");
+        setSuccess(t("promptCreated"));
       setFormOpen(false);
       setPromptForm({ code: "", title: "", template: "" });
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建提示词模板失败。");
+        setError(err instanceof Error ? err.message : t("createPromptFailed"));
     } finally {
       setActionId(null);
     }
@@ -252,14 +252,14 @@ export default function AiToolsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建知识库失败。");
+          throw new Error(body.message ?? t("createBaseFailed"));
       }
-      setSuccess("知识库已创建。");
+        setSuccess(t("baseCreated"));
       setFormOpen(false);
       setBaseForm({ name: "", scope: "PUBLIC", courseId: "" });
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建知识库失败。");
+        setError(err instanceof Error ? err.message : t("createBaseFailed"));
     } finally {
       setActionId(null);
     }
@@ -281,20 +281,20 @@ export default function AiToolsContent() {
         body: JSON.stringify({
           name: flowForm.name.trim(),
           description: flowForm.description.trim() || null,
-          definition: JSON.stringify({ nodes: nodes.length > 0 ? nodes : ["开始", "结束"] }),
+          definition: JSON.stringify({ nodes: nodes.length > 0 ? nodes : [t("defaultStartNode"), t("defaultEndNode")] }),
           courseId: flowForm.courseId || null,
         }),
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建流程失败。");
+          throw new Error(body.message ?? t("createFlowFailed"));
       }
-      setSuccess("流程已创建（草稿），发布后学生可运行。");
+        setSuccess(t("flowCreated"));
       setFormOpen(false);
       setFlowForm({ name: "", description: "", nodes: "", courseId: "" });
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建流程失败。");
+        setError(err instanceof Error ? err.message : t("createFlowFailed"));
     } finally {
       setActionId(null);
     }
@@ -311,20 +311,20 @@ export default function AiToolsContent() {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: docForm.title.trim() || "未命名文档",
+            title: docForm.title.trim() || t("unnamedDoc"),
           content: docForm.content.trim(),
         }),
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "入库文档失败。");
+          throw new Error(body.message ?? t("docFailed"));
       }
-      setSuccess(`文档已入库，切分为 ${body.chunkCount ?? 0} 个检索片段。`);
+        setSuccess(t("docIngested", { count: body.chunkCount ?? 0 }));
       setDocTarget(null);
       setDocForm({ title: "", content: "" });
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "入库文档失败。");
+        setError(err instanceof Error ? err.message : t("docFailed"));
     } finally {
       setActionId(null);
     }
@@ -341,12 +341,12 @@ export default function AiToolsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "更新流程状态失败。");
+          throw new Error(body.message ?? t("flowStatusFailed"));
       }
-      setSuccess(action === "publish" ? "流程已发布。" : "流程已归档。");
+        setSuccess(action === "publish" ? t("flowPublished") : t("flowArchived"));
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "更新流程状态失败。");
+        setError(err instanceof Error ? err.message : t("flowStatusFailed"));
     } finally {
       setActionId(null);
     }
@@ -363,25 +363,25 @@ export default function AiToolsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "更新模板状态失败。");
+          throw new Error(body.message ?? t("templateStatusFailed"));
       }
-      setSuccess(action === "archive" ? "模板已归档，学生端不再可见。" : "模板已重新启用。");
+        setSuccess(action === "archive" ? t("templateArchived") : t("templateActivated"));
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "更新模板状态失败。");
+        setError(err instanceof Error ? err.message : t("templateStatusFailed"));
     } finally {
       setActionId(null);
     }
   }
 
   const tabs: { key: TabKey; label: string; desc: string; icon: typeof Wand2 }[] = [
-    { key: "prompt", label: "Prompt 模板库", desc: "沉淀可复用提示词", icon: Wand2 },
-    { key: "rag", label: "RAG 知识库", desc: "课程资料向量检索", icon: BookOpen },
-    { key: "agent", label: "Agent 流程", desc: "多步编排与工具调用", icon: GitBranch },
-    { key: "audit", label: "调用审计", desc: "模型调用与用量统计", icon: Activity },
+    { key: "prompt", label: t("tabLabels.prompt"), desc: t("tabDescs.prompt"), icon: Wand2 },
+    { key: "rag", label: t("tabLabels.rag"), desc: t("tabDescs.rag"), icon: BookOpen },
+    { key: "agent", label: t("tabLabels.agent"), desc: t("tabDescs.agent"), icon: GitBranch },
+    { key: "audit", label: t("tabLabels.audit"), desc: t("tabDescs.audit"), icon: Activity },
   ];
 
-  const createLabel = tab === "prompt" ? "新建模板" : tab === "rag" ? "新建知识库" : "新建流程";
+  const createLabel = tab === "prompt" ? t("createLabels.prompt") : tab === "rag" ? t("createLabels.rag") : t("createLabels.flow");
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -389,12 +389,12 @@ export default function AiToolsContent() {
         <div>
           <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">
-            管理 AI 实训资产：提示词模板、知识库与 Agent 编排流程。
+              {t("pageSubtitle")}
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" className="gap-2" onClick={() => void loadAll()} disabled={loading}>
-            <RefreshCw className="size-4" /> 刷新
+              <RefreshCw className="size-4" /> {t("refresh")}
           </Button>
           {tab !== "audit" && (
             <Button className="gap-2" onClick={openForm}>
@@ -412,12 +412,12 @@ export default function AiToolsContent() {
         <CardContent className="space-y-3 p-4">
           <div className="flex items-center gap-2">
             <Server className="size-4 text-primary" />
-            <h2 className="text-sm font-semibold">模型服务</h2>
-            <Badge variant="outline" className="text-[10px]">接口预留</Badge>
+              <h2 className="text-sm font-semibold">{t("modelService")}</h2>
+              <Badge variant="outline" className="text-[10px]">{t("interfaceReserved")}</Badge>
           </div>
           {models.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              暂无已配置模型，请联系管理员在模型服务中添加 OpenAI 兼容或国产模型接口。
+                {t("noModels")}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -428,7 +428,7 @@ export default function AiToolsContent() {
                   className="gap-1 text-[11px]"
                 >
                   <Sparkles className="size-3" />
-                  {model.name}（{model.providerName} · {model.maxTokens} tokens）
+                    {t("modelChip", { name: model.name, provider: model.providerName, tokens: model.maxTokens })}
                 </Badge>
               ))}
             </div>
@@ -480,29 +480,29 @@ export default function AiToolsContent() {
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">{createLabel}</h2>
-              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>关闭</Button>
+                <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>{t("close")}</Button>
             </div>
 
             {tab === "prompt" && (
               <>
                 <div className="grid gap-3 md:grid-cols-2">
-                  <Field label="模板名称（必填）" value={promptForm.title} onChange={(v) => setPromptForm((f) => ({ ...f, title: v }))} />
-                  <Field label="模板编码（可空）" value={promptForm.code} onChange={(v) => setPromptForm((f) => ({ ...f, code: v }))} />
+                    <Field label={t("templateTitleLabel")} value={promptForm.title} onChange={(v) => setPromptForm((f) => ({ ...f, title: v }))} />
+                    <Field label={t("templateCodeLabel")} value={promptForm.code} onChange={(v) => setPromptForm((f) => ({ ...f, code: v }))} />
                 </div>
                 <label className="block space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">
-                    模板内容（必填，变量用 {"{变量名}"} 表示）
+                      {t("templateContentLabel")}
                   </span>
                   <textarea
                     value={promptForm.template}
                     onChange={(event) => setPromptForm((f) => ({ ...f, template: event.target.value }))}
                     className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    placeholder="请解释以下代码的作用：{code}"
+                      placeholder={t("templatePlaceholder")}
                   />
                 </label>
                 <div className="flex justify-end">
                   <Button onClick={() => void submitPrompt()} disabled={actionId !== null || !promptForm.title.trim() || !promptForm.template.trim()}>
-                    创建模板
+                      {t("createTemplate")}
                   </Button>
                 </div>
               </>
@@ -511,28 +511,28 @@ export default function AiToolsContent() {
             {tab === "rag" && (
               <>
                 <div className="grid gap-3 md:grid-cols-3">
-                  <Field label="知识库名称（必填）" value={baseForm.name} onChange={(v) => setBaseForm((f) => ({ ...f, name: v }))} />
+                    <Field label={t("baseNameLabel")} value={baseForm.name} onChange={(v) => setBaseForm((f) => ({ ...f, name: v }))} />
                   <label className="space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">访问范围</span>
+                      <span className="text-xs font-medium text-muted-foreground">{t("scopeLabel")}</span>
                     <select
                       value={baseForm.scope}
                       onChange={(event) => setBaseForm((f) => ({ ...f, scope: event.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                      <option value="PUBLIC">公开（全校可查）</option>
-                      <option value="COURSE">课程可见</option>
-                      <option value="PERSONAL">个人私有</option>
+                        <option value="PUBLIC">{t("scopePublicOption")}</option>
+                        <option value="COURSE">{t("scopeLabels.COURSE")}</option>
+                        <option value="PERSONAL">{t("scopeLabels.PERSONAL")}</option>
                     </select>
                   </label>
                   {baseForm.scope === "COURSE" && (
                     <label className="space-y-1.5">
-                      <span className="text-xs font-medium text-muted-foreground">所属课程</span>
+                        <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
                       <select
                         value={baseForm.courseId}
                         onChange={(event) => setBaseForm((f) => ({ ...f, courseId: event.target.value }))}
                         className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                       >
-                        <option value="">请选择课程</option>
+                          <option value="">{t("selectCourse")}</option>
                         {courses.map((course) => (
                           <option key={course.id} value={course.id}>{course.name}</option>
                         ))}
@@ -542,7 +542,7 @@ export default function AiToolsContent() {
                 </div>
                 <div className="flex justify-end">
                   <Button onClick={() => void submitBase()} disabled={actionId !== null || !baseForm.name.trim()}>
-                    创建知识库
+                      {t("createBase")}
                   </Button>
                 </div>
               </>
@@ -551,28 +551,28 @@ export default function AiToolsContent() {
             {tab === "agent" && (
               <>
                 <div className="grid gap-3 md:grid-cols-2">
-                  <Field label="流程名称（必填）" value={flowForm.name} onChange={(v) => setFlowForm((f) => ({ ...f, name: v }))} />
-                  <Field label="流程说明" value={flowForm.description} onChange={(v) => setFlowForm((f) => ({ ...f, description: v }))} />
+                    <Field label={t("flowNameLabel")} value={flowForm.name} onChange={(v) => setFlowForm((f) => ({ ...f, name: v }))} />
+                    <Field label={t("flowDescLabel")} value={flowForm.description} onChange={(v) => setFlowForm((f) => ({ ...f, description: v }))} />
                 </div>
                 <label className="block space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">
-                    节点列表（每行一个，依序执行）
+                      {t("nodesLabel")}
                   </span>
                   <textarea
                     value={flowForm.nodes}
                     onChange={(event) => setFlowForm((f) => ({ ...f, nodes: event.target.value }))}
                     className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    placeholder={"检索资料\n分析推理\n生成结论"}
+                      placeholder={t("nodesPlaceholder")}
                   />
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">所属课程（可空，绑定后仅该课程学生可运行）</span>
+                    <span className="text-xs font-medium text-muted-foreground">{t("flowCourseLabel")}</span>
                   <select
                     value={flowForm.courseId}
                     onChange={(event) => setFlowForm((f) => ({ ...f, courseId: event.target.value }))}
                     className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                   >
-                    <option value="">不绑定课程</option>
+                      <option value="">{t("noCourseOption")}</option>
                     {courses.map((course) => (
                       <option key={course.id} value={course.id}>{course.name}</option>
                     ))}
@@ -580,7 +580,7 @@ export default function AiToolsContent() {
                 </label>
                 <div className="flex justify-end">
                   <Button onClick={() => void submitFlow()} disabled={actionId !== null || !flowForm.name.trim()}>
-                    创建流程
+                      {t("createFlow")}
                   </Button>
                 </div>
               </>
@@ -594,22 +594,22 @@ export default function AiToolsContent() {
         <Card>
           <CardContent className="space-y-3 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">向「{docTarget.name}」添加文档</h2>
-              <Button variant="ghost" size="sm" onClick={() => setDocTarget(null)}>关闭</Button>
+                <h2 className="text-base font-semibold">{t("docDialogTitle", { name: docTarget.name })}</h2>
+                <Button variant="ghost" size="sm" onClick={() => setDocTarget(null)}>{t("close")}</Button>
             </div>
-            <Field label="文档标题" value={docForm.title} onChange={(v) => setDocForm((f) => ({ ...f, title: v }))} />
+              <Field label={t("docTitleLabel")} value={docForm.title} onChange={(v) => setDocForm((f) => ({ ...f, title: v }))} />
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">文档内容（必填，将按 400 字切分入库）</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("docContentLabel")}</span>
               <textarea
                 value={docForm.content}
                 onChange={(event) => setDocForm((f) => ({ ...f, content: event.target.value }))}
                 className="min-h-32 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                placeholder="粘贴课程资料内容……"
+                  placeholder={t("docContentPlaceholder")}
               />
             </label>
             <div className="flex justify-end">
               <Button onClick={() => void submitDocument()} disabled={actionId !== null || !docForm.content.trim()}>
-                入库文档
+                  {t("ingestDoc")}
               </Button>
             </div>
           </CardContent>
@@ -618,11 +618,11 @@ export default function AiToolsContent() {
 
       {/* 列表 */}
       {loading ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : tab === "prompt" ? (
         <div className="grid gap-3 md:grid-cols-2">
           {templates.length === 0 ? (
-            <p className="col-span-full py-10 text-center text-sm text-muted-foreground">暂无提示词模板。</p>
+              <p className="col-span-full py-10 text-center text-sm text-muted-foreground">{t("emptyTemplates")}</p>
           ) : (
             templates.map((template) => (
               <Card key={template.id}>
@@ -633,7 +633,7 @@ export default function AiToolsContent() {
                       <h3 className="truncate text-sm font-semibold">{template.title}</h3>
                     </div>
                     <Badge variant={template.status === "ACTIVE" ? "default" : "secondary"} className="shrink-0 text-[10px]">
-                      {STATUS_LABELS[template.status] ?? template.status}
+                        {STATUS_LABEL_KEYS[template.status] ? t(STATUS_LABEL_KEYS[template.status]) : template.status}
                     </Badge>
                   </div>
                   {template.code && (
@@ -651,7 +651,7 @@ export default function AiToolsContent() {
                         disabled={actionId !== null}
                         onClick={() => void changeTemplateStatus(template, "archive")}
                       >
-                        <Archive className="size-3.5" /> 归档
+                          <Archive className="size-3.5" /> {t("archive")}
                       </Button>
                     ) : (
                       <Button
@@ -661,7 +661,7 @@ export default function AiToolsContent() {
                         disabled={actionId !== null}
                         onClick={() => void changeTemplateStatus(template, "activate")}
                       >
-                        <RotateCcw className="size-3.5" /> 启用
+                          <RotateCcw className="size-3.5" /> {t("activate")}
                       </Button>
                     )}
                   </div>
@@ -673,7 +673,7 @@ export default function AiToolsContent() {
       ) : tab === "rag" ? (
         <div className="space-y-3">
           {bases.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">暂无知识库。</p>
+              <p className="py-10 text-center text-sm text-muted-foreground">{t("emptyBases")}</p>
           ) : (
             bases.map((base) => (
               <Card key={base.id}>
@@ -685,12 +685,12 @@ export default function AiToolsContent() {
                     <div className="flex items-center gap-2">
                       <h3 className="truncate text-sm font-semibold">{base.name}</h3>
                       <Badge variant="outline" className="text-[10px]">
-                        {SCOPE_LABELS[base.scope] ?? base.scope}
+                          {SCOPE_LABEL_KEYS[base.scope] ? t(SCOPE_LABEL_KEYS[base.scope]) : base.scope}
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {base.documentCount} 个文档 · {base.chunkCount} 个检索片段
-                      {base.courseId ? " · 已绑定课程" : ""}
+                        {t("docCount", { docs: base.documentCount, chunks: base.chunkCount })}
+                        {base.courseId ? ` · ${t("boundCourse")}` : ""}
                     </p>
                   </div>
                   <Button
@@ -704,7 +704,7 @@ export default function AiToolsContent() {
                       setSuccess("");
                     }}
                   >
-                    <FileText className="size-3.5" /> 添加文档
+                      <FileText className="size-3.5" /> {t("addDocument")}
                   </Button>
                 </CardContent>
               </Card>
@@ -714,7 +714,7 @@ export default function AiToolsContent() {
       ) : tab === "agent" ? (
         <div className="space-y-3">
           {flows.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">暂无 Agent 流程。</p>
+              <p className="py-10 text-center text-sm text-muted-foreground">{t("emptyFlows")}</p>
           ) : (
             flows.map((flow) => (
               <Card key={flow.id}>
@@ -726,12 +726,12 @@ export default function AiToolsContent() {
                     <div className="flex items-center gap-2">
                       <h3 className="truncate text-sm font-semibold">{flow.name}</h3>
                       <Badge variant={flow.status === "PUBLISHED" ? "default" : "secondary"} className="text-[10px]">
-                        {STATUS_LABELS[flow.status] ?? flow.status}
+                          {STATUS_LABEL_KEYS[flow.status] ? t(STATUS_LABEL_KEYS[flow.status]) : flow.status}
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {flow.description || "暂无说明"} · 已运行 {flow.runCount} 次
-                      {flow.courseId ? " · 已绑定课程" : ""}
+                        {flow.description || t("noDescription")} · {t("runCount", { count: flow.runCount })}
+                        {flow.courseId ? ` · ${t("boundCourse")}` : ""}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1">
@@ -740,7 +740,7 @@ export default function AiToolsContent() {
                         variant="ghost"
                         size="icon"
                         className="size-8 text-green-600"
-                        title="发布"
+                          title={t("publish")}
                         disabled={actionId !== null}
                         onClick={() => void changeFlowStatus(flow, "publish")}
                       >
@@ -752,7 +752,7 @@ export default function AiToolsContent() {
                         variant="ghost"
                         size="icon"
                         className="size-8 text-destructive"
-                        title="归档"
+                          title={t("archive")}
                         disabled={actionId !== null}
                         onClick={() => void changeFlowStatus(flow, "archive")}
                       >
@@ -771,12 +771,11 @@ export default function AiToolsContent() {
             <CardContent className="flex flex-wrap items-center gap-4 p-4">
               <div className="flex items-center gap-2">
                 <Activity className="size-4 text-primary" />
-                <h2 className="text-sm font-semibold">调用审计</h2>
+                  <h2 className="text-sm font-semibold">{t("auditTitle")}</h2>
               </div>
               {callLogs && (
                 <span className="text-xs text-muted-foreground">
-                  共 {callLogs.total} 次调用 · 输入 {callLogs.inputTokens} tokens ·
-                  输出 {callLogs.outputTokens} tokens
+                    {t("auditSummary", { total: callLogs.total, input: callLogs.inputTokens, output: callLogs.outputTokens })}
                 </span>
               )}
               <Button
@@ -786,33 +785,33 @@ export default function AiToolsContent() {
                 onClick={() => void loadAudit()}
                 disabled={auditLoading}
               >
-                <RefreshCw className="size-3.5" /> {auditLoading ? "加载中" : "刷新"}
+                  <RefreshCw className="size-3.5" /> {auditLoading ? t("loadingShort") : t("refresh")}
               </Button>
             </CardContent>
           </Card>
 
           <p className="text-xs text-muted-foreground">
-            仅展示本人（教师账号）发起的模型调用，最近 {callLogs?.pageSize ?? 20} 条。
+              {t("auditScope", { count: callLogs?.pageSize ?? 20 })}
           </p>
 
           {auditError ? (
             <p className="py-10 text-center text-sm text-muted-foreground">{auditError}</p>
           ) : !callLogs || callLogs.items.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              暂无调用记录。学生使用模型对话时也会产生调用审计。
+                {t("emptyCalls")}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-xl border">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 font-medium">时间</th>
-                    <th className="px-3 py-2 font-medium">调用者</th>
-                    <th className="px-3 py-2 font-medium">模型</th>
-                    <th className="px-3 py-2 font-medium">Token（入/出）</th>
-                    <th className="px-3 py-2 font-medium">耗时</th>
-                    <th className="px-3 py-2 font-medium">状态</th>
-                    <th className="px-3 py-2 font-medium">提示词</th>
+                      <th className="px-3 py-2 font-medium">{t("colTime")}</th>
+                      <th className="px-3 py-2 font-medium">{t("colUser")}</th>
+                      <th className="px-3 py-2 font-medium">{t("colModel")}</th>
+                      <th className="px-3 py-2 font-medium">{t("colTokens")}</th>
+                      <th className="px-3 py-2 font-medium">{t("colLatency")}</th>
+                      <th className="px-3 py-2 font-medium">{t("colStatus")}</th>
+                      <th className="px-3 py-2 font-medium">{t("colPrompt")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -824,7 +823,7 @@ export default function AiToolsContent() {
                       <td className="px-3 py-2">{item.userName}</td>
                       <td className="px-3 py-2">
                         {item.modelName}
-                        <span className="ml-1 text-muted-foreground">（{item.providerName}）</span>
+                          <span className="ml-1 text-muted-foreground">{t("providerSuffix", { provider: item.providerName })}</span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         {item.inputTokens} / {item.outputTokens}
@@ -837,7 +836,7 @@ export default function AiToolsContent() {
                           variant={item.status === "SUCCEEDED" ? "default" : "secondary"}
                           className="text-[10px]"
                         >
-                          {CALL_STATUS_LABELS[item.status] ?? item.status}
+                            {CALL_STATUS_LABEL_KEYS[item.status] ? t(CALL_STATUS_LABEL_KEYS[item.status]) : item.status}
                         </Badge>
                       </td>
                       <td className="max-w-[18rem] truncate px-3 py-2 text-muted-foreground">

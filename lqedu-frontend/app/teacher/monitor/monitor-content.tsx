@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getTranslations } from "@/lib/static-translations";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 import {
   BarChart3,
   Download,
@@ -62,8 +62,15 @@ interface MissingEntry {
   username: string;
 }
 
-function exportCsv(gradebook: GradebookData) {
-  const header = ["学生姓名", "用户名", "提交数", "已评分", "缺交", "平均分"];
+function exportCsv(gradebook: GradebookData, t: Translator) {
+  const header = [
+    t("csvHeaders.studentName"),
+    t("csvHeaders.username"),
+    t("csvHeaders.submissionCount"),
+    t("csvHeaders.gradedCount"),
+    t("csvHeaders.missingCount"),
+    t("csvHeaders.averageScore"),
+  ];
   const lines = [header.join(",")];
   for (const row of gradebook.rows) {
     lines.push([
@@ -79,7 +86,7 @@ function exportCsv(gradebook: GradebookData) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `成绩单-${gradebook.courseName}.csv`;
+  anchor.download = t("csvFileName", { name: gradebook.courseName });
   anchor.click();
   URL.revokeObjectURL(url);
 }
@@ -107,15 +114,15 @@ export default function MonitorContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取成绩单失败。");
+        throw new Error(body.message ?? t("loadGradebookFailed"));
       }
       setGradebook(body);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取成绩单失败。");
+      setError(err instanceof Error ? err.message : t("loadGradebookFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const loadAssignments = useCallback(async (id: string) => {
     try {
@@ -125,10 +132,10 @@ export default function MonitorContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取作业列表失败。");
+        throw new Error(body.message ?? t("loadAssignmentsFailed"));
       }
       if (!Array.isArray(body.items)) {
-        throw new Error("作业列表数据格式异常，请联系管理员。");
+        throw new Error(t("assignmentsInvalid"));
       }
       setAssignments(body.items);
       // 接口单页上限 100（后端 clamp 到 [1,100]）；记录 total 以便在渲染处显式提示截断
@@ -138,9 +145,9 @@ export default function MonitorContent() {
       setMissing([]);
     } catch (err) {
       // 作业下拉失败若被吞掉，会显示成「这门课没有作业」，与事实不符。
-      setError(err instanceof Error ? err.message : "获取作业列表失败。");
+      setError(err instanceof Error ? err.message : t("loadAssignmentsFailed"));
     }
-  }, []);
+  }, [t]);
 
   const loadAnalytics = useCallback(async (id: string) => {
     setError("");
@@ -151,33 +158,33 @@ export default function MonitorContent() {
       ]);
       const [analyticsBody, missingBody] = await Promise.all([analyticsRes.json(), missingRes.json()]);
       if (!analyticsRes.ok) {
-        throw new Error(analyticsBody.message ?? "获取作业统计失败。");
+        throw new Error(analyticsBody.message ?? t("loadAnalyticsFailed"));
       }
       setAnalytics(analyticsBody);
       setMissing(missingRes.ok && Array.isArray(missingBody.items) ? missingBody.items : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取作业统计失败。");
+      setError(err instanceof Error ? err.message : t("loadAnalyticsFailed"));
     }
-  }, []);
+  }, [t]);
 
   const loadCourses = useCallback(async () => {
     try {
       const response = await fetch("/api/teacher/courses", { cache: "no-store", credentials: "include" });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取课程列表失败。");
+        throw new Error(body.message ?? t("loadCoursesFailed"));
       }
       if (!Array.isArray(body)) {
-        throw new Error("课程列表数据格式异常，请联系管理员。");
+        throw new Error(t("coursesInvalid"));
       }
       setCourses(body);
       if (body.length > 0) {
         setCourseId((current) => current || body[0].id);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取课程列表失败。");
+      setError(err instanceof Error ? err.message : t("loadCoursesFailed"));
     }
-  }, [setCourseId]);
+  }, [setCourseId, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -222,26 +229,26 @@ export default function MonitorContent() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1.5">
-          <span className="text-xs font-medium text-muted-foreground">课程</span>
+          <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
           <select
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
             className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
           >
-            <option value="">请选择课程</option>
+            <option value="">{t("selectCourse")}</option>
             {courses.map((course) => (
               <option key={course.id} value={course.id}>{course.name}</option>
             ))}
           </select>
         </label>
         <label className="space-y-1.5">
-          <span className="text-xs font-medium text-muted-foreground">作业（查看分布与未提交名单）</span>
+          <span className="text-xs font-medium text-muted-foreground">{t("assignmentLabel")}</span>
           <select
             value={assignmentId}
             onChange={(e) => handleAssignmentChange(e.target.value)}
             className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
           >
-            <option value="">选择作业</option>
+            <option value="">{t("selectAssignment")}</option>
             {assignments.map((assignment) => (
               <option key={assignment.id} value={assignment.id}>{assignment.title}</option>
             ))}
@@ -249,7 +256,7 @@ export default function MonitorContent() {
           {/* 下拉缺选项会直接阻断选择：截断必须显式说明，不能让教师以为作业不存在 */}
           {assignmentsTotal > assignments.length && (
             <p className="text-xs text-muted-foreground">
-              作业较多，仅列出前 {assignments.length} 条（共 {assignmentsTotal} 条）。
+              {t("assignmentsTruncated", { shown: assignments.length, total: assignmentsTotal })}
             </p>
           )}
         </label>
@@ -260,10 +267,10 @@ export default function MonitorContent() {
       {/* 统计卡片 */}
       <div className="grid gap-4 sm:grid-cols-4">
         {[
-          { label: "课程学生", value: studentCount, icon: Users, color: "text-blue-600" },
-          { label: "已发布作业", value: gradebook?.totalAssignments ?? 0, icon: ClipboardList, color: "text-green-600" },
-          { label: "已评分提交", value: gradebook?.rows.reduce((sum, row) => sum + row.gradedCount, 0) ?? 0, icon: BarChart3, color: "text-purple-600" },
-          { label: "缺交合计", value: gradebook?.rows.reduce((sum, row) => sum + row.missingCount, 0) ?? 0, icon: AlertTriangle, color: "text-orange-600" },
+          { label: t("stats.students"), value: studentCount, icon: Users, color: "text-blue-600" },
+          { label: t("stats.publishedAssignments"), value: gradebook?.totalAssignments ?? 0, icon: ClipboardList, color: "text-green-600" },
+          { label: t("stats.gradedSubmissions"), value: gradebook?.rows.reduce((sum, row) => sum + row.gradedCount, 0) ?? 0, icon: BarChart3, color: "text-purple-600" },
+          { label: t("stats.missingTotal"), value: gradebook?.rows.reduce((sum, row) => sum + row.missingCount, 0) ?? 0, icon: AlertTriangle, color: "text-orange-600" },
         ].map((stat) => {
           const Icon = stat.icon;
           return (
@@ -285,13 +292,13 @@ export default function MonitorContent() {
         <Card>
           <CardContent className="space-y-3 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">作业分析：{analytics.title}</h2>
+              <h2 className="text-base font-semibold">{t("analyticsPanel.title", { title: analytics.title })}</h2>
               <div className="flex gap-3 text-xs text-muted-foreground">
-                <span>提交 {analytics.submissionCount}</span>
-                <span>已评 {analytics.gradedCount}</span>
-                <span>平均 {analytics.averageScore ?? "-"}</span>
-                <span>最高 {analytics.highestScore ?? "-"}</span>
-                <span>最低 {analytics.lowestScore ?? "-"}</span>
+                <span>{t("analyticsPanel.submission", { count: analytics.submissionCount })}</span>
+                <span>{t("analyticsPanel.graded", { count: analytics.gradedCount })}</span>
+                <span>{t("analyticsPanel.average", { score: analytics.averageScore ?? "-" })}</span>
+                <span>{t("analyticsPanel.highest", { score: analytics.highestScore ?? "-" })}</span>
+                <span>{t("analyticsPanel.lowest", { score: analytics.lowestScore ?? "-" })}</span>
               </div>
             </div>
             <div className="flex h-32 items-end gap-2">
@@ -315,7 +322,7 @@ export default function MonitorContent() {
         <Card>
           <CardContent className="space-y-2 p-4">
             <h2 className="flex items-center gap-2 text-base font-semibold">
-              <AlertTriangle className="size-4 text-orange-600" /> 未提交名单（{missing.length} 人）
+              <AlertTriangle className="size-4 text-orange-600" /> {t("missingTitle", { count: missing.length })}
             </h2>
             <div className="flex flex-wrap gap-2">
               {missing.map((entry) => (
@@ -333,27 +340,29 @@ export default function MonitorContent() {
       <Card>
         <CardContent className="p-0">
           <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-base font-semibold">课程成绩单{gradebook ? `：${gradebook.courseName}` : ""}</h2>
+            <h2 className="text-base font-semibold">
+              {gradebook ? t("gradebook.titleWithCourse", { name: gradebook.courseName }) : t("gradebook.title")}
+            </h2>
             <Button
               variant="outline"
               size="sm"
               className="gap-1"
               disabled={!gradebook || gradebook.rows.length === 0}
-              onClick={() => gradebook && exportCsv(gradebook)}
+              onClick={() => gradebook && exportCsv(gradebook, t)}
             >
-              <Download className="size-3.5" /> 导出 CSV
+              <Download className="size-3.5" /> {t("gradebook.export")}
             </Button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">学生</th>
-                  <th className="px-4 py-3">用户名</th>
-                  <th className="px-4 py-3">提交</th>
-                  <th className="px-4 py-3">已评分</th>
-                  <th className="px-4 py-3">缺交</th>
-                  <th className="px-4 py-3">平均分</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.student")}</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.username")}</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.submissions")}</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.graded")}</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.missing")}</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.average")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -374,13 +383,13 @@ export default function MonitorContent() {
                 {!loading && gradebook && gradebook.rows.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                      该课程暂无学生。
+                      {t("gradebook.empty")}
                     </td>
                   </tr>
                 )}
                 {loading && !gradebook && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">加载中...</td>
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("gradebook.loading")}</td>
                   </tr>
                 )}
               </tbody>

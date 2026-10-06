@@ -65,15 +65,15 @@ export default function TeacherCoursesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取课程列表失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       setCourses(Array.isArray(body) ? body : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取课程列表失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -107,11 +107,11 @@ export default function TeacherCoursesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取课程详情失败。");
+        throw new Error(body.message ?? t("detailLoadFailed"));
       }
       setSelectedCourse(body);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取课程详情失败。");
+      setError(err instanceof Error ? err.message : t("detailLoadFailed"));
     }
   }
 
@@ -139,13 +139,13 @@ export default function TeacherCoursesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存课程失败。");
+        throw new Error(body.message ?? t("saveFailed"));
       }
-      setSuccess("课程已更新。");
+      setSuccess(t("saved"));
       closePanel();
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存课程失败。");
+      setError(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
       setActionId(null);
     }
@@ -165,14 +165,14 @@ export default function TeacherCoursesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "绑定班级失败。");
+          throw new Error(body.message ?? t("bindFailed"));
       }
-      setSuccess("课程班级已绑定。");
+        setSuccess(t("bound"));
       setClassText("");
       await openManagePanel(selectedCourse);
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "绑定班级失败。");
+        setError(err instanceof Error ? err.message : t("bindFailed"));
     } finally {
       setActionId(null);
     }
@@ -189,13 +189,13 @@ export default function TeacherCoursesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "解绑班级失败。");
+          throw new Error(body.message ?? t("unbindFailed"));
       }
-      setSuccess("已解绑班级。");
+        setSuccess(t("unbound"));
       setSelectedCourse(body);
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "解绑班级失败。");
+        setError(err instanceof Error ? err.message : t("unbindFailed"));
     } finally {
       setActionId(null);
     }
@@ -230,19 +230,19 @@ export default function TeacherCoursesContent() {
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold">编辑课程：{selectedCourse?.name}</h2>
-                <p className="text-xs text-muted-foreground">修改课程基础信息。</p>
+                  <h2 className="text-base font-semibold">{t("editTitle", { name: selectedCourse?.name ?? "" })}</h2>
+                  <p className="text-xs text-muted-foreground">{t("editDesc")}</p>
               </div>
-              <Button variant="ghost" onClick={closePanel}>关闭</Button>
+                <Button variant="ghost" onClick={closePanel}>{t("close")}</Button>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
-              <Field label="课程编码" value={form.code} onChange={(value) => setForm((f) => ({ ...f, code: value }))} />
-              <Field label="课程名称" value={form.name} onChange={(value) => setForm((f) => ({ ...f, name: value }))} required />
-              <Field label="课程描述" value={form.description} onChange={(value) => setForm((f) => ({ ...f, description: value }))} />
+                <Field label={t("fieldCode")} value={form.code} onChange={(value) => setForm((f) => ({ ...f, code: value }))} />
+                <Field label={t("fieldName")} value={form.name} onChange={(value) => setForm((f) => ({ ...f, name: value }))} required />
+                <Field label={t("fieldDescription")} value={form.description} onChange={(value) => setForm((f) => ({ ...f, description: value }))} />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={closePanel}>取消</Button>
-              <Button onClick={() => void submitEdit()} disabled={actionId !== null}>保存课程</Button>
+                <Button variant="outline" onClick={closePanel}>{t("cancel")}</Button>
+                <Button onClick={() => void submitEdit()} disabled={actionId !== null}>{t("saveCourse")}</Button>
             </div>
           </CardContent>
         </Card>
@@ -253,14 +253,14 @@ export default function TeacherCoursesContent() {
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold">课程管理：{selectedCourse?.name}</h2>
-                <p className="text-xs text-muted-foreground">查看已绑定教师与班级，添加班级请粘贴班级 UUID。</p>
+                  <h2 className="text-base font-semibold">{t("manageTitle", { name: selectedCourse?.name ?? "" })}</h2>
+                  <p className="text-xs text-muted-foreground">{t("manageDesc")}</p>
               </div>
-              <Button variant="ghost" onClick={closePanel}>关闭</Button>
+                <Button variant="ghost" onClick={closePanel}>{t("close")}</Button>
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">课程教师</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">{t("teachersLabel")}</p>
               <div className="flex flex-wrap gap-2">
                 {(selectedCourse?.teachers ?? []).map((teacher) => (
                   <Badge key={teacher.userId} variant="secondary" className="gap-1">
@@ -268,13 +268,13 @@ export default function TeacherCoursesContent() {
                   </Badge>
                 ))}
                 {(selectedCourse?.teachers ?? []).length === 0 && (
-                  <span className="text-sm text-muted-foreground">暂无教师，请联系管理员分配。</span>
+                    <span className="text-sm text-muted-foreground">{t("noTeachers")}</span>
                 )}
               </div>
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">已绑定班级</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">{t("boundClassesLabel")}</p>
               <div className="flex flex-wrap gap-2">
                 {(selectedCourse?.classes ?? []).map((relation) => (
                   <Badge key={relation.classId} variant="outline" className="gap-1">
@@ -286,20 +286,20 @@ export default function TeacherCoursesContent() {
                       type="button"
                       className="ml-1 rounded-sm hover:text-destructive"
                       onClick={() => void unbindClass(selectedCourse!.id, relation.classId)}
-                      title="解绑班级"
+                        title={t("unbindTitle")}
                     >
                       <X className="size-3" />
                     </button>
                   </Badge>
                 ))}
                 {(selectedCourse?.classes ?? []).length === 0 && (
-                  <span className="text-sm text-muted-foreground">暂无绑定班级。</span>
+                    <span className="text-sm text-muted-foreground">{t("noBoundClasses")}</span>
                 )}
               </div>
             </div>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">班级 UUID 列表</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("classUuidLabel")}</span>
               <textarea
                 value={classText}
                 onChange={(event) => setClassText(event.target.value)}
@@ -309,8 +309,8 @@ export default function TeacherCoursesContent() {
             </label>
 
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={closePanel}>关闭</Button>
-              <Button onClick={() => void submitBindClasses()} disabled={actionId !== null}>绑定班级</Button>
+              <Button variant="outline" onClick={closePanel}>{t("close")}</Button>
+              <Button onClick={() => void submitBindClasses()} disabled={actionId !== null}>{t("bindClasses")}</Button>
             </div>
 
             <div className="border-t pt-4">
@@ -322,11 +322,11 @@ export default function TeacherCoursesContent() {
 
       {/* 课程列表 */}
       {loading ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : filteredCourses.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
           <BookOpen className="mb-3 size-10 opacity-40" />
-          <p className="text-sm">暂无课程，请联系管理员创建课程并分配给您。</p>
+          <p className="text-sm">{t("empty")}</p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -346,11 +346,11 @@ export default function TeacherCoursesContent() {
                 </div>
                 <h3 className="mt-3 text-sm font-semibold line-clamp-1">{course.name}</h3>
                 <p className="mt-1 line-clamp-2 min-h-8 text-xs text-muted-foreground">
-                  {course.description || "暂无课程描述"}
+                  {course.description || t("noDescription")}
                 </p>
                 <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><Users className="size-3" /> {course.studentCount} 人</span>
-                  <span className="flex items-center gap-1"><Link2 className="size-3" /> {course.classCount} 个班</span>
+                  <span className="flex items-center gap-1"><Users className="size-3" /> {t("studentCount", { count: course.studentCount })}</span>
+                  <span className="flex items-center gap-1"><Link2 className="size-3" /> {t("classCount", { count: course.classCount })}</span>
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t pt-3">
                   <span className="text-xs font-mono text-muted-foreground">{course.code ?? course.id}</span>

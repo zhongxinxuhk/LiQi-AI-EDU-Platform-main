@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 
 interface ChapterNode {
   id: string;
@@ -40,13 +41,13 @@ interface ResourceItem {
   status: string;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  DOC: "文档",
-  SLIDES: "课件",
-  VIDEO: "视频",
-  DATASET: "数据集",
-  CODE: "代码模板",
-  OTHER: "其他",
+const TYPE_LABEL_KEYS: Record<string, string> = {
+  DOC: "typeLabels.DOC",
+  SLIDES: "typeLabels.SLIDES",
+  VIDEO: "typeLabels.VIDEO",
+  DATASET: "typeLabels.DATASET",
+  CODE: "typeLabels.CODE",
+  OTHER: "typeLabels.OTHER",
 };
 
 const TYPE_ICONS: Record<string, typeof FileText> = {
@@ -74,6 +75,7 @@ interface ResourceFormState {
 }
 
 export default function CurriculumManager({ courseId }: { courseId: string }) {
+  const t = getTranslations("Teacher.courses.curriculum");
   const [tree, setTree] = useState<ChapterNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -99,15 +101,15 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取课程大纲失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       setTree(Array.isArray(body) ? body : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取课程大纲失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -140,11 +142,11 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取资源列表失败。");
+        throw new Error(body.message ?? t("resourcesLoadFailed"));
       }
       setResources((current) => ({ ...current, [chapterId]: Array.isArray(body.items) ? body.items : [] }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取资源列表失败。");
+      setError(err instanceof Error ? err.message : t("resourcesLoadFailed"));
     }
   }
 
@@ -167,15 +169,15 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建章节失败。");
+        throw new Error(body.message ?? t("createFailed"));
       }
-      setSuccess("章节已创建。");
+      setSuccess(t("created"));
       setChapterForm({ title: "", description: "", sortOrder: "" });
       setChapterFormOpen(false);
       setChapterFormParent(null);
       await loadTree();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建章节失败。");
+      setError(err instanceof Error ? err.message : t("createFailed"));
     } finally {
       setActionId(null);
     }
@@ -192,12 +194,12 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "归档章节失败。");
+        throw new Error(body.message ?? t("archiveChapterFailed"));
       }
-      setSuccess("章节已归档。");
+      setSuccess(t("chapterArchived"));
       await loadTree();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "归档章节失败。");
+      setError(err instanceof Error ? err.message : t("archiveChapterFailed"));
     } finally {
       setActionId(null);
     }
@@ -225,9 +227,9 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "添加资源失败。");
+        throw new Error(body.message ?? t("addResourceFailed"));
       }
-      setSuccess("资源已添加。");
+      setSuccess(t("resourceAdded"));
       setResourceForm({ title: "", type: "DOC", fileName: "", sizeBytes: "", url: "", groupId: "" });
       setResourceFormTarget(null);
       if (resourceFormTarget) {
@@ -235,7 +237,7 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       }
       await loadTree();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "添加资源失败。");
+      setError(err instanceof Error ? err.message : t("addResourceFailed"));
     } finally {
       setActionId(null);
     }
@@ -252,12 +254,12 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "归档资源失败。");
+        throw new Error(body.message ?? t("archiveResourceFailed"));
       }
-      setSuccess("资源已归档。");
+      setSuccess(t("resourceArchived"));
       await Promise.all([loadResources(chapterId), loadTree()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "归档资源失败。");
+      setError(err instanceof Error ? err.message : t("archiveResourceFailed"));
     } finally {
       setActionId(null);
     }
@@ -281,9 +283,9 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-muted-foreground">章节与资源（正式文件上传接入对象存储后开放）</p>
+          <p className="text-xs font-medium text-muted-foreground">{t("title")}</p>
         <Button variant="outline" size="sm" className="gap-1" onClick={() => openChapterForm(null)}>
-          <FolderPlus className="size-3.5" /> 添加章节
+            <FolderPlus className="size-3.5" /> {t("addChapter")}
         </Button>
       </div>
 
@@ -291,9 +293,9 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       {success && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{success}</p>}
 
       {loading ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">加载中...</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : tree.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">暂无章节，点击“添加章节”开始建设课程大纲。</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
         <div className="space-y-1">
           {tree.map((node) => (
@@ -309,7 +311,7 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
               onAddResource={openResourceForm}
               onArchiveChapter={archiveChapter}
               onArchiveResource={archiveResource}
-              typeLabels={TYPE_LABELS}
+                t={t}
               typeIcons={TYPE_ICONS}
             />
           ))}
@@ -319,30 +321,30 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       {chapterFormOpen && (
         <div className="rounded-lg border bg-muted/30 p-3">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-medium">添加章节{chapterFormParent ? "（子章节）" : ""}</p>
+              <p className="text-sm font-medium">{t("addChapterForm")}{chapterFormParent ? t("subChapterSuffix") : ""}</p>
             <button type="button" className="rounded-sm p-0.5 hover:text-destructive" onClick={() => setChapterFormOpen(false)}>
               <X className="size-4" />
             </button>
           </div>
           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_90px_auto]">
             <Input
-              placeholder="章节名称（必填）"
+                placeholder={t("chapterTitlePlaceholder")}
               value={chapterForm.title}
               onChange={(event) => setChapterForm((f) => ({ ...f, title: event.target.value }))}
             />
             <Input
-              placeholder="章节描述（可空）"
+                placeholder={t("chapterDescriptionPlaceholder")}
               value={chapterForm.description}
               onChange={(event) => setChapterForm((f) => ({ ...f, description: event.target.value }))}
             />
             <Input
-              placeholder="排序"
+                placeholder={t("sortOrderPlaceholder")}
               type="number"
               value={chapterForm.sortOrder}
               onChange={(event) => setChapterForm((f) => ({ ...f, sortOrder: event.target.value }))}
             />
             <Button size="sm" onClick={() => void submitChapter()} disabled={actionId !== null || !chapterForm.title.trim()}>
-              保存
+                {t("save")}
             </Button>
           </div>
         </div>
@@ -351,14 +353,14 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
       {resourceFormTarget && (
         <div className="rounded-lg border bg-muted/30 p-3">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-medium">添加资源</p>
+              <p className="text-sm font-medium">{t("addResource")}</p>
             <button type="button" className="rounded-sm p-0.5 hover:text-destructive" onClick={() => setResourceFormTarget(null)}>
               <X className="size-4" />
             </button>
           </div>
           <div className="grid gap-2 sm:grid-cols-4">
             <Input
-              placeholder="资源名称（必填）"
+                placeholder={t("resourceTitlePlaceholder")}
               value={resourceForm.title}
               onChange={(event) => setResourceForm((f) => ({ ...f, title: event.target.value }))}
             />
@@ -367,34 +369,34 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
               onChange={(event) => setResourceForm((f) => ({ ...f, type: event.target.value }))}
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
             >
-              {Object.entries(TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+                {Object.entries(TYPE_LABEL_KEYS).map(([value, key]) => (
+                  <option key={value} value={value}>{t(key)}</option>
               ))}
             </select>
             <Input
-              placeholder="文件名"
+                placeholder={t("fileNamePlaceholder")}
               value={resourceForm.fileName}
               onChange={(event) => setResourceForm((f) => ({ ...f, fileName: event.target.value }))}
             />
             <Input
-              placeholder="大小（字节）"
+                placeholder={t("sizeBytesPlaceholder")}
               type="number"
               value={resourceForm.sizeBytes}
               onChange={(event) => setResourceForm((f) => ({ ...f, sizeBytes: event.target.value }))}
             />
             <Input
-              placeholder="下载地址（可空）"
+                placeholder={t("urlPlaceholder")}
               value={resourceForm.url}
               onChange={(event) => setResourceForm((f) => ({ ...f, url: event.target.value }))}
             />
             <Input
-              placeholder="版本组 ID（同组提交视为新版本）"
+                placeholder={t("groupIdPlaceholder")}
               value={resourceForm.groupId}
               onChange={(event) => setResourceForm((f) => ({ ...f, groupId: event.target.value }))}
             />
             <div className="col-span-2 flex justify-end">
               <Button size="sm" onClick={() => void submitResource()} disabled={actionId !== null}>
-                添加
+                  {t("add")}
               </Button>
             </div>
           </div>
@@ -415,7 +417,7 @@ function ChapterRow({
   onAddResource,
   onArchiveChapter,
   onArchiveResource,
-  typeLabels,
+  t,
   typeIcons,
 }: {
   node: ChapterNode;
@@ -428,7 +430,7 @@ function ChapterRow({
   onAddResource: (chapterId: string) => void;
   onArchiveChapter: (chapterId: string) => void;
   onArchiveResource: (chapterId: string, resourceId: string) => void;
-  typeLabels: Record<string, string>;
+  t: Translator;
   typeIcons: Record<string, typeof FileText>;
 }) {
   const isOpen = expanded.has(node.id);
@@ -452,13 +454,13 @@ function ChapterRow({
           )}
           <FolderOpen className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
           <span className="truncate text-sm font-medium">{node.title}</span>
-          {node.resourceCount > 0 && <Badge variant="secondary" className="text-[10px]">{node.resourceCount} 资源</Badge>}
+          {node.resourceCount > 0 && <Badge variant="secondary" className="text-[10px]">{t("resourceCount", { count: node.resourceCount })}</Badge>}
         </button>
         <div className="flex shrink-0 gap-1">
-          <Button variant="ghost" size="icon" className="size-7" onClick={() => onAddChild(node.id)} title="添加子章节">
+          <Button variant="ghost" size="icon" className="size-7" onClick={() => onAddChild(node.id)} title={t("addChildTitle")}>
             <FolderPlus className="size-3.5" />
           </Button>
-          <Button variant="ghost" size="icon" className="size-7" onClick={() => onAddResource(node.id)} title="添加资源">
+          <Button variant="ghost" size="icon" className="size-7" onClick={() => onAddResource(node.id)} title={t("addResourceTitle")}>
             <FilePlus className="size-3.5" />
           </Button>
           <Button
@@ -467,7 +469,7 @@ function ChapterRow({
             className="size-7 text-destructive"
             disabled={actionId !== null}
             onClick={() => onArchiveChapter(node.id)}
-            title="归档章节"
+            title={t("archiveChapterTitle")}
           >
             <Archive className="size-3.5" />
           </Button>
@@ -483,14 +485,14 @@ function ChapterRow({
                 <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate text-xs">{resource.title}</span>
                 {resource.version > 1 && <Badge variant="outline" className="text-[10px]">v{resource.version}</Badge>}
-                <span className="text-[10px] text-muted-foreground">{typeLabels[resource.type] ?? resource.type}</span>
+                <span className="text-[10px] text-muted-foreground">{TYPE_LABEL_KEYS[resource.type] ? t(TYPE_LABEL_KEYS[resource.type]) : resource.type}</span>
                 <Button
                   variant="ghost"
                   size="icon"
                   className="size-6 text-destructive"
                   disabled={actionId !== null}
                   onClick={() => onArchiveResource(node.id, resource.id)}
-                  title="归档资源"
+                  title={t("archiveResourceTitle")}
                 >
                   <Archive className="size-3" />
                 </Button>
@@ -515,7 +517,7 @@ function ChapterRow({
               onAddResource={onAddResource}
               onArchiveChapter={onArchiveChapter}
               onArchiveResource={onArchiveResource}
-              typeLabels={typeLabels}
+              t={t}
               typeIcons={typeIcons}
             />
           ))}

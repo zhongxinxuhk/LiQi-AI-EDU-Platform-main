@@ -77,7 +77,7 @@ export function TeacherDashboardContent() {
       });
       const body: TeacherSummary | { message?: string } = await response.json();
       if (!response.ok) {
-        throw new Error((body as { message?: string }).message ?? "获取教学工作台数据失败。");
+        throw new Error((body as { message?: string }).message ?? t("loadFailed"));
       }
       const data = body as TeacherSummary;
       setSummary({
@@ -92,12 +92,12 @@ export function TeacherDashboardContent() {
         notIntegrated: Array.isArray(data.notIntegrated) ? data.notIntegrated : [],
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取教学工作台数据失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -125,9 +125,9 @@ export function TeacherDashboardContent() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <Badge variant="secondary" className="mb-3">Teaching Workspace</Badge>
-            <h1 className="text-2xl font-semibold tracking-tight">教学工作台</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              聚合您的课程数、已发布作业、学生人数与待批改总数，全部按当前登录教师维度实时统计。
+              {t("subtitle")}
             </p>
           </div>
           <div className="flex flex-col items-stretch gap-2">
@@ -138,7 +138,7 @@ export function TeacherDashboardContent() {
               onClick={() => void load(true)}
               disabled={refreshing || loading}
             >
-              <RefreshCw className={`size-4${refreshing ? " animate-spin" : ""}`} /> 刷新
+              <RefreshCw className={`size-4${refreshing ? " animate-spin" : ""}`} /> {t("refresh")}
             </Button>
             <div className="grid min-w-[320px] grid-cols-3 gap-2">
               {heroStats.map(([label, value]) => (
@@ -162,7 +162,7 @@ export function TeacherDashboardContent() {
       )}
 
       {loading && !summary ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">加载中...</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -194,15 +194,15 @@ export function TeacherDashboardContent() {
                     <ClipboardList className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">待批改提交总数</p>
+                    <p className="text-sm font-medium">{t("pendingTotal")}</p>
                     <p className="text-xs text-muted-foreground">{t("gradingDetailHint")}</p>
                   </div>
                   <Badge variant="secondary">
-                    {summary ? formatNumber(summary.pendingGradingCount) : "—"} 份
+                    {t("pendingBadge", { count: summary ? formatNumber(summary.pendingGradingCount) : "—" })}
                   </Badge>
                 </div>
                 <p className="rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
-                  按作业拆分的待批改明细未接入，请在批改中心查看逐份提交。
+                  {t("gradingNotIntegrated")}
                 </p>
               </div>
             </div>
@@ -221,7 +221,7 @@ export function TeacherDashboardContent() {
                     </div>
                   ))
                 ) : (
-                  <p className="py-8 text-center text-sm text-muted-foreground">暂无未接入项。</p>
+                  <p className="py-8 text-center text-sm text-muted-foreground">{t("emptyNotIntegrated")}</p>
                 )}
               </div>
             </div>
@@ -243,7 +243,7 @@ export function TeacherDashboardContent() {
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold">{course.name}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {course.code ?? "未编码"} · {course.studentCount} 人
+                            {course.code ?? t("noCode")} · {t("studentCount", { count: course.studentCount })}
                           </p>
                         </div>
                         <Badge
@@ -257,7 +257,7 @@ export function TeacherDashboardContent() {
                   ))
                 ) : (
                   <p className="py-8 text-center text-sm text-muted-foreground md:col-span-2">
-                    暂无关联课程。
+                    {t("emptyCourses")}
                   </p>
                 )}
               </div>
@@ -268,7 +268,7 @@ export function TeacherDashboardContent() {
               <div className="mt-4 rounded-lg border border-dashed px-3 py-10 text-center">
                 <BarChart3 className="mx-auto mb-3 size-8 opacity-40 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  活跃度曲线需要按日聚合调用日志，当前平台未接入。
+                  {t("activityTrendNotIntegrated")}
                 </p>
                 <Badge variant="secondary" className="mt-3 text-[10px]">
                   {t("notIntegrated")}

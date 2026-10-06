@@ -60,18 +60,25 @@ interface Dataset {
   status: string;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  CODING: "代码实验",
-  TRAINING: "模型训练",
-  DATA: "数据实验",
-  AI: "AI 实验",
+const TYPE_LABEL_KEYS: Record<string, string> = {
+  CODING: "typeLabels.CODING",
+  TRAINING: "typeLabels.TRAINING",
+  DATA: "typeLabels.DATA",
+  AI: "typeLabels.AI",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: "草稿",
-  PUBLISHED: "已发布",
-  ARCHIVED: "已归档",
-  DEPRECATED: "已废弃",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  DRAFT: "statusLabels.DRAFT",
+  PUBLISHED: "statusLabels.PUBLISHED",
+  ARCHIVED: "statusLabels.ARCHIVED",
+  DEPRECATED: "statusLabels.DEPRECATED",
+};
+
+const SCOPE_LABEL_KEYS: Record<string, string> = {
+  PUBLIC: "scopeLabels.PUBLIC",
+  COURSE: "scopeLabels.COURSE",
+  TEAM: "scopeLabels.TEAM",
+  PRIVATE: "scopeLabels.PRIVATE",
 };
 
 export default function ExperimentsContent() {
@@ -108,7 +115,7 @@ export default function ExperimentsContent() {
         coursesRes.json(), expRes.json(), imagesRes.json(), datasetsRes.json(),
       ]);
       if (!coursesRes.ok || !expRes.ok || !imagesRes.ok || !datasetsRes.ok) {
-        throw new Error((expBody.message ?? coursesBody.message ?? "加载数据失败。"));
+        throw new Error((expBody.message ?? coursesBody.message ?? t("loadFailed")));
       }
       setCourses(Array.isArray(coursesBody) ? coursesBody : []);
       setExperiments(Array.isArray(expBody.items) ? expBody.items : []);
@@ -118,12 +125,12 @@ export default function ExperimentsContent() {
         setExpForm((f) => ({ ...f, courseId: coursesBody[0].id }));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载数据失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -163,13 +170,13 @@ export default function ExperimentsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建实验模板失败。");
+        throw new Error(body.message ?? t("createExpFailed"));
       }
-      setSuccess("实验模板已创建。");
+      setSuccess(t("expCreated"));
       setFormOpen(false);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建实验模板失败。");
+      setError(err instanceof Error ? err.message : t("createExpFailed"));
     } finally {
       setActionId(null);
     }
@@ -194,13 +201,13 @@ export default function ExperimentsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建镜像失败。");
+        throw new Error(body.message ?? t("createImageFailed"));
       }
-      setSuccess("镜像已创建（真实构建待容器环境接入）。");
+      setSuccess(t("imageCreated"));
       setFormOpen(false);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建镜像失败。");
+      setError(err instanceof Error ? err.message : t("createImageFailed"));
     } finally {
       setActionId(null);
     }
@@ -225,13 +232,13 @@ export default function ExperimentsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建数据集失败。");
+        throw new Error(body.message ?? t("createDatasetFailed"));
       }
-      setSuccess("数据集已创建（文件上传待对象存储接入）。");
+      setSuccess(t("datasetCreated"));
       setFormOpen(false);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建数据集失败。");
+      setError(err instanceof Error ? err.message : t("createDatasetFailed"));
     } finally {
       setActionId(null);
     }
@@ -248,12 +255,12 @@ export default function ExperimentsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "更新实验模板失败。");
+        throw new Error(body.message ?? t("updateExpFailed"));
       }
-      setSuccess(action === "publish" ? "实验模板已发布。" : "实验模板已归档。");
+      setSuccess(action === "publish" ? t("expPublished") : t("expArchived"));
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "更新实验模板失败。");
+      setError(err instanceof Error ? err.message : t("updateExpFailed"));
     } finally {
       setActionId(null);
     }
@@ -270,21 +277,21 @@ export default function ExperimentsContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "更新镜像状态失败。");
+        throw new Error(body.message ?? t("updateImageFailed"));
       }
-      setSuccess(action === "publish" ? "镜像已发布。" : "镜像已废弃。");
+      setSuccess(action === "publish" ? t("imagePublished") : t("imageDeprecated"));
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "更新镜像状态失败。");
+      setError(err instanceof Error ? err.message : t("updateImageFailed"));
     } finally {
       setActionId(null);
     }
   }
 
   const tabs: { key: TabKey; label: string; icon: typeof FlaskConical }[] = [
-    { key: "experiments", label: "实验模板", icon: FlaskConical },
-    { key: "images", label: "实验镜像", icon: Box },
-    { key: "datasets", label: "数据集", icon: Database },
+    { key: "experiments", label: t("tabLabels.experiments"), icon: FlaskConical },
+    { key: "images", label: t("tabLabels.images"), icon: Box },
+    { key: "datasets", label: t("tabLabels.datasets"), icon: Database },
   ];
 
   return (
@@ -296,7 +303,7 @@ export default function ExperimentsContent() {
         </div>
         <Button className="gap-2" onClick={openForm}>
           <Plus className="size-4" />
-          {tab === "experiments" ? t("createExperiment") : tab === "images" ? "创建镜像" : "创建数据集"}
+          {tab === "experiments" ? t("createExperiment") : tab === "images" ? t("createLabels.image") : t("createLabels.dataset")}
         </Button>
       </div>
 
@@ -328,74 +335,74 @@ export default function ExperimentsContent() {
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">
-                {tab === "experiments" ? "创建实验模板" : tab === "images" ? "创建实验镜像" : "创建数据集"}
+                {tab === "experiments" ? t("formTitles.experiments") : tab === "images" ? t("formTitles.images") : t("formTitles.datasets")}
               </h2>
-              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>关闭</Button>
+              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>{t("close")}</Button>
             </div>
 
             {tab === "experiments" && (
               <>
                 <div className="grid gap-3 md:grid-cols-3">
-                  <Field label="实验名称（必填）" value={expForm.title} onChange={(v) => setExpForm((f) => ({ ...f, title: v }))} />
+                <Field label={t("expTitleLabel")} value={expForm.title} onChange={(v) => setExpForm((f) => ({ ...f, title: v }))} />
                   <label className="space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">实验类型</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("expTypeLabel")}</span>
                     <select
                       value={expForm.type}
                       onChange={(e) => setExpForm((f) => ({ ...f, type: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                      {Object.entries(TYPE_LABELS).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
+                    {Object.entries(TYPE_LABEL_KEYS).map(([value, key]) => (
+                      <option key={value} value={value}>{t(key)}</option>
                       ))}
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">所属课程（必填）</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("expCourseLabel")}</span>
                     <select
                       value={expForm.courseId}
                       onChange={(e) => setExpForm((f) => ({ ...f, courseId: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                      <option value="">请选择课程</option>
+                    <option value="">{t("selectCourse")}</option>
                       {courses.map((course) => (
                         <option key={course.id} value={course.id}>{course.name}</option>
                       ))}
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">运行镜像</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("imageLabel")}</span>
                     <select
                       value={expForm.imageId}
                       onChange={(e) => setExpForm((f) => ({ ...f, imageId: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                      <option value="">不绑定镜像</option>
+                    <option value="">{t("noImageOption")}</option>
                       {images.map((image) => (
                         <option key={image.id} value={image.id}>{image.name}:{image.tag}</option>
                       ))}
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">挂载数据集</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("datasetLabel")}</span>
                     <select
                       value={expForm.datasetId}
                       onChange={(e) => setExpForm((f) => ({ ...f, datasetId: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                      <option value="">不挂载数据集</option>
+                    <option value="">{t("noDatasetOption")}</option>
                       {datasets.map((dataset) => (
                         <option key={dataset.id} value={dataset.id}>{dataset.name}</option>
                       ))}
                     </select>
                   </label>
-                  <Field label="CPU（毫核）" type="number" value={expForm.cpuMilli} onChange={(v) => setExpForm((f) => ({ ...f, cpuMilli: v }))} />
-                  <Field label="内存（MB）" type="number" value={expForm.memoryMb} onChange={(v) => setExpForm((f) => ({ ...f, memoryMb: v }))} />
-                  <Field label="GPU（卡）" type="number" value={expForm.gpu} onChange={(v) => setExpForm((f) => ({ ...f, gpu: v }))} />
+                <Field label={t("cpuLabel")} type="number" value={expForm.cpuMilli} onChange={(v) => setExpForm((f) => ({ ...f, cpuMilli: v }))} />
+                <Field label={t("memoryLabel")} type="number" value={expForm.memoryMb} onChange={(v) => setExpForm((f) => ({ ...f, memoryMb: v }))} />
+                <Field label={t("gpuLabel")} type="number" value={expForm.gpu} onChange={(v) => setExpForm((f) => ({ ...f, gpu: v }))} />
                 </div>
-                <Field label="实验说明" value={expForm.instructions} onChange={(v) => setExpForm((f) => ({ ...f, instructions: v }))} />
+              <Field label={t("instructionsLabel")} value={expForm.instructions} onChange={(v) => setExpForm((f) => ({ ...f, instructions: v }))} />
                 <div className="flex justify-end">
                   <Button onClick={() => void submitExperiment()} disabled={actionId !== null || !expForm.title.trim() || !expForm.courseId}>
-                    创建实验模板
+                    {t("createExp")}
                   </Button>
                 </div>
               </>
@@ -404,15 +411,15 @@ export default function ExperimentsContent() {
             {tab === "images" && (
               <>
                 <div className="grid gap-3 md:grid-cols-2">
-                  <Field label="镜像名称（必填）" value={imageForm.name} onChange={(v) => setImageForm((f) => ({ ...f, name: v }))} />
-                  <Field label="标签" value={imageForm.tag} onChange={(v) => setImageForm((f) => ({ ...f, tag: v }))} />
-                  <Field label="框架" value={imageForm.framework} onChange={(v) => setImageForm((f) => ({ ...f, framework: v }))} />
-                  <Field label="镜像地址（预留，可空）" value={imageForm.dockerRef} onChange={(v) => setImageForm((f) => ({ ...f, dockerRef: v }))} />
+                <Field label={t("imageNameLabel")} value={imageForm.name} onChange={(v) => setImageForm((f) => ({ ...f, name: v }))} />
+                <Field label={t("imageTagLabel")} value={imageForm.tag} onChange={(v) => setImageForm((f) => ({ ...f, tag: v }))} />
+                <Field label={t("imageFrameworkLabel")} value={imageForm.framework} onChange={(v) => setImageForm((f) => ({ ...f, framework: v }))} />
+                <Field label={t("imageRefLabel")} value={imageForm.dockerRef} onChange={(v) => setImageForm((f) => ({ ...f, dockerRef: v }))} />
                 </div>
-                <Field label="描述" value={imageForm.description} onChange={(v) => setImageForm((f) => ({ ...f, description: v }))} />
+              <Field label={t("descriptionLabel")} value={imageForm.description} onChange={(v) => setImageForm((f) => ({ ...f, description: v }))} />
                 <div className="flex justify-end">
                   <Button onClick={() => void submitImage()} disabled={actionId !== null || !imageForm.name.trim()}>
-                    创建镜像
+                    {t("createImage")}
                   </Button>
                 </div>
               </>
@@ -421,29 +428,29 @@ export default function ExperimentsContent() {
             {tab === "datasets" && (
               <>
                 <div className="grid gap-3 md:grid-cols-3">
-                  <Field label="数据集名称（必填）" value={datasetForm.name} onChange={(v) => setDatasetForm((f) => ({ ...f, name: v }))} />
+                <Field label={t("datasetNameLabel")} value={datasetForm.name} onChange={(v) => setDatasetForm((f) => ({ ...f, name: v }))} />
                   <label className="space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">访问范围</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("scopeLabel")}</span>
                     <select
                       value={datasetForm.scope}
                       onChange={(e) => setDatasetForm((f) => ({ ...f, scope: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                     >
-                      <option value="PUBLIC">公开</option>
-                      <option value="COURSE">课程可见</option>
-                      <option value="TEAM">团队可见</option>
-                      <option value="PRIVATE">个人私有</option>
+                    <option value="PUBLIC">{t("scopeLabels.PUBLIC")}</option>
+                    <option value="COURSE">{t("scopeLabels.COURSE")}</option>
+                    <option value="TEAM">{t("scopeLabels.TEAM")}</option>
+                    <option value="PRIVATE">{t("scopeLabels.PRIVATE")}</option>
                     </select>
                   </label>
                   {datasetForm.scope === "COURSE" && (
                     <label className="space-y-1.5">
-                      <span className="text-xs font-medium text-muted-foreground">所属课程</span>
+                      <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
                       <select
                         value={datasetForm.courseId}
                         onChange={(e) => setDatasetForm((f) => ({ ...f, courseId: e.target.value }))}
                         className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                       >
-                        <option value="">请选择课程</option>
+                        <option value="">{t("selectCourse")}</option>
                         {courses.map((course) => (
                           <option key={course.id} value={course.id}>{course.name}</option>
                         ))}
@@ -451,10 +458,10 @@ export default function ExperimentsContent() {
                     </label>
                   )}
                 </div>
-                <Field label="描述" value={datasetForm.description} onChange={(v) => setDatasetForm((f) => ({ ...f, description: v }))} />
+              <Field label={t("descriptionLabel")} value={datasetForm.description} onChange={(v) => setDatasetForm((f) => ({ ...f, description: v }))} />
                 <div className="flex justify-end">
                   <Button onClick={() => void submitDataset()} disabled={actionId !== null || !datasetForm.name.trim()}>
-                    创建数据集
+                    {t("createDataset")}
                   </Button>
                 </div>
               </>
@@ -467,9 +474,9 @@ export default function ExperimentsContent() {
       {tab === "experiments" && (
         <div className="space-y-3">
           {loading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">加载中...</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("loading")}</p>
           ) : experiments.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">暂无实验模板。</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("emptyExperiments")}</p>
           ) : (
             experiments.map((exp) => (
               <Card key={exp.id}>
@@ -481,24 +488,24 @@ export default function ExperimentsContent() {
                     <div className="flex items-center gap-2">
                       <h3 className="truncate text-sm font-semibold">{exp.title}</h3>
                       <Badge variant={exp.status === "PUBLISHED" ? "default" : "secondary"} className="text-[10px]">
-                        {STATUS_LABELS[exp.status] ?? exp.status}
+                        {STATUS_LABEL_KEYS[exp.status] ? t(STATUS_LABEL_KEYS[exp.status]) : exp.status}
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {TYPE_LABELS[exp.type] ?? exp.type}
-                      {exp.imageName ? ` · 镜像 ${exp.imageName}` : ""}
-                      {exp.datasetName ? ` · 数据集 ${exp.datasetName}` : ""}
+                      {TYPE_LABEL_KEYS[exp.type] ? t(TYPE_LABEL_KEYS[exp.type]) : exp.type}
+                      {exp.imageName ? ` · ${t("boundImage", { name: exp.imageName })}` : ""}
+                      {exp.datasetName ? ` · ${t("boundDataset", { name: exp.datasetName })}` : ""}
                       {' · '}{exp.cpuMilli}m CPU / {exp.memoryMb}MB / {exp.gpu} GPU
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1">
                     {exp.status !== "PUBLISHED" && exp.status !== "ARCHIVED" && (
-                      <Button variant="ghost" size="icon" className="size-8 text-green-600" title="发布" onClick={() => void changeExperimentStatus(exp, "publish")}>
+                      <Button variant="ghost" size="icon" className="size-8 text-green-600" title={t("publish")} onClick={() => void changeExperimentStatus(exp, "publish")}>
                         <Upload className="size-4" />
                       </Button>
                     )}
                     {exp.status !== "ARCHIVED" && (
-                      <Button variant="ghost" size="icon" className="size-8 text-destructive" title="归档" disabled={actionId !== null} onClick={() => void changeExperimentStatus(exp, "archive")}>
+                      <Button variant="ghost" size="icon" className="size-8 text-destructive" title={t("archive")} disabled={actionId !== null} onClick={() => void changeExperimentStatus(exp, "archive")}>
                         <Archive className="size-4" />
                       </Button>
                     )}
@@ -514,9 +521,9 @@ export default function ExperimentsContent() {
       {tab === "images" && (
         <div className="space-y-3">
           {loading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">加载中...</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("loading")}</p>
           ) : images.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">暂无镜像。</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("emptyImages")}</p>
           ) : (
             images.map((image) => (
               <Card key={image.id}>
@@ -528,23 +535,23 @@ export default function ExperimentsContent() {
                     <div className="flex items-center gap-2">
                       <h3 className="truncate text-sm font-semibold">{image.name}:{image.tag}</h3>
                       <Badge variant={image.status === "PUBLISHED" ? "default" : "secondary"} className="text-[10px]">
-                        {STATUS_LABELS[image.status] ?? image.status}
+                        {STATUS_LABEL_KEYS[image.status] ? t(STATUS_LABEL_KEYS[image.status]) : image.status}
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {image.framework ?? "未标注框架"}
-                      {image.dockerRef ? ` · ${image.dockerRef}` : " · 镜像地址待容器环境接入"}
+                      {image.framework ?? t("noFramework")}
+                      {image.dockerRef ? ` · ${image.dockerRef}` : ` · ${t("refPending")}`}
                       {image.description ? ` · ${image.description}` : ""}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1">
                     {image.status === "DRAFT" && (
-                      <Button variant="ghost" size="icon" className="size-8 text-green-600" title="发布" onClick={() => void changeImageStatus(image, "publish")}>
+                      <Button variant="ghost" size="icon" className="size-8 text-green-600" title={t("publish")} onClick={() => void changeImageStatus(image, "publish")}>
                         <Upload className="size-4" />
                       </Button>
                     )}
                     {image.status === "PUBLISHED" && (
-                      <Button variant="ghost" size="icon" className="size-8 text-destructive" title="废弃" onClick={() => void changeImageStatus(image, "deprecate")}>
+                      <Button variant="ghost" size="icon" className="size-8 text-destructive" title={t("deprecate")} onClick={() => void changeImageStatus(image, "deprecate")}>
                         <Ban className="size-4" />
                       </Button>
                     )}
@@ -560,9 +567,9 @@ export default function ExperimentsContent() {
       {tab === "datasets" && (
         <div className="space-y-3">
           {loading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">加载中...</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("loading")}</p>
           ) : datasets.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">暂无数据集。</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("emptyDatasets")}</p>
           ) : (
             datasets.map((dataset) => (
               <Card key={dataset.id}>
@@ -575,11 +582,11 @@ export default function ExperimentsContent() {
                       <h3 className="truncate text-sm font-semibold">{dataset.name}</h3>
                       <Badge variant="outline" className="text-[10px]">v{dataset.version}</Badge>
                       <Badge variant="secondary" className="text-[10px]">
-                        {dataset.scope === "PUBLIC" ? "公开" : dataset.scope === "COURSE" ? "课程可见" : dataset.scope === "TEAM" ? "团队可见" : "私有"}
+                        {SCOPE_LABEL_KEYS[dataset.scope] ? t(SCOPE_LABEL_KEYS[dataset.scope]) : t("privateScope")}
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {dataset.description || "暂无描述"} · 文件存储待对象存储接入
+                      {dataset.description || t("noDescription")} · {t("fileStoragePending")}
                     </p>
                   </div>
                 </CardContent>

@@ -44,18 +44,18 @@ interface SubmissionItem {
   feedback?: string | null;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  HOMEWORK: "作业",
-  EXAM: "考试",
-  PROJECT: "项目",
+const TYPE_LABEL_KEYS: Record<string, string> = {
+  HOMEWORK: "typeLabels.HOMEWORK",
+  EXAM: "typeLabels.EXAM",
+  PROJECT: "typeLabels.PROJECT",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: "草稿",
-  PUBLISHED: "已发布",
-  CLOSED: "已关闭",
-  SUBMITTED: "已提交",
-  LATE: "迟交",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  DRAFT: "statusLabels.DRAFT",
+  PUBLISHED: "statusLabels.PUBLISHED",
+  CLOSED: "statusLabels.CLOSED",
+  SUBMITTED: "statusLabels.SUBMITTED",
+  LATE: "statusLabels.LATE",
 };
 
 function formatTime(value: string | null | undefined) {
@@ -92,15 +92,15 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取作业列表失败。");
+        throw new Error(body.message ?? t("loadAssignmentsFailed"));
       }
       setAssignments(Array.isArray(body.items) ? body.items : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取作业列表失败。");
+      setError(err instanceof Error ? err.message : t("loadAssignmentsFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+    }, [t]);
 
   const loadCourses = useCallback(async () => {
     try {
@@ -110,18 +110,18 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取课程列表失败。");
+        throw new Error(body.message ?? t("loadCoursesFailed"));
       }
       if (!Array.isArray(body)) {
-        throw new Error("课程列表数据格式异常，请联系管理员。");
+        throw new Error(t("coursesInvalid"));
       }
       setCourses(body);
       setForm((f) => (f.courseId || body.length === 0 ? f : { ...f, courseId: body[0].id }));
     } catch (err) {
       // 课程下拉是发布作业的前置条件：失败必须可见，不能表现为「无课程可选」。
-      setError(err instanceof Error ? err.message : "获取课程列表失败。");
+      setError(err instanceof Error ? err.message : t("loadCoursesFailed"));
     }
-  }, [setForm]);
+    }, [setForm, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -153,13 +153,13 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "创建作业失败。");
+        throw new Error(body.message ?? t("createFailed"));
       }
-      setSuccess("作业已创建。");
+      setSuccess(t("created"));
       setFormOpen(false);
       await loadAssignments();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建作业失败。");
+      setError(err instanceof Error ? err.message : t("createFailed"));
     } finally {
       setActionId(null);
     }
@@ -176,12 +176,12 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "更新作业状态失败。");
+        throw new Error(body.message ?? t("statusFailed"));
       }
-      setSuccess(action === "publish" ? "作业已发布。" : "作业已关闭。");
+      setSuccess(action === "publish" ? t("published") : t("closed"));
       await loadAssignments();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "更新作业状态失败。");
+      setError(err instanceof Error ? err.message : t("statusFailed"));
     } finally {
       setActionId(null);
     }
@@ -200,11 +200,11 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取提交列表失败。");
+        throw new Error(body.message ?? t("submissionsFailed"));
       }
       setSubmissions(Array.isArray(body.items) ? body.items : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取提交列表失败。");
+      setError(err instanceof Error ? err.message : t("submissionsFailed"));
     }
   }
 
@@ -217,15 +217,15 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "刷新提交列表失败。");
+        throw new Error(body.message ?? t("refreshFailed"));
       }
       if (!Array.isArray(body.items)) {
-        throw new Error("提交列表数据格式异常，请联系管理员。");
+        throw new Error(t("submissionsInvalid"));
       }
       setSubmissions(body.items);
     } catch (err) {
       // 评分后刷新失败若被吞掉，界面会停留在旧列表上冒充「最新状态」。
-      setError(err instanceof Error ? err.message : "刷新提交列表失败。");
+      setError(err instanceof Error ? err.message : t("refreshFailed"));
     }
   }
 
@@ -256,15 +256,15 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "提交评分失败。");
+        throw new Error(body.message ?? t("gradeFailed"));
       }
-      setSuccess("评分已保存。");
+      setSuccess(t("gradeSaved"));
       setGradingTarget(null);
       setGradeForm({ score: "", feedback: "" });
       await refreshSubmissions();
       await loadAssignments();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "提交评分失败。");
+      setError(err instanceof Error ? err.message : t("gradeFailed"));
     } finally {
       setActionId(null);
     }
@@ -282,14 +282,14 @@ export default function GradingContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "自动评分失败。");
+        throw new Error(body.message ?? t("autoGradeFailed"));
       }
       const graded = Array.isArray(body) ? body.length : 0;
-      setSuccess(graded > 0 ? `自动评分完成，共评分 ${graded} 份提交（当前为 Mock 规则）。` : "没有待评分的提交。");
+      setSuccess(graded > 0 ? t("autoGradeDone", { count: graded }) : t("autoGradeNone"));
       await refreshSubmissions();
       await loadAssignments();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "自动评分失败。");
+      setError(err instanceof Error ? err.message : t("autoGradeFailed"));
     } finally {
       setActionId(null);
     }
@@ -303,7 +303,7 @@ export default function GradingContent() {
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <Button className="gap-2" onClick={() => setFormOpen(true)}>
-          <Plus className="size-4" /> 新建作业
+          <Plus className="size-4" /> {t("newAssignment")}
         </Button>
       </div>
 
@@ -314,43 +314,43 @@ export default function GradingContent() {
         <Card>
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">新建作业</h2>
-              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>关闭</Button>
+              <h2 className="text-base font-semibold">{t("newAssignment")}</h2>
+              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>{t("close")}</Button>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
-              <Field label="作业名称（必填）" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} />
+              <Field label={t("titleLabel")} value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} />
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">类型</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("typeLabel")}</span>
                 <select
                   value={form.type}
                   onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
-                  {Object.entries(TYPE_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
+                {Object.entries(TYPE_LABEL_KEYS).map(([value, key]) => (
+                  <option key={value} value={value}>{t(key)}</option>
                   ))}
                 </select>
               </label>
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">所属课程（必填）</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
                 <select
                   value={form.courseId}
                   onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
-                  <option value="">请选择课程</option>
+                <option value="">{t("selectCourse")}</option>
                   {courses.map((course) => (
                     <option key={course.id} value={course.id}>{course.name}</option>
                   ))}
                 </select>
               </label>
-              <Field label="满分" type="number" value={form.totalScore} onChange={(v) => setForm((f) => ({ ...f, totalScore: v }))} />
-              <Field label="截止时间" type="datetime-local" value={form.deadline} onChange={(v) => setForm((f) => ({ ...f, deadline: v }))} />
+              <Field label={t("totalScoreLabel")} type="number" value={form.totalScore} onChange={(v) => setForm((f) => ({ ...f, totalScore: v }))} />
+              <Field label={t("deadlineLabel")} type="datetime-local" value={form.deadline} onChange={(v) => setForm((f) => ({ ...f, deadline: v }))} />
             </div>
-            <Field label="作业说明" value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} />
+            <Field label={t("descriptionLabel")} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} />
             <div className="flex justify-end">
               <Button onClick={() => void submitForm()} disabled={actionId !== null || !form.title.trim() || !form.courseId}>
-                创建作业
+                {t("createAssignment")}
               </Button>
             </div>
           </CardContent>
@@ -361,7 +361,7 @@ export default function GradingContent() {
         <Card>
           <CardContent className="space-y-3 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">提交列表：{selectedAssignment.title}</h2>
+              <h2 className="text-base font-semibold">{t("submissionsTitle", { title: selectedAssignment.title })}</h2>
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -370,26 +370,26 @@ export default function GradingContent() {
                   disabled={actionId !== null}
                   onClick={() => void autoGrade()}
                 >
-                  <Sparkles className="size-3.5" /> 自动评分（Mock）
+                  <Sparkles className="size-3.5" /> {t("autoGrade")}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setSelectedAssignment(null)}>关闭</Button>
+                <Button variant="ghost" size="sm" onClick={() => setSelectedAssignment(null)}>{t("close")}</Button>
               </div>
             </div>
             {submissions.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">暂无提交。</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t("emptySubmissions")}</p>
             ) : (
               submissions.map((submission) => (
                 <div key={submission.id} className="rounded-lg border bg-muted/20 p-3">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{submission.studentName}</span>
                     <Badge variant={submission.status === "LATE" ? "outline" : "default"} className="text-[10px]">
-                      {STATUS_LABELS[submission.status] ?? submission.status}
+                    {STATUS_LABEL_KEYS[submission.status] ? t(STATUS_LABEL_KEYS[submission.status]) : submission.status}
                     </Badge>
                     <span className="text-xs text-muted-foreground">{formatTime(submission.submittedAt)}</span>
                     {submission.score != null ? (
-                      <Badge variant="secondary" className="text-[10px]">得分 {submission.score}</Badge>
+                    <Badge variant="secondary" className="text-[10px]">{t("scoreBadge", { score: submission.score })}</Badge>
                     ) : (
-                      <Badge variant="outline" className="text-[10px]">待评分</Badge>
+                    <Badge variant="outline" className="text-[10px]">{t("pendingGrade")}</Badge>
                     )}
                     <Button
                       variant="ghost"
@@ -397,36 +397,36 @@ export default function GradingContent() {
                       className="ml-auto gap-1 text-xs"
                       onClick={() => openGradeForm(submission)}
                     >
-                      <Check className="size-3.5" /> {submission.score != null ? "重新评分" : "评分"}
+                    <Check className="size-3.5" /> {submission.score != null ? t("regrade") : t("grade")}
                     </Button>
                   </div>
                   <p className="mt-2 whitespace-pre-wrap rounded bg-background px-3 py-2 text-sm">
-                    {submission.content || "（无文本内容）"}
+                  {submission.content || t("noContent")}
                   </p>
                   {submission.feedback && (
-                    <p className="mt-1 text-xs text-muted-foreground">评语：{submission.feedback}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("feedbackPrefix", { content: submission.feedback })}</p>
                   )}
 
                   {gradingTarget === submission.id && (
                     <div className="mt-3 space-y-2 rounded-lg border bg-background p-3">
                       <div className="grid gap-2 sm:grid-cols-[140px_1fr_auto_auto]">
                         <Field
-                          label={`分数（满分 ${selectedAssignment.totalScore}）`}
+                      label={t("scoreLabel", { total: selectedAssignment.totalScore })}
                           type="number"
                           value={gradeForm.score}
                           onChange={(v) => setGradeForm((f) => ({ ...f, score: v }))}
                         />
                         <Field
-                          label="评语"
+                      label={t("feedbackLabel")}
                           value={gradeForm.feedback}
                           onChange={(v) => setGradeForm((f) => ({ ...f, feedback: v }))}
                         />
                         <div className="flex items-end gap-1">
                           <Button size="sm" className="gap-1" disabled={actionId !== null || !gradeForm.score} onClick={() => void submitGrade()}>
-                            <Check className="size-3.5" /> 保存
+                        <Check className="size-3.5" /> {t("save")}
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => setGradingTarget(null)}>
-                            <X className="size-3.5" /> 取消
+                        <X className="size-3.5" /> {t("cancel")}
                           </Button>
                         </div>
                       </div>
@@ -441,10 +441,10 @@ export default function GradingContent() {
 
       <div className="space-y-3">
         {loading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">加载中...</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("loading")}</p>
         ) : assignments.length === 0 ? (
           <p className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
-            暂无作业，点击“新建作业”开始布置。
+              {t("emptyAssignments")}
           </p>
         ) : (
           assignments.map((item) => (
@@ -456,29 +456,29 @@ export default function GradingContent() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <h3 className="truncate text-sm font-semibold">{item.title}</h3>
-                    <Badge variant="outline" className="text-[10px]">{TYPE_LABELS[item.type] ?? item.type}</Badge>
+                  <Badge variant="outline" className="text-[10px]">{TYPE_LABEL_KEYS[item.type] ? t(TYPE_LABEL_KEYS[item.type]) : item.type}</Badge>
                     <Badge
                       variant={item.status === "PUBLISHED" ? "default" : "secondary"}
                       className="text-[10px]"
                     >
-                      {STATUS_LABELS[item.status] ?? item.status}
+                    {STATUS_LABEL_KEYS[item.status] ? t(STATUS_LABEL_KEYS[item.status]) : item.status}
                     </Badge>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    满分 {item.totalScore} · 截止 {formatTime(item.deadline)} · {item.submissionCount} 份提交
+                  {t("summary", { score: item.totalScore, deadline: formatTime(item.deadline), count: item.submissionCount })}
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="icon" className="size-8" title="查看提交" onClick={() => void openSubmissions(item)}>
+                  <Button variant="ghost" size="icon" className="size-8" title={t("viewSubmissions")} onClick={() => void openSubmissions(item)}>
                     <Eye className="size-4" />
                   </Button>
                   {item.status === "DRAFT" && (
-                    <Button variant="ghost" size="icon" className="size-8 text-green-600" title="发布" disabled={actionId !== null} onClick={() => void changeStatus(item, "publish")}>
+                  <Button variant="ghost" size="icon" className="size-8 text-green-600" title={t("publish")} disabled={actionId !== null} onClick={() => void changeStatus(item, "publish")}>
                       <Upload className="size-4" />
                     </Button>
                   )}
                   {item.status === "PUBLISHED" && (
-                    <Button variant="ghost" size="icon" className="size-8 text-destructive" title="关闭" disabled={actionId !== null} onClick={() => void changeStatus(item, "close")}>
+                  <Button variant="ghost" size="icon" className="size-8 text-destructive" title={t("close")} disabled={actionId !== null} onClick={() => void changeStatus(item, "close")}>
                       <Lock className="size-4" />
                     </Button>
                   )}

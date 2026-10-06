@@ -55,6 +55,18 @@ const EMPTY_STATS: ClassStudentStats = {
   neverLoggedIn: 0,
 };
 
+const ACCOUNT_STATUS_KEYS: Record<string, string> = {
+  ACTIVE: "classes.accountStatus.ACTIVE",
+  FROZEN: "classes.accountStatus.FROZEN",
+};
+
+const MEMBERSHIP_STATUS_KEYS: Record<string, string> = {
+  ACTIVE: "classes.membershipStatus.ACTIVE",
+  INVITED_PENDING_STUDENT: "classes.membershipStatus.INVITED_PENDING_STUDENT",
+  JOIN_PENDING_TEACHER: "classes.membershipStatus.JOIN_PENDING_TEACHER",
+  REMOVED: "classes.membershipStatus.REMOVED",
+};
+
 function parseUuidList(value: string) {
   return value
     .split(/[\s,;，；]+/)
@@ -92,15 +104,15 @@ export default function TeacherClassesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取班级列表失败。");
+        throw new Error(body.message ?? t("classes.loadFailed"));
       }
       setClasses(Array.isArray(body) ? body : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取班级列表失败。");
+      setError(err instanceof Error ? err.message : t("classes.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -123,17 +135,17 @@ export default function TeacherClassesContent() {
       );
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取学生名单失败。");
+        throw new Error(body.message ?? t("classes.studentsLoadFailed"));
       }
       setStudents(Array.isArray(body.items) ? body.items : []);
       setTotal(typeof body.total === "number" ? body.total : 0);
       setStats(body.stats ?? EMPTY_STATS);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取学生名单失败。");
+      setError(err instanceof Error ? err.message : t("classes.studentsLoadFailed"));
     } finally {
       setStudentsLoading(false);
     }
-  }, [selectedClass, page, pageSize, studentQuery, memberFilter]);
+  }, [selectedClass, page, pageSize, studentQuery, memberFilter, t]);
 
   useEffect(() => {
     if (!selectedClass) return;
@@ -186,13 +198,13 @@ export default function TeacherClassesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "邀请学生失败。");
+        throw new Error(body.message ?? t("classes.inviteFailed"));
       }
-      setSuccess("邀请已发送，待学生确认。");
+      setSuccess(t("classes.inviteSent"));
       setInviteText("");
       await Promise.all([loadStudents(), loadClasses()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "邀请学生失败。");
+      setError(err instanceof Error ? err.message : t("classes.inviteFailed"));
     } finally {
       setActionId(null);
     }
@@ -210,12 +222,12 @@ export default function TeacherClassesContent() {
       );
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "移出学生失败。");
+        throw new Error(body.message ?? t("classes.removeFailed"));
       }
-      setSuccess("学生已移出班级。");
+      setSuccess(t("classes.removed"));
       await Promise.all([loadStudents(), loadClasses()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "移出学生失败。");
+      setError(err instanceof Error ? err.message : t("classes.removeFailed"));
     } finally {
       setActionId(null);
     }
@@ -233,12 +245,12 @@ export default function TeacherClassesContent() {
       );
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "审核入班申请失败。");
+        throw new Error(body.message ?? t("classes.reviewFailed"));
       }
-      setSuccess(approve ? "已通过入班申请。" : "已拒绝入班申请。");
+      setSuccess(approve ? t("classes.approved") : t("classes.rejected"));
       await Promise.all([loadStudents(), loadClasses()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "审核入班申请失败。");
+      setError(err instanceof Error ? err.message : t("classes.reviewFailed"));
     } finally {
       setActionId(null);
     }
@@ -276,11 +288,11 @@ export default function TeacherClassesContent() {
                   <span className="ml-2 font-mono text-xs text-muted-foreground">{selectedClass.code ?? selectedClass.id}</span>
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  {selectedClass.classType === "ADMINISTRATIVE" ? "行政班" : "教学班"}
-                  {selectedClass.gradeYear ? ` · ${selectedClass.gradeYear} 级` : ""}
+                    {selectedClass.classType === "ADMINISTRATIVE" ? t("classes.classTypeAdministrative") : t("classes.classTypeTeaching")}
+                    {selectedClass.gradeYear ? ` · ${t("classes.gradeSuffix", { year: selectedClass.gradeYear })}` : ""}
                 </p>
               </div>
-              <Button variant="ghost" onClick={closeClassPanel}>关闭</Button>
+                <Button variant="ghost" onClick={closeClassPanel}>{t("classes.close")}</Button>
             </div>
 
             {/* 班级统计 */}
@@ -329,7 +341,7 @@ export default function TeacherClassesContent() {
                     setPage(1);
                     setStudentQuery(event.target.value);
                   }}
-                  placeholder="搜索学生姓名 / 用户名 / 学号 / 手机号"
+                    placeholder={t("classes.studentSearchPlaceholder")}
                   className="h-9 pl-9"
                 />
               </div>
@@ -341,10 +353,10 @@ export default function TeacherClassesContent() {
                 }}
                 className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
               >
-                <option value="">全部成员状态</option>
-                <option value="ACTIVE">正式成员</option>
-                <option value="INVITED_PENDING_STUDENT">已邀请待确认</option>
-                <option value="JOIN_PENDING_TEACHER">待教师审核</option>
+                  <option value="">{t("classes.memberFilterAll")}</option>
+                  <option value="ACTIVE">{t("classes.membershipStatus.ACTIVE")}</option>
+                  <option value="INVITED_PENDING_STUDENT">{t("classes.membershipStatus.INVITED_PENDING_STUDENT")}</option>
+                  <option value="JOIN_PENDING_TEACHER">{t("classes.membershipStatus.JOIN_PENDING_TEACHER")}</option>
               </select>
             </div>
 
@@ -361,7 +373,7 @@ export default function TeacherClassesContent() {
                         <th className="px-4 py-3">{t("classes.studentColumns.mobile")}</th>
                         <th className="px-4 py-3">{t("classes.studentColumns.accountStatus")}</th>
                         <th className="px-4 py-3">{t("classes.studentColumns.membershipStatus")}</th>
-                        <th className="px-4 py-3">操作</th>
+                          <th className="px-4 py-3">{t("classes.actionsColumn")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -373,7 +385,7 @@ export default function TeacherClassesContent() {
                           <td className="px-4 py-3 text-sm text-muted-foreground">{item.mobile || "-"}</td>
                           <td className="px-4 py-3">
                             <Badge variant={item.accountStatus === "FROZEN" ? "destructive" : "outline"} className="text-[11px]">
-                              {t(`classes.accountStatus.${item.accountStatus}`) || item.accountStatus}
+                                {ACCOUNT_STATUS_KEYS[item.accountStatus] ? t(ACCOUNT_STATUS_KEYS[item.accountStatus]) : item.accountStatus}
                             </Badge>
                           </td>
                           <td className="px-4 py-3">
@@ -381,7 +393,7 @@ export default function TeacherClassesContent() {
                               variant={item.membershipStatus === "ACTIVE" ? "default" : "secondary"}
                               className="text-[11px]"
                             >
-                              {t(`classes.membershipStatus.${item.membershipStatus}`) || item.membershipStatus}
+                                {MEMBERSHIP_STATUS_KEYS[item.membershipStatus] ? t(MEMBERSHIP_STATUS_KEYS[item.membershipStatus]) : item.membershipStatus}
                             </Badge>
                           </td>
                           <td className="px-4 py-3">
@@ -426,25 +438,25 @@ export default function TeacherClassesContent() {
                       ))}
                       {!studentsLoading && students.length === 0 && (
                         <tr>
-                          <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">暂无学生数据</td>
+                          <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("classes.emptyStudents")}</td>
                         </tr>
                       )}
                       {studentsLoading && (
                         <tr>
-                          <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">加载中...</td>
+                          <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("classes.loading")}</td>
                         </tr>
                       )}
                     </tbody>
                   </table>
                 </div>
                 <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                  <span>共 {total} 人，当前第 {page} / {totalPages} 页</span>
+                  <span>{t("classes.pagerSummary", { total, page, totalPages })}</span>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" disabled={page <= 1 || studentsLoading} onClick={() => setPage((current) => Math.max(current - 1, 1))}>
-                      上一页
+                      {t("classes.prevPage")}
                     </Button>
                     <Button variant="outline" size="sm" disabled={page >= totalPages || studentsLoading} onClick={() => setPage((current) => current + 1)}>
-                      下一页
+                      {t("classes.nextPage")}
                     </Button>
                   </div>
                 </div>
@@ -462,7 +474,7 @@ export default function TeacherClassesContent() {
                     <GraduationCap className="size-5 text-blue-600 dark:text-blue-400" />
                   </div>
                   <Badge variant={item.status === "ACTIVE" ? "default" : "secondary"} className="text-[10px]">
-                    {item.status === "ACTIVE" ? "有效" : item.status}
+                    {item.status === "ACTIVE" ? t("classes.statusActive") : item.status}
                   </Badge>
                 </div>
                 <h3 className="mt-3 text-sm font-semibold line-clamp-1">{item.name}</h3>

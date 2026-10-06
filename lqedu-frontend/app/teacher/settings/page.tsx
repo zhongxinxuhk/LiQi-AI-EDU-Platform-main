@@ -1,8 +1,10 @@
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
 import { AuditLogViewer } from "@/components/account/audit-log-viewer";
+import { getTranslations } from "@/lib/static-translations";
 import { getCurrentIdentity, redirectToLoginAfterUserRemoved, UserNotFoundError } from "@/lib/auth/current-user";
 
 export default async function TeacherSettingsPage() {
+  const t = getTranslations("Teacher.settings");
   let identity;
   try {
     identity = await getCurrentIdentity();
@@ -16,14 +18,14 @@ export default async function TeacherSettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">教师账号设置</h1>
-        <p className="text-sm text-muted-foreground">维护账号资料、学工号、学校院系和第三方身份展示信息。</p>
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
       <AccountProfileSettings identity={identity} />
       <AuditLogViewer
         endpoint="/api/auth/audit/logs"
-        title="我的审计日志"
-        description="仅显示当前教师账号自己的登录与操作记录。"
+        title={t("auditTitle")}
+        description={t("auditDescription")}
       />
     </div>
   );
