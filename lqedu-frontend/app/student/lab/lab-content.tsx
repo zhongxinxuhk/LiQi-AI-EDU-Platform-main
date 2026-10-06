@@ -36,8 +36,9 @@ const TYPE_ICON: Record<LabType, React.ElementType> = {
 };
 
 function EnvironmentIcon({ env }: { env: string }) {
+  const t = getTranslations("Student");
   if (env === "VSCode Web" || env === "VS Code Web") return <Code className="size-3.5" />;
-  if (env === "终端") return <Cpu className="size-3.5" />;
+  if (env === t("lab.envTerminal")) return <Cpu className="size-3.5" />;
   return <FlaskConical className="size-3.5" />;
 }
 

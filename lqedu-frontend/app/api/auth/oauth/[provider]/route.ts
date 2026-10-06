@@ -128,10 +128,10 @@ export async function GET(
 function resolveOAuthDefaultRole(provider: string, identity: AuthenticatedIdentity) {
   if (provider === "today-campus") {
     const todayCampusIdentity = identity.externalIdentities?.find((item) => item.provider === "today-campus");
-    if (todayCampusIdentity?.displayLabel?.includes("教师") && identity.roles.includes("teacher")) {
+    if (todayCampusIdentity?.displayLabel?.includes(t("todayCampusTeacherLabel")) && identity.roles.includes("teacher")) {
       return "teacher";
     }
-    if (todayCampusIdentity?.displayLabel?.includes("学生") && identity.roles.includes("student")) {
+    if (todayCampusIdentity?.displayLabel?.includes(t("todayCampusStudentLabel")) && identity.roles.includes("student")) {
       return "student";
     }
   }

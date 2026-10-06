@@ -449,7 +449,9 @@
       "avatarTypeUnsupported": "头像仅支持 JPG、PNG、WebP 或 GIF。",
       "avatarUploadFailed": "头像上传失败。",
       "profileLoadFailed": "获取账号资料失败。",
-      "profileSaveFailed": "保存账号资料失败。"
+      "profileSaveFailed": "保存账号资料失败。",
+      "todayCampusTeacherLabel": "教师",
+      "todayCampusStudentLabel": "学生"
     },
     "labs": {
       "requestFailedHttp": "请求失败（HTTP {status}）",
@@ -803,6 +805,7 @@
         "expired": "已截止"
       },
       "environment": "实验环境",
+      "envTerminal": "终端",
       "deadline": "截止时间",
       "enterLab": "进入实验",
         "submitReport": "提交报告",
