@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const GET = withBff(async () => {
   await requireAdminSession();
   return NextResponse.json(await backendAdminJson("/api/admin/iam/smtp"));
-}, "获取 SMTP 配置失败。");
+}, t("smtpLoadFailed"));
 
 export const PUT = withBff(async (request: Request) => {
   await requireAdminSession();
@@ -42,4 +45,4 @@ export const PUT = withBff(async (request: Request) => {
     method: "PUT",
     body: JSON.stringify(payload),
   }));
-}, "保存 SMTP 配置失败。");
+}, t("smtpSaveFailed"));

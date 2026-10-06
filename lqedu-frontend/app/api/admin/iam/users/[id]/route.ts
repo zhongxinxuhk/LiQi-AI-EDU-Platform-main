@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { adminActorHeaders, requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const GET = withBff(async (
   _request: Request,
@@ -10,7 +13,7 @@ export const GET = withBff(async (
   await requireAdminSession();
   const { id } = await params;
   return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${id}`));
-}, "获取用户失败。");
+}, t("userLoadFailed"));
 
 export const PUT = withBff(async (
   request: Request,
@@ -23,7 +26,7 @@ export const PUT = withBff(async (
     method: "PUT",
     body: JSON.stringify(body),
   }));
-}, "更新用户失败。");
+}, t("userUpdateFailed"));
 
 export const DELETE = withBff(async (
   _request: Request,
@@ -36,4 +39,4 @@ export const DELETE = withBff(async (
     headers: adminActorHeaders(session.userId),
   });
   return new NextResponse(null, { status: 204 });
-}, "删除用户失败。");
+}, t("userDeleteFailed"));

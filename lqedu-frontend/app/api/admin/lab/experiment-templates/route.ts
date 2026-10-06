@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const GET = withBff(async (request: Request) => {
   await requireAdminSession();
@@ -15,7 +18,7 @@ export const GET = withBff(async (request: Request) => {
   return NextResponse.json(
     await backendAdminJson(`/api/admin/experiment-templates${query ? `?${query}` : ""}`)
   );
-}, "获取实验模板失败。");
+}, t("experimentTemplatesLoadFailed"));
 
 export const POST = withBff(async (request: Request) => {
   const session = await requireAdminSession();
@@ -27,4 +30,4 @@ export const POST = withBff(async (request: Request) => {
       headers: { "X-LQEDU-Actor-User-Id": session.userId },
     })
   );
-}, "创建实验模板失败。");
+}, t("experimentTemplateCreateFailed"));

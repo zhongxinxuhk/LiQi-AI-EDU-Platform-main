@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const GET = withBff(async (
   _request: Request,
@@ -10,7 +13,7 @@ export const GET = withBff(async (
   await requireAdminSession();
   const { id } = await params;
   return NextResponse.json(await backendAdminJson(`/api/admin/academic/classes/${id}`));
-}, "获取班级失败。");
+}, t("classLoadFailed"));
 
 export const PUT = withBff(async (
   request: Request,
@@ -23,4 +26,4 @@ export const PUT = withBff(async (
     method: "PUT",
     body: JSON.stringify(body),
   }));
-}, "更新班级失败。");
+}, t("classUpdateFailed"));

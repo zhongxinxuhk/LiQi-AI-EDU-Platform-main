@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -9,7 +12,7 @@ export const GET = withBff(async (_request: Request, context: RouteContext) => {
   await requireAdminSession();
   const { id } = await context.params;
   return NextResponse.json(await backendAdminJson(`/api/admin/courses/${id}`));
-}, "获取课程详情失败。");
+}, t("courseLoadFailed"));
 
 export const PUT = withBff(async (request: Request, context: RouteContext) => {
   await requireAdminSession();
@@ -21,4 +24,4 @@ export const PUT = withBff(async (request: Request, context: RouteContext) => {
       body: JSON.stringify(body),
     })
   );
-}, "更新课程失败。");
+}, t("courseUpdateFailed"));

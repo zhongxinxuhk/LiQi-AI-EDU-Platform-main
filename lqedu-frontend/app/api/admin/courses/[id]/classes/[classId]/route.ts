@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 type RouteContext = { params: Promise<{ id: string; classId: string }> };
 
@@ -13,4 +16,4 @@ export const DELETE = withBff(async (_request: Request, context: RouteContext) =
       method: "DELETE",
     })
   );
-}, "解绑课程班级失败。");
+}, t("courseUnbindClassFailed"));

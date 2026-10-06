@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { adminActorHeaders, requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const POST = withBff(async (
   request: Request,
@@ -15,4 +18,4 @@ export const POST = withBff(async (
     headers: adminActorHeaders(session.userId),
     body: JSON.stringify(body),
   }));
-}, "重置用户密码失败。");
+}, t("userResetPasswordFailed"));

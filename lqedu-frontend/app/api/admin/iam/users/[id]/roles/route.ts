@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const PUT = withBff(async (
   request: Request,
@@ -14,4 +17,4 @@ export const PUT = withBff(async (
     method: "PUT",
     body: JSON.stringify(body),
   }));
-}, "更新用户角色失败。");
+}, t("userRolesUpdateFailed"));

@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const GET = withBff(async () => {
   await requireAdminSession();
   return NextResponse.json(await backendAdminJson("/api/admin/iam/idp/feishu"));
-}, "获取飞书配置失败。");
+}, t("feishuIdpLoadFailed"));
 
 export const PUT = withBff(async (request: Request) => {
   await requireAdminSession();
@@ -21,4 +24,4 @@ export const PUT = withBff(async (request: Request) => {
     method: "PUT",
     body: JSON.stringify(payload),
   }));
-}, "保存飞书配置失败。");
+}, t("feishuIdpSaveFailed"));

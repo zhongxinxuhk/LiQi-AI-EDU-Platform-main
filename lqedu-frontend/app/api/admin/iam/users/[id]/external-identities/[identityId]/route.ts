@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const DELETE = withBff(async (
   _request: Request,
@@ -12,4 +15,4 @@ export const DELETE = withBff(async (
   return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${id}/external-identities/${identityId}`, {
     method: "DELETE",
   }));
-}, "解绑外部账号失败。");
+}, t("userUnbindExternalFailed"));

@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 /**
  * 管理端数据看板聚合转发。
@@ -12,4 +15,4 @@ import { withBff } from "@/lib/bff";
 export const GET = withBff(async () => {
   await requireAdminSession();
   return NextResponse.json(await backendAdminJson("/api/admin/dashboard/summary"));
-}, "获取看板数据失败。");
+}, t("dashboardLoadFailed"));

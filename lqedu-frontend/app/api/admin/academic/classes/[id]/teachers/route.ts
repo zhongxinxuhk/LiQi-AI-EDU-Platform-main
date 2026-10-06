@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const POST = withBff(async (
   request: Request,
@@ -14,4 +17,4 @@ export const POST = withBff(async (
     method: "POST",
     body: JSON.stringify(body),
   }));
-}, "分配班级教师失败。");
+}, t("classAssignTeachersFailed"));

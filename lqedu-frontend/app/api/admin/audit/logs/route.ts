@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 export const GET = withBff(async (request: Request) => {
   await requireAdminSession();
@@ -15,4 +18,4 @@ export const GET = withBff(async (request: Request) => {
   }
   const query = params.toString();
   return NextResponse.json(await backendAdminJson(`/api/admin/audit/logs${query ? `?${query}` : ""}`));
-}, "获取审计日志失败。");
+}, t("auditLogsLoadFailed"));

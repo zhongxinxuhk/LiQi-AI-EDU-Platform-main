@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
 import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
+import { getTranslations } from "@/lib/static-translations";
+
+const t = getTranslations("Api.admin");
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -11,4 +14,4 @@ export const POST = withBff(async (_request: Request, context: RouteContext) => 
   return NextResponse.json(
     await backendAdminJson(`/api/admin/courses/${id}/archive`, { method: "POST" })
   );
-}, "归档课程失败。");
+}, t("courseArchiveFailed"));
