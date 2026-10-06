@@ -135,7 +135,7 @@ export function AdminDashboardContent() {
       });
       const body: AdminSummary | { message?: string } = await response.json();
       if (!response.ok) {
-        throw new Error((body as { message?: string }).message ?? "获取看板数据失败。");
+        throw new Error((body as { message?: string }).message ?? t("loadFailed"));
       }
       const data = body as AdminSummary;
       setSummary({
@@ -150,12 +150,12 @@ export function AdminDashboardContent() {
         notIntegrated: Array.isArray(data.notIntegrated) ? data.notIntegrated : [],
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取看板数据失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -190,7 +190,7 @@ export function AdminDashboardContent() {
     },
     {
       icon: ClipboardList,
-      label: "作业总数",
+      label: t("totalAssignments"),
       value: summary ? formatNumber(summary.assignmentCount) : "—",
       tone: "amber",
     },
@@ -202,8 +202,8 @@ export function AdminDashboardContent() {
    * 保留三个格位与标签，数值位标注「未接入」。
    */
   const heroStats: readonly (readonly [string, string])[] = [
-    ["在线", t("notIntegrated")],
-    ["告警", t("notIntegrated")],
+    [t("heroOnline"), t("notIntegrated")],
+    [t("heroAlerts"), t("notIntegrated")],
     ["GPU", t("notIntegrated")],
   ];
 
@@ -216,10 +216,9 @@ export function AdminDashboardContent() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-3xl">
             <Badge variant="secondary" className="mb-3">Platform Command Center</Badge>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">平台运营控制台</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              汇总用户、课程、实验模板、作业与审计记录的实时计数，并复用中间件健康探测结果；
-              无数据源的指标一律显式标注「未接入」，不以假数据填充。
+              {t("subtitle")}
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -231,7 +230,7 @@ export function AdminDashboardContent() {
               onClick={() => void load(true)}
               disabled={refreshing || loading}
             >
-              <RefreshCw className={`size-4${refreshing ? " animate-spin" : ""}`} /> 刷新
+              <RefreshCw className={`size-4${refreshing ? " animate-spin" : ""}`} /> {t("refresh")}
             </Button>
             <div className="grid min-w-[280px] grid-cols-3 gap-2">
               {heroStats.map(([label, value]) => (
@@ -255,7 +254,7 @@ export function AdminDashboardContent() {
       )}
 
       {loading && !summary ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">加载中...</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -266,7 +265,7 @@ export function AdminDashboardContent() {
 
           <section className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
             <div className="console-panel">
-              <PanelHeader icon={Gauge} title="资源态势" desc="CPU、内存、GPU 和存储利用率" />
+              <PanelHeader icon={Gauge} title={t("resourcesTitle")} desc={t("resourcesDesc")} />
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {RESOURCE_ROWS.map((row) => (
                   <div key={row.labelKey} className="console-status-row p-4">
@@ -303,9 +302,9 @@ export function AdminDashboardContent() {
                     >
                       <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-red-500" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">{component.name} 不可用</p>
+                        <p className="text-sm font-medium">{t("componentUnavailable", { name: component.name })}</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          探测耗时 {component.latencyMs}ms
+                          {t("probeLatency", { ms: component.latencyMs })}
                         </p>
                       </div>
                     </div>
@@ -320,7 +319,7 @@ export function AdminDashboardContent() {
               <PanelHeader
                 icon={Activity}
                 title={t("recentOperations")}
-                desc={`最近平台变更（${t("auditEventsLast24h")} ${summary ? formatNumber(summary.auditEventsLast24h) : "—"} 条）`}
+                desc={t("recentChangesDesc", { label: t("auditEventsLast24h"), count: summary ? formatNumber(summary.auditEventsLast24h) : "—" })}
               />
               <div className="mt-4 space-y-3">
                 {summary && summary.recentAuditEvents.length > 0 ? (
@@ -330,23 +329,23 @@ export function AdminDashboardContent() {
                       className="console-status-row flex items-start gap-3 p-3"
                     >
                       <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-xs font-semibold text-primary">
-                        {(event.actor ?? "系").slice(0, 1)}
+                        {(event.actor ?? t("actorCharFallback")).slice(0, 1)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm">
-                          <span className="font-medium">{event.actor ?? "系统"}</span> {event.action}
+                          <span className="font-medium">{event.actor ?? t("actorFallback")}</span> {event.action}
                           {event.target ? ` · ${event.target}` : ""}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">{formatTime(event.at)}</p>
                       </div>
                       {/* 原版无此标记；审计结果来自真实字段，失败事件显式提示 */}
                       {!event.success && (
-                        <Badge variant="destructive" className="text-[10px]">失败</Badge>
+                        <Badge variant="destructive" className="text-[10px]">{t("failed")}</Badge>
                       )}
                     </div>
                   ))
                 ) : (
-                  <p className="py-8 text-center text-sm text-muted-foreground">暂无审计记录。</p>
+                  <p className="py-8 text-center text-sm text-muted-foreground">{t("noAuditRecords")}</p>
                 )}
               </div>
             </div>
@@ -356,7 +355,7 @@ export function AdminDashboardContent() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {components.length === 0 ? (
                   <p className="py-8 text-center text-sm text-muted-foreground">
-                    暂无中间件健康数据。
+                    {t("noMiddlewareData")}
                   </p>
                 ) : (
                   components.map((component) => {
@@ -376,7 +375,7 @@ export function AdminDashboardContent() {
                           <p className="truncate text-sm font-medium">{component.name}</p>
                           {/* 原版此处为可用性百分比；需时序库，无数据源，数据位标「未接入」 */}
                           <p className="text-xs text-muted-foreground">
-                            可用性 {t("notIntegrated")}
+                            {t("availabilityLabel")} {t("notIntegrated")}
                           </p>
                         </div>
                         <span
