@@ -50,6 +50,7 @@ const UNREAD_COUNT = RECENT_MESSAGES.filter((m) => m.unread).length;
 
 export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = getTranslations("Student");
+  const tRole = getTranslations("Common.roleSwitcher");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
@@ -185,7 +186,7 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
                 <div className="flex items-center gap-2">
                   <ActiveRoleIcon className={cn("size-4", activeRole.color)} />
                   <div className="flex-1">
-                    <p className="text-xs font-medium">{activeRole.label}</p>
+                    <p className="text-xs font-medium">{tRole(activeRole.labelKey)}</p>
                     <p className="text-[11px] text-muted-foreground">{breadcrumb.unit}</p>
                   </div>
                   <Badge variant="secondary" className="text-[10px]">{t("header.current")}</Badge>

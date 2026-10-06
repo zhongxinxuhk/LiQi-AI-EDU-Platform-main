@@ -57,7 +57,7 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <span className="block truncate text-sm font-semibold">LiQi AI 教师端</span>
+              <span className="block truncate text-sm font-semibold">{t("nav.brand")}</span>
               <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Teacher Console</span>
             </div>
           )}
@@ -102,10 +102,10 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
             "console-bottom-collapse console-collapse-button flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border/70 bg-background/45 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
             collapsed && "px-0"
           )}
-          aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+          aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
         >
           {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
-          {!collapsed && <span>收起侧栏</span>}
+          {!collapsed && <span>{t("nav.collapseSidebar")}</span>}
         </button>
       </div>
     </aside>

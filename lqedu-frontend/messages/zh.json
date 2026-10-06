@@ -24,6 +24,25 @@
       "noSchool": "未设置学校",
       "noUnit": "未设置院系"
     },
+    "roleSwitcher": {
+      "roleStudent": "学生",
+      "roleTeacher": "教师",
+      "roleAdmin": "管理员",
+      "title": "切换单位/角色",
+      "switchingRole": "正在切换角色并进入对应工作台",
+      "switchingIdentity": "正在更新展示单位",
+      "currentIdentity": "当前展示单位",
+      "noSchool": "未设置学校",
+      "current": "当前",
+      "selectIdentity": "选择展示单位",
+      "identityCount": "{count} 个身份",
+      "switching": "切换中",
+      "switch": "切换",
+      "selectRole": "选择角色",
+      "entering": "进入中",
+      "identitySwitchFailed": "展示单位切换失败，请稍后重试。",
+      "roleSwitchFailed": "角色切换失败，请稍后重试。"
+    },
     "toolShell": {
       "labPath": "实验路径",
       "resourceStatus": "资源状态",
@@ -997,7 +1016,10 @@
       "experiments": "实验管理",
       "grading": "成绩管理",
       "monitor": "学生监控",
-      "aiTools": "AI 工具"
+      "aiTools": "AI 工具",
+      "brand": "LiQi AI 教师端",
+      "expandSidebar": "展开侧栏",
+      "collapseSidebar": "收起侧栏"
     },
     "classes": {
       "title": "我的班级",
@@ -1593,11 +1615,15 @@
       "audit": "操作日志",
       "compliance": "等保合规",
       "aiModels": "AI 模型服务",
-      "settings": "系统设置"
+      "settings": "系统设置",
+      "brand": "LiQi AI 管理后台",
+      "expandSidebar": "展开侧栏",
+      "collapseSidebar": "收起侧栏"
     },
     "header": {
       "accountManage": "账号管理",
       "settings": "系统设置",
+      "switchRole": "切换角色",
       "logout": "退出管理后台"
     },
     "dashboard": {

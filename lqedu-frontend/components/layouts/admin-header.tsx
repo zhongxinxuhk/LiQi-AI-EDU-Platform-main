@@ -34,6 +34,7 @@ import {
 
 export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = getTranslations("Admin");
+  const tRole = getTranslations("Common.roleSwitcher");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -87,7 +88,7 @@ export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | nu
                 <div className="flex items-center gap-2">
                   <ActiveRoleIcon className="size-4 text-purple-500" />
                   <div className="flex-1">
-                    <p className="text-xs font-medium">{activeRole.label}</p>
+                    <p className="text-xs font-medium">{tRole(activeRole.labelKey)}</p>
                     <p className="text-[11px] text-muted-foreground">{breadcrumb.unit}</p>
                   </div>
                 </div>
@@ -108,7 +109,7 @@ export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | nu
                 onClick={() => setSwitcherOpen(true)}
               >
                 <RefreshCw className="size-4" />
-                切换角色
+                {t("header.switchRole")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

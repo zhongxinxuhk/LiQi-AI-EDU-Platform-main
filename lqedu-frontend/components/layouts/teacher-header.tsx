@@ -34,6 +34,7 @@ import {
 
 export function TeacherHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = getTranslations("Teacher");
+  const tRole = getTranslations("Common.roleSwitcher");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -82,7 +83,7 @@ export function TeacherHeader({ identity }: { identity: AuthenticatedIdentity | 
                 <div className="flex items-center gap-2">
                   <ActiveRoleIcon className="size-4 text-primary" />
                   <div className="flex-1">
-                    <p className="text-xs font-medium">{activeRole.label}</p>
+                    <p className="text-xs font-medium">{tRole(activeRole.labelKey)}</p>
                     <p className="text-[11px] text-muted-foreground">{breadcrumb.unit}</p>
                   </div>
                 </div>
