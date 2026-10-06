@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { Package, Plus, Search, RefreshCw, Trash2, Download, Eye } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -31,14 +32,14 @@ type LabImage = {
   updatedAt: string;
 };
 
-const STATUS_META: Record<string, { label: string; variant: "default" | "secondary" | "outline" }> = {
-  DRAFT: { label: "草稿", variant: "secondary" },
-  PUBLISHED: { label: "启用", variant: "default" },
-  DEPRECATED: { label: "已弃用", variant: "outline" },
+const STATUS_META: Record<string, { labelKey: string; variant: "default" | "secondary" | "outline" }> = {
+  DRAFT: { labelKey: "statusDraft", variant: "secondary" },
+  PUBLISHED: { labelKey: "statusPublished", variant: "default" },
+  DEPRECATED: { labelKey: "statusDeprecated", variant: "outline" },
 };
 
 function statusMeta(status: string) {
-  return STATUS_META[status] ?? { label: status, variant: "outline" as const };
+  return STATUS_META[status] ?? { labelKey: "", variant: "outline" as const };
 }
 
 function imageRef(image: LabImage) {
@@ -46,6 +47,7 @@ function imageRef(image: LabImage) {
 }
 
 export function LabImagesContent() {
+  const t = getTranslations("Admin.labImages");
   const [images, setImages] = useState<LabImage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -61,15 +63,15 @@ export function LabImagesContent() {
       });
       const body: LabImage[] | { message?: string } = await response.json();
       if (!response.ok) {
-        throw new Error((body as { message?: string }).message ?? "获取镜像列表失败。");
+        throw new Error((body as { message?: string }).message ?? t("loadFailed"));
       }
       setImages(Array.isArray(body) ? body : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取镜像列表失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -90,17 +92,17 @@ export function LabImagesContent() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">镜像管理</h1>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">
-            管理实验环境容器镜像{images.length > 0 ? `（共 ${images.length} 个）` : ""}
+            {t("subtitle")}{images.length > 0 ? t("subtitleCount", { count: images.length }) : ""}
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="gap-2" disabled title="镜像拉取依赖容器平台接入，见第 7 期">
-            <RefreshCw className="size-4" /> 拉取
+          <Button variant="outline" className="gap-2" disabled title={t("pullDisabledHint")}>
+            <RefreshCw className="size-4" /> {t("pull")}
           </Button>
-          <Button className="gap-2" disabled title="构建镜像将在后续期次接入">
-            <Plus className="size-4" /> 构建镜像
+          <Button className="gap-2" disabled title={t("buildDisabledHint")}>
+            <Plus className="size-4" /> {t("buildImage")}
           </Button>
         </div>
       </div>
@@ -108,7 +110,7 @@ export function LabImagesContent() {
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="搜索镜像名称..."
+          placeholder={t("searchPlaceholder")}
           className="h-9 pl-9"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -123,12 +125,12 @@ export function LabImagesContent() {
 
       <div className="space-y-3">
         {loading ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">{t("loading")}</p>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
             <Package className="mb-3 size-10 opacity-40" />
             <p className="text-sm">
-              {images.length === 0 ? "暂无镜像，请先构建或拉取镜像。" : "没有匹配的镜像。"}
+              {images.length === 0 ? t("emptyAll") : t("emptyFiltered")}
             </p>
           </div>
         ) : (
@@ -143,22 +145,22 @@ export function LabImagesContent() {
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-sm font-semibold">{imageRef(img)}</span>
-                      <Badge variant={meta.variant} className="text-[10px]">{meta.label}</Badge>
+                      <Badge variant={meta.variant} className="text-[10px]">{meta.labelKey ? t(meta.labelKey) : img.status}</Badge>
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                      <span>框架: {img.framework ?? "未标注"}</span>
-                      {img.dockerRef && <span className="font-mono">引用: {img.dockerRef}</span>}
+                      <span>{t("frameworkLabel")} {img.framework ?? t("frameworkUnset")}</span>
+                      {img.dockerRef && <span className="font-mono">{t("dockerRefLabel")} {img.dockerRef}</span>}
                       {img.description && <span>{img.description}</span>}
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" className="size-8" disabled title="详情将在后续期次接入">
+                    <Button variant="ghost" size="icon" className="size-8" disabled title={t("detailDisabledHint")}>
                       <Eye className="size-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="size-8" disabled title="导出依赖镜像仓库接入，见第 7 期">
+                    <Button variant="ghost" size="icon" className="size-8" disabled title={t("exportDisabledHint")}>
                       <Download className="size-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="size-8 text-destructive" disabled title="删除将在后续期次接入">
+                    <Button variant="ghost" size="icon" className="size-8 text-destructive" disabled title={t("deleteDisabledHint")}>
                       <Trash2 className="size-4" />
                     </Button>
                   </div>
