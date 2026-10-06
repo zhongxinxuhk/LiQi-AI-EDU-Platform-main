@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { Cpu, Plus, Power, RefreshCw, Server, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ const EMPTY_PROVIDER = { code: "", name: "", baseUrl: "", apiKeyRef: "" };
 const EMPTY_MODEL = { providerId: "", code: "", name: "", maxTokens: "8192" };
 
 export function AdminAiModelsContent() {
+  const t = getTranslations("Admin.aiModels");
   const [providers, setProviders] = useState<ModelProvider[]>([]);
   const [models, setModels] = useState<AiModelRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,10 +65,10 @@ export function AdminAiModelsContent() {
         if (Array.isArray(providersBody)) {
           setProviders(providersBody);
         } else {
-          malformed.push("模型提供商");
+          malformed.push(t("malformedProviders"));
         }
       } else {
-        setError(providersBody.message ?? "加载模型服务配置失败。");
+        setError(providersBody.message ?? t("loadFailed"));
       }
       if (modelsRes.ok) {
         if (Array.isArray(modelsBody)) {
@@ -76,20 +78,20 @@ export function AdminAiModelsContent() {
             providerId: current.providerId || modelsBody[0]?.providerId || "",
           }));
         } else {
-          malformed.push("模型列表");
+          malformed.push(t("malformedModels"));
         }
       } else {
-        setError(modelsBody.message ?? "加载模型服务配置失败。");
+        setError(modelsBody.message ?? t("loadFailed"));
       }
       if (malformed.length > 0) {
-        setError(`${malformed.join("、")}数据格式异常，请联系管理员。`);
+        setError(t("malformedData", { items: malformed.join("、") }));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载模型服务配置失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -124,13 +126,13 @@ export function AdminAiModelsContent() {
         }),
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? "创建模型提供商失败。");
-      setSuccess("模型提供商已创建。");
+      if (!response.ok) throw new Error(body.message ?? t("createProviderFailed"));
+      setSuccess(t("providerCreated"));
       setPanelMode(null);
       setProviderForm(EMPTY_PROVIDER);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建模型提供商失败。");
+      setError(err instanceof Error ? err.message : t("createProviderFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -141,7 +143,7 @@ export function AdminAiModelsContent() {
     // 现在显式校验，用户填错必须看得见（后端 normalizeMaxTokens 仍保留「未填→8192」的默认）。
     const maxTokens = Number(modelForm.maxTokens);
     if (!Number.isInteger(maxTokens) || maxTokens <= 0) {
-      setError("最大 Token 数必须是正整数。");
+      setError(t("invalidMaxTokens"));
       setSuccess("");
       return;
     }
@@ -161,13 +163,13 @@ export function AdminAiModelsContent() {
         }),
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? "创建模型失败。");
-      setSuccess("模型已创建，教师与学生端即可选择使用。");
+      if (!response.ok) throw new Error(body.message ?? t("createModelFailed"));
+      setSuccess(t("modelCreated"));
       setPanelMode(null);
       setModelForm(EMPTY_MODEL);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建模型失败。");
+      setError(err instanceof Error ? err.message : t("createModelFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -183,11 +185,11 @@ export function AdminAiModelsContent() {
         credentials: "include",
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? "更新提供商状态失败。");
-      setSuccess(action === "enable" ? "提供商已启用。" : "提供商已停用。");
+      if (!response.ok) throw new Error(body.message ?? t("updateProviderFailed"));
+      setSuccess(t(action === "enable" ? "providerEnabled" : "providerDisabled"));
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "更新提供商状态失败。");
+      setError(err instanceof Error ? err.message : t("updateProviderFailed"));
     } finally {
       setActionId(null);
     }
@@ -197,20 +199,18 @@ export function AdminAiModelsContent() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">AI 模型服务</h1>
-          <p className="text-sm text-muted-foreground">
-            管理模型提供商与模型清单，供教师与学生端选用。
-          </p>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" className="gap-2" onClick={() => void loadAll()} disabled={loading}>
-            <RefreshCw className="size-4" /> 刷新
+            <RefreshCw className="size-4" /> {t("refresh")}
           </Button>
           <Button variant="outline" className="gap-2" onClick={() => openPanel("provider")}>
-            <Server className="size-4" /> 新建提供商
+            <Server className="size-4" /> {t("createProvider")}
           </Button>
           <Button className="gap-2" onClick={() => openPanel("model")} disabled={providers.length === 0}>
-            <Plus className="size-4" /> 新建模型
+            <Plus className="size-4" /> {t("createModel")}
           </Button>
         </div>
       </div>
@@ -222,18 +222,18 @@ export function AdminAiModelsContent() {
         <Card>
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">新建模型提供商</h2>
-              <Button variant="ghost" size="sm" onClick={() => setPanelMode(null)}>关闭</Button>
+              <h2 className="text-base font-semibold">{t("createProvider")}</h2>
+              <Button variant="ghost" size="sm" onClick={() => setPanelMode(null)}>{t("close")}</Button>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="提供商编码（必填）" value={providerForm.code} onChange={(v) => setProviderForm((f) => ({ ...f, code: v }))} placeholder="openai-compatible" />
-              <Field label="提供商名称（必填）" value={providerForm.name} onChange={(v) => setProviderForm((f) => ({ ...f, name: v }))} placeholder="OpenAI 兼容服务" />
+              <Field label={t("providerCodeLabel")} value={providerForm.code} onChange={(v) => setProviderForm((f) => ({ ...f, code: v }))} placeholder="openai-compatible" />
+              <Field label={t("providerNameLabel")} value={providerForm.name} onChange={(v) => setProviderForm((f) => ({ ...f, name: v }))} placeholder={t("providerNamePlaceholder")} />
               <Field label="Base URL" value={providerForm.baseUrl} onChange={(v) => setProviderForm((f) => ({ ...f, baseUrl: v }))} placeholder="https://api.openai.com/v1" />
-              <Field label="密钥引用（不存明文）" value={providerForm.apiKeyRef} onChange={(v) => setProviderForm((f) => ({ ...f, apiKeyRef: v }))} placeholder="env:OPENAI_API_KEY" />
+              <Field label={t("apiKeyRefLabel")} value={providerForm.apiKeyRef} onChange={(v) => setProviderForm((f) => ({ ...f, apiKeyRef: v }))} placeholder="env:OPENAI_API_KEY" />
             </div>
             <div className="flex justify-end">
               <Button onClick={() => void submitProvider()} disabled={submitting || !providerForm.code.trim() || !providerForm.name.trim()}>
-                创建提供商
+                {t("submitProvider")}
               </Button>
             </div>
           </CardContent>
@@ -244,30 +244,30 @@ export function AdminAiModelsContent() {
         <Card>
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">新建模型</h2>
-              <Button variant="ghost" size="sm" onClick={() => setPanelMode(null)}>关闭</Button>
+              <h2 className="text-base font-semibold">{t("createModel")}</h2>
+              <Button variant="ghost" size="sm" onClick={() => setPanelMode(null)}>{t("close")}</Button>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">所属提供商（必填）</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("providerLabel")}</span>
                 <select
                   value={modelForm.providerId}
                   onChange={(event) => setModelForm((f) => ({ ...f, providerId: event.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
-                  <option value="">请选择提供商</option>
+                  <option value="">{t("selectProvider")}</option>
                   {providers.map((provider) => (
                     <option key={provider.id} value={provider.id}>{provider.name}</option>
                   ))}
                 </select>
               </label>
-              <Field label="最大 Token 数" value={modelForm.maxTokens} onChange={(v) => setModelForm((f) => ({ ...f, maxTokens: v }))} placeholder="8192" />
-              <Field label="模型编码（必填）" value={modelForm.code} onChange={(v) => setModelForm((f) => ({ ...f, code: v }))} placeholder="gpt-4o-mini" />
-              <Field label="模型名称（必填）" value={modelForm.name} onChange={(v) => setModelForm((f) => ({ ...f, name: v }))} placeholder="GPT-4o mini" />
+              <Field label={t("maxTokensLabel")} value={modelForm.maxTokens} onChange={(v) => setModelForm((f) => ({ ...f, maxTokens: v }))} placeholder="8192" />
+              <Field label={t("modelCodeLabel")} value={modelForm.code} onChange={(v) => setModelForm((f) => ({ ...f, code: v }))} placeholder="gpt-4o-mini" />
+              <Field label={t("modelNameLabel")} value={modelForm.name} onChange={(v) => setModelForm((f) => ({ ...f, name: v }))} placeholder="GPT-4o mini" />
             </div>
             <div className="flex justify-end">
               <Button onClick={() => void submitModel()} disabled={submitting || !modelForm.providerId || !modelForm.code.trim() || !modelForm.name.trim()}>
-                创建模型
+                {t("submitModel")}
               </Button>
             </div>
           </CardContent>
@@ -278,35 +278,35 @@ export function AdminAiModelsContent() {
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
             <Server className="size-4 text-primary" />
-            <span className="text-sm text-muted-foreground">提供商</span>
+            <span className="text-sm text-muted-foreground">{t("statsProviders")}</span>
             <span className="ml-auto text-xl font-semibold">{providers.length}</span>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
             <Cpu className="size-4 text-primary" />
-            <span className="text-sm text-muted-foreground">模型</span>
+            <span className="text-sm text-muted-foreground">{t("statsModels")}</span>
             <span className="ml-auto text-xl font-semibold">{models.length}</span>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
             <Sparkles className="size-4 text-primary" />
-            <span className="text-sm text-muted-foreground">已启用模型</span>
+            <span className="text-sm text-muted-foreground">{t("statsEnabledModels")}</span>
             <span className="ml-auto text-xl font-semibold">{models.filter((model) => model.enabled).length}</span>
           </CardContent>
         </Card>
       </div>
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold">模型提供商</h2>
+            <h2 className="text-sm font-semibold">{t("providersSection")}</h2>
             {providers.length === 0 ? (
               <p className="rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground">
-                暂无提供商，先创建一个再添加模型。
+                {t("providersEmpty")}
               </p>
             ) : (
               providers.map((provider) => (
@@ -315,12 +315,12 @@ export function AdminAiModelsContent() {
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="truncate text-sm font-semibold">{provider.name}</h3>
                       <Badge variant={provider.enabled ? "default" : "secondary"} className="shrink-0 text-[10px]">
-                        {provider.enabled ? "已启用" : "未启用"}
+                        {provider.enabled ? t("enabled") : t("disabled")}
                       </Badge>
                     </div>
                     <p className="font-mono text-[10px] text-muted-foreground">{provider.code}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {provider.baseUrl ?? "未配置 Base URL"}
+                      {provider.baseUrl ?? t("baseUrlUnset")}
                       {provider.apiKeyRef ? ` · ${provider.apiKeyRef}` : ""}
                     </p>
                     <div className="flex justify-end pt-1">
@@ -336,7 +336,7 @@ export function AdminAiModelsContent() {
                           void changeProviderStatus(provider, provider.enabled ? "disable" : "enable")
                         }
                       >
-                        <Power className="size-3.5" /> {provider.enabled ? "停用" : "启用"}
+                        <Power className="size-3.5" /> {provider.enabled ? t("disable") : t("enable")}
                       </Button>
                     </div>
                   </CardContent>
@@ -346,10 +346,10 @@ export function AdminAiModelsContent() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold">模型清单</h2>
+            <h2 className="text-sm font-semibold">{t("modelsSection")}</h2>
             {models.length === 0 ? (
               <p className="rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground">
-                暂无模型。
+                {t("modelsEmpty")}
               </p>
             ) : (
               models.map((model) => (
@@ -358,12 +358,12 @@ export function AdminAiModelsContent() {
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="truncate text-sm font-semibold">{model.name}</h3>
                       <Badge variant={model.enabled ? "default" : "secondary"} className="shrink-0 text-[10px]">
-                        {model.enabled ? "已启用" : "未启用"}
+                        {model.enabled ? t("enabled") : t("disabled")}
                       </Badge>
                     </div>
                     <p className="font-mono text-[10px] text-muted-foreground">{model.code}</p>
                     <p className="text-xs text-muted-foreground">
-                      {model.providerName || "未知提供商"} · {model.maxTokens} tokens
+                      {model.providerName || t("unknownProvider")} · {model.maxTokens} tokens
                     </p>
                   </CardContent>
                 </Card>
@@ -376,7 +376,7 @@ export function AdminAiModelsContent() {
       <Card>
         <CardContent className="flex items-start gap-2 p-4 text-xs text-muted-foreground">
           <Sparkles className="mt-0.5 size-3.5 shrink-0" />
-          当前为接口预留模式：模型调用返回 Mock 结果并写入调用审计，接入 OpenAI 兼容模型服务后自动切换为真实推理。
+          {t("mockHint")}
         </CardContent>
       </Card>
     </div>
