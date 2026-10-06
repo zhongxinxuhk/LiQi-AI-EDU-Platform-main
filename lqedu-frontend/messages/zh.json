@@ -500,6 +500,7 @@
       "ragQueryFailed": "知识库问答失败。",
       "ragBasesLoadFailed": "获取知识库列表失败。",
       "scheduleLoadFailed": "获取课表失败。",
+      "examsLoadFailed": "获取考试列表失败。",
       "invalidWeekParam": "周次参数不合法。"
     },
     "admin": {
@@ -958,7 +959,13 @@
       "title": "考试考核",
       "subtitle": "在线考试、作业提交、成绩查询",
       "searchPlaceholder": "搜索考试...",
+      "loading": "正在加载考试…",
+      "loadFailed": "考试列表加载失败。",
+      "retry": "重试",
       "empty": "暂无考试记录",
+      "notIntegrated": "未接入",
+      "notIntegratedTitle": "以下能力尚未接入",
+      "actionUnavailable": "流程未接入（后续期次）",
       "filter": {
         "all": "全部",
         "upcoming": "即将开始",
