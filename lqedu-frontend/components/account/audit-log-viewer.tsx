@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { AuditEventType, AuditLogItem, AuditLogPage } from "@/lib/audit-log";
+import { getTranslations } from "@/lib/static-translations";
 
 type AuditLogViewerProps = {
   endpoint: string;
@@ -17,10 +18,13 @@ type AuditLogViewerProps = {
 
 export function AuditLogViewer({
   endpoint,
-  title = "审计日志",
-  description = "登录与关键操作记录。",
+  title,
+  description,
   showActor = false,
 }: AuditLogViewerProps) {
+  const t = getTranslations("Account.auditLog");
+  const resolvedTitle = title ?? t("title");
+  const resolvedDescription = description ?? t("description");
   const [items, setItems] = useState<AuditLogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -54,20 +58,20 @@ export function AuditLogViewer({
           credentials: "include",
           signal: controller.signal,
         });
-        const body = await response.json().catch(() => ({ message: "获取审计日志失败。" }));
+        const body = await response.json().catch(() => ({ message: t("loadFailed") }));
         if (!response.ok) {
-          throw new Error(body.message ?? "获取审计日志失败。");
+          throw new Error(body.message ?? t("loadFailed"));
         }
         // 契约校验：items 非数组会在表格渲染期直接崩页；total 非数字会让分页出现 NaN
         const pageBody = (body ?? {}) as Partial<AuditLogPage>;
         if (!Array.isArray(pageBody.items) || typeof pageBody.total !== "number") {
-          throw new Error("审计日志数据格式异常，请联系管理员。");
+          throw new Error(t("dataInvalid"));
         }
         setItems(pageBody.items);
         setTotal(pageBody.total);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
-          setError(err instanceof Error ? err.message : "获取审计日志失败。");
+          setError(err instanceof Error ? err.message : t("loadFailed"));
         }
       } finally {
         setLoading(false);
@@ -75,7 +79,7 @@ export function AuditLogViewer({
     }
     void loadLogs();
     return () => controller.abort();
-  }, [endpoint, params]);
+  }, [endpoint, params, t]);
 
   function applySearch() {
     setPage(1);
@@ -94,18 +98,18 @@ export function AuditLogViewer({
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldCheck className="size-4 text-primary" />
-              {title}
+              {resolvedTitle}
             </CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{resolvedDescription}</p>
           </div>
           <select
             value={type}
             onChange={(event) => changeType(event.target.value as AuditEventType | "")}
             className="h-9 rounded-md border bg-background px-3 text-sm"
           >
-            <option value="">全部类型</option>
-            <option value="LOGIN">登录日志</option>
-            <option value="OPERATION">操作日志</option>
+            <option value="">{t("allTypes")}</option>
+            <option value="LOGIN">{t("typeLogin")}</option>
+            <option value="OPERATION">{t("typeOperation")}</option>
           </select>
         </div>
       </CardHeader>
@@ -119,11 +123,11 @@ export function AuditLogViewer({
               onKeyDown={(event) => {
                 if (event.key === "Enter") applySearch();
               }}
-              placeholder="搜索用户、操作、路径..."
+              placeholder={t("searchPlaceholder")}
               className="h-9 pl-9"
             />
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={applySearch}>搜索</Button>
+          <Button type="button" variant="outline" size="sm" onClick={applySearch}>{t("search")}</Button>
         </div>
 
         {error && <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
@@ -132,13 +136,13 @@ export function AuditLogViewer({
           <table className="w-full min-w-[860px]">
             <thead>
               <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
-                <th className="px-4 py-3">时间</th>
-                <th className="px-4 py-3">类型</th>
-                {showActor && <th className="px-4 py-3">用户</th>}
-                <th className="px-4 py-3">操作</th>
-                <th className="px-4 py-3">目标</th>
-                <th className="px-4 py-3">IP</th>
-                <th className="px-4 py-3">结果</th>
+                <th className="px-4 py-3">{t("colTime")}</th>
+                <th className="px-4 py-3">{t("colType")}</th>
+                {showActor && <th className="px-4 py-3">{t("colUser")}</th>}
+                <th className="px-4 py-3">{t("colAction")}</th>
+                <th className="px-4 py-3">{t("colTarget")}</th>
+                <th className="px-4 py-3">{t("colIp")}</th>
+                <th className="px-4 py-3">{t("colResult")}</th>
               </tr>
             </thead>
             <tbody>
@@ -147,7 +151,7 @@ export function AuditLogViewer({
                   <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{formatTime(item.createdAt)}</td>
                   <td className="px-4 py-3">
                     <Badge variant={item.eventType === "LOGIN" ? "secondary" : "outline"} className="text-[10px]">
-                      {item.eventType === "LOGIN" ? "登录" : "操作"}
+                      {item.eventType === "LOGIN" ? t("eventLogin") : t("eventOperation")}
                     </Badge>
                   </td>
                   {showActor && <td className="px-4 py-3 text-sm">{item.actorName}</td>}
@@ -158,7 +162,7 @@ export function AuditLogViewer({
                   <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{item.ipAddress ?? "-"}</td>
                   <td className="px-4 py-3">
                     <Badge variant={item.success ? "default" : "destructive"} className="text-[10px]">
-                      {item.success ? "成功" : "失败"}
+                      {item.success ? t("success") : t("failed")}
                     </Badge>
                   </td>
                 </tr>
@@ -166,14 +170,14 @@ export function AuditLogViewer({
               {!loading && items.length === 0 && (
                 <tr>
                   <td colSpan={showActor ? 7 : 6} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                    暂无审计日志
+                    {t("empty")}
                   </td>
                 </tr>
               )}
               {loading && (
                 <tr>
                   <td colSpan={showActor ? 7 : 6} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                    正在加载审计日志...
+                    {t("loading")}
                   </td>
                 </tr>
               )}
@@ -182,14 +186,14 @@ export function AuditLogViewer({
         </div>
 
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>共 {total} 条</span>
+          <span>{t("total", { total })}</span>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((current) => Math.max(current - 1, 1))}>
-              上一页
+              {t("previous")}
             </Button>
             <span>{page} / {totalPages}</span>
             <Button type="button" variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)}>
-              下一页
+              {t("next")}
             </Button>
           </div>
         </div>

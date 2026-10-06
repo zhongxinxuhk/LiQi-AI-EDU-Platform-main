@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import { getIdentityOptions, providerLabel } from "@/lib/auth/user-display";
+import { getTranslations } from "@/lib/static-translations";
 
 type ExternalProfileForm = {
   identityId: string;
@@ -41,6 +42,7 @@ type PasswordForm = {
 };
 
 export function AccountProfileSettings({ identity }: { identity: AuthenticatedIdentity | null }) {
+  const t = getTranslations("Account.profile");
   const initialForm = useMemo<ProfileForm>(() => ({
     displayNameZh: identity?.profile?.displayNameZh ?? "",
     displayNameEn: identity?.profile?.displayNameEn ?? "",
@@ -124,14 +126,14 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
         credentials: "include",
         body: data,
       });
-      const body = await response.json().catch(() => ({ message: "头像上传失败。" }));
+      const body = await response.json().catch(() => ({ message: t("avatarUploadFailed") }));
       if (!response.ok || typeof body.avatarUrl !== "string") {
-        throw new Error(body.message ?? "头像上传失败。");
+        throw new Error(body.message ?? t("avatarUploadFailed"));
       }
       update("avatarUrl", body.avatarUrl);
-      setMessage("头像已上传，请保存账号资料。");
+      setMessage(t("avatarUploaded"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "头像上传失败。");
+      setError(err instanceof Error ? err.message : t("avatarUploadFailed"));
     } finally {
       setUploadingAvatar(false);
       if (avatarInputRef.current) {
@@ -163,13 +165,13 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
           activeIdentityId: form.activeIdentityId,
         }),
       });
-      const body = await response.json().catch(() => ({ message: "保存账号资料失败。" }));
+      const body = await response.json().catch(() => ({ message: t("saveFailed") }));
       if (!response.ok) {
-        throw new Error(body.message ?? "保存账号资料失败。");
+        throw new Error(body.message ?? t("saveFailed"));
       }
-      setMessage("账号资料已保存。");
+      setMessage(t("saved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存账号资料失败。");
+      setError(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -181,16 +183,16 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
     setError("");
     try {
       if (passwordConfigured && !passwordForm.currentPassword) {
-        throw new Error("当前密码不能为空。");
+        throw new Error(t("currentPasswordRequired"));
       }
       if (!passwordForm.newPassword) {
-        throw new Error("新密码不能为空。");
+        throw new Error(t("newPasswordRequired"));
       }
       if (passwordForm.newPassword.length < 6) {
-        throw new Error("新密码长度不能少于 6 位。");
+        throw new Error(t("newPasswordTooShort"));
       }
       if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-        throw new Error("两次输入的新密码不一致。");
+        throw new Error(t("passwordMismatch"));
       }
       const response = await fetch("/api/auth/me/password", {
         method: "PUT",
@@ -201,18 +203,18 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
           newPassword: passwordForm.newPassword,
         }),
       });
-      const body = await response.json().catch(() => ({ message: "修改密码失败。" }));
+      const body = await response.json().catch(() => ({ message: t("passwordFailed") }));
       if (!response.ok) {
-        throw new Error(body.message ?? "修改密码失败。");
+        throw new Error(body.message ?? t("passwordFailed"));
       }
       setPasswordForm({
         currentPassword: "",
         newPassword: "",
         confirmPassword: "",
       });
-      setMessage(passwordConfigured ? "密码已修改。" : "登录密码已设置。");
+      setMessage(passwordConfigured ? t("passwordChanged") : t("passwordSet"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "修改密码失败。");
+      setError(err instanceof Error ? err.message : t("passwordFailed"));
     } finally {
       setSavingPassword(false);
     }
@@ -223,14 +225,14 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <UserRound className="size-4 text-primary" />
-          账号资料与展示身份
+          {t("title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="flex flex-wrap items-center gap-4 rounded-lg border p-4">
           <Avatar className="size-16 text-lg">
-            <AvatarImage src={form.avatarUrl} alt={form.displayNameZh || form.displayNameEn || "用户头像"} />
-            <AvatarFallback>{(form.displayNameZh || form.displayNameEn || identity?.username || "用").trim().slice(0, 1)}</AvatarFallback>
+            <AvatarImage src={form.avatarUrl} alt={form.displayNameZh || form.displayNameEn || t("avatarAlt")} />
+            <AvatarFallback>{(form.displayNameZh || form.displayNameEn || identity?.username || t("avatarFallbackInitial")).trim().slice(0, 1)}</AvatarFallback>
           </Avatar>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -253,25 +255,25 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
               onClick={() => avatarInputRef.current?.click()}
             >
               <Upload className="size-4" />
-              {uploadingAvatar ? "上传中..." : "上传头像"}
+              {uploadingAvatar ? t("uploading") : t("uploadAvatar")}
             </Button>
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="中文姓名">
+          <Field label={t("nameZh")}>
             <Input value={form.displayNameZh} onChange={(event) => update("displayNameZh", event.target.value)} />
           </Field>
-          <Field label="英文姓名">
+          <Field label={t("nameEn")}>
             <Input value={form.displayNameEn} onChange={(event) => update("displayNameEn", event.target.value)} />
           </Field>
-          <Field label="手机号">
+          <Field label={t("mobile")}>
             <Input value={form.mobile} onChange={(event) => update("mobile", event.target.value)} />
           </Field>
-          <Field label="邮箱">
+          <Field label={t("email")}>
             <Input value={form.email} onChange={(event) => update("email", event.target.value)} />
           </Field>
-          <Field label="部门/备注">
+          <Field label={t("departmentInfo")}>
             <Input value={form.departmentInfo} onChange={(event) => update("departmentInfo", event.target.value)} />
           </Field>
         </div>
@@ -279,10 +281,10 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
         <div className="rounded-lg border p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">账号资料</p>
-              <p className="text-xs text-muted-foreground">用于手动补充或覆盖第三方账号无法提供的信息。</p>
+              <p className="text-sm font-medium">{t("profileSectionTitle")}</p>
+              <p className="text-xs text-muted-foreground">{t("profileSectionDesc")}</p>
             </div>
-            <Badge variant="secondary">自定义</Badge>
+            <Badge variant="secondary">{t("custom")}</Badge>
           </div>
           <IdentityFields
             identityNumber={form.identityNumber}
@@ -297,13 +299,13 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <Link2 className="size-4 text-primary" />
-              <p className="text-sm font-medium">第三方身份资料</p>
+              <p className="text-sm font-medium">{t("externalProfiles")}</p>
             </div>
             {form.externalProfiles.map((profile) => (
               <div key={profile.identityId} className="rounded-lg border p-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <p className="text-sm font-medium">{profile.providerLabel}</p>
-                  <Badge variant="outline">已绑定</Badge>
+                  <Badge variant="outline">{t("bound")}</Badge>
                 </div>
                 <ReadOnlyIdentityFields
                   identityNumber={profile.identityNumber}
@@ -317,7 +319,7 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
         )}
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">当前展示单位</p>
+          <p className="text-sm font-medium">{t("activeIdentity")}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {identityOptions.map((option) => (
               <button
@@ -335,7 +337,7 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
                   </Badge>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {[option.identityNumber, option.collegeName || option.majorName].filter(Boolean).join(" · ") || "未填写学工号/院系"}
+                  {[option.identityNumber, option.collegeName || option.majorName].filter(Boolean).join(" · ") || t("identityEmpty")}
                 </p>
               </button>
             ))}
@@ -347,22 +349,22 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
 
         <Button type="button" className="gap-2" onClick={() => void save()} disabled={saving}>
           <Save className="size-4" />
-          {saving ? "保存中..." : "保存账号资料"}
+          {saving ? t("saving") : t("saveProfile")}
         </Button>
 
         <div className="rounded-lg border p-4">
           <div className="mb-3 flex items-center gap-2">
             <KeyRound className="size-4 text-primary" />
             <div>
-              <p className="text-sm font-medium">{passwordConfigured ? "修改登录密码" : "设置登录密码"}</p>
+              <p className="text-sm font-medium">{passwordConfigured ? t("changePasswordTitle") : t("setPasswordTitle")}</p>
               <p className="text-xs text-muted-foreground">
-                {passwordConfigured ? "需要验证当前密码，修改后请使用新密码登录。" : "邮箱注册账号还没有密码，设置后可使用邮箱和密码登录。"}
+                {passwordConfigured ? t("changePasswordDesc") : t("setPasswordDesc")}
               </p>
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {passwordConfigured && (
-              <Field label="当前密码">
+              <Field label={t("currentPassword")}>
                 <Input
                   type="password"
                   value={passwordForm.currentPassword}
@@ -370,14 +372,14 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
                 />
               </Field>
             )}
-            <Field label="新密码">
+            <Field label={t("newPassword")}>
               <Input
                 type="password"
                 value={passwordForm.newPassword}
                 onChange={(event) => updatePasswordField("newPassword", event.target.value)}
               />
             </Field>
-            <Field label="确认新密码">
+            <Field label={t("confirmPassword")}>
               <Input
                 type="password"
                 value={passwordForm.confirmPassword}
@@ -393,7 +395,7 @@ export function AccountProfileSettings({ identity }: { identity: AuthenticatedId
             disabled={savingPassword}
           >
             <KeyRound className="size-4" />
-            {savingPassword ? "保存中..." : passwordConfigured ? "修改密码" : "设置密码"}
+            {savingPassword ? t("saving") : passwordConfigured ? t("changePassword") : t("setPassword")}
           </Button>
         </div>
       </CardContent>
@@ -412,11 +414,12 @@ function ReadOnlyIdentityFields({
   collegeName: string;
   majorName: string;
 }) {
+  const t = getTranslations("Account.profile");
   const items = [
-    { label: "学工号", value: identityNumber },
-    { label: "组织", value: schoolName },
-    { label: "部门", value: collegeName },
-    { label: "专业/方向", value: majorName },
+    { label: t("identityNumber"), value: identityNumber },
+    { label: t("organization"), value: schoolName },
+    { label: t("department"), value: collegeName },
+    { label: t("major"), value: majorName },
   ];
 
   return (
@@ -424,7 +427,7 @@ function ReadOnlyIdentityFields({
       {items.map((item) => (
         <div key={item.label} className="min-w-0 rounded-md bg-muted/40 px-3 py-2">
           <p className="text-xs text-muted-foreground">{item.label}</p>
-          <p className="mt-0.5 whitespace-normal break-words text-sm font-medium">{item.value || "未同步"}</p>
+          <p className="mt-0.5 whitespace-normal break-words text-sm font-medium">{item.value || t("notSynced")}</p>
         </div>
       ))}
     </div>
@@ -444,18 +447,19 @@ function IdentityFields({
   majorName: string;
   onChange: (key: "identityNumber" | "schoolName" | "collegeName" | "majorName", value: string) => void;
 }) {
+  const t = getTranslations("Account.profile");
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="学工号">
+      <Field label={t("identityNumber")}>
         <Input value={identityNumber} onChange={(event) => onChange("identityNumber", event.target.value)} />
       </Field>
-      <Field label="学校">
+      <Field label={t("school")}>
         <Input value={schoolName} onChange={(event) => onChange("schoolName", event.target.value)} />
       </Field>
-      <Field label="院系">
+      <Field label={t("college")}>
         <Input value={collegeName} onChange={(event) => onChange("collegeName", event.target.value)} />
       </Field>
-      <Field label="专业/方向">
+      <Field label={t("major")}>
         <Input value={majorName} onChange={(event) => onChange("majorName", event.target.value)} />
       </Field>
     </div>
