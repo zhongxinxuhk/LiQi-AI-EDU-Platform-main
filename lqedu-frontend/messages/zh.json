@@ -501,6 +501,7 @@
       "ragBasesLoadFailed": "获取知识库列表失败。",
       "scheduleLoadFailed": "获取课表失败。",
       "examsLoadFailed": "获取考试列表失败。",
+      "competitionsLoadFailed": "获取竞赛列表失败。",
       "invalidWeekParam": "周次参数不合法。"
     },
     "admin": {
@@ -1010,26 +1011,33 @@
       "title": "竞赛项目",
       "subtitle": "AI 竞赛、团队协作、项目实战",
       "searchPlaceholder": "搜索竞赛...",
+      "loading": "正在加载竞赛…",
+      "loadFailed": "竞赛列表加载失败。",
+      "retry": "重试",
       "empty": "暂无匹配的竞赛",
+      "notIntegrated": "未接入",
+      "notIntegratedTitle": "以下能力尚未接入",
+      "actionUnavailable": "流程未接入（后续期次）",
       "registerDeadline": "报名截止",
       "filter": {
         "all": "全部",
         "registering": "报名中",
-        "inProgress": "进行中",
         "ongoing": "进行中",
-        "completed": "已结束",
         "ended": "已结束"
       },
       "status": {
         "registering": "报名中",
-        "inProgress": "进行中",
         "ongoing": "进行中",
-        "completed": "已结束",
         "ended": "已结束"
       },
-      "teamSize": "团队规模",
-      "viewDetails": "查看详情",
-      "register": "立即报名"
+      "team": {
+        "personal": "个人",
+        "range": "团队{min}-{max}人"
+      },
+      "action": {
+        "register": "立即报名",
+        "viewDetails": "查看详情"
+      }
     },
     "profile": {
       "title": "个人中心",
