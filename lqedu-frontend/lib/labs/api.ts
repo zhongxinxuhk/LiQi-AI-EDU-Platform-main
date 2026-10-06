@@ -1,6 +1,18 @@
-import type { LabExperiment, LabListQuery, StartWorkspaceInput, WorkspaceSession } from "@/lib/labs/types";
+import {
+  readLabDetail,
+  readLabSummary,
+  toLabExperiment,
+  type LabSummaryDto,
+} from "@/lib/labs/contract";
+import type {
+  LabExperiment,
+  LabListQuery,
+  StartWorkspaceInput,
+  WorkspaceCapability,
+  WorkspaceSession,
+} from "@/lib/labs/types";
 
-async function parseJson<T>(response: Response): Promise<T> {
+async function parseJson(response: Response): Promise<unknown> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message =
@@ -9,7 +21,7 @@ async function parseJson<T>(response: Response): Promise<T> {
         : `请求失败（HTTP ${response.status}）`;
     throw new Error(message);
   }
-  return body as T;
+  return body;
 }
 
 function buildQuery(query: LabListQuery = {}) {
@@ -24,13 +36,20 @@ function buildQuery(query: LabListQuery = {}) {
   return text ? `?${text}` : "";
 }
 
-/** 浏览器端实验目录 / 工作区 API 客户端（统一走 BFF） */
+/** 浏览器端实验目录 / 工作区 API 客户端（统一走 BFF，数据来自后端真实接口）。 */
 export async function listLabs(query: LabListQuery = {}): Promise<LabExperiment[]> {
   const response = await fetch(`/api/labs${buildQuery(query)}`, {
     credentials: "include",
     cache: "no-store",
   });
-  return parseJson<LabExperiment[]>(response);
+  const body = await parseJson(response);
+  if (!Array.isArray(body)) {
+    throw new Error("实验列表数据格式不正确。");
+  }
+  return body
+    .map(readLabSummary)
+    .filter((item): item is LabSummaryDto => item !== null)
+    .map((item) => toLabExperiment(item));
 }
 
 export async function getLab(id: string): Promise<LabExperiment> {
@@ -38,7 +57,31 @@ export async function getLab(id: string): Promise<LabExperiment> {
     credentials: "include",
     cache: "no-store",
   });
-  return parseJson<LabExperiment>(response);
+  const dto = readLabDetail(await parseJson(response));
+  if (!dto) {
+    throw new Error("实验详情数据格式不正确。");
+  }
+  return toLabExperiment(dto, dto.notIntegrated);
+}
+
+export async function getWorkspaceCapability(): Promise<WorkspaceCapability> {
+  const response = await fetch("/api/workspaces/capability", {
+    credentials: "include",
+    cache: "no-store",
+  });
+  const body = await parseJson(response);
+  if (typeof body !== "object" || body === null) {
+    throw new Error("实验环境状态数据格式不正确。");
+  }
+  const record = body as Record<string, unknown>;
+  if (typeof record.available !== "boolean") {
+    throw new Error("实验环境状态数据格式不正确。");
+  }
+  return {
+    available: record.available,
+    provisioner: typeof record.provisioner === "string" ? record.provisioner : "unknown",
+    message: typeof record.message === "string" ? record.message : null,
+  };
 }
 
 export async function startWorkspace(
@@ -51,14 +94,16 @@ export async function startWorkspace(
     credentials: "include",
     body: JSON.stringify(input),
   });
-  return parseJson<WorkspaceSession>(response);
+  return (await parseJson(response)) as WorkspaceSession;
 }
 
-/** 预留：停止工作区（后端未实现时 BFF 返回 stub） */
-export async function stopWorkspace(sessionId: string): Promise<{ ok: boolean; message?: string }> {
+/** 预留：停止工作区（第 6 期后端 stop 接口已实现，前端暂无调用入口）。 */
+export async function stopWorkspace(
+  sessionId: string
+): Promise<{ ok: boolean; sessionId: string; status: string }> {
   const response = await fetch(`/api/workspaces/${encodeURIComponent(sessionId)}/stop`, {
     method: "POST",
     credentials: "include",
   });
-  return parseJson(response);
+  return (await parseJson(response)) as { ok: boolean; sessionId: string; status: string };
 }

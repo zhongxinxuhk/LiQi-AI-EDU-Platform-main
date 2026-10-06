@@ -144,6 +144,53 @@ class LabServiceTest {
         verify(repository, org.mockito.Mockito.never()).createDataset(any(), any());
     }
 
+    /* ── 学生跨课程实验目录（第 6 期） ── */
+
+    private StudentLabRecord studentLab() {
+        return new StudentLabRecord(templateId, courseId, "深度学习", "线性回归实验", "CODING",
+                "python-ml", "energy.csv", 2000, 4096, 1, "梯度下降实验", OffsetDateTime.now());
+    }
+
+    @Test
+    void listStudentLabs_normalizesTypeAndKeyword() {
+        when(repository.listStudentLabs(studentId, "CODING", "回归")).thenReturn(List.of(studentLab()));
+
+        List<StudentLabSummaryResponse> responses = service.listStudentLabs(studentId, "coding", "  回归  ");
+
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).courseName()).isEqualTo("深度学习");
+        assertThat(responses.get(0).imageName()).isEqualTo("python-ml");
+        assertThat(responses.get(0).gpu()).isEqualTo(1);
+    }
+
+    @Test
+    void listStudentLabs_unknownType_throwsBadRequest() {
+        assertThatThrownBy(() -> service.listStudentLabs(studentId, "HACK", null))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void getStudentLab_notVisible_throwsNotFound() {
+        when(repository.findStudentLab(studentId, templateId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getStudentLab(studentId, templateId))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void getStudentLab_carriesBackendDeclaredGaps() {
+        when(repository.findStudentLab(studentId, templateId)).thenReturn(Optional.of(studentLab()));
+
+        StudentLabDetailResponse response = service.getStudentLab(studentId, templateId);
+
+        assertThat(response.title()).isEqualTo("线性回归实验");
+        assertThat(response.notIntegrated()).isNotEmpty();
+    }
+
     private LabImageRecord image(UUID createdBy, UUID id, String status) {
         return new LabImageRecord(id, "python-ml", "latest", "pytorch", "harbor://mock",
                 null, status, createdBy, OffsetDateTime.now(), OffsetDateTime.now());

@@ -149,4 +149,19 @@ public class LabController {
             @PathVariable UUID studentId, @PathVariable UUID courseId) {
         return service.listStudentExperiments(studentId, courseId);
     }
+
+    /** 学生跨课程实验目录（只含已发布 ∩ 本人选课）。 */
+    @GetMapping("/students/{studentId}/labs")
+    public List<StudentLabSummaryResponse> listStudentLabs(
+            @PathVariable UUID studentId,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String q) {
+        return service.listStudentLabs(studentId, type, q);
+    }
+
+    @GetMapping("/students/{studentId}/labs/{labId}")
+    public StudentLabDetailResponse getStudentLab(
+            @PathVariable UUID studentId, @PathVariable UUID labId) {
+        return service.getStudentLab(studentId, labId);
+    }
 }

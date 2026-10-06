@@ -63,6 +63,26 @@ public class WorkspaceRepository {
                 """, this::mapSession, sessionId).stream().findFirst();
     }
 
+    /** 按 id 取任意状态的会话（含已停止 / 已过期），供停止与归属校验使用。 */
+    public Optional<WorkspaceSessionRecord> findById(UUID sessionId) {
+        return jdbcTemplate.query("""
+                SELECT id, user_id, lab_id, status, proxy_base_path, expires_at
+                  FROM lab_workspace_session
+                 WHERE id = ?
+                """, this::mapSession, sessionId).stream().findFirst();
+    }
+
+    public WorkspaceSessionRecord markStopped(UUID sessionId) {
+        return jdbcTemplate.queryForObject("""
+                UPDATE lab_workspace_session
+                   SET status = 'STOPPED',
+                       last_seen_at = NOW(),
+                       updated_at = NOW()
+                 WHERE id = ?
+                RETURNING id, user_id, lab_id, status, proxy_base_path, expires_at
+                """, this::mapSession, sessionId);
+    }
+
     private WorkspaceSessionRecord mapSession(ResultSet rs, int rowNum) throws SQLException {
         return new WorkspaceSessionRecord(
                 rs.getObject("id", UUID.class),

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { backendAdminFetch } from "@/lib/backend-api";
-import { bffError, withBff } from "@/lib/bff";
+import { BffError, bffError, withBff } from "@/lib/bff";
 import { getSession } from "@/lib/session";
 
 /**
@@ -10,7 +10,24 @@ import { getSession } from "@/lib/session";
  * （状态码、响应体、筛选后的响应头），因此错误契约与普通 JSON 路由不同 ——
  * 上游不可达时按网关语义回 <b>502</b>，而不是通用映射的 503。
  * 外层 `withBff` 负责兜住内层之外的意外（如会话读取失败）。
+ *
+ * <p>第 6 期加固（P1-10）：① tool 仅允许字母数字与短横线；② 路径段拒绝
+ * `.` / `..` / 反斜杠（目录穿越）；③ 透传服务端会话身份 userId，
+ * 由后端校验会话归属（前端无法用他人 sessionId 访问）。
  */
+
+const TOOL_PATTERN = /^[a-z0-9-]+$/i;
+
+function sanitizePathSegments(segments: string[]): string[] | null {
+  for (const segment of segments) {
+    if (segment === "" || segment === "." || segment === ".."
+        || segment.includes("/") || segment.includes("\\")) {
+      return null;
+    }
+  }
+  return segments;
+}
+
 export const GET = withBff(async (
   request: Request,
   { params }: { params: Promise<{ sessionId: string; tool: string; path?: string[] }> }
@@ -21,13 +38,25 @@ export const GET = withBff(async (
   }
 
   const { sessionId, tool, path = [] } = await params;
-  const suffix = path.map(encodeURIComponent).join("/");
-  const targetPath = `/api/workspaces/${encodeURIComponent(sessionId)}/proxy/${encodeURIComponent(tool)}${suffix ? `/${suffix}` : ""}`;
+  if (!TOOL_PATTERN.test(tool)) {
+    throw BffError.badRequest("无效的实验工具标识。");
+  }
+  const segments = sanitizePathSegments(path);
+  if (!segments) {
+    throw BffError.badRequest("无效的代理路径。");
+  }
+
+  const suffix = segments.map(encodeURIComponent).join("/");
   const requestUrl = new URL(request.url);
-  const query = requestUrl.search;
+  const query = new URLSearchParams(requestUrl.search);
+  // 归属校验所需身份只取自服务端会话；浏览器传入的同名参数会被覆盖。
+  query.set("userId", session.userId);
+  const targetPath =
+    `/api/workspaces/${encodeURIComponent(sessionId)}/proxy/${tool}`
+    + `${suffix ? `/${suffix}` : ""}?${query.toString()}`;
 
   try {
-    const response = await backendAdminFetch(`${targetPath}${query}`, {
+    const response = await backendAdminFetch(targetPath, {
       method: "GET",
       headers: {
         Accept: request.headers.get("accept") ?? "*/*",

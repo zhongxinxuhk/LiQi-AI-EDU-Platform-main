@@ -1,28 +1,27 @@
 import { NextResponse } from "next/server";
-import { withBff } from "@/lib/bff";
-import { getSession } from "@/lib/session";
+import { backendAdminJson } from "@/lib/backend-api";
+import { BffError, requireRole, withBff } from "@/lib/bff";
 
 /**
- * 停止工作区 stub：后端 provisioner 未就绪前仅返回成功契约，便于前端接线。
+ * 停止工作区（第 6 期：真实实现，替代原前端 stub）。
+ *
+ * <p>userId 由服务端会话身份填充，后端校验会话归属 —— 只能停止本人的工作区；
+ * 重复停止幂等（后端对已停止会话直接返回当前状态）。
  */
 export const POST = withBff(async (
   _request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) => {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ message: "未登录。" }, { status: 401 });
-  }
-
+  const session = await requireRole("student");
   const { sessionId } = await params;
   if (!sessionId) {
-    return NextResponse.json({ message: "会话编号不能为空。" }, { status: 400 });
+    throw BffError.badRequest("会话编号不能为空。");
   }
 
-  return NextResponse.json({
-    ok: true,
-    sessionId,
-    status: "STOPPED",
-    message: "工作区已标记停止（前端 stub，后端尚未接入）。",
-  });
+  return NextResponse.json(
+    await backendAdminJson(`/api/workspaces/${encodeURIComponent(sessionId)}/stop`, {
+      method: "POST",
+      body: JSON.stringify({ userId: session.userId }),
+    })
+  );
 }, "停止工作区失败。");

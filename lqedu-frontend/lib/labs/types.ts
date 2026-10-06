@@ -1,7 +1,15 @@
 import type { ToolShellTool } from "@/components/tools/tool-shell";
-import type { LabExperiment, LabType, WorkbenchType } from "@/lib/student-labs";
+import type { WorkbenchType } from "@/lib/student-labs";
 
-export type { LabExperiment, LabType, LabStatus, WorkbenchType, WorkbenchOption, LabStep, LabResource } from "@/lib/student-labs";
+export type {
+  LabExperiment,
+  LabResource,
+  LabStatus,
+  LabStep,
+  LabType,
+  WorkbenchOption,
+  WorkbenchType,
+} from "@/lib/student-labs";
 export type { ToolShellTool };
 
 /** 与后端 WorkspaceSessionResponse 对齐的工作区会话契约 */
@@ -12,12 +20,17 @@ export interface WorkspaceSession {
   status: string;
   expiresAt: string;
   tools: ToolShellTool[];
-  /** mock 模式下为 true，便于前端区分真实容器与占位页 */
-  mock?: boolean;
+}
+
+/** 与后端 WorkspaceCapabilityResponse 对齐的实验环境能力声明 */
+export interface WorkspaceCapability {
+  available: boolean;
+  provisioner: string;
+  message: string | null;
 }
 
 export interface LabListQuery {
-  type?: LabType | "all";
+  type?: "coding" | "training" | "data" | "all";
   q?: string;
 }
 

@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
-import { getLabExperimentById } from "@/lib/labs/catalog";
-import { buildMockWorkspaceSession, shouldUseBackendWorkspace } from "@/lib/labs/mock-workspace";
-import type { WorkbenchType } from "@/lib/student-labs";
-import { getSession } from "@/lib/session";
-import { withBff } from "@/lib/bff";
-
-const WORKBENCH_TYPES: WorkbenchType[] = ["jupyter", "vscode", "terminal", "ai-studio"];
+import { BffError, requireRole, withBff } from "@/lib/bff";
+import { WORKBENCH_TYPES, type WorkbenchType } from "@/lib/student-labs";
 
 function parseWorkbenchType(value: unknown): WorkbenchType | null {
   return typeof value === "string" && WORKBENCH_TYPES.includes(value as WorkbenchType)
@@ -14,40 +9,27 @@ function parseWorkbenchType(value: unknown): WorkbenchType | null {
     : null;
 }
 
+/**
+ * 启动实验工作区。
+ *
+ * <p>第 6 期起默认走后端（原 LAB_WORKSPACE_USE_BACKEND mock 开关已移除）：
+ * 容器平台未接入时后端返回 503/ApiException，前端由 capability 接口提前禁用并提示，
+ * 不再签发假的「模拟环境就绪」会话。
+ */
 export const POST = withBff(async (
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) => {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ message: "未登录。" }, { status: 401 });
-  }
-
+  const session = await requireRole("student");
   const { id } = await params;
-  const experiment = getLabExperimentById(id);
-  if (!experiment) {
-    return NextResponse.json({ message: "实验不存在。" }, { status: 404 });
+  if (!id) {
+    throw BffError.badRequest("实验编号不能为空。");
   }
 
   const body = await request.json().catch(() => ({}));
   const workbenchType = parseWorkbenchType(body.workbenchType);
   if (!workbenchType) {
-    return NextResponse.json({ message: "请选择有效的实验模块类型。" }, { status: 400 });
-  }
-
-  if (!experiment.workbenches.some((item) => item.type === workbenchType)) {
-    return NextResponse.json({ message: "当前实验不支持该实验模块。" }, { status: 400 });
-  }
-
-  // 默认 mock：前端可独立跑通工作台数据流；后端就绪后设 LAB_WORKSPACE_USE_BACKEND=1
-  if (!shouldUseBackendWorkspace()) {
-    return NextResponse.json(
-      buildMockWorkspaceSession({
-        userId: session.userId,
-        labId: id,
-        workbenchType,
-      })
-    );
+    throw BffError.badRequest("请选择有效的实验模块类型。");
   }
 
   return NextResponse.json(

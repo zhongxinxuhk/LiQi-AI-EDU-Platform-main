@@ -233,11 +233,16 @@ function ToolFrame({
     <section className={styles.framePane} data-active={active}>
       {/* If the upstream tool sets X-Frame-Options or frame-ancestors too strictly,
           strip/override those headers at the Vercel/Cloudflare reverse proxy layer. */}
+      {/* 实验工具页一律以 sandbox 承载：仅放行脚本 / 同源 / 表单 / 下载，
+          不授予 allow-top-navigation / allow-popups / allow-modals，防止代理页
+          跳出控制台或劫持顶层窗口；同源代理（BFF /api/workspaces/**）需要
+          allow-same-origin 才能携带会话 Cookie。 */}
       <iframe
         src={tool.src}
         title={tool.title}
         className={styles.iframe}
         allow="clipboard-read; clipboard-write; fullscreen"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
         onLoad={() => setStatus((current) => (current === "error" ? current : "ready"))}
         onError={() => {
           setErrorReason(`${tool.title} 无法加载，请检查服务端口、代理路径和访问权限。`);

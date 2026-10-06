@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -159,6 +160,52 @@ public class LabService {
                 .stream().map(this::toResponse).toList();
     }
 
+    /**
+     * 学生跨课程实验目录：只返回「已发布 ∩ 本人选课」的实验模板。
+     *
+     * @param type 实验类型过滤（coding / training / data，大小写不敏感；未知值返回 400）
+     * @param q   关键词（匹配实验名称 / 课程名称 / 实验说明，大小写不敏感）
+     */
+    public List<StudentLabSummaryResponse> listStudentLabs(UUID studentId, String type, String q) {
+        requireNotNull(studentId, "学生不能为空。");
+        return repository.listStudentLabs(studentId, normalizeLabType(type), clean(q))
+                .stream().map(this::toSummaryResponse).toList();
+    }
+
+    public StudentLabDetailResponse getStudentLab(UUID studentId, UUID labId) {
+        requireNotNull(studentId, "学生不能为空。");
+        requireNotNull(labId, "实验编号不能为空。");
+        StudentLabRecord record = repository.findStudentLab(studentId, labId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "实验不存在或未对您开放。"));
+        return toDetailResponse(record);
+    }
+
+    /**
+     * 学生端实验的字段缺口声明 —— 由后端声明、前端原样呈现。
+     *
+     * <p>这些缺口是数据模型层面的：{@code edu_experiment_template} 目前只有
+     * 名称/类型/课程/镜像/数据集/资源/说明，没有目标、步骤、资料、截止时间等字段，
+     * 也没有「学生-实验」进度表。前端不得自行编造，也不得静默留空。
+     */
+    private static final List<String> STUDENT_LAB_NOT_INTEGRATED = List.of(
+            "实验目标、步骤与资料：实验模板暂无对应字段，暂未接入。",
+            "截止时间、完成进度与个人学习状态：平台暂无学生-实验进度数据，暂未接入。",
+            "实验模块选择（JupyterLab / VS Code / 终端等）：实验模板暂无对应字段，暂未接入。");
+
+    private static final List<String> STUDENT_LAB_TYPES = List.of("CODING", "TRAINING", "DATA");
+
+    private static String normalizeLabType(String type) {
+        String cleaned = clean(type);
+        if (cleaned == null) {
+            return null;
+        }
+        String normalized = cleaned.toUpperCase(Locale.ROOT);
+        if (!STUDENT_LAB_TYPES.contains(normalized)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "无效的实验类型。");
+        }
+        return normalized;
+    }
+
     /* ── 校验辅助 ── */
 
     private void ensureTeacherOwnsCourse(UUID courseId, UUID teacherId) {
@@ -243,5 +290,19 @@ public class LabService {
                 record.imageId(), record.imageName(), record.datasetId(), record.datasetName(),
                 record.cpuMilli(), record.memoryMb(), record.gpu(), record.instructions(),
                 record.status(), record.createdBy(), record.createdAt(), record.updatedAt());
+    }
+
+    private StudentLabSummaryResponse toSummaryResponse(StudentLabRecord record) {
+        return new StudentLabSummaryResponse(
+                record.id(), record.courseId(), record.courseName(), record.title(), record.type(),
+                record.imageName(), record.datasetName(), record.cpuMilli(), record.memoryMb(),
+                record.gpu(), record.instructions(), record.updatedAt());
+    }
+
+    private StudentLabDetailResponse toDetailResponse(StudentLabRecord record) {
+        return new StudentLabDetailResponse(
+                record.id(), record.courseId(), record.courseName(), record.title(), record.type(),
+                record.imageName(), record.datasetName(), record.cpuMilli(), record.memoryMb(),
+                record.gpu(), record.instructions(), record.updatedAt(), STUDENT_LAB_NOT_INTEGRATED);
     }
 }

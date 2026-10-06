@@ -190,7 +190,76 @@ public class LabRepository {
         return updated > 0 ? findTemplateById(id) : Optional.empty();
     }
 
+    /* ── 学生维度：跨课程实验目录 ──
+       可见性 = 「模板已发布」∩「学生通过在读班级被授权访问该课程」。
+       与 CourseCurriculumRepository#studentAuthorizedForCourse 的授权口径保持一致
+       （班级 ACTIVE、选课关系 ACTIVE、学生关系 ACTIVE）。 */
+
+    private static final String STUDENT_LAB_SELECT = """
+            SELECT t.id, t.course_id, c.name AS course_name, t.title, t.type,
+                   img.name AS image_name, ds.name AS dataset_name,
+                   t.cpu_milli, t.memory_mb, t.gpu, t.instructions, t.updated_at
+              FROM edu_experiment_template t
+              JOIN edu_course c ON c.id = t.course_id
+              LEFT JOIN edu_lab_image img ON img.id = t.image_id
+              LEFT JOIN edu_dataset ds ON ds.id = t.dataset_id
+             WHERE t.status = 'PUBLISHED'
+               AND EXISTS (
+                   SELECT 1
+                     FROM edu_course_class cc
+                     JOIN edu_class cl ON cl.id = cc.class_id AND cl.status = 'ACTIVE'
+                     JOIN edu_class_student st ON st.class_id = cl.id
+                    WHERE cc.course_id = t.course_id
+                      AND cc.status = 'ACTIVE'
+                      AND st.student_id = ?
+                      AND st.status = 'ACTIVE'
+               )
+            """;
+
+    public List<StudentLabRecord> listStudentLabs(UUID studentId, String type, String q) {
+        ArrayList<Object> args = new ArrayList<>();
+        args.add(studentId);
+        StringBuilder sql = new StringBuilder(STUDENT_LAB_SELECT);
+        if (type != null && !type.isBlank()) {
+            sql.append(" AND t.type = ?");
+            args.add(type.trim());
+        }
+        if (q != null && !q.isBlank()) {
+            sql.append(" AND (t.title ILIKE ? OR c.name ILIKE ? OR COALESCE(t.instructions, '') ILIKE ?)");
+            String pattern = "%" + q.trim() + "%";
+            args.add(pattern);
+            args.add(pattern);
+            args.add(pattern);
+        }
+        // 并列 updated_at 时以 id 为稳定次序，避免测试与分页出现随机顺序。
+        sql.append(" ORDER BY t.updated_at DESC, t.id LIMIT 100");
+        return jdbcTemplate.query(sql.toString(), this::mapStudentLab, args.toArray());
+    }
+
+    public Optional<StudentLabRecord> findStudentLab(UUID studentId, UUID labId) {
+        return jdbcTemplate.query(
+                STUDENT_LAB_SELECT + " AND t.id = ?",
+                this::mapStudentLab, studentId, labId).stream().findFirst();
+    }
+
     /* ── 映射与规整 ── */
+
+    private StudentLabRecord mapStudentLab(ResultSet rs, int rowNum) throws SQLException {
+        return new StudentLabRecord(
+                rs.getObject("id", UUID.class),
+                rs.getObject("course_id", UUID.class),
+                rs.getString("course_name"),
+                rs.getString("title"),
+                rs.getString("type"),
+                rs.getString("image_name"),
+                rs.getString("dataset_name"),
+                rs.getInt("cpu_milli"),
+                rs.getInt("memory_mb"),
+                rs.getInt("gpu"),
+                rs.getString("instructions"),
+                rs.getObject("updated_at", java.time.OffsetDateTime.class)
+        );
+    }
 
     private LabImageRecord mapImage(ResultSet rs, int rowNum) throws SQLException {
         return new LabImageRecord(

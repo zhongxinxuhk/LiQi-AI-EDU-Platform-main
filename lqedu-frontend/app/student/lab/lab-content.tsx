@@ -145,7 +145,7 @@ export default function LabContent() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {experiments.map((exp) => {
-            const TypeIcon = TYPE_ICON[exp.type];
+            const TypeIcon = exp.type ? TYPE_ICON[exp.type] : FlaskConical;
             return (
               <Card key={exp.id} className="card-hover-glow group transition-all hover:-translate-y-0.5 hover:shadow-md">
                 <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
@@ -157,39 +157,45 @@ export default function LabContent() {
                       {exp.name}
                     </CardTitle>
                   </div>
-                  <Badge
-                    className={cn("shrink-0 text-[11px] font-medium border-0", STATUS_STYLE[exp.status])}
-                  >
-                    {t(`lab.status.${exp.status}`)}
-                  </Badge>
+                  {exp.status ? (
+                    <Badge
+                      className={cn("shrink-0 text-[11px] font-medium border-0", STATUS_STYLE[exp.status])}
+                    >
+                      {t(`lab.status.${exp.status}`)}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="shrink-0 text-[11px]">
+                      未接入
+                    </Badge>
+                  )}
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="line-clamp-2 min-h-10 text-xs leading-relaxed text-muted-foreground">
-                    {exp.summary}
+                    {exp.summary ?? "—"}
                   </p>
                   <div>
                     <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>完成进度</span>
-                      <span>{exp.progress}%</span>
+                      <span>{exp.progress === null ? "未接入" : `${exp.progress}%`}</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
                         className="h-full rounded-full bg-primary transition-all"
-                        style={{ width: `${exp.progress}%` }}
+                        style={{ width: exp.progress === null ? "0%" : `${exp.progress}%` }}
                       />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <Badge variant="secondary" className="text-[10px]">
-                      {t(`lab.filter.${exp.type}`)}
+                      {exp.type ? t(`lab.filter.${exp.type}`) : "未接入"}
                     </Badge>
                     <span className="inline-flex items-center gap-1">
-                      <EnvironmentIcon env={exp.environment} />
-                      {exp.environment}
+                      <EnvironmentIcon env={exp.environment ?? ""} />
+                      {exp.environment ?? "未接入"}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Clock className="size-3.5" />
-                      {t("lab.deadline")}：{exp.deadline}
+                      {t("lab.deadline")}：{exp.deadline ?? "未接入"}
                     </span>
                   </div>
                   <div className="pt-1">

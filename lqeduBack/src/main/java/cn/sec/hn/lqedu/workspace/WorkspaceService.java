@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -17,19 +18,48 @@ public class WorkspaceService {
     private final WorkspaceRepository workspaceRepository;
     private final IamRepository iamRepository;
     private final Duration sessionTtl;
+    private final String provisioner;
 
     public WorkspaceService(
             WorkspaceRepository workspaceRepository,
             IamRepository iamRepository,
-            @Value("${lqedu.workspace.session-ttl:PT4H}") Duration sessionTtl
+            @Value("${lqedu.workspace.session-ttl:PT4H}") Duration sessionTtl,
+            @Value("${lqedu.workspace.provisioner:none}") String provisioner
     ) {
         this.workspaceRepository = workspaceRepository;
         this.iamRepository = iamRepository;
         this.sessionTtl = sessionTtl;
+        this.provisioner = provisioner;
+    }
+
+    /**
+     * 实验工作区能力声明。
+     *
+     * <p>容器平台（Docker / K8s provisioner）尚未接入：{@code lqedu.workspace.provisioner}
+     * 默认 {@code none}，此时不允许创建「看似可用」的会话 —— 前端据 {@code available=false}
+     * 禁用启动并显式提示，不以假环境冒充真实环境。
+     * {@code stub} 仅限测试/联调（会话落库、不拉起真实容器），生产不得开启；
+     * 其余未识别取值一律按未接入处理（防止配置笔误把假环境放出去）。
+     */
+    public WorkspaceCapabilityResponse capability() {
+        boolean available = provisionerAttached();
+        return new WorkspaceCapabilityResponse(
+                available,
+                provisioner,
+                available ? null : "实验环境未部署（容器平台尚未接入），暂无法启动实验工作区。");
+    }
+
+    private boolean provisionerAttached() {
+        String value = provisioner == null ? "none" : provisioner.trim().toLowerCase(Locale.ROOT);
+        return "stub".equals(value);
     }
 
     @Transactional
     public WorkspaceSessionResponse startWorkspace(WorkspaceStartRequest request) {
+        if (!provisionerAttached()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "实验环境未部署（容器平台尚未接入），暂无法启动实验工作区。");
+        }
         UUID userId = requireUserId(request.userId());
         String labId = requireText(request.labId(), "实验编号不能为空。");
 
@@ -50,6 +80,30 @@ public class WorkspaceService {
     public WorkspaceSessionRecord requireActiveSession(UUID sessionId) {
         return workspaceRepository.findActiveSession(sessionId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "实验工作区不存在或已过期。"));
+    }
+
+    /** 校验会话归属：BFF 只用服务端会话身份填充 userId，前端无法指定他人。 */
+    public WorkspaceSessionRecord requireOwnedActiveSession(UUID sessionId, UUID userId) {
+        requireUserId(userId);
+        WorkspaceSessionRecord session = requireActiveSession(sessionId);
+        if (!session.userId().equals(userId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "无权访问他人的实验工作区。");
+        }
+        return session;
+    }
+
+    @Transactional
+    public WorkspaceStopResponse stopWorkspace(UUID sessionId, WorkspaceStopRequest request) {
+        UUID userId = requireUserId(request == null ? null : request.userId());
+        WorkspaceSessionRecord session = workspaceRepository.findById(sessionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "实验工作区不存在。"));
+        if (!session.userId().equals(userId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "只能停止本人的实验工作区。");
+        }
+        if (!"STOPPED".equals(session.status())) {
+            session = workspaceRepository.markStopped(sessionId);
+        }
+        return new WorkspaceStopResponse(true, session.id(), session.status());
     }
 
     private WorkspaceSessionResponse toResponse(WorkspaceSessionRecord session) {
