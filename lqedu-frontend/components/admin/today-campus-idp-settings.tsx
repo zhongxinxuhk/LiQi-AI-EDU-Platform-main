@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { Save, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ interface TodayCampusConfig {
 }
 
 export function TodayCampusIdpSettings() {
+  const t = getTranslations("Admin.todayCampusIdp");
   const [config, setConfig] = useState<TodayCampusConfig>({
     enabled: false,
     appId: "",
@@ -46,15 +48,15 @@ export function TodayCampusIdpSettings() {
       const response = await fetch("/api/admin/iam/idp/today-campus", { cache: "no-store", credentials: "include" });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取今日校园配置失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       setConfig(body);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取今日校园配置失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -83,12 +85,12 @@ export function TodayCampusIdpSettings() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存今日校园配置失败。");
+        throw new Error(body.message ?? t("saveFailed"));
       }
       setConfig(body);
-      setMessage("今日校园登录配置已保存。");
+      setMessage(t("saved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存今日校园配置失败。");
+      setError(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -99,20 +101,20 @@ export function TodayCampusIdpSettings() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <ShieldCheck className="size-4 text-primary" />
-          IAM / IDP 服务商 - 今日校园登录配置
+          {t("title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between rounded-lg border p-4">
           <div>
-            <p className="text-sm font-medium">启用今日校园 OAuth 登录</p>
-            <p className="text-xs text-muted-foreground">启用前请在今日校园开放平台配置相同的授权回调地址。</p>
+            <p className="text-sm font-medium">{t("enableLabel")}</p>
+            <p className="text-xs text-muted-foreground">{t("enableHint")}</p>
           </div>
           <button
             type="button"
             onClick={() => setConfig((current) => ({ ...current, enabled: !current.enabled }))}
             className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${config.enabled ? "bg-primary" : "bg-muted"}`}
-            aria-label="启用或停用今日校园登录"
+            aria-label={t("toggleAria")}
           >
             <span className={`size-5 rounded-full bg-white transition ${config.enabled ? "translate-x-5" : ""}`} />
           </button>
@@ -123,7 +125,7 @@ export function TodayCampusIdpSettings() {
             <Input
               value={config.appId ?? ""}
               onChange={(event) => setConfig({ ...config, appId: event.target.value })}
-              placeholder="今日校园开放平台 App Key"
+              placeholder={t("appKeyPlaceholder")}
               disabled={loading}
             />
           </Field>
@@ -131,7 +133,7 @@ export function TodayCampusIdpSettings() {
             <Input
               value={config.appSecret ?? ""}
               onChange={(event) => setConfig({ ...config, appSecret: event.target.value })}
-              placeholder={config.configured ? "保持原密钥可不修改" : "请输入 App Secret"}
+              placeholder={config.configured ? t("secretKeepPlaceholder") : t("secretPlaceholder")}
               disabled={loading}
             />
           </Field>
@@ -143,7 +145,7 @@ export function TodayCampusIdpSettings() {
               disabled={loading}
             />
           </Field>
-          <Field label="回调地址">
+          <Field label={t("callbackLabel")}>
             <div className="flex gap-2">
               <Input
                 value={config.redirectUri ?? ""}
@@ -157,11 +159,11 @@ export function TodayCampusIdpSettings() {
                 onClick={() => setConfig((current) => ({ ...current, redirectUri: currentCallbackUrl }))}
                 disabled={loading}
               >
-                使用当前地址
+                {t("useCurrent")}
               </Button>
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              今日校园开放平台「授权回调地址」请填写 <code className="rounded bg-muted px-1.5 py-0.5">{currentCallbackUrl}</code>。
+              {t("callbackHintPrefix")} <code className="rounded bg-muted px-1.5 py-0.5">{currentCallbackUrl}</code>。
             </p>
           </Field>
         </div>
@@ -171,7 +173,7 @@ export function TodayCampusIdpSettings() {
 
         <Button type="button" className="gap-2" onClick={() => void save()} disabled={loading || saving}>
           <Save className="size-4" />
-          {saving ? "保存中..." : "保存今日校园配置"}
+          {saving ? t("saving") : t("saveConfig")}
         </Button>
       </CardContent>
     </Card>

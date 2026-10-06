@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { Save, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ interface FeishuConfig {
 }
 
 export function FeishuIdpSettings() {
+  const t = getTranslations("Admin.feishuIdp");
   const [config, setConfig] = useState<FeishuConfig>({
     enabled: false,
     appId: "",
@@ -44,15 +46,15 @@ export function FeishuIdpSettings() {
       const response = await fetch("/api/admin/iam/idp/feishu", { cache: "no-store", credentials: "include" });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取飞书配置失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       setConfig(body);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取飞书配置失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -80,12 +82,12 @@ export function FeishuIdpSettings() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存飞书配置失败。");
+        throw new Error(body.message ?? t("saveFailed"));
       }
       setConfig(body);
-      setMessage("飞书登录配置已保存。");
+      setMessage(t("saved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存飞书配置失败。");
+      setError(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -96,20 +98,20 @@ export function FeishuIdpSettings() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <ShieldCheck className="size-4 text-primary" />
-          IAM / IDP 服务商 - 飞书登录配置
+          {t("title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between rounded-lg border p-4">
           <div>
-            <p className="text-sm font-medium">启用飞书开放平台登录</p>
-            <p className="text-xs text-muted-foreground">启用前请在飞书开发者后台配置相同的重定向 URL。</p>
+            <p className="text-sm font-medium">{t("enableLabel")}</p>
+            <p className="text-xs text-muted-foreground">{t("enableHint")}</p>
           </div>
           <button
             type="button"
             onClick={() => setConfig((current) => ({ ...current, enabled: !current.enabled }))}
             className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${config.enabled ? "bg-primary" : "bg-muted"}`}
-            aria-label="启用或停用飞书登录"
+            aria-label={t("toggleAria")}
           >
             <span className={`size-5 rounded-full bg-white transition ${config.enabled ? "translate-x-5" : ""}`} />
           </button>
@@ -128,11 +130,11 @@ export function FeishuIdpSettings() {
             <Input
               value={config.appSecret ?? ""}
               onChange={(event) => setConfig({ ...config, appSecret: event.target.value })}
-              placeholder={config.configured ? "保持原密钥可不修改" : "请输入 App Secret"}
+              placeholder={config.configured ? t("secretKeepPlaceholder") : t("secretPlaceholder")}
               disabled={loading}
             />
           </Field>
-          <Field label="回调地址">
+          <Field label={t("callbackLabel")}>
             <div className="flex gap-2">
               <Input
                 value={config.redirectUri ?? ""}
@@ -146,12 +148,11 @@ export function FeishuIdpSettings() {
                 onClick={() => setConfig((current) => ({ ...current, redirectUri: currentCallbackUrl }))}
                 disabled={loading}
               >
-                使用当前地址
+                {t("useCurrent")}
               </Button>
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              飞书开放平台「重定向 URL」请填写 <code className="rounded bg-muted px-1.5 py-0.5">{currentCallbackUrl}</code>，
-              不要填写 /login/roles。
+              {t("callbackHintPrefix")} <code className="rounded bg-muted px-1.5 py-0.5">{currentCallbackUrl}</code>{t("callbackHintSuffix")}
             </p>
           </Field>
         </div>
@@ -161,7 +162,7 @@ export function FeishuIdpSettings() {
 
         <Button type="button" className="gap-2" onClick={() => void save()} disabled={loading || saving}>
           <Save className="size-4" />
-          {saving ? "保存中..." : "保存飞书配置"}
+          {saving ? t("saving") : t("saveConfig")}
         </Button>
       </CardContent>
     </Card>

@@ -63,7 +63,7 @@ export function MonitoringContent() {
       });
       const body: MiddlewareHealth | { message?: string } = await response.json();
       if (!response.ok) {
-        throw new Error((body as { message?: string }).message ?? "获取中间件健康状态失败。");
+        throw new Error((body as { message?: string }).message ?? t("loadFailed"));
       }
       const snapshot = body as MiddlewareHealth;
       setHealth({
@@ -72,12 +72,12 @@ export function MonitoringContent() {
         components: Array.isArray(snapshot.components) ? snapshot.components : [],
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取中间件健康状态失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -116,7 +116,7 @@ export function MonitoringContent() {
       icon: Activity,
       label: t("requestsPerSec"),
       // 原版此处是编造的 1,247；QPS 需时序指标库，当前无数据源
-      value: "未接入",
+      value: t("notIntegrated"),
       color: "text-muted-foreground",
     },
   ];
@@ -173,11 +173,11 @@ export function MonitoringContent() {
         </CardHeader>
         <CardContent>
           {loading && !health ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+            <p className="py-10 text-center text-sm text-muted-foreground">{t("loading")}</p>
           ) : components.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
               <AlertTriangle className="mb-3 size-10 opacity-40" />
-              <p className="text-sm">暂无中间件健康数据，请确认后端服务与依赖是否可用。</p>
+              <p className="text-sm">{t("empty")}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -202,7 +202,7 @@ export function MonitoringContent() {
                     </Badge>
                     <div className="text-right">
                       {/* 原版此处是可用性百分比；平台无可用性数据源（需时序库），数据位标「未接入」 */}
-                      <p className="text-sm font-medium">未接入</p>
+                      <p className="text-sm font-medium">{t("notIntegrated")}</p>
                       <p className="text-xs text-muted-foreground">{t("uptime")}</p>
                     </div>
                     <div className="text-right">

@@ -1823,7 +1823,11 @@
       "healthy": "健康",
       "warning": "告警",
       "uptime": "可用性",
-      "responseTime": "响应时间"
+      "responseTime": "响应时间",
+      "loadFailed": "获取中间件健康状态失败。",
+      "loading": "加载中...",
+      "empty": "暂无中间件健康数据，请确认后端服务与依赖是否可用。",
+      "notIntegrated": "未接入"
     },
     "smtpMail": {
       "purposeRegister": "注册/登录验证码",
@@ -1943,6 +1947,40 @@
       "detailDisabledHint": "详情将在后续期次接入",
       "editDisabledHint": "编辑将在后续期次接入",
       "copyDisabledHint": "复制将在后续期次接入"
+    },
+    "feishuIdp": {
+      "title": "IAM / IDP 服务商 - 飞书登录配置",
+      "loadFailed": "获取飞书配置失败。",
+      "saveFailed": "保存飞书配置失败。",
+      "saved": "飞书登录配置已保存。",
+      "enableLabel": "启用飞书开放平台登录",
+      "enableHint": "启用前请在飞书开发者后台配置相同的重定向 URL。",
+      "toggleAria": "启用或停用飞书登录",
+      "secretKeepPlaceholder": "保持原密钥可不修改",
+      "secretPlaceholder": "请输入 App Secret",
+      "callbackLabel": "回调地址",
+      "useCurrent": "使用当前地址",
+      "callbackHintPrefix": "飞书开放平台「重定向 URL」请填写",
+      "callbackHintSuffix": "，不要填写 /login/roles。",
+      "saving": "保存中...",
+      "saveConfig": "保存飞书配置"
+    },
+    "todayCampusIdp": {
+      "title": "IAM / IDP 服务商 - 今日校园登录配置",
+      "loadFailed": "获取今日校园配置失败。",
+      "saveFailed": "保存今日校园配置失败。",
+      "saved": "今日校园登录配置已保存。",
+      "enableLabel": "启用今日校园 OAuth 登录",
+      "enableHint": "启用前请在今日校园开放平台配置相同的授权回调地址。",
+      "toggleAria": "启用或停用今日校园登录",
+      "appKeyPlaceholder": "今日校园开放平台 App Key",
+      "secretKeepPlaceholder": "保持原密钥可不修改",
+      "secretPlaceholder": "请输入 App Secret",
+      "callbackLabel": "回调地址",
+      "useCurrent": "使用当前地址",
+      "callbackHintPrefix": "今日校园开放平台「授权回调地址」请填写",
+      "saving": "保存中...",
+      "saveConfig": "保存今日校园配置"
     },
     "settings": {
       "title": "系统设置",
