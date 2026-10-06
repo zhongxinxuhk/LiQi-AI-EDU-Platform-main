@@ -1,7 +1,7 @@
 "use client";
 
 import { Link, usePathname } from "@/lib/navigation";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { useState } from "react";
 import {
   Home,
@@ -47,7 +47,7 @@ const SECONDARY_ITEMS = [
 
 export function StudentSidebar({ className, identity }: StudentSidebarProps) {
   const pathname = usePathname();
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const [collapsed, setCollapsed] = useState(false);
   const displayName = getDisplayName(identity);
   const initial = getInitial(identity);

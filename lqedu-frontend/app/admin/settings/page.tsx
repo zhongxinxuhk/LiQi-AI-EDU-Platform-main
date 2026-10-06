@@ -1,4 +1,4 @@
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Save, Globe, Bell, Shield, Palette } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export default async function AdminSettingsPage() {
 }
 
 function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null }) {
-  const t = useTranslations("Admin.settings");
+  const t = getTranslations("Admin.settings");
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">

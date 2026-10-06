@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   Code,
   FileCode,
@@ -94,7 +94,7 @@ const APPS: AppItem[] = [
 ];
 
 export function AppsContent() {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
 
   return (
     <div className="space-y-6">

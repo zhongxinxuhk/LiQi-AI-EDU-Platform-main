@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Link } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,7 +49,7 @@ const STATUS_STYLE: Record<LabStatus, string> = {
 };
 
 export default function LabContent() {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<LabType | "all">("all");
   const [experiments, setExperiments] = useState<LabExperiment[]>([]);

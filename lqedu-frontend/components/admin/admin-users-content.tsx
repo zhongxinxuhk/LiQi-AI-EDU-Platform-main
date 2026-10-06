@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   Download,
   Plus,
@@ -184,7 +184,7 @@ function parseUserPage(body: unknown, page: number, pageSize: number): UserPageR
 }
 
 export function AdminUsersContent() {
-  const t = useTranslations("Admin.users");
+  const t = getTranslations("Admin.users");
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [total, setTotal] = useState(0);

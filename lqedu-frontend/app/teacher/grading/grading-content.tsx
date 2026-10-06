@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   ClipboardList,
   Plus,
@@ -66,7 +66,7 @@ function formatTime(value: string | null | undefined) {
 }
 
 export default function GradingContent() {
-  const t = useTranslations("Teacher.grading");
+  const t = getTranslations("Teacher.grading");
   const [courses, setCourses] = useState<TeacherCourseOption[]>([]);
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,7 +121,7 @@ export default function GradingContent() {
       // 课程下拉是发布作业的前置条件：失败必须可见，不能表现为「无课程可选」。
       setError(err instanceof Error ? err.message : "获取课程列表失败。");
     }
-  }, []);
+  }, [setForm]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

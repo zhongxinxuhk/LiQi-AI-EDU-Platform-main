@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -154,7 +154,7 @@ const COURSES = [
 ];
 
 function HomeContent() {
-  const tCommon = useTranslations("Common");
+  const tCommon = getTranslations("Common");
   const mounted = useClientMounted();
   const [scrolled, setScrolled] = useState(false);
 

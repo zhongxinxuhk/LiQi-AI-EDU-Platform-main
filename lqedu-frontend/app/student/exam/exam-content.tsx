@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   ClipboardCheck,
   Search,
@@ -108,7 +108,7 @@ const STATUS_LABEL: Record<ExamStatus, string> = {
 
 /* ── 主组件 ── */
 export function ExamContent() {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<ExamStatus | "all">("all");
 
@@ -206,7 +206,7 @@ function ExamCard({
   t,
 }: {
   exam: Exam;
-  t: ReturnType<typeof useTranslations>;
+  t: ReturnType<typeof getTranslations>;
 }) {
   const statusLabel = t(STATUS_LABEL[exam.status]);
 

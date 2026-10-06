@@ -1,4 +1,4 @@
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Cpu, Server, Activity, RefreshCw, Settings, Zap } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ const GPU_NODES = [
 ];
 
 function ComputeContent() {
-  const t = useTranslations("Admin.compute");
+  const t = getTranslations("Admin.compute");
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

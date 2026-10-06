@@ -1,7 +1,7 @@
 "use client";
 
 import { Link, usePathname } from "@/lib/navigation";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -104,7 +104,7 @@ const NAV_ITEMS = [
 
 export function AdminSidebar({ className }: AdminSidebarProps) {
   const pathname = usePathname();
-  const t = useTranslations("Admin");
+  const t = getTranslations("Admin");
   const [collapsed, setCollapsed] = useState(false);
   const [openGroups, setOpenGroups] = useState<string[]>([]);
 

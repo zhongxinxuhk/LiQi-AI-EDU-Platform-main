@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Activity, Server, AlertTriangle, CheckCircle, Clock, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,7 @@ function isUp(component: MiddlewareComponent) {
 }
 
 export function MonitoringContent() {
-  const t = useTranslations("Admin.monitoring");
+  const t = getTranslations("Admin.monitoring");
 
   const [health, setHealth] = useState<MiddlewareHealth | null>(null);
   const [loading, setLoading] = useState(true);

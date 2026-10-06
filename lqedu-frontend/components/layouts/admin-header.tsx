@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "@/lib/navigation";
 import { beginNavigationFeedback } from "@/lib/navigation-feedback";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 
 export function AdminHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
-  const t = useTranslations("Admin");
+  const t = getTranslations("Admin");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   Bell,
   BookOpen,
@@ -141,7 +141,7 @@ function readStringList(value: unknown): string[] {
 }
 
 export function StudentDashboardContent() {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
 
   const [courses, setCourses] = useState<StudentCourse[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);

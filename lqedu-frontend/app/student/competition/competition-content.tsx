@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   Trophy,
   Search,
@@ -87,7 +87,7 @@ const STATUS_BADGE_VARIANT: Record<
 };
 
 export function CompetitionContent() {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const [activeFilter, setActiveFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
 

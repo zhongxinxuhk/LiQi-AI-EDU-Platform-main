@@ -56,11 +56,13 @@ function buildTranslator(namespace?: keyof Messages | `${keyof Messages}.${strin
  * 就会形成「渲染 → fn 变 → effect 重跑 → setState → 再渲染」的无限重取
  * （课表页 {@code schedule-content.tsx} 曾因此每帧打一次接口）。
  *
- * <p>注意：本函数名为 {@code use*} 但<b>内部不使用任何 React Hook</b>，
+ * <p>本函数是普通同步函数，<b>内部不使用任何 React Hook</b>，
  * 故服务端组件亦可直接调用（如 {@code app/admin/settings/page.tsx}）；
  * 正因如此，这里用模块级缓存而非 {@code useCallback} 来实现身份稳定。
+ * 命名由 {@code useTranslations} 改为 {@code getTranslations}（第 8 期），
+ * 去掉「看起来是 Hook」的误导 —— 但<b>身份稳定契约不变</b>，勿改回 Hook 形态。
  */
-export function useTranslations(namespace?: keyof Messages | `${keyof Messages}.${string}`): Translator {
+export function getTranslations(namespace?: keyof Messages | `${keyof Messages}.${string}`): Translator {
   const cacheKey = namespace ?? "";
   const cached = TRANSLATOR_CACHE.get(cacheKey);
   if (cached) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Link } from "@/lib/navigation";
 import {
   BookOpen,
@@ -49,7 +49,7 @@ function schemeFor(id: string) {
 }
 
 export default function CoursesContent() {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const [courses, setCourses] = useState<StudentCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

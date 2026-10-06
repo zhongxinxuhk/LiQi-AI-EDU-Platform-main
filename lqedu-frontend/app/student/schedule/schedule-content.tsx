@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AlertCircle, CalendarDays, Loader2, RefreshCw } from "lucide-react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { NotIntegratedNote } from "@/components/student/preference-feedback";
@@ -150,7 +150,7 @@ const getWeekdaySnapshot = () => {
 const getWeekdayServerSnapshot = () => null;
 
 export function ScheduleContent() {
-  const t = useTranslations("Student.schedule");
+  const t = getTranslations("Student.schedule");
 
   /** 全量时段：只在首次加载 / 手动刷新时更新，用于推导周次选项。 */
   const [allSlots, setAllSlots] = useState<ScheduleSlot[]>([]);

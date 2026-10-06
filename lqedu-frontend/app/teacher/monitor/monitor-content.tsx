@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   BarChart3,
   Download,
@@ -85,7 +85,7 @@ function exportCsv(gradebook: GradebookData) {
 }
 
 export default function MonitorContent() {
-  const t = useTranslations("Teacher.monitor");
+  const t = getTranslations("Teacher.monitor");
   const [courses, setCourses] = useState<TeacherCourseOption[]>([]);
   const [courseId, setCourseId] = useState("");
   const [gradebook, setGradebook] = useState<GradebookData | null>(null);
@@ -177,7 +177,7 @@ export default function MonitorContent() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "获取课程列表失败。");
     }
-  }, []);
+  }, [setCourseId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

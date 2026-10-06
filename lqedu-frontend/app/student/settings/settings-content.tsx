@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 
 type TabKey = "account" | "audit" | "notifications" | "privacy";
 
-type Translator = ReturnType<typeof useTranslations>;
+type Translator = ReturnType<typeof getTranslations>;
 
 /** 资料可见性取值：与后端枚举 `privacy.profileVisibility` 一一对应（大写）。 */
 const VISIBILITY_OPTIONS = [
@@ -42,7 +42,7 @@ const VISIBILITY_OPTIONS = [
 ] as const;
 
 export default function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null }) {
-  const t = useTranslations("Student.settings");
+  const t = getTranslations("Student.settings");
   const [activeTab, setActiveTab] = useState<TabKey>("account");
 
   const tabs: { key: TabKey; icon: typeof Shield; label: string }[] = [

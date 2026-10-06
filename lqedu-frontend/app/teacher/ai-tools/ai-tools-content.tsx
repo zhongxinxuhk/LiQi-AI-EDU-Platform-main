@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   Sparkles,
   Wand2,
@@ -115,7 +115,7 @@ function formatDateTime(value: string) {
 }
 
 export default function AiToolsContent() {
-  const t = useTranslations("Teacher.aiTools");
+  const t = getTranslations("Teacher.aiTools");
   const [tab, setTab] = useState<TabKey>("prompt");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -165,7 +165,7 @@ export default function AiToolsContent() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setError]);
 
   const loadAudit = useCallback(async () => {
     setAuditLoading(true);

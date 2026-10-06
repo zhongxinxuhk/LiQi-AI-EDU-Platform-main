@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   FlaskConical,
   Box,
@@ -75,7 +75,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export default function ExperimentsContent() {
-  const t = useTranslations("Teacher.experiments");
+  const t = getTranslations("Teacher.experiments");
   const [tab, setTab] = useState<TabKey>("experiments");
   const [courses, setCourses] = useState<TeacherCourseOption[]>([]);
   const [experiments, setExperiments] = useState<ExperimentTemplate[]>([]);

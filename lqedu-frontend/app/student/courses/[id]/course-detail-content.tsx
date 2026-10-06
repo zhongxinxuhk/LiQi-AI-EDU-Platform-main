@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   BookOpen,
   ChevronDown,
@@ -82,7 +82,7 @@ function collectIds(tree: CourseChapterItem[]): string[] {
 }
 
 export default function CourseDetailContent({ courseId }: { courseId: string }) {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [chapters, setChapters] = useState<CourseChapterItem[]>([]);
   const [loading, setLoading] = useState(true);

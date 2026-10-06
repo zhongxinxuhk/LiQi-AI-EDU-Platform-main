@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   AlertTriangle,
   BarChart3,
@@ -56,7 +56,7 @@ function formatNumber(value: number) {
 }
 
 export function TeacherDashboardContent() {
-  const t = useTranslations("Teacher.dashboard");
+  const t = getTranslations("Teacher.dashboard");
 
   const [summary, setSummary] = useState<TeacherSummary | null>(null);
   const [loading, setLoading] = useState(true);

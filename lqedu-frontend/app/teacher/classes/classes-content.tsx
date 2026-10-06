@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   Search,
   Users,
@@ -63,7 +63,7 @@ function parseUuidList(value: string) {
 }
 
 export default function TeacherClassesContent() {
-  const t = useTranslations("Teacher");
+  const t = getTranslations("Teacher");
   const [classes, setClasses] = useState<TeacherClass[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

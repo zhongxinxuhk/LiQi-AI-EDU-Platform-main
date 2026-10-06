@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   MessageSquare,
   Database,
@@ -107,7 +107,7 @@ function formatDateTime(value: string) {
 }
 
 export default function AiContent() {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const [tab, setTab] = useState<TabKey>("chat");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -216,7 +216,7 @@ export default function AiContent() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载 AI 配置失败。");
     }
-  }, []);
+  }, [setError, setModelId, setBaseId, setFlowId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

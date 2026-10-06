@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { useRouter } from "@/lib/navigation";
 import { beginNavigationFeedback } from "@/lib/navigation-feedback";
 import {
@@ -49,7 +49,7 @@ const RECENT_MESSAGES = [
 const UNREAD_COUNT = RECENT_MESSAGES.filter((m) => m.unread).length;
 
 export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
-  const t = useTranslations("Student");
+  const t = getTranslations("Student");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);

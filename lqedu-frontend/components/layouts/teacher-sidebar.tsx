@@ -1,7 +1,7 @@
 "use client";
 
 import { Link, usePathname } from "@/lib/navigation";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { useState } from "react";
 import {
   Home,
@@ -33,7 +33,7 @@ const NAV_ITEMS = [
 
 export function TeacherSidebar({ className }: TeacherSidebarProps) {
   const pathname = usePathname();
-  const t = useTranslations("Teacher");
+  const t = getTranslations("Teacher");
   const [collapsed, setCollapsed] = useState(false);
 
   const isActive = (href: string) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import {
   Activity,
   AlertTriangle,
@@ -114,7 +114,7 @@ function formatTime(value: string | null) {
 }
 
 export function AdminDashboardContent() {
-  const t = useTranslations("Admin.dashboard");
+  const t = getTranslations("Admin.dashboard");
 
   const [summary, setSummary] = useState<AdminSummary | null>(null);
   const [loading, setLoading] = useState(true);
