@@ -23,7 +23,10 @@ function StorageContent() {
           <h1 className="text-2xl font-bold">存储管理</h1>
           <p className="text-sm text-muted-foreground">管理平台存储资源、用量和清理策略</p>
         </div>
-        <Button variant="outline" className="gap-2"><RefreshCw className="size-4" /> 刷新</Button>
+        {/* 原版即死控件；存储数据依赖外部存储接入（C 类，见第 7 期），先置灰 */}
+        <Button variant="outline" className="gap-2" disabled title="存储数据依赖外部存储接入（见第 7 期），暂不可用">
+          <RefreshCw className="size-4" /> 刷新
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -61,7 +64,9 @@ function StorageContent() {
                   <div className="flex items-center gap-4 text-sm">
                     <span className="text-muted-foreground">{pool.used} / {pool.total}</span>
                     <Badge variant={pool.usage > 80 ? "destructive" : "secondary"} className="text-[10px]">{pool.usage}%</Badge>
-                    <Button variant="ghost" size="icon" className="size-7"><Settings className="size-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="size-7" disabled title="存储池设置依赖外部存储接入（见第 7 期），暂不可用">
+                      <Settings className="size-3.5" />
+                    </Button>
                   </div>
                 </div>
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">

@@ -24,7 +24,10 @@ function TemplatesContent() {
           <h1 className="text-2xl font-bold">课程模板</h1>
           <p className="text-sm text-muted-foreground">管理课程标准模板，快速创建新课程</p>
         </div>
-        <Button className="gap-2"><Plus className="size-4" /> 新建模板</Button>
+        {/* 原版即死控件；课程模板表与接口属第 5 期，先置灰，不假装能用 */}
+        <Button className="gap-2" disabled title="课程模板将在第 5 期接入，暂不可用">
+          <Plus className="size-4" /> 新建模板
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -46,9 +49,15 @@ function TemplatesContent() {
                 <span>已使用 {tpl.usageCount} 次</span>
               </div>
               <div className="mt-3 flex justify-end gap-1 border-t pt-3">
-                <Button variant="ghost" size="icon" className="size-7"><Eye className="size-3.5" /></Button>
-                <Button variant="ghost" size="icon" className="size-7"><Edit className="size-3.5" /></Button>
-                <Button variant="ghost" size="icon" className="size-7"><Copy className="size-3.5" /></Button>
+                <Button variant="ghost" size="icon" className="size-7" disabled title="课程模板将在第 5 期接入，暂不可用">
+                  <Eye className="size-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="size-7" disabled title="课程模板将在第 5 期接入，暂不可用">
+                  <Edit className="size-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="size-7" disabled title="课程模板将在第 5 期接入，暂不可用">
+                  <Copy className="size-3.5" />
+                </Button>
               </div>
             </CardContent>
           </Card>

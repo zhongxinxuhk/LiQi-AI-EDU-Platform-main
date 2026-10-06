@@ -36,7 +36,8 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
           <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <Button className="gap-2">
+        {/* 原版即死控件；平台设置持久化属第 5 期，先置灰，不假装能保存 */}
+        <Button className="gap-2" disabled title="平台设置持久化将在第 5 期接入，暂不可用">
           <Save className="size-4" /> {t("save")}
         </Button>
       </div>
@@ -92,7 +93,11 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
                 <p className="text-sm font-medium">{item.label}</p>
                 <p className="text-xs text-muted-foreground">{item.desc}</p>
               </div>
-              <div className="flex h-6 w-11 cursor-pointer items-center rounded-full bg-primary p-0.5">
+              {/* 原版即死开关（无状态无 handler）；持久化属第 5 期，先去掉可点击观感 */}
+              <div
+                className="flex h-6 w-11 items-center rounded-full bg-primary p-0.5"
+                title="开关项将在第 5 期接入，暂不可用"
+              >
                 <div className="size-5 translate-x-5 rounded-full bg-white transition-transform" />
               </div>
             </div>
@@ -127,7 +132,10 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
               <p className="text-sm font-medium">{t("twoFactor")}</p>
               <p className="text-xs text-muted-foreground">{t("twoFactorDesc")}</p>
             </div>
-            <div className="flex h-6 w-11 cursor-pointer items-center rounded-full bg-muted p-0.5">
+            <div
+              className="flex h-6 w-11 items-center rounded-full bg-muted p-0.5"
+              title="开关项将在第 5 期接入，暂不可用"
+            >
               <div className="size-5 rounded-full bg-white transition-transform" />
             </div>
           </div>
@@ -151,16 +159,26 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t("defaultTheme")}</label>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm">{t("themeLight")}</Button>
-                <Button variant="ghost" size="sm">{t("themeDark")}</Button>
-                <Button variant="ghost" size="sm">{t("themeSystem")}</Button>
+                <Button variant="outline" size="sm" disabled title="主题配置将在第 5 期接入，暂不可用">
+                  {t("themeLight")}
+                </Button>
+                <Button variant="ghost" size="sm" disabled title="主题配置将在第 5 期接入，暂不可用">
+                  {t("themeDark")}
+                </Button>
+                <Button variant="ghost" size="sm" disabled title="主题配置将在第 5 期接入，暂不可用">
+                  {t("themeSystem")}
+                </Button>
               </div>
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t("primaryColor")}</label>
               <div className="flex gap-2">
                 {["bg-purple-700", "bg-violet-700", "bg-fuchsia-700", "bg-amber-600"].map((color) => (
-                  <div key={color} className={`size-8 cursor-pointer rounded-lg ${color} ring-2 ring-offset-2 ${color === "bg-purple-700" ? "ring-primary" : "ring-transparent"}`} />
+                  <div
+                    key={color}
+                    className={`size-8 rounded-lg ${color} ring-2 ring-offset-2 ${color === "bg-purple-700" ? "ring-primary" : "ring-transparent"}`}
+                    title="主题色将在第 5 期接入，暂不可用"
+                  />
                 ))}
               </div>
             </div>

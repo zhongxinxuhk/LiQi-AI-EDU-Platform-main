@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Link } from "@/lib/navigation";
 import {
   User,
   Mail,
@@ -422,9 +423,12 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
               <Separator />
             </div>
 
-            <Button variant="outline" className="mt-4 w-full">
-              编辑信息
-            </Button>
+            {/* 原版即死控件；账号资料的真实编辑入口在「设置」页，接到那里而不是留假按钮 */}
+            <Link href="/student/settings" className="block">
+              <Button variant="outline" className="mt-4 w-full">
+                编辑信息
+              </Button>
+            </Link>
           </CardContent>
         </Card>
 

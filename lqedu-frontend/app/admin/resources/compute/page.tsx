@@ -26,7 +26,8 @@ function ComputeContent() {
           <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <Button variant="outline" className="gap-2">
+        {/* 原版即死控件；算力数据依赖外部算力平台接入（C 类，见第 7 期），先置灰 */}
+        <Button variant="outline" className="gap-2" disabled title="算力数据依赖外部算力平台接入（见第 7 期），暂不可用">
           <RefreshCw className="size-4" /> {t("refresh")}
         </Button>
       </div>
@@ -99,7 +100,9 @@ function ComputeContent() {
                     </div>
                   )}
                 </div>
-                <Button variant="ghost" size="icon" className="size-8"><Settings className="size-4" /></Button>
+                <Button variant="ghost" size="icon" className="size-8" disabled title="节点设置依赖外部算力平台接入（见第 7 期），暂不可用">
+                  <Settings className="size-4" />
+                </Button>
               </div>
             ))}
           </div>

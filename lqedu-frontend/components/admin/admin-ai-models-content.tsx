@@ -137,6 +137,14 @@ export function AdminAiModelsContent() {
   }
 
   async function submitModel() {
+    // 原实现 `Number(x) || 8192` 会把非法输入（"abc"、0、负数）静默改成 8192；
+    // 现在显式校验，用户填错必须看得见（后端 normalizeMaxTokens 仍保留「未填→8192」的默认）。
+    const maxTokens = Number(modelForm.maxTokens);
+    if (!Number.isInteger(maxTokens) || maxTokens <= 0) {
+      setError("最大 Token 数必须是正整数。");
+      setSuccess("");
+      return;
+    }
     setSubmitting(true);
     setError("");
     setSuccess("");
@@ -149,7 +157,7 @@ export function AdminAiModelsContent() {
           providerId: modelForm.providerId || null,
           code: modelForm.code.trim(),
           name: modelForm.name.trim(),
-          maxTokens: Number(modelForm.maxTokens) || 8192,
+          maxTokens,
         }),
       });
       const body = await response.json();

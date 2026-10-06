@@ -90,6 +90,7 @@ export default function MonitorContent() {
   const [courseId, setCourseId] = useState("");
   const [gradebook, setGradebook] = useState<GradebookData | null>(null);
   const [assignments, setAssignments] = useState<AssignmentOption[]>([]);
+  const [assignmentsTotal, setAssignmentsTotal] = useState(0);
   const [assignmentId, setAssignmentId] = useState("");
   const [analytics, setAnalytics] = useState<AssignmentAnalytics | null>(null);
   const [missing, setMissing] = useState<MissingEntry[]>([]);
@@ -130,6 +131,8 @@ export default function MonitorContent() {
         throw new Error("作业列表数据格式异常，请联系管理员。");
       }
       setAssignments(body.items);
+      // 接口单页上限 100（后端 clamp 到 [1,100]）；记录 total 以便在渲染处显式提示截断
+      setAssignmentsTotal(typeof body.total === "number" ? body.total : body.items.length);
       setAssignmentId("");
       setAnalytics(null);
       setMissing([]);
@@ -243,6 +246,12 @@ export default function MonitorContent() {
               <option key={assignment.id} value={assignment.id}>{assignment.title}</option>
             ))}
           </select>
+          {/* 下拉缺选项会直接阻断选择：截断必须显式说明，不能让教师以为作业不存在 */}
+          {assignmentsTotal > assignments.length && (
+            <p className="text-xs text-muted-foreground">
+              作业较多，仅列出前 {assignments.length} 条（共 {assignmentsTotal} 条）。
+            </p>
+          )}
         </label>
       </div>
 

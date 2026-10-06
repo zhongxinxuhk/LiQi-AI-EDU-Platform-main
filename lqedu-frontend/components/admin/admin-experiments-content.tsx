@@ -54,6 +54,7 @@ const STATUS_LABELS: Record<string, string> = {
 export function AdminExperimentsContent() {
   const [templates, setTemplates] = useState<ExperimentTemplate[]>([]);
   const [courses, setCourses] = useState<CourseOption[]>([]);
+  const [coursesTotal, setCoursesTotal] = useState(0);
   const [images, setImages] = useState<LabImage[]>([]);
   const [total, setTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState("");
@@ -92,7 +93,11 @@ export function AdminExperimentsContent() {
       } else {
         setError(templatesBody.message ?? "获取实验模板失败。");
       }
-      if (coursesRes.ok && Array.isArray(coursesBody.items)) setCourses(coursesBody.items);
+      if (coursesRes.ok && Array.isArray(coursesBody.items)) {
+        setCourses(coursesBody.items);
+        // 课程接口单页上限 100（后端 clamp 到 [1,100]）；记录 total 以便在渲染处显式提示截断
+        setCoursesTotal(typeof coursesBody.total === "number" ? coursesBody.total : coursesBody.items.length);
+      }
       if (imagesRes.ok && Array.isArray(imagesBody)) setImages(imagesBody);
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载实验模板失败。");
@@ -109,6 +114,26 @@ export function AdminExperimentsContent() {
   }, [loadAll]);
 
   async function submit() {
+    // 原实现用 `Number(x) || 默认值` 静默兜底：输入 "abc" 会被悄悄换成 2000/4096/0。
+    // 表单输入非法必须显式报错，不能假装用户填对了（与 maxTokens 同一类问题）。
+    const cpuMilli = Number(form.cpuMilli);
+    const memoryMb = Number(form.memoryMb);
+    const gpu = Number(form.gpu);
+    if (!Number.isInteger(cpuMilli) || cpuMilli <= 0) {
+      setError("CPU 必须是正整数（毫核，1000 = 1 核）。");
+      setSuccess("");
+      return;
+    }
+    if (!Number.isInteger(memoryMb) || memoryMb <= 0) {
+      setError("内存必须是正整数（MB）。");
+      setSuccess("");
+      return;
+    }
+    if (!Number.isInteger(gpu) || gpu < 0) {
+      setError("GPU 卡数必须是非负整数。");
+      setSuccess("");
+      return;
+    }
     setSubmitting(true);
     setError("");
     setSuccess("");
@@ -124,9 +149,9 @@ export function AdminExperimentsContent() {
           type: form.type,
           imageId: form.imageId || null,
           datasetId: null,
-          cpuMilli: Number(form.cpuMilli) || 2000,
-          memoryMb: Number(form.memoryMb) || 4096,
-          gpu: Number(form.gpu) || 0,
+          cpuMilli,
+          memoryMb,
+          gpu,
           instructions: form.instructions.trim() || null,
         }),
       });
@@ -198,6 +223,13 @@ export function AdminExperimentsContent() {
         </select>
       </div>
 
+      {/* 接口单页上限 100 条：截断必须显式说明，不能让管理员以为这就是全部 */}
+      {!loading && total > templates.length && (
+        <p className="text-xs text-muted-foreground">
+          模板列表单页上限 100 条：当前显示前 {templates.length} 条，共 {total} 条。
+        </p>
+      )}
+
       {formOpen && (
         <Card>
           <CardContent className="space-y-4 p-4">
@@ -222,6 +254,11 @@ export function AdminExperimentsContent() {
                     <option key={course.id} value={course.id}>{course.name}</option>
                   ))}
                 </select>
+                {coursesTotal > courses.length && (
+                  <p className="text-xs text-muted-foreground">
+                    课程较多，仅列出前 {courses.length} 门（共 {coursesTotal} 门）。
+                  </p>
+                )}
               </label>
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">实验类型</span>

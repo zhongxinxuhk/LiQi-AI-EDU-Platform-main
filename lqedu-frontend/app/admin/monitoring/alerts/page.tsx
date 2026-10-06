@@ -26,8 +26,13 @@ function AlertsContent() {
           <p className="text-sm text-muted-foreground">查看和管理平台所有告警事件</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="gap-2"><BellOff className="size-4" /> 静默规则</Button>
-          <Button variant="outline" className="gap-2"><Bell className="size-4" /> 通知策略</Button>
+          {/* 原版即死控件；告警中心表与接口属第 5 期，先置灰，不假装能配置 */}
+          <Button variant="outline" className="gap-2" disabled title="告警中心将在第 5 期接入，暂不可用">
+            <BellOff className="size-4" /> 静默规则
+          </Button>
+          <Button variant="outline" className="gap-2" disabled title="告警中心将在第 5 期接入，暂不可用">
+            <Bell className="size-4" /> 通知策略
+          </Button>
         </div>
       </div>
 
@@ -53,9 +58,16 @@ function AlertsContent() {
           <div className="flex gap-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="搜索告警..." className="h-8 w-48 pl-8 text-xs" />
+              <Input
+                placeholder="搜索告警..."
+                className="h-8 w-48 pl-8 text-xs"
+                disabled
+                title="告警中心将在第 5 期接入，搜索暂不可用"
+              />
             </div>
-            <Button variant="outline" size="sm" className="gap-1"><Filter className="size-3" /> 筛选</Button>
+            <Button variant="outline" size="sm" className="gap-1" disabled title="告警中心将在第 5 期接入，暂不可用">
+              <Filter className="size-3" /> 筛选
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -71,7 +83,9 @@ function AlertsContent() {
                   {alert.status === "active" ? "活跃" : alert.status === "acknowledged" ? "已确认" : "已解决"}
                 </Badge>
                 {alert.status === "active" && (
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs"><CheckCircle className="size-3.5" /> 确认</Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs" disabled title="告警确认将在第 5 期接入，暂不可用">
+                    <CheckCircle className="size-3.5" /> 确认
+                  </Button>
                 )}
               </div>
             ))}
