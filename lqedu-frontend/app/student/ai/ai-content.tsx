@@ -49,6 +49,9 @@ interface RagHit {
   score: number;
 }
 
+/** 命中片段带展示用 key；列表按答案整体替换，key 在写入时生成即可稳定。 */
+type RagHitView = RagHit & { key: string };
+
 interface AgentFlow {
   id: string;
   name: string;
@@ -69,9 +72,18 @@ interface AgentRun {
 }
 
 interface ChatMessage {
+  id: string;
   role: "user" | "assistant";
   content: string;
   meta?: string;
+}
+
+/** 列表 key 用稳定 id：消息是追加写，用下标当 key 会在插入/重试时错位复用节点。 */
+function createMessageId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 const SCOPE_LABELS: Record<string, string> = {
@@ -114,7 +126,7 @@ export default function AiContent() {
   const [baseId, setBaseId] = useState("");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
-  const [hits, setHits] = useState<RagHit[]>([]);
+  const [hits, setHits] = useState<RagHitView[]>([]);
   const [querying, setQuerying] = useState(false);
 
   /* ── Agent ── */
@@ -124,14 +136,23 @@ export default function AiContent() {
   const [agentOutput, setAgentOutput] = useState("");
   const [running, setRunning] = useState(false);
   const [runs, setRuns] = useState<AgentRun[]>([]);
+  const [runsError, setRunsError] = useState("");
 
   const refreshRuns = useCallback(async () => {
+    setRunsError("");
     try {
       const response = await fetch("/api/student/agent/runs", { cache: "no-store", credentials: "include" });
       const body = await response.json();
-      if (response.ok && Array.isArray(body)) setRuns(body);
-    } catch {
-      /* 运行历史加载失败不阻断主流程 */
+      if (!response.ok) {
+        throw new Error(body?.message ?? "获取运行历史失败。");
+      }
+      if (!Array.isArray(body)) {
+        throw new Error("运行历史数据格式异常，请联系管理员。");
+      }
+      setRuns(body);
+    } catch (err) {
+      // 运行历史是辅助面板：失败不阻断主流程，但必须在原位可见，不能装作「暂无记录」。
+      setRunsError(err instanceof Error ? err.message : "获取运行历史失败。");
     }
   }, []);
 
@@ -147,20 +168,50 @@ export default function AiContent() {
       const [modelsBody, templatesBody, basesBody, flowsBody] = await Promise.all([
         modelsRes.json(), templatesRes.json(), basesRes.json(), flowsRes.json(),
       ]);
-      if (modelsRes.ok && Array.isArray(modelsBody)) {
-        setModels(modelsBody);
-        setModelId((current) => current || modelsBody[0]?.id || "");
+      // 200 但载荷非数组 → 契约不完整；四个下拉都各有空态文案，
+      // 若静默忽略，会把「后端坏了」显示成「这里本来就没有」。
+      const malformed: string[] = [];
+      if (modelsRes.ok) {
+        if (Array.isArray(modelsBody)) {
+          setModels(modelsBody);
+          setModelId((current) => current || modelsBody[0]?.id || "");
+        } else {
+          malformed.push("模型列表");
+        }
       } else {
         setError(modelsBody.message ?? "获取模型列表失败。");
       }
-      if (templatesRes.ok && Array.isArray(templatesBody)) setTemplates(templatesBody);
-      if (basesRes.ok && Array.isArray(basesBody)) {
-        setBases(basesBody);
-        setBaseId((current) => current || basesBody[0]?.id || "");
+      if (templatesRes.ok) {
+        if (Array.isArray(templatesBody)) {
+          setTemplates(templatesBody);
+        } else {
+          malformed.push("提示词模板");
+        }
+      } else {
+        setError(templatesBody.message ?? "获取提示词模板失败。");
       }
-      if (flowsRes.ok && Array.isArray(flowsBody)) {
-        setFlows(flowsBody);
-        setFlowId((current) => current || flowsBody[0]?.id || "");
+      if (basesRes.ok) {
+        if (Array.isArray(basesBody)) {
+          setBases(basesBody);
+          setBaseId((current) => current || basesBody[0]?.id || "");
+        } else {
+          malformed.push("知识库列表");
+        }
+      } else {
+        setError(basesBody.message ?? "获取知识库列表失败。");
+      }
+      if (flowsRes.ok) {
+        if (Array.isArray(flowsBody)) {
+          setFlows(flowsBody);
+          setFlowId((current) => current || flowsBody[0]?.id || "");
+        } else {
+          malformed.push("流程列表");
+        }
+      } else {
+        setError(flowsBody.message ?? "获取流程列表失败。");
+      }
+      if (malformed.length > 0) {
+        setError(`${malformed.join("、")}数据格式异常，请联系管理员。`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载 AI 配置失败。");
@@ -189,7 +240,7 @@ export default function AiContent() {
     setChatting(true);
     setError("");
     setSuccess("");
-    setMessages((current) => [...current, { role: "user", content }]);
+    setMessages((current) => [...current, { id: createMessageId(), role: "user", content }]);
     setPrompt("");
     try {
       const response = await fetch("/api/student/ai/chat", {
@@ -203,6 +254,7 @@ export default function AiContent() {
         throw new Error(body.message ?? "模型调用失败。");
       }
       setMessages((current) => [...current, {
+        id: createMessageId(),
         role: "assistant",
         content: body.reply,
         meta: `${body.modelCode} · 输入 ${body.inputTokens} / 输出 ${body.outputTokens} tokens`,
@@ -210,7 +262,7 @@ export default function AiContent() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "模型调用失败。";
       setError(message);
-      setMessages((current) => [...current, { role: "assistant", content: `调用失败：${message}` }]);
+      setMessages((current) => [...current, { id: createMessageId(), role: "assistant", content: `调用失败：${message}` }]);
     } finally {
       setChatting(false);
     }
@@ -234,7 +286,11 @@ export default function AiContent() {
         throw new Error(body.message ?? "知识库问答失败。");
       }
       setAnswer(body.answer ?? "");
-      setHits(Array.isArray(body.hits) ? body.hits : []);
+      setHits(
+        Array.isArray(body.hits)
+          ? (body.hits as RagHit[]).map((hit, index) => ({ ...hit, key: `${hit.title}#${index}` }))
+          : [],
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "知识库问答失败。");
     } finally {
@@ -366,9 +422,9 @@ export default function AiContent() {
                   输入问题开始对话。选择模板可自动填充提示词。
                 </p>
               ) : (
-                messages.map((message, index) => (
+                messages.map((message) => (
                   <div
-                    key={index}
+                    key={message.id}
                     className={cn("flex", message.role === "user" ? "justify-end" : "justify-start")}
                   >
                     <div
@@ -464,8 +520,8 @@ export default function AiContent() {
                 {hits.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-medium text-muted-foreground">命中片段（{hits.length}）</p>
-                    {hits.map((hit, index) => (
-                      <div key={index} className="rounded-lg border bg-muted/20 p-3">
+                    {hits.map((hit) => (
+                      <div key={hit.key} className="rounded-lg border bg-muted/20 p-3">
                         <p className="text-xs font-medium">{hit.title}</p>
                         <p className="mt-1 line-clamp-4 text-xs text-muted-foreground">{hit.content}</p>
                       </div>
@@ -542,7 +598,11 @@ export default function AiContent() {
                   <RefreshCw className="size-3" /> 刷新
                 </Button>
               </div>
-              {runs.length === 0 ? (
+              {runsError ? (
+                <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
+                  {runsError}
+                </p>
+              ) : runs.length === 0 ? (
                 <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
                   暂无运行记录。
                 </p>

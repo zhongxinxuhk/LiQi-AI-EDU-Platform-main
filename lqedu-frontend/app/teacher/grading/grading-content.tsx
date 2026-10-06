@@ -109,12 +109,17 @@ export default function GradingContent() {
         credentials: "include",
       });
       const body = await response.json();
-      if (response.ok && Array.isArray(body)) {
-        setCourses(body);
-        setForm((f) => (f.courseId || body.length === 0 ? f : { ...f, courseId: body[0].id }));
+      if (!response.ok) {
+        throw new Error(body.message ?? "获取课程列表失败。");
       }
-    } catch {
-      /* 课程加载失败不阻塞 */
+      if (!Array.isArray(body)) {
+        throw new Error("课程列表数据格式异常，请联系管理员。");
+      }
+      setCourses(body);
+      setForm((f) => (f.courseId || body.length === 0 ? f : { ...f, courseId: body[0].id }));
+    } catch (err) {
+      // 课程下拉是发布作业的前置条件：失败必须可见，不能表现为「无课程可选」。
+      setError(err instanceof Error ? err.message : "获取课程列表失败。");
     }
   }, []);
 
@@ -211,11 +216,16 @@ export default function GradingContent() {
         credentials: "include",
       });
       const body = await response.json();
-      if (response.ok) {
-        setSubmissions(Array.isArray(body.items) ? body.items : []);
+      if (!response.ok) {
+        throw new Error(body.message ?? "刷新提交列表失败。");
       }
-    } catch {
-      /* 忽略刷新失败 */
+      if (!Array.isArray(body.items)) {
+        throw new Error("提交列表数据格式异常，请联系管理员。");
+      }
+      setSubmissions(body.items);
+    } catch (err) {
+      // 评分后刷新失败若被吞掉，界面会停留在旧列表上冒充「最新状态」。
+      setError(err instanceof Error ? err.message : "刷新提交列表失败。");
     }
   }
 

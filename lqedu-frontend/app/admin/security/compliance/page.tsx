@@ -69,8 +69,8 @@ function ComplianceContent() {
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            {COMPLIANCE_ITEMS.map((item, i) => (
-              <div key={i} className="flex items-center gap-4 rounded-lg border p-3">
+            {COMPLIANCE_ITEMS.map((item) => (
+              <div key={item.item} className="flex items-center gap-4 rounded-lg border p-3">
                 <div className={`size-3 shrink-0 rounded-full ${item.status === "passed" ? "bg-green-500" : item.status === "partial" ? "bg-yellow-500" : "bg-blue-500"}`} />
                 <div className="flex-1">
                   <div className="flex items-center gap-2">

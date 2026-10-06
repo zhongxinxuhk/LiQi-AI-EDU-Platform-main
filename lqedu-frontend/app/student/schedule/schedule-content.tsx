@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AlertCircle, CalendarDays, Loader2, RefreshCw } from "lucide-react";
 import { useTranslations } from "@/lib/static-translations";
 import { Button } from "@/components/ui/button";
@@ -136,6 +136,19 @@ function CourseCard({ entry }: { entry: ScheduleSlot }) {
   );
 }
 
+/**
+ * 今天星期几：SSR / 水合阶段固定 null（不高亮任何一天），水合后由浏览器时钟计算。
+ * 渲染期直接 new Date() 会在「服务端 UTC ↔ 客户端本地时区」跨日时造成 hydration 不一致；
+ * 用 useSyncExternalStore 的客户端 / 服务端双快照替代挂载后 setState，结果一致且不触发级联渲染。
+ */
+const subscribeWeekday = () => () => {};
+// JS getDay(): 0=周日 → 后端约定 1=周一 … 7=周日
+const getWeekdaySnapshot = () => {
+  const jsDay = new Date().getDay();
+  return jsDay === 0 ? 7 : jsDay;
+};
+const getWeekdayServerSnapshot = () => null;
+
 export function ScheduleContent() {
   const t = useTranslations("Student.schedule");
 
@@ -149,9 +162,7 @@ export function ScheduleContent() {
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // JS getDay(): 0=周日 → 后端约定 1=周一 … 7=周日
-  const jsDay = new Date().getDay();
-  const todayWeekday = jsDay === 0 ? 7 : jsDay;
+  const todayWeekday = useSyncExternalStore(subscribeWeekday, getWeekdaySnapshot, getWeekdayServerSnapshot);
 
   const applyPayload = useCallback((payload: SchedulePayload) => {
     setSlots(readSlots(payload.slots));

@@ -130,6 +130,7 @@ export default function AiToolsContent() {
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [callLogs, setCallLogs] = useState<CallLogPage | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState("");
 
   const [promptForm, setPromptForm] = useState({ code: "", title: "", template: "" });
   const [baseForm, setBaseForm] = useState({ name: "", scope: "PUBLIC", courseId: "" });
@@ -168,15 +169,23 @@ export default function AiToolsContent() {
 
   const loadAudit = useCallback(async () => {
     setAuditLoading(true);
+    setAuditError("");
     try {
       const response = await fetch("/api/teacher/ai/call-logs?page=1&pageSize=20", {
         cache: "no-store",
         credentials: "include",
       });
       const body = await response.json();
-      if (response.ok) setCallLogs(body);
-    } catch {
-      /* 调用审计加载失败不阻断其他模块 */
+      if (!response.ok) {
+        throw new Error(body.message ?? "获取调用审计失败。");
+      }
+      if (!body || !Array.isArray(body.items)) {
+        throw new Error("调用审计数据格式异常，请联系管理员。");
+      }
+      setCallLogs(body);
+    } catch (err) {
+      // 审计加载失败不阻断其他模块，但必须在原位可见，不能显示成「暂无调用记录」。
+      setAuditError(err instanceof Error ? err.message : "获取调用审计失败。");
     } finally {
       setAuditLoading(false);
     }
@@ -764,10 +773,12 @@ export default function AiToolsContent() {
                 <Activity className="size-4 text-primary" />
                 <h2 className="text-sm font-semibold">调用审计</h2>
               </div>
-              <span className="text-xs text-muted-foreground">
-                共 {callLogs?.total ?? 0} 次调用 · 输入 {callLogs?.inputTokens ?? 0} tokens ·
-                输出 {callLogs?.outputTokens ?? 0} tokens
-              </span>
+              {callLogs && (
+                <span className="text-xs text-muted-foreground">
+                  共 {callLogs.total} 次调用 · 输入 {callLogs.inputTokens} tokens ·
+                  输出 {callLogs.outputTokens} tokens
+                </span>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -784,7 +795,9 @@ export default function AiToolsContent() {
             仅展示本人（教师账号）发起的模型调用，最近 {callLogs?.pageSize ?? 20} 条。
           </p>
 
-          {!callLogs || callLogs.items.length === 0 ? (
+          {auditError ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">{auditError}</p>
+          ) : !callLogs || callLogs.items.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               暂无调用记录。学生使用模型对话时也会产生调用审计。
             </p>

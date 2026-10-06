@@ -56,16 +56,34 @@ export function AdminAiModelsContent() {
         providersRes.json(),
         modelsRes.json(),
       ]);
-      if (providersRes.ok && Array.isArray(providersBody)) setProviders(providersBody);
-      if (modelsRes.ok && Array.isArray(modelsBody)) {
-        setModels(modelsBody);
-        setModelForm((current) => ({
-          ...current,
-          providerId: current.providerId || modelsBody[0]?.providerId || "",
-        }));
+      // 200 但载荷不是数组 → 契约不完整。绝不能静默忽略：那会表现为「配置是空的」，
+      // 而不是「系统出问题了」，运维会把契约损坏误读成「还没配」。
+      const malformed: string[] = [];
+      if (providersRes.ok) {
+        if (Array.isArray(providersBody)) {
+          setProviders(providersBody);
+        } else {
+          malformed.push("模型提供商");
+        }
+      } else {
+        setError(providersBody.message ?? "加载模型服务配置失败。");
       }
-      if (!providersRes.ok) setError(providersBody.message ?? "加载模型服务配置失败。");
-      if (!modelsRes.ok) setError(modelsBody.message ?? "加载模型服务配置失败。");
+      if (modelsRes.ok) {
+        if (Array.isArray(modelsBody)) {
+          setModels(modelsBody);
+          setModelForm((current) => ({
+            ...current,
+            providerId: current.providerId || modelsBody[0]?.providerId || "",
+          }));
+        } else {
+          malformed.push("模型列表");
+        }
+      } else {
+        setError(modelsBody.message ?? "加载模型服务配置失败。");
+      }
+      if (malformed.length > 0) {
+        setError(`${malformed.join("、")}数据格式异常，请联系管理员。`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载模型服务配置失败。");
     } finally {

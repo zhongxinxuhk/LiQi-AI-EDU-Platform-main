@@ -123,14 +123,19 @@ export default function MonitorContent() {
         credentials: "include",
       });
       const body = await response.json();
-      if (response.ok && Array.isArray(body.items)) {
-        setAssignments(body.items);
-        setAssignmentId("");
-        setAnalytics(null);
-        setMissing([]);
+      if (!response.ok) {
+        throw new Error(body.message ?? "获取作业列表失败。");
       }
-    } catch {
-      /* 忽略 */
+      if (!Array.isArray(body.items)) {
+        throw new Error("作业列表数据格式异常，请联系管理员。");
+      }
+      setAssignments(body.items);
+      setAssignmentId("");
+      setAnalytics(null);
+      setMissing([]);
+    } catch (err) {
+      // 作业下拉失败若被吞掉，会显示成「这门课没有作业」，与事实不符。
+      setError(err instanceof Error ? err.message : "获取作业列表失败。");
     }
   }, []);
 
@@ -156,14 +161,18 @@ export default function MonitorContent() {
     try {
       const response = await fetch("/api/teacher/courses", { cache: "no-store", credentials: "include" });
       const body = await response.json();
-      if (response.ok && Array.isArray(body)) {
-        setCourses(body);
-        if (body.length > 0) {
-          setCourseId((current) => current || body[0].id);
-        }
+      if (!response.ok) {
+        throw new Error(body.message ?? "获取课程列表失败。");
       }
-    } catch {
-      /* 课程加载失败不阻塞 */
+      if (!Array.isArray(body)) {
+        throw new Error("课程列表数据格式异常，请联系管理员。");
+      }
+      setCourses(body);
+      if (body.length > 0) {
+        setCourseId((current) => current || body[0].id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "获取课程列表失败。");
     }
   }, []);
 

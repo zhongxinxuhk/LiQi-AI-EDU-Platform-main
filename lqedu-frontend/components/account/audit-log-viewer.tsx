@@ -50,6 +50,7 @@ export function AuditLogViewer({
       setError("");
       try {
         const response = await fetch(`${endpoint}?${params.toString()}`, {
+          cache: "no-store",
           credentials: "include",
           signal: controller.signal,
         });
@@ -57,7 +58,11 @@ export function AuditLogViewer({
         if (!response.ok) {
           throw new Error(body.message ?? "获取审计日志失败。");
         }
-        const pageBody = body as AuditLogPage;
+        // 契约校验：items 非数组会在表格渲染期直接崩页；total 非数字会让分页出现 NaN
+        const pageBody = (body ?? {}) as Partial<AuditLogPage>;
+        if (!Array.isArray(pageBody.items) || typeof pageBody.total !== "number") {
+          throw new Error("审计日志数据格式异常，请联系管理员。");
+        }
         setItems(pageBody.items);
         setTotal(pageBody.total);
       } catch (err) {
