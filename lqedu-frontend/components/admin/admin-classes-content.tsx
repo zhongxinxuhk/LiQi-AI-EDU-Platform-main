@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { Archive, Edit, Filter, Plus, Search, UserPlus, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,7 @@ function parseUuidList(value: string) {
 }
 
 export function AdminClassesContent() {
+  const t = getTranslations("Admin.classes");
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
@@ -124,17 +126,17 @@ export function AdminClassesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取班级列表失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       const pageResponse = parseClassPage(body, page, pageSize);
       setClasses(pageResponse.items);
       setTotal(pageResponse.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取班级列表失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, query, statusFilter]);
+  }, [page, pageSize, query, statusFilter, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -194,13 +196,13 @@ export function AdminClassesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存班级失败。");
+        throw new Error(body.message ?? t("saveFailed"));
       }
-      setSuccess(panelMode === "create" ? "班级已创建。" : "班级已更新。");
+      setSuccess(t(panelMode === "create" ? "created" : "updated"));
       setPanelMode(null);
       await loadClasses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存班级失败。");
+      setError(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
       setActionId(null);
     }
@@ -221,13 +223,13 @@ export function AdminClassesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存班级成员失败。");
+        throw new Error(body.message ?? t("saveMembersFailed"));
       }
-      setSuccess(panelMode === "students" ? "学生邀请已发起，待学生确认。" : "班级教师已更新。");
+      setSuccess(t(panelMode === "students" ? "studentsInvited" : "teachersUpdated"));
       setPanelMode(null);
       await loadClasses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存班级成员失败。");
+      setError(err instanceof Error ? err.message : t("saveMembersFailed"));
     } finally {
       setActionId(null);
     }
@@ -244,12 +246,12 @@ export function AdminClassesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "归档班级失败。");
+        throw new Error(body.message ?? t("archiveFailed"));
       }
-      setSuccess("班级已归档。");
+      setSuccess(t("archived"));
       await loadClasses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "归档班级失败。");
+      setError(err instanceof Error ? err.message : t("archiveFailed"));
     } finally {
       setActionId(null);
     }
@@ -259,21 +261,21 @@ export function AdminClassesContent() {
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">班级管理</h1>
-          <p className="text-sm text-muted-foreground">维护教学班、行政班及师生归属关系，为课程授权和学情管理提供基础数据。</p>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <Button className="gap-2" onClick={openCreatePanel}>
-          <Plus className="size-4" /> 新增班级
+          <Plus className="size-4" /> {t("createClass")}
         </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
         {[
-          { label: "班级总数", value: stats.total, color: "text-blue-600" },
-          { label: "当前页有效班级", value: stats.active, color: "text-green-600" },
-          { label: "当前页学生绑定", value: stats.students, color: "text-purple-600" },
-          { label: "待确认/待审核", value: stats.pending, color: "text-orange-600" },
-          { label: "当前页教师绑定", value: stats.teachers, color: "text-slate-600" },
+          { label: t("statTotal"), value: stats.total, color: "text-blue-600" },
+          { label: t("statActive"), value: stats.active, color: "text-green-600" },
+          { label: t("statStudents"), value: stats.students, color: "text-purple-600" },
+          { label: t("statPending"), value: stats.pending, color: "text-orange-600" },
+          { label: t("statTeachers"), value: stats.teachers, color: "text-slate-600" },
         ].map((stat) => (
           <Card key={stat.label}>
             <CardContent className="p-4 text-center">
@@ -293,7 +295,7 @@ export function AdminClassesContent() {
               setPage(1);
               setQuery(event.target.value);
             }}
-            placeholder="搜索班级名称或编码"
+            placeholder={t("searchPlaceholder")}
             className="h-9 pl-9"
           />
         </div>
@@ -305,12 +307,12 @@ export function AdminClassesContent() {
           }}
           className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
         >
-          <option value="">全部状态</option>
-          <option value="ACTIVE">有效</option>
-          <option value="ARCHIVED">已归档</option>
+          <option value="">{t("allStatuses")}</option>
+          <option value="ACTIVE">{t("statusActive")}</option>
+          <option value="ARCHIVED">{t("statusArchived")}</option>
         </select>
         <Button variant="outline" size="sm" className="gap-1" onClick={() => void loadClasses()}>
-          <Filter className="size-3" /> 筛选
+          <Filter className="size-3" /> {t("filter")}
         </Button>
       </div>
 
@@ -323,52 +325,52 @@ export function AdminClassesContent() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold">
-                  {panelMode === "create" && "新增班级"}
-                  {panelMode === "edit" && `编辑班级：${selectedClass?.name}`}
-                  {panelMode === "students" && `邀请学生：${selectedClass?.name}`}
-                  {panelMode === "teachers" && `分配教师：${selectedClass?.name}`}
+                  {panelMode === "create" && t("createClass")}
+                  {panelMode === "edit" && t("editTitle", { name: selectedClass?.name ?? "" })}
+                  {panelMode === "students" && t("inviteStudentsTitle", { name: selectedClass?.name ?? "" })}
+                  {panelMode === "teachers" && t("assignTeachersTitle", { name: selectedClass?.name ?? "" })}
                 </h2>
-                <p className="text-xs text-muted-foreground">邀请学生请先从用户管理中复制用户 UUID；学生确认后才算正式加入班级。</p>
+                <p className="text-xs text-muted-foreground">{t("memberHint")}</p>
               </div>
-              <Button variant="ghost" onClick={() => setPanelMode(null)}>关闭</Button>
+              <Button variant="ghost" onClick={() => setPanelMode(null)}>{t("close")}</Button>
             </div>
 
             {(panelMode === "create" || panelMode === "edit") && (
               <div className="grid gap-3 md:grid-cols-4">
-                <Field label="班级编码" value={form.code} onChange={(value) => patchForm("code", value)} />
-                <Field label="班级名称" value={form.name} onChange={(value) => patchForm("name", value)} required />
+                <Field label={t("fieldCode")} value={form.code} onChange={(value) => patchForm("code", value)} />
+                <Field label={t("fieldName")} value={form.name} onChange={(value) => patchForm("name", value)} required />
                 <label className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">班级类型</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("fieldType")}</span>
                   <select
                     value={form.classType}
                     onChange={(event) => patchForm("classType", event.target.value)}
                     className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
                   >
-                    <option value="TEACHING">教学班</option>
-                    <option value="ADMINISTRATIVE">行政班</option>
+                    <option value="TEACHING">{t("typeTeaching")}</option>
+                    <option value="ADMINISTRATIVE">{t("typeAdministrative")}</option>
                   </select>
                 </label>
-                <Field label="年级" value={form.gradeYear} onChange={(value) => patchForm("gradeYear", value)} type="number" />
+                <Field label={t("fieldGrade")} value={form.gradeYear} onChange={(value) => patchForm("gradeYear", value)} type="number" />
                 <label className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">编号加入</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("joinEnabledLabel")}</span>
                   <select
                     value={form.joinEnabled ? "true" : "false"}
                     onChange={(event) => setForm((current) => ({ ...current, joinEnabled: event.target.value === "true" }))}
                     className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
                   >
-                    <option value="true">允许学生输入编号加入</option>
-                    <option value="false">关闭编号加入</option>
+                    <option value="true">{t("joinEnabledOn")}</option>
+                    <option value="false">{t("joinEnabledOff")}</option>
                   </select>
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">加入流程</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t("joinModeLabel")}</span>
                   <select
                     value={form.joinMode}
                     onChange={(event) => patchForm("joinMode", event.target.value)}
                     className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
                   >
-                    <option value="TEACHER_APPROVAL">学生申请后教师审核</option>
-                    <option value="DIRECT">学生输入编号后直接加入</option>
+                    <option value="TEACHER_APPROVAL">{t("joinModeApproval")}</option>
+                    <option value="DIRECT">{t("joinModeDirect")}</option>
                   </select>
                 </label>
               </div>
@@ -376,7 +378,7 @@ export function AdminClassesContent() {
 
             {(panelMode === "students" || panelMode === "teachers") && (
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">用户 UUID 列表</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("memberListLabel")}</span>
                 <textarea
                   value={memberText}
                   onChange={(event) => setMemberText(event.target.value)}
@@ -387,12 +389,12 @@ export function AdminClassesContent() {
             )}
 
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setPanelMode(null)}>取消</Button>
+              <Button variant="outline" onClick={() => setPanelMode(null)}>{t("cancel")}</Button>
               {(panelMode === "create" || panelMode === "edit") && (
-                <Button onClick={() => void submitClass()} disabled={actionId !== null}>保存班级</Button>
+                <Button onClick={() => void submitClass()} disabled={actionId !== null}>{t("saveClass")}</Button>
               )}
               {(panelMode === "students" || panelMode === "teachers") && (
-                <Button onClick={() => void submitMembers()} disabled={actionId !== null}>{panelMode === "students" ? "发送邀请" : "保存绑定"}</Button>
+                <Button onClick={() => void submitMembers()} disabled={actionId !== null}>{t(panelMode === "students" ? "sendInvite" : "saveBinding")}</Button>
               )}
             </div>
           </CardContent>
@@ -405,15 +407,15 @@ export function AdminClassesContent() {
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">班级</th>
-                  <th className="px-4 py-3">入班设置</th>
-                  <th className="px-4 py-3">类型</th>
-                  <th className="px-4 py-3">年级</th>
-                  <th className="px-4 py-3">学生</th>
-                  <th className="px-4 py-3">待处理</th>
-                  <th className="px-4 py-3">教师</th>
-                  <th className="px-4 py-3">状态</th>
-                  <th className="px-4 py-3">操作</th>
+                  <th className="px-4 py-3">{t("tableClass")}</th>
+                  <th className="px-4 py-3">{t("tableJoin")}</th>
+                  <th className="px-4 py-3">{t("tableType")}</th>
+                  <th className="px-4 py-3">{t("tableGrade")}</th>
+                  <th className="px-4 py-3">{t("tableStudents")}</th>
+                  <th className="px-4 py-3">{t("tablePending")}</th>
+                  <th className="px-4 py-3">{t("tableTeachers")}</th>
+                  <th className="px-4 py-3">{t("tableStatus")}</th>
+                  <th className="px-4 py-3">{t("tableActions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -424,10 +426,10 @@ export function AdminClassesContent() {
                       <p className="mt-1 text-xs font-mono text-muted-foreground">{item.code || item.id}</p>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
-                      <p>编号：<span className="font-mono text-foreground">{item.joinCode ?? item.code ?? "-"}</span></p>
-                      <p>{item.joinEnabled === false ? "已关闭编号加入" : item.joinMode === "DIRECT" ? "直接加入" : "教师审核"}</p>
+                      <p>{t("joinCodePrefix")}<span className="font-mono text-foreground">{item.joinCode ?? item.code ?? "-"}</span></p>
+                      <p>{item.joinEnabled === false ? t("joinClosed") : item.joinMode === "DIRECT" ? t("joinDirect") : t("joinApproval")}</p>
                     </td>
-                    <td className="px-4 py-3 text-sm">{item.classType === "ADMINISTRATIVE" ? "行政班" : "教学班"}</td>
+                    <td className="px-4 py-3 text-sm">{item.classType === "ADMINISTRATIVE" ? t("typeAdministrative") : t("typeTeaching")}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">{item.gradeYear ?? "-"}</td>
                     <td className="px-4 py-3">
                       <Badge variant="outline" className="gap-1 text-[11px]">
@@ -446,18 +448,18 @@ export function AdminClassesContent() {
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={item.status === "ACTIVE" ? "default" : "secondary"} className="text-[11px]">
-                        {item.status === "ACTIVE" ? "有效" : "已归档"}
+                        {item.status === "ACTIVE" ? t("statusActive") : t("statusArchived")}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openEditPanel(item)} title="编辑班级">
+                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openEditPanel(item)} title={t("actionEdit")}>
                           <Edit className="size-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openMemberPanel(item, "students")} title="邀请学生">
+                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openMemberPanel(item, "students")} title={t("actionInviteStudents")}>
                           <Users className="size-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openMemberPanel(item, "teachers")} title="分配教师">
+                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openMemberPanel(item, "teachers")} title={t("actionAssignTeachers")}>
                           <UserPlus className="size-3.5" />
                         </Button>
                         <Button
@@ -466,7 +468,7 @@ export function AdminClassesContent() {
                           className="size-7 text-destructive"
                           disabled={item.status !== "ACTIVE" || actionId === item.id}
                           onClick={() => void archiveClass(item)}
-                          title="归档班级"
+                          title={t("actionArchive")}
                         >
                           <Archive className="size-3.5" />
                         </Button>
@@ -476,25 +478,25 @@ export function AdminClassesContent() {
                 ))}
                 {!loading && classes.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">暂无班级数据</td>
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("empty")}</td>
                   </tr>
                 )}
                 {loading && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">加载中...</td>
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("loading")}</td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
           <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>共 {total} 条，当前第 {page} / {totalPages} 页</span>
+            <span>{t("pagerSummary", { total, page, totalPages })}</span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(current - 1, 1))}>
-                上一页
+                {t("prevPage")}
               </Button>
               <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>
-                下一页
+                {t("nextPage")}
               </Button>
             </div>
           </div>
