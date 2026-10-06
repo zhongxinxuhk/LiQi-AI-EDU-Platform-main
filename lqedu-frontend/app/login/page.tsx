@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import { UniversityLogin } from "@/components/auth/university-login";
+import { getTranslations } from "@/lib/static-translations";
 
 export default function LoginPage() {
+  const t = getTranslations("Login.university");
   return (
     <Suspense fallback={null}>
       <UniversityLogin
-        title="账号密码"
-        subtitle="统一身份认证"
-        accountPlaceholder="请输入学号/工号/管理员账号"
+        title={t("accountTitle")}
+        subtitle={t("accountSubtitle")}
+        accountPlaceholder={t("accountPlaceholder")}
       />
     </Suspense>
   );
