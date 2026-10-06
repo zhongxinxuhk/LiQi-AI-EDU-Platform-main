@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { Archive, Edit, Filter, Plus, Search, Link2, UserPlus, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ function parseUuidList(value: string) {
 }
 
 export function AdminCoursesContent() {
+  const t = getTranslations("Admin.courses");
   const [courses, setCourses] = useState<AdminCourse[]>([]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -95,17 +97,17 @@ export function AdminCoursesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取课程列表失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       const pageResponse = parseCoursePage(body, page, pageSize);
       setCourses(pageResponse.items);
       setTotal(pageResponse.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取课程列表失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, query, statusFilter]);
+  }, [page, pageSize, query, statusFilter, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -171,13 +173,13 @@ export function AdminCoursesContent() {
       );
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存课程失败。");
+        throw new Error(body.message ?? t("saveFailed"));
       }
-      setSuccess(panelMode === "create" ? "课程已创建。" : "课程已更新。");
+      setSuccess(t(panelMode === "create" ? "created" : "updated"));
       setPanelMode(null);
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存课程失败。");
+      setError(err instanceof Error ? err.message : t("saveFailed"));
     } finally {
       setActionId(null);
     }
@@ -203,13 +205,13 @@ export function AdminCoursesContent() {
       );
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "保存课程关系失败。");
+        throw new Error(body.message ?? t("saveRelationFailed"));
       }
-      setSuccess(panelMode === "teachers" ? "课程教师已更新。" : "课程班级已绑定。");
+      setSuccess(t(panelMode === "teachers" ? "teachersUpdated" : "classesBound"));
       setPanelMode(null);
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存课程关系失败。");
+      setError(err instanceof Error ? err.message : t("saveRelationFailed"));
     } finally {
       setActionId(null);
     }
@@ -226,12 +228,12 @@ export function AdminCoursesContent() {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "归档课程失败。");
+        throw new Error(body.message ?? t("archiveFailed"));
       }
-      setSuccess("课程已归档。");
+      setSuccess(t("archived"));
       await loadCourses();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "归档课程失败。");
+      setError(err instanceof Error ? err.message : t("archiveFailed"));
     } finally {
       setActionId(null);
     }
@@ -241,22 +243,20 @@ export function AdminCoursesContent() {
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">课程管理</h1>
-          <p className="text-sm text-muted-foreground">
-            创建课程并绑定教师与班级，学生通过所属班级自动获得课程授权。
-          </p>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <Button className="gap-2" onClick={openCreatePanel}>
-          <Plus className="size-4" /> 新增课程
+          <Plus className="size-4" /> {t("createCourse")}
         </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
         {[
-          { label: "课程总数", value: stats.total, color: "text-blue-600" },
-          { label: "当前页教师绑定", value: stats.teachers, color: "text-purple-600" },
-          { label: "当前页班级绑定", value: stats.classes, color: "text-green-600" },
-          { label: "当前页学生覆盖", value: stats.students, color: "text-slate-600" },
+          { label: t("statTotal"), value: stats.total, color: "text-blue-600" },
+          { label: t("statTeachers"), value: stats.teachers, color: "text-purple-600" },
+          { label: t("statClasses"), value: stats.classes, color: "text-green-600" },
+          { label: t("statStudents"), value: stats.students, color: "text-slate-600" },
         ].map((stat) => (
           <Card key={stat.label}>
             <CardContent className="p-4 text-center">
@@ -276,7 +276,7 @@ export function AdminCoursesContent() {
               setPage(1);
               setQuery(event.target.value);
             }}
-            placeholder="搜索课程名称或编码"
+            placeholder={t("searchPlaceholder")}
             className="h-9 pl-9"
           />
         </div>
@@ -288,12 +288,12 @@ export function AdminCoursesContent() {
           }}
           className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
         >
-          <option value="">全部状态</option>
-          <option value="ACTIVE">有效</option>
-          <option value="ARCHIVED">已归档</option>
+          <option value="">{t("allStatuses")}</option>
+          <option value="ACTIVE">{t("statusActive")}</option>
+          <option value="ARCHIVED">{t("statusArchived")}</option>
         </select>
         <Button variant="outline" size="sm" className="gap-1" onClick={() => void loadCourses()}>
-          <Filter className="size-3" /> 筛选
+          <Filter className="size-3" /> {t("filter")}
         </Button>
       </div>
 
@@ -306,31 +306,31 @@ export function AdminCoursesContent() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold">
-                  {panelMode === "create" && "新增课程"}
-                  {panelMode === "edit" && `编辑课程：${selectedCourse?.name}`}
-                  {panelMode === "teachers" && `分配教师：${selectedCourse?.name}`}
-                  {panelMode === "classes" && `绑定班级：${selectedCourse?.name}`}
+                  {panelMode === "create" && t("createCourse")}
+                  {panelMode === "edit" && t("editTitle", { name: selectedCourse?.name ?? "" })}
+                  {panelMode === "teachers" && t("assignTeachersTitle", { name: selectedCourse?.name ?? "" })}
+                  {panelMode === "classes" && t("bindClassesTitle", { name: selectedCourse?.name ?? "" })}
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  {panelMode === "create" && "教师 UUID 文本框可留空；课程创建后可在列表中继续绑定教师与班级。"}
-                  {panelMode === "edit" && "修改课程基础信息。"}
-                  {(panelMode === "teachers" || panelMode === "classes") && "请从用户/班级管理中复制 UUID 后粘贴于此，支持多个（空格、逗号或分号分隔）。"}
+                  {panelMode === "create" && t("hintCreate")}
+                  {panelMode === "edit" && t("hintEdit")}
+                  {(panelMode === "teachers" || panelMode === "classes") && t("hintRelation")}
                 </p>
               </div>
-              <Button variant="ghost" onClick={() => setPanelMode(null)}>关闭</Button>
+              <Button variant="ghost" onClick={() => setPanelMode(null)}>{t("close")}</Button>
             </div>
 
             {(panelMode === "create" || panelMode === "edit") && (
               <div className="grid gap-3 md:grid-cols-3">
-                <Field label="课程编码" value={form.code} onChange={(value) => patchForm("code", value)} />
-                <Field label="课程名称" value={form.name} onChange={(value) => patchForm("name", value)} required />
-                <Field label="课程描述" value={form.description} onChange={(value) => patchForm("description", value)} />
+                <Field label={t("fieldCode")} value={form.code} onChange={(value) => patchForm("code", value)} />
+                <Field label={t("fieldName")} value={form.name} onChange={(value) => patchForm("name", value)} required />
+                <Field label={t("fieldDescription")} value={form.description} onChange={(value) => patchForm("description", value)} />
               </div>
             )}
 
             {panelMode === "create" && (
               <label className="space-y-1.5 block">
-                <span className="text-xs font-medium text-muted-foreground">教师 UUID 列表</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("teacherUuidList")}</span>
                 <textarea
                   value={memberText}
                   onChange={(event) => setMemberText(event.target.value)}
@@ -343,7 +343,7 @@ export function AdminCoursesContent() {
             {(panelMode === "teachers" || panelMode === "classes") && (
               <label className="space-y-1.5 block">
                 <span className="text-xs font-medium text-muted-foreground">
-                  {panelMode === "teachers" ? "教师" : "班级"} UUID 列表
+                  {panelMode === "teachers" ? t("teacherUuidList") : t("classUuidList")}
                 </span>
                 <textarea
                   value={memberText}
@@ -355,12 +355,12 @@ export function AdminCoursesContent() {
             )}
 
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setPanelMode(null)}>取消</Button>
+              <Button variant="outline" onClick={() => setPanelMode(null)}>{t("cancel")}</Button>
               {(panelMode === "create" || panelMode === "edit") && (
-                <Button onClick={() => void submitCourse()} disabled={actionId !== null}>保存课程</Button>
+                <Button onClick={() => void submitCourse()} disabled={actionId !== null}>{t("saveCourse")}</Button>
               )}
               {(panelMode === "teachers" || panelMode === "classes") && (
-                <Button onClick={() => void submitRelation()} disabled={actionId !== null}>保存绑定</Button>
+                <Button onClick={() => void submitRelation()} disabled={actionId !== null}>{t("saveBinding")}</Button>
               )}
             </div>
           </CardContent>
@@ -373,13 +373,13 @@ export function AdminCoursesContent() {
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-3">课程</th>
-                  <th className="px-4 py-3">描述</th>
-                  <th className="px-4 py-3">教师</th>
-                  <th className="px-4 py-3">班级</th>
-                  <th className="px-4 py-3">学生</th>
-                  <th className="px-4 py-3">状态</th>
-                  <th className="px-4 py-3">操作</th>
+                  <th className="px-4 py-3">{t("tableCourse")}</th>
+                  <th className="px-4 py-3">{t("tableDescription")}</th>
+                  <th className="px-4 py-3">{t("tableTeachers")}</th>
+                  <th className="px-4 py-3">{t("tableClasses")}</th>
+                  <th className="px-4 py-3">{t("tableStudents")}</th>
+                  <th className="px-4 py-3">{t("tableStatus")}</th>
+                  <th className="px-4 py-3">{t("tableActions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -409,18 +409,18 @@ export function AdminCoursesContent() {
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={item.status === "ACTIVE" ? "default" : "secondary"} className="text-[11px]">
-                        {item.status === "ACTIVE" ? "有效" : "已归档"}
+                        {item.status === "ACTIVE" ? t("statusActive") : t("statusArchived")}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openEditPanel(item)} title="编辑课程">
+                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openEditPanel(item)} title={t("actionEdit")}>
                           <Edit className="size-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openRelationPanel(item, "teachers")} title="分配教师">
+                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openRelationPanel(item, "teachers")} title={t("actionAssignTeachers")}>
                           <UserPlus className="size-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openRelationPanel(item, "classes")} title="绑定班级">
+                        <Button variant="ghost" size="icon" className="size-7" onClick={() => openRelationPanel(item, "classes")} title={t("actionBindClasses")}>
                           <Link2 className="size-3.5" />
                         </Button>
                         <Button
@@ -429,7 +429,7 @@ export function AdminCoursesContent() {
                           className="size-7 text-destructive"
                           disabled={item.status !== "ACTIVE" || actionId === item.id}
                           onClick={() => void archiveCourse(item)}
-                          title="归档课程"
+                          title={t("actionArchive")}
                         >
                           <Archive className="size-3.5" />
                         </Button>
@@ -439,25 +439,25 @@ export function AdminCoursesContent() {
                 ))}
                 {!loading && courses.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">暂无课程数据</td>
+                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("empty")}</td>
                   </tr>
                 )}
                 {loading && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">加载中...</td>
+                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("loading")}</td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
           <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>共 {total} 条，当前第 {page} / {totalPages} 页</span>
+            <span>{t("pagerSummary", { total, page, totalPages })}</span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(current - 1, 1))}>
-                上一页
+                {t("prevPage")}
               </Button>
               <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>
-                下一页
+                {t("nextPage")}
               </Button>
             </div>
           </div>
