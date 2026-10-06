@@ -10,22 +10,20 @@ import {
   Megaphone,
   Headphones,
 } from "lucide-react";
-import { getTranslations, type Translator } from "@/lib/static-translations";
+import { getTranslations } from "@/lib/static-translations";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  formatNotificationTime,
+  NOTIFICATION_CATEGORY_LABEL_KEYS,
+  resolveNotificationCategory,
+  type NotificationCategoryKey,
+} from "@/lib/student-notifications";
 
-/* -- 通知类型 → 页面分类映射 -- */
-type CategoryKey = "all" | "course" | "activity" | "service" | "finance";
-
-const TYPE_CATEGORY: Record<string, CategoryKey> = {
-  COURSE: "course",
-  GRADE: "course",
-  ANNOUNCEMENT: "activity",
-  FINANCE: "finance",
-  SYSTEM: "service",
-};
+/* -- 通知类型 → 页面分类映射（与顶栏预览共用 lib/student-notifications） -- */
+type CategoryKey = "all" | NotificationCategoryKey;
 
 const CATEGORIES: { key: CategoryKey; labelKey: string; icon: typeof Bell }[] = [
   { key: "all", labelKey: "categories.all", icon: Bell },
@@ -50,22 +48,6 @@ interface NotificationItem {
   content?: string | null;
   unread: boolean;
   createdAt?: string | null;
-}
-
-function formatTime(value: string | null | undefined, t: Translator) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const now = Date.now();
-  const diff = now - date.getTime();
-  const minute = 60 * 1000;
-  const hour = 60 * minute;
-  const day = 24 * hour;
-  if (diff < minute) return t("time.justNow");
-  if (diff < hour) return t("time.minutesAgo", { count: Math.floor(diff / minute) });
-  if (diff < day) return t("time.hoursAgo", { count: Math.floor(diff / hour) });
-  if (diff < 7 * day) return t("time.daysAgo", { count: Math.floor(diff / day) });
-  return date.toLocaleDateString("zh-CN");
 }
 
 export function NotificationsContent() {
@@ -130,7 +112,7 @@ export function NotificationsContent() {
   const unreadCount = items.filter((item) => item.unread).length;
   const filtered = items.filter((item) => {
     if (activeCategory === "all") return true;
-    return (TYPE_CATEGORY[item.type] ?? "service") === activeCategory;
+    return resolveNotificationCategory(item.type) === activeCategory;
   });
 
   return (
@@ -183,7 +165,7 @@ export function NotificationsContent() {
       ) : (
         <Card className="divide-y">
           {filtered.map((item) => {
-            const category = TYPE_CATEGORY[item.type] ?? "service";
+            const category = resolveNotificationCategory(item.type);
             return (
               <button
                 key={item.id}
@@ -208,7 +190,7 @@ export function NotificationsContent() {
                     CATEGORY_BADGE_STYLE[category] ?? "bg-gray-500 text-white"
                   )}
                 >
-                  {t(`categories.${category}`)}
+                  {t(NOTIFICATION_CATEGORY_LABEL_KEYS[category])}
                 </Badge>
                 {/* 标题与摘要 */}
                 <div className="min-w-0 flex-1">
@@ -219,7 +201,7 @@ export function NotificationsContent() {
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.content}</p>
                   )}
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{formatTime(item.createdAt, t)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatNotificationTime(item.createdAt, t)}</span>
               </button>
             );
           })}

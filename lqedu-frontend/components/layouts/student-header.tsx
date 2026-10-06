@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
 import { useRouter } from "@/lib/navigation";
 import { beginNavigationFeedback } from "@/lib/navigation-feedback";
@@ -28,6 +28,7 @@ import {
 import {
   Settings,
   RefreshCw,
+  Loader2,
   LogOut,
   ChevronDown,
   ChevronRight,
@@ -36,26 +37,36 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  formatNotificationTime,
+  NOTIFICATION_CATEGORY_LABEL_KEYS,
+  resolveNotificationCategory,
+} from "@/lib/student-notifications";
 
-/* ── Recent messages preview data ── */
-const RECENT_MESSAGES = [
-  { id: "1", title: "GPU 资源计费扣款通知", categoryLabel: "账户资金消息", time: "10分钟前", unread: true },
-  { id: "2", title: "深度学习课程新增实验任务", categoryLabel: "课程消息", time: "30分钟前", unread: true },
-  { id: "3", title: "账号异地登录安全提醒", categoryLabel: "安全消息", time: "1小时前", unread: true },
-  { id: "4", title: "实验环境 JupyterLab 连接超时", categoryLabel: "异常通知", time: "2小时前", unread: true },
-  { id: "5", title: "Python 机器学习作业截止提醒", categoryLabel: "课程消息", time: "3小时前", unread: true },
-];
+interface NotificationPreviewItem {
+  id: string;
+  type: string;
+  title: string;
+  unread: boolean;
+  createdAt?: string | null;
+}
 
-const UNREAD_COUNT = RECENT_MESSAGES.filter((m) => m.unread).length;
+const PREVIEW_SIZE = 5;
 
 export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | null }) {
   const t = getTranslations("Student");
   const tRole = getTranslations("Common.roleSwitcher");
+  const tNotif = getTranslations("Student.notifications");
   const router = useRouter();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [messages, setMessages] = useState<NotificationPreviewItem[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesError, setMessagesError] = useState("");
+  const [unreadCount, setUnreadCount] = useState(0);
   const bellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previewInFlightRef = useRef(false);
   const activeRole = ROLE_OPTIONS.student;
   const ActiveRoleIcon = activeRole.icon;
   const displayName = getDisplayName(identity);
@@ -63,9 +74,54 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
   const activeIdentity = getActiveIdentityOption(identity);
   const breadcrumb = formatUnitBreadcrumb(activeIdentity);
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/student/notifications/unread-count", {
+          cache: "no-store",
+          credentials: "include",
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(body?.message ?? t("header.messagesLoadFailed"));
+        if (!cancelled) setUnreadCount(typeof body?.count === "number" ? body.count : 0);
+      } catch {
+        // 顶栏角标是非阻塞装饰：失败时保持隐藏，不显示编造数字；具体错误在「查看全部」页呈现。
+        if (!cancelled) setUnreadCount(0);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
+
+  const loadPreview = useCallback(async () => {
+    if (previewInFlightRef.current) return;
+    previewInFlightRef.current = true;
+    setMessagesLoading(true);
+    setMessagesError("");
+    try {
+      const response = await fetch(`/api/student/notifications?pageSize=${PREVIEW_SIZE}`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.message ?? t("header.messagesLoadFailed"));
+      setMessages(Array.isArray(body?.items) ? body.items.slice(0, PREVIEW_SIZE) : []);
+    } catch (err) {
+      setMessagesError(err instanceof Error && err.message ? err.message : t("header.messagesLoadFailed"));
+    } finally {
+      previewInFlightRef.current = false;
+      setMessagesLoading(false);
+    }
+  }, [t]);
+
   const handleBellEnter = () => {
     if (bellTimerRef.current) clearTimeout(bellTimerRef.current);
-    setBellOpen(true);
+    if (!bellOpen) {
+      setBellOpen(true);
+      void loadPreview();
+    }
   };
 
   const handleBellLeave = () => {
@@ -87,7 +143,13 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
           <ThemeToggle />
 
           {/* ── Bell Notification ── */}
-          <DropdownMenu open={bellOpen} onOpenChange={setBellOpen}>
+          <DropdownMenu
+            open={bellOpen}
+            onOpenChange={(open) => {
+              setBellOpen(open);
+              if (open) void loadPreview();
+            }}
+          >
             <DropdownMenuTrigger
               className="relative ml-1 flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-accent focus:outline-none"
               onMouseEnter={handleBellEnter}
@@ -98,9 +160,9 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
               }}
             >
               <Bell className="size-4.5 text-muted-foreground" />
-              {UNREAD_COUNT > 0 && (
+              {unreadCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 flex size-4.5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-                  {UNREAD_COUNT}
+                  {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
             </DropdownMenuTrigger>
@@ -127,39 +189,58 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
 
               {/* Message List */}
               <div className="max-h-72 overflow-y-auto">
-                {RECENT_MESSAGES.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={cn(
-                      "flex items-start gap-3 border-b px-4 py-3 transition-colors last:border-0 hover:bg-accent/50",
-                      msg.unread && "bg-primary/[0.03]"
-                    )}
-                  >
+                {messagesLoading && (
+                  <div className="flex items-center justify-center gap-2 px-4 py-6 text-xs text-muted-foreground">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {t("header.messagesLoading")}
+                  </div>
+                )}
+                {!messagesLoading && messagesError && (
+                  <p className="px-4 py-6 text-center text-xs text-destructive">{messagesError}</p>
+                )}
+                {!messagesLoading && !messagesError && messages.length === 0 && (
+                  <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+                    {t("header.messagesEmpty")}
+                  </p>
+                )}
+                {!messagesLoading && !messagesError && messages.map((msg) => {
+                  const category = resolveNotificationCategory(msg.type);
+                  return (
                     <div
+                      key={msg.id}
                       className={cn(
-                        "mt-1.5 size-2 shrink-0 rounded-full",
-                        msg.unread ? "bg-red-500" : "bg-muted-foreground/20"
+                        "flex items-start gap-3 border-b px-4 py-3 transition-colors last:border-0 hover:bg-accent/50",
+                        msg.unread && "bg-primary/[0.03]"
                       )}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p
+                    >
+                      <div
                         className={cn(
-                          "text-xs leading-relaxed",
-                          msg.unread ? "font-medium text-foreground" : "text-muted-foreground"
+                          "mt-1.5 size-2 shrink-0 rounded-full",
+                          msg.unread ? "bg-red-500" : "bg-muted-foreground/20"
                         )}
-                      >
-                        {msg.title}
-                      </p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <Clock className="size-3 text-muted-foreground/60" />
-                        <span className="text-[11px] text-muted-foreground/60">{msg.time}</span>
-                        <Badge variant="outline" className="text-[10px] px-1 py-0">
-                          {msg.categoryLabel}
-                        </Badge>
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={cn(
+                            "text-xs leading-relaxed",
+                            msg.unread ? "font-medium text-foreground" : "text-muted-foreground"
+                          )}
+                        >
+                          {msg.title}
+                        </p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <Clock className="size-3 text-muted-foreground/60" />
+                          <span className="text-[11px] text-muted-foreground/60">
+                            {formatNotificationTime(msg.createdAt, tNotif)}
+                          </span>
+                          <Badge variant="outline" className="text-[10px] px-1 py-0">
+                            {tNotif(NOTIFICATION_CATEGORY_LABEL_KEYS[category])}
+                          </Badge>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </DropdownMenuContent>
           </DropdownMenu>
