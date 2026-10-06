@@ -1924,6 +1924,26 @@
       "exportDisabledHint": "导出依赖镜像仓库接入，见第 7 期",
       "deleteDisabledHint": "删除将在后续期次接入"
     },
+    "experimentTemplates": {
+      "title": "实验模板",
+      "subtitle": "管理实验环境模板，快速创建实验任务",
+      "subtitleCount": "（共 {count} 个）",
+      "statusDraft": "草稿",
+      "statusPublished": "已发布",
+      "statusArchived": "已归档",
+      "loadFailed": "获取实验模板失败。",
+      "createTemplate": "新建模板",
+      "createDisabledHint": "新建实验模板将在后续期次接入",
+      "loading": "加载中...",
+      "empty": "暂无实验模板，请在「实验管理」中创建。",
+      "imageLabel": "镜像:",
+      "imageUnset": "未指定",
+      "resourceLabel": "资源:",
+      "coresUnit": "{count} 核",
+      "detailDisabledHint": "详情将在后续期次接入",
+      "editDisabledHint": "编辑将在后续期次接入",
+      "copyDisabledHint": "复制将在后续期次接入"
+    },
     "settings": {
       "title": "系统设置",
       "subtitle": "管理平台基础配置、通知、安全和外观",

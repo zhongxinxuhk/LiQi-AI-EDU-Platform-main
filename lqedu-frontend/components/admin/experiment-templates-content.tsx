@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 import { FlaskConical, Plus, Eye, Edit, Copy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,20 +50,20 @@ type TemplatePage = {
   pageSize: number;
 };
 
-const STATUS_META: Record<string, { label: string; variant: "default" | "secondary" | "outline" }> = {
-  DRAFT: { label: "草稿", variant: "secondary" },
-  PUBLISHED: { label: "已发布", variant: "default" },
-  ARCHIVED: { label: "已归档", variant: "outline" },
+const STATUS_META: Record<string, { labelKey: string; variant: "default" | "secondary" | "outline" }> = {
+  DRAFT: { labelKey: "statusDraft", variant: "secondary" },
+  PUBLISHED: { labelKey: "statusPublished", variant: "default" },
+  ARCHIVED: { labelKey: "statusArchived", variant: "outline" },
 };
 
 function statusMeta(status: string) {
-  return STATUS_META[status] ?? { label: status, variant: "outline" as const };
+  return STATUS_META[status] ?? { labelKey: "", variant: "outline" as const };
 }
 
 /** cpuMilli（千分之一核）→ 可读核数，如 2000 → "2 核"、1500 → "1.5 核"。 */
-function formatCpu(cpuMilli: number) {
+function formatCpu(cpuMilli: number, t: Translator) {
   const cores = cpuMilli / 1000;
-  return `${Number.isInteger(cores) ? cores : cores.toFixed(1)} 核`;
+  return t("coresUnit", { count: Number.isInteger(cores) ? cores : cores.toFixed(1) });
 }
 
 function formatMemory(memoryMb: number) {
@@ -72,6 +73,7 @@ function formatMemory(memoryMb: number) {
 }
 
 export function ExperimentTemplatesContent() {
+  const t = getTranslations("Admin.experimentTemplates");
   const [templates, setTemplates] = useState<ExperimentTemplate[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -87,17 +89,17 @@ export function ExperimentTemplatesContent() {
       });
       const body: TemplatePage | { message?: string } = await response.json();
       if (!response.ok) {
-        throw new Error((body as { message?: string }).message ?? "获取实验模板失败。");
+        throw new Error((body as { message?: string }).message ?? t("loadFailed"));
       }
       const page = body as TemplatePage;
       setTemplates(Array.isArray(page.items) ? page.items : []);
       setTotal(typeof page.total === "number" ? page.total : 0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取实验模板失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -110,13 +112,13 @@ export function ExperimentTemplatesContent() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">实验模板</h1>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">
-            管理实验环境模板，快速创建实验任务{total > 0 ? `（共 ${total} 个）` : ""}
+            {t("subtitle")}{total > 0 ? t("subtitleCount", { count: total }) : ""}
           </p>
         </div>
-        <Button className="gap-2" disabled title="新建实验模板将在后续期次接入">
-          <Plus className="size-4" /> 新建模板
+        <Button className="gap-2" disabled title={t("createDisabledHint")}>
+          <Plus className="size-4" /> {t("createTemplate")}
         </Button>
       </div>
 
@@ -128,11 +130,11 @@ export function ExperimentTemplatesContent() {
 
       <div className="space-y-3">
         {loading ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">{t("loading")}</p>
         ) : templates.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
             <FlaskConical className="mb-3 size-10 opacity-40" />
-            <p className="text-sm">暂无实验模板，请在「实验管理」中创建。</p>
+            <p className="text-sm">{t("empty")}</p>
           </div>
         ) : (
           templates.map((tpl) => {
@@ -146,22 +148,22 @@ export function ExperimentTemplatesContent() {
                   <div className="flex-1">
                     <h3 className="text-sm font-semibold">{tpl.title}</h3>
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant={meta.variant} className="text-[10px]">{meta.label}</Badge>
+                      <Badge variant={meta.variant} className="text-[10px]">{meta.labelKey ? t(meta.labelKey) : tpl.status}</Badge>
                       {tpl.type && <Badge variant="outline" className="text-[10px]">{tpl.type}</Badge>}
-                      <span>镜像: {tpl.imageName ?? "未指定"}</span>
+                      <span>{t("imageLabel")} {tpl.imageName ?? t("imageUnset")}</span>
                       <span>
-                        资源: {formatCpu(tpl.cpuMilli)} / {formatMemory(tpl.memoryMb)} / GPU {tpl.gpu}
+                        {t("resourceLabel")} {formatCpu(tpl.cpuMilli, t)} / {formatMemory(tpl.memoryMb)} / GPU {tpl.gpu}
                       </span>
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" className="size-8" disabled title="详情将在后续期次接入">
+                    <Button variant="ghost" size="icon" className="size-8" disabled title={t("detailDisabledHint")}>
                       <Eye className="size-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="size-8" disabled title="编辑将在后续期次接入">
+                    <Button variant="ghost" size="icon" className="size-8" disabled title={t("editDisabledHint")}>
                       <Edit className="size-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="size-8" disabled title="复制将在后续期次接入">
+                    <Button variant="ghost" size="icon" className="size-8" disabled title={t("copyDisabledHint")}>
                       <Copy className="size-4" />
                     </Button>
                   </div>
