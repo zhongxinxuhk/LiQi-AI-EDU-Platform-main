@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
 import { FlaskConical, Plus, RefreshCw, Upload, Archive } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -45,13 +46,14 @@ const EMPTY_FORM = {
   instructions: "",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: "草稿",
-  PUBLISHED: "已发布",
-  ARCHIVED: "已归档",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  DRAFT: "statusDraft",
+  PUBLISHED: "statusPublished",
+  ARCHIVED: "statusArchived",
 };
 
 export function AdminExperimentsContent() {
+  const t = getTranslations("Admin.experiments");
   const [templates, setTemplates] = useState<ExperimentTemplate[]>([]);
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [coursesTotal, setCoursesTotal] = useState(0);
@@ -91,7 +93,7 @@ export function AdminExperimentsContent() {
         setTemplates(Array.isArray(templatesBody.items) ? templatesBody.items : []);
         setTotal(typeof templatesBody.total === "number" ? templatesBody.total : 0);
       } else {
-        setError(templatesBody.message ?? "获取实验模板失败。");
+        setError(templatesBody.message ?? t("loadTemplatesFailed"));
       }
       if (coursesRes.ok && Array.isArray(coursesBody.items)) {
         setCourses(coursesBody.items);
@@ -100,11 +102,11 @@ export function AdminExperimentsContent() {
       }
       if (imagesRes.ok && Array.isArray(imagesBody)) setImages(imagesBody);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载实验模板失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -120,17 +122,17 @@ export function AdminExperimentsContent() {
     const memoryMb = Number(form.memoryMb);
     const gpu = Number(form.gpu);
     if (!Number.isInteger(cpuMilli) || cpuMilli <= 0) {
-      setError("CPU 必须是正整数（毫核，1000 = 1 核）。");
+      setError(t("invalidCpu"));
       setSuccess("");
       return;
     }
     if (!Number.isInteger(memoryMb) || memoryMb <= 0) {
-      setError("内存必须是正整数（MB）。");
+      setError(t("invalidMemory"));
       setSuccess("");
       return;
     }
     if (!Number.isInteger(gpu) || gpu < 0) {
-      setError("GPU 卡数必须是非负整数。");
+      setError(t("invalidGpu"));
       setSuccess("");
       return;
     }
@@ -156,13 +158,13 @@ export function AdminExperimentsContent() {
         }),
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? "创建实验模板失败。");
-      setSuccess("实验模板已创建（草稿），发布后学生可见。");
+      if (!response.ok) throw new Error(body.message ?? t("createFailed"));
+      setSuccess(t("created"));
       setFormOpen(false);
       setForm(EMPTY_FORM);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建实验模板失败。");
+      setError(err instanceof Error ? err.message : t("createFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -178,11 +180,11 @@ export function AdminExperimentsContent() {
         credentials: "include",
       });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? "更新实验模板状态失败。");
-      setSuccess(action === "publish" ? "实验模板已发布。" : "实验模板已归档。");
+      if (!response.ok) throw new Error(body.message ?? t("updateStatusFailed"));
+      setSuccess(t(action === "publish" ? "published" : "archived"));
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "更新实验模板状态失败。");
+      setError(err instanceof Error ? err.message : t("updateStatusFailed"));
     } finally {
       setActionId(null);
     }
@@ -192,17 +194,15 @@ export function AdminExperimentsContent() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">实验管理</h1>
-          <p className="text-sm text-muted-foreground">
-            管理实验模板的镜像、数据集与资源配额，共 {total} 个模板。
-          </p>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle", { total })}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" className="gap-2" onClick={() => void loadAll()} disabled={loading}>
-            <RefreshCw className="size-4" /> 刷新
+            <RefreshCw className="size-4" /> {t("refresh")}
           </Button>
           <Button className="gap-2" onClick={() => { setFormOpen(true); setError(""); setSuccess(""); }}>
-            <Plus className="size-4" /> 新建实验
+            <Plus className="size-4" /> {t("createExperiment")}
           </Button>
         </div>
       </div>
@@ -216,17 +216,17 @@ export function AdminExperimentsContent() {
           onChange={(event) => setStatusFilter(event.target.value)}
           className="h-9 w-40 rounded-lg border border-input bg-background px-3 text-sm"
         >
-          <option value="">全部状态</option>
-          <option value="DRAFT">草稿</option>
-          <option value="PUBLISHED">已发布</option>
-          <option value="ARCHIVED">已归档</option>
+          <option value="">{t("allStatuses")}</option>
+          <option value="DRAFT">{t("statusDraft")}</option>
+          <option value="PUBLISHED">{t("statusPublished")}</option>
+          <option value="ARCHIVED">{t("statusArchived")}</option>
         </select>
       </div>
 
       {/* 接口单页上限 100 条：截断必须显式说明，不能让管理员以为这就是全部 */}
       {!loading && total > templates.length && (
         <p className="text-xs text-muted-foreground">
-          模板列表单页上限 100 条：当前显示前 {templates.length} 条，共 {total} 条。
+          {t("truncatedHint", { shown: templates.length, total })}
         </p>
       )}
 
@@ -234,34 +234,34 @@ export function AdminExperimentsContent() {
         <Card>
           <CardContent className="space-y-4 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">新建实验模板</h2>
-              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>关闭</Button>
+              <h2 className="text-base font-semibold">{t("panelTitle")}</h2>
+              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>{t("close")}</Button>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">实验名称（必填）</span>
-                <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="CNN 图像分类实验" />
+                <span className="text-xs font-medium text-muted-foreground">{t("fieldTitle")}</span>
+                <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder={t("titlePlaceholder")} />
               </label>
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">所属课程（必填）</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("fieldCourse")}</span>
                 <select
                   value={form.courseId}
                   onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
-                  <option value="">请选择课程</option>
+                  <option value="">{t("selectCourse")}</option>
                   {courses.map((course) => (
                     <option key={course.id} value={course.id}>{course.name}</option>
                   ))}
                 </select>
                 {coursesTotal > courses.length && (
                   <p className="text-xs text-muted-foreground">
-                    课程较多，仅列出前 {courses.length} 门（共 {coursesTotal} 门）。
+                    {t("courseTruncated", { shown: courses.length, totalCourses: coursesTotal })}
                   </p>
                 )}
               </label>
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">实验类型</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("fieldType")}</span>
                 <select
                   value={form.type}
                   onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
@@ -269,17 +269,17 @@ export function AdminExperimentsContent() {
                 >
                   <option value="JUPYTER">Jupyter Notebook</option>
                   <option value="VSCODE">VS Code</option>
-                  <option value="TERMINAL">终端</option>
+                  <option value="TERMINAL">{t("typeTerminal")}</option>
                 </select>
               </label>
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">运行镜像</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("fieldImage")}</span>
                 <select
                   value={form.imageId}
                   onChange={(e) => setForm((f) => ({ ...f, imageId: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
-                  <option value="">暂不指定</option>
+                  <option value="">{t("imageNone")}</option>
                   {images.map((image) => (
                     <option key={image.id} value={image.id}>
                       {image.name}{image.tag ? `:${image.tag}` : ""}
@@ -288,30 +288,30 @@ export function AdminExperimentsContent() {
                 </select>
               </label>
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">CPU（毫核，1000 = 1 核）</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("fieldCpu")}</span>
                 <Input value={form.cpuMilli} onChange={(e) => setForm((f) => ({ ...f, cpuMilli: e.target.value }))} />
               </label>
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">内存（MB）</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("fieldMemory")}</span>
                 <Input value={form.memoryMb} onChange={(e) => setForm((f) => ({ ...f, memoryMb: e.target.value }))} />
               </label>
               <label className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">GPU 卡数</span>
+                <span className="text-xs font-medium text-muted-foreground">{t("fieldGpu")}</span>
                 <Input value={form.gpu} onChange={(e) => setForm((f) => ({ ...f, gpu: e.target.value }))} />
               </label>
             </div>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">实验说明</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("fieldInstructions")}</span>
               <textarea
                 value={form.instructions}
                 onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))}
                 className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                placeholder="实验目的、步骤与提交要求……"
+                placeholder={t("instructionsPlaceholder")}
               />
             </label>
             <div className="flex justify-end">
               <Button onClick={() => void submit()} disabled={submitting || !form.title.trim() || !form.courseId}>
-                创建实验模板
+                {t("submitCreate")}
               </Button>
             </div>
           </CardContent>
@@ -319,10 +319,10 @@ export function AdminExperimentsContent() {
       )}
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">加载中...</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : templates.length === 0 ? (
         <p className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
-          暂无实验模板。{courses.length === 0 && "（需先创建课程）"}
+          {t("empty")}{courses.length === 0 && t("emptyNeedCourse")}
         </p>
       ) : (
         <div className="space-y-3">
@@ -339,24 +339,24 @@ export function AdminExperimentsContent() {
                       variant={template.status === "PUBLISHED" ? "default" : "secondary"}
                       className="shrink-0 text-[10px]"
                     >
-                      {STATUS_LABELS[template.status] ?? template.status}
+                      {STATUS_LABEL_KEYS[template.status] ? t(STATUS_LABEL_KEYS[template.status]) : template.status}
                     </Badge>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {courseNames.get(template.courseId ?? "") ?? "未关联课程"}
+                    {courseNames.get(template.courseId ?? "") ?? t("noCourse")}
                     {template.type ? ` · ${template.type}` : ""}
-                    {template.imageName ? ` · 镜像 ${template.imageName}` : " · 未指定镜像"}
-                    {template.datasetName ? ` · 数据集 ${template.datasetName}` : ""}
+                    {template.imageName ? ` · ${t("imagePrefix", { name: template.imageName })}` : ` · ${t("imageUnset")}`}
+                    {template.datasetName ? ` · ${t("datasetPrefix", { name: template.datasetName })}` : ""}
                   </p>
                 </div>
                 <div className="hidden shrink-0 items-center gap-6 text-center sm:flex">
                   <div>
-                    <p className="text-sm font-bold">{(template.cpuMilli / 1000).toFixed(1)} 核</p>
+                    <p className="text-sm font-bold">{t("coresUnit", { count: (template.cpuMilli / 1000).toFixed(1) })}</p>
                     <p className="text-xs text-muted-foreground">CPU</p>
                   </div>
                   <div>
                     <p className="text-sm font-bold">{template.memoryMb} MB</p>
-                    <p className="text-xs text-muted-foreground">内存</p>
+                    <p className="text-xs text-muted-foreground">{t("memoryLabel")}</p>
                   </div>
                   <div>
                     <p className="text-sm font-bold">{template.gpu}</p>
@@ -369,7 +369,7 @@ export function AdminExperimentsContent() {
                       variant="ghost"
                       size="icon"
                       className="size-8 text-green-600"
-                      title="发布"
+                      title={t("actionPublish")}
                       disabled={actionId !== null}
                       onClick={() => void changeStatus(template, "publish")}
                     >
@@ -381,7 +381,7 @@ export function AdminExperimentsContent() {
                       variant="ghost"
                       size="icon"
                       className="size-8 text-destructive"
-                      title="归档"
+                      title={t("actionArchive")}
                       disabled={actionId !== null}
                       onClick={() => void changeStatus(template, "archive")}
                     >
