@@ -47,7 +47,7 @@ export default function SettingsContent({ identity }: { identity: AuthenticatedI
 
   const tabs: { key: TabKey; icon: typeof Shield; label: string }[] = [
     { key: "account", icon: Shield, label: t("tabs.account") },
-    { key: "audit", icon: History, label: "审计日志" },
+    { key: "audit", icon: History, label: t("tabs.audit") },
     { key: "notifications", icon: Bell, label: t("tabs.notifications") },
     { key: "privacy", icon: Lock, label: t("tabs.privacy") },
   ];
@@ -90,8 +90,8 @@ export default function SettingsContent({ identity }: { identity: AuthenticatedI
           {activeTab === "audit" && (
             <AuditLogViewer
               endpoint="/api/auth/audit/logs"
-              title="我的审计日志"
-              description="仅显示当前学生账号自己的登录与操作记录。"
+                title={t("audit.title")}
+                description={t("audit.description")}
             />
           )}
           {activeTab === "notifications" && <NotificationSection t={t} />}
@@ -194,19 +194,19 @@ function ChangePasswordCard({ t }: { t: Translator }) {
     setMessage("");
     setError("");
     if (!form.currentPassword) {
-      setError("当前密码不能为空。");
+      setError(t("account.passwordCurrentRequired"));
       return;
     }
     if (!form.newPassword) {
-      setError("新密码不能为空。");
+      setError(t("account.passwordNewRequired"));
       return;
     }
     if (form.newPassword.length < 6) {
-      setError("新密码长度不能少于 6 位。");
+      setError(t("account.passwordTooShort"));
       return;
     }
     if (form.newPassword !== form.confirmPassword) {
-      setError("两次输入的新密码不一致。");
+      setError(t("account.passwordMismatch"));
       return;
     }
     setSaving(true);
@@ -220,14 +220,14 @@ function ChangePasswordCard({ t }: { t: Translator }) {
           newPassword: form.newPassword,
         }),
       });
-      const body = await response.json().catch(() => ({ message: "修改密码失败。" }));
+      const body = await response.json().catch(() => ({ message: t("account.passwordChangeFailed") }));
       if (!response.ok) {
-        throw new Error(body.message ?? "修改密码失败。");
+        throw new Error(body.message ?? t("account.passwordChangeFailed"));
       }
       setForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
       setMessage(t("account.passwordChanged"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "修改密码失败。");
+      setError(err instanceof Error ? err.message : t("account.passwordChangeFailed"));
     } finally {
       setSaving(false);
     }
@@ -365,7 +365,7 @@ function NotificationSection({ t }: { t: Translator }) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Mail className="size-4 text-primary" />
-            通知方式
+              {t("notifications.channelsTitle")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">

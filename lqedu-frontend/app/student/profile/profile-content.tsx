@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 import { getActiveIdentityOption, getDisplayName, getInitial } from "@/lib/auth/user-display";
 import { NotIntegratedNote } from "@/components/student/preference-feedback";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
@@ -39,7 +40,7 @@ import type { AuthenticatedIdentity } from "@/lib/auth/identity";
  *       这里降级为只显示动作名，绝不编造标题。</li>
  * </ol>
  *
- * <p>文案沿用原版硬编码中文（本页从未接入 i18n，第 8 期统一收尾）。
+ * <p>文案已接入 i18n（第 8 期收尾）：词条见 {@code messages/zh.json} 的 {@code Student.profile}。
  */
 
 /* ── 响应契约 ── */
@@ -235,24 +236,24 @@ function scoreBadgeVariant(score: number): "default" | "secondary" | "outline" {
  * <p>只在客户端调用 —— 数据经 {@code useEffect} 取回后才渲染，
  * 因此不存在服务端 / 客户端时间差导致的 hydration 不一致。
  */
-function formatRelativeTime(iso: string): string {
+function formatRelativeTime(iso: string, t: Translator): string {
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return "";
 
   const diffMs = Date.now() - then;
   // 服务端时钟略超前于浏览器时，别把「未来」渲染成「-3 分钟前」
-  if (diffMs < 0) return "刚刚";
+  if (diffMs < 0) return t("timeJustNow");
 
   const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 1) return "刚刚";
-  if (minutes < 60) return `${minutes} 分钟前`;
+  if (minutes < 1) return t("timeJustNow");
+  if (minutes < 60) return t("timeMinutesAgo", { minutes });
 
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时前`;
+  if (hours < 24) return t("timeHoursAgo", { hours });
 
   const days = Math.floor(hours / 24);
-  if (days === 1) return "昨天";
-  if (days < 30) return `${days} 天前`;
+  if (days === 1) return t("timeYesterday");
+  if (days < 30) return t("timeDaysAgo", { days });
 
   // 超过 30 天改用日期：「87 天前」不易换算
   const date = new Date(then);
@@ -267,8 +268,8 @@ function formatRelativeTime(iso: string): string {
  * {@code label} 为 null 表示事件类型已不被当前代码识别；
  * {@code objectTitle} / {@code courseName} 为 null 表示关联对象已不存在。
  */
-function eventText(event: LearningEvent): string {
-  const action = event.label ?? "学习记录";
+function eventText(event: LearningEvent, t: Translator): string {
+  const action = event.label ?? t("eventFallback");
   const target = [event.courseName, event.objectTitle].filter(Boolean).join(" · ");
   return target ? `${action}：${target}` : action;
 }
@@ -302,6 +303,7 @@ function ListShell({
 /* ── 组件 ── */
 
 export function ProfileContent({ identity }: { identity: AuthenticatedIdentity | null }) {
+  const t = getTranslations("Student.profile");
   const displayName = getDisplayName(identity);
   const initial = getInitial(identity);
   const activeIdentity = getActiveIdentityOption(identity);
@@ -320,25 +322,25 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
         const message =
           isRecord(body) && typeof body.message === "string"
             ? body.message
-            : "获取学业档案失败。";
+            : t("loadFailed");
         setError(message);
         setSummary(null);
         return;
       }
       const parsed = readSummary(body);
       if (parsed === null) {
-        setError("学业档案数据格式异常，请联系管理员。");
+        setError(t("invalidData"));
         setSummary(null);
         return;
       }
       setSummary(parsed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取学业档案失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
       setSummary(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -353,7 +355,7 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
   const notIntegrated = summary?.notIntegrated ?? [];
 
   /* 三态文案，两个列表卡片共用（语义见 ListShell 注释） */
-  const stateText = summary !== null ? null : loading ? "加载中..." : "暂时无法获取数据。";
+  const stateText = summary !== null ? null : loading ? t("loading") : t("unavailable");
 
   return (
     <div className="space-y-6">
@@ -365,7 +367,7 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
           <p className="flex-1 text-sm text-red-700">{error}</p>
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            重试
+              {t("retry")}
           </Button>
         </div>
       )}
@@ -388,36 +390,36 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
               <div className="flex items-center gap-3 py-1">
                 <User className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">学工号</p>
-                  <p className="text-sm font-medium">{activeIdentity?.identityNumber || "未设置"}</p>
+                  <p className="text-xs text-muted-foreground">{t("identityNumber")}</p>
+                  <p className="text-sm font-medium">{activeIdentity?.identityNumber || t("notSet")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 py-1">
                 <GraduationCap className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">学校</p>
-                  <p className="text-sm font-medium">{activeIdentity?.schoolName || "未设置"}</p>
+                  <p className="text-xs text-muted-foreground">{t("school")}</p>
+                  <p className="text-sm font-medium">{activeIdentity?.schoolName || t("notSet")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 py-1">
                 <Building className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">院系</p>
-                  <p className="text-sm font-medium">{activeIdentity?.collegeName || activeIdentity?.majorName || "未设置"}</p>
+                  <p className="text-xs text-muted-foreground">{t("department")}</p>
+                  <p className="text-sm font-medium">{activeIdentity?.collegeName || activeIdentity?.majorName || t("notSet")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 py-1">
                 <Mail className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">邮箱</p>
-                  <p className="text-sm font-medium">{identity?.profile?.email || "未设置"}</p>
+                  <p className="text-xs text-muted-foreground">{t("email")}</p>
+                  <p className="text-sm font-medium">{identity?.profile?.email || t("notSet")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 py-1">
                 <Phone className="size-4 shrink-0 text-muted-foreground" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">手机</p>
-                  <p className="text-sm font-medium">{identity?.profile?.mobile || "未设置"}</p>
+                  <p className="text-xs text-muted-foreground">{t("mobile")}</p>
+                  <p className="text-sm font-medium">{identity?.profile?.mobile || t("notSet")}</p>
                 </div>
               </div>
               <Separator />
@@ -426,7 +428,7 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
             {/* 原版即死控件；账号资料的真实编辑入口在「设置」页，接到那里而不是留假按钮 */}
             <Link href="/student/settings" className="block">
               <Button variant="outline" className="mt-4 w-full">
-                编辑信息
+                {t("editProfile")}
               </Button>
             </Link>
           </CardContent>
@@ -439,7 +441,7 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Award className="size-4 text-primary" />
-                我的成绩
+                {t("myGrades")}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -463,13 +465,13 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
                     具体原因不在此重复：后端 notIntegrated 第 1 条已给出（口子只有一个真源）。
                   */}
                   <span className="text-2xl font-bold text-foreground">—</span>
-                  <span className="text-xs text-muted-foreground">GPA</span>
+                  <span className="text-xs text-muted-foreground">{t("gpa")}</span>
                 </div>
                 <div className="flex flex-col items-center rounded-lg bg-muted/50 p-3">
                   <BookOpen className="size-5 text-blue-500 mb-1" />
                   {/* 学分进度同样无数据源（无培养方案、无课程学分）；理由见 notIntegrated 第 2 条 */}
                   <span className="text-2xl font-bold text-foreground">—</span>
-                  <span className="text-xs text-muted-foreground">总学分</span>
+                  <span className="text-xs text-muted-foreground">{t("totalCredits")}</span>
                 </div>
                 <div className="flex flex-col items-center rounded-lg bg-muted/50 p-3">
                   <GraduationCap className="size-5 text-purple-500 mb-1" />
@@ -481,9 +483,9 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
                   <span className="text-2xl font-bold text-foreground">
                     {score ? score.gradedCourseCount : "—"}
                     {/* 未取到数据时不显示单位，避免出现「—门」 */}
-                    {score && <span className="text-sm font-normal text-muted-foreground">门</span>}
+                    {score && <span className="text-sm font-normal text-muted-foreground">{t("courseCountUnit")}</span>}
                   </span>
-                  <span className="text-xs text-muted-foreground">已修课程</span>
+                  <span className="text-xs text-muted-foreground">{t("completedCourses")}</span>
                 </div>
               </div>
             </CardContent>
@@ -494,11 +496,11 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <BookOpen className="size-4 text-primary" />
-                课程成绩
+                {t("courseGrades")}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <ListShell stateText={stateText} emptyText="暂无课程成绩" isEmpty={grades.length === 0}>
+                <ListShell stateText={stateText} emptyText={t("emptyGrades")} isEmpty={grades.length === 0}>
                 <div className="space-y-3">
                   {grades.map((item) => (
                     <div
@@ -509,7 +511,7 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
                       {item.averageScore === null ? (
                         /* 已提交但尚未批改：与 0 分完全不同，不显示数字 */
                         <Badge variant="outline" className="text-sm font-semibold text-muted-foreground">
-                          暂无成绩
+                            {t("noScore")}
                         </Badge>
                       ) : (
                         <Badge
@@ -532,11 +534,11 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <TrendingUp className="size-4 text-primary" />
-              学习轨迹
+                {t("learningTrack")}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <ListShell stateText={stateText} emptyText="暂无学习记录" isEmpty={events.length === 0}>
+              <ListShell stateText={stateText} emptyText={t("emptyEvents")} isEmpty={events.length === 0}>
               <div className="relative space-y-0">
                 {/* 时间线连接线 */}
                 <div className="absolute left-[11px] top-2 bottom-2 w-px bg-border" />
@@ -563,10 +565,10 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
                     {/* 内容 */}
                     <div className="flex-1 pt-0.5">
                       <p className={cn("text-sm", i === 0 ? "font-medium" : "text-foreground/80")}>
-                        {eventText(activity)}
+                          {eventText(activity, t)}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {formatRelativeTime(activity.occurredAt)}
+                          {formatRelativeTime(activity.occurredAt, t)}
                       </p>
                     </div>
                   </div>
@@ -583,8 +585,8 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
       */}
       <NotIntegratedNote
         items={notIntegrated}
-        badgeLabel="未接入"
-        title="以上数据位的能力与口径说明"
+        badgeLabel={t("notIntegrated")}
+        title={t("notIntegratedTitle")}
       />
     </div>
   );

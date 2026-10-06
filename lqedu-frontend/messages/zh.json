@@ -146,11 +146,59 @@
       "chapters": "章节数",
       "experiments": "实验数",
       "enterCourse": "进入课程",
+        "loading": "加载中...",
+        "loadFailed": "获取课程列表失败。",
+        "outlineFailed": "获取课程大纲失败。",
+        "teacherWithNames": "授课教师：{names}",
+        "teacherUnassigned": "未分配",
+        "noCourses": "暂无课程，请联系教师或管理员为您的班级授权课程。",
+        "noMatchedCourses": "暂无匹配的课程",
+        "noDescription": "暂无课程描述",
+        "studentCount": "{count} 人",
+        "emptyChapters": "暂无章节内容，教师正在建设中。",
+        "chaptersAndResources": "章节与资源",
+        "resourceCount": "{count} 个资源",
+        "resourceType": {
+          "DOC": "文档",
+          "SLIDES": "课件",
+          "VIDEO": "视频",
+          "DATASET": "数据集",
+          "CODE": "代码模板",
+          "OTHER": "其他"
+        },
       "status": {
         "inProgress": "进行中",
         "completed": "已完成",
         "notStarted": "未开始"
-      }
+        },
+        "assignment": {
+          "header": "作业与任务",
+          "type": {
+            "HOMEWORK": "作业",
+            "EXAM": "考试",
+            "PROJECT": "项目"
+          },
+          "submissionStatus": {
+            "SUBMITTED": "已提交",
+            "LATE": "迟交",
+            "GRADED": "已评分"
+          },
+          "deadlineUnlimited": "不限时",
+          "loadFailed": "获取作业列表失败。",
+          "submitFailed": "提交作业失败。",
+          "submitSuccess": "作业已提交。",
+          "loading": "加载中...",
+          "empty": "暂无作业任务。",
+          "notSubmitted": "未提交",
+          "totalScore": "满分 {score}",
+          "deadline": "截止：{time}",
+          "submittedAt": "提交时间：{time}",
+          "noContent": "（无文本内容）",
+          "score": "得分：{score} / {total}",
+          "feedback": "教师评语：{feedback}",
+          "placeholder": "在此填写提交内容（报告、代码说明或实验结果）",
+          "submit": "提交"
+        }
     },
     "lab": {
       "title": "在线实验",
@@ -171,7 +219,42 @@
       "environment": "实验环境",
       "deadline": "截止时间",
       "enterLab": "进入实验",
-      "submitReport": "提交报告"
+        "submitReport": "提交报告",
+        "heroChips": "实验详情 · 实验模块 · 工具门户",
+        "loading": "正在加载实验列表…",
+        "loadFailed": "加载实验列表失败。",
+        "emptyFiltered": "暂无匹配的实验",
+        "notIntegrated": "未接入",
+        "progress": "完成进度",
+        "viewDetail": "实验详情",
+        "deadlineWithTime": "截止时间：{time}",
+        "detail": {
+          "backToList": "返回实验列表",
+          "loadFailed": "获取实验详情失败。",
+          "loading": "加载实验详情...",
+          "notFound": "实验不存在或未对您开放。",
+          "retry": "重试",
+          "notIntegrated": "未接入",
+          "envUnknown": "实验环境状态未知，暂无法启动实验工作区。",
+          "noWorkbenchModule": "实验模块信息暂未接入，暂无法选择启动方式。",
+          "noWorkbenchField": "实验模板暂无「实验模块」字段，无法选择启动方式。",
+          "metricDuration": "预计用时",
+          "metricProgress": "完成进度",
+          "metricEnvironment": "默认环境",
+          "sectionObjectives": "实验目标",
+          "sectionWorkbenches": "选择实验模块",
+          "sectionSteps": "实验步骤",
+          "stepCurrent": "当前",
+          "stepMinutes": "{minutes} 分钟",
+          "sectionLaunch": "启动实验控制台",
+          "currentWorkbench": "当前实验模块",
+          "enterConsole": "进入实验控制台",
+          "reportDisabledHint": "实验报告功能暂未接入",
+          "viewReport": "查看实验报告",
+          "sectionMaterials": "实验资料",
+          "materialBadge": "资料",
+          "notIntegratedNoteTitle": "未接入能力声明（由后端声明，原文呈现）"
+        }
     },
     "ai": {
       "title": "AI 实训",
@@ -285,7 +368,29 @@
       "completedCourses": "已修课程",
       "learningTrack": "学习轨迹",
       "save": "保存",
-      "cancel": "取消"
+        "cancel": "取消",
+        "courseGrades": "课程成绩",
+        "identityNumber": "学工号",
+        "school": "学校",
+        "mobile": "手机",
+        "notSet": "未设置",
+        "loadFailed": "获取学业档案失败。",
+        "invalidData": "学业档案数据格式异常，请联系管理员。",
+        "loading": "加载中...",
+        "unavailable": "暂时无法获取数据。",
+        "retry": "重试",
+        "emptyGrades": "暂无课程成绩",
+        "noScore": "暂无成绩",
+        "emptyEvents": "暂无学习记录",
+        "courseCountUnit": "门",
+        "timeJustNow": "刚刚",
+        "timeMinutesAgo": "{minutes} 分钟前",
+        "timeHoursAgo": "{hours} 小时前",
+        "timeYesterday": "昨天",
+        "timeDaysAgo": "{days} 天前",
+        "eventFallback": "学习记录",
+        "notIntegrated": "未接入",
+        "notIntegratedTitle": "以上数据位的能力与口径说明"
     },
     "notifications": {
       "title": "消息通知",
@@ -416,6 +521,8 @@
       "refresh": "刷新",
       "empty": "暂无排课记录",
       "emptyHint": "教务尚未为本学期录入排课数据。课表只展示真实排课，不会用示例数据填充。",
+      "emptyNoClass": "暂无排课记录：无课",
+      "weekNoClass": "第 {week} 周：无课",
       "timeColumn": "时间",
       "periodFallback": "第 {period} 节",
       "totalSlots": "共 {count} 条排课",
@@ -423,7 +530,16 @@
       "notIntegratedTitle": "以下能力尚未接入",
       "thisWeek": "本周",
       "today": "今天",
-      "noClass": "无课"
+      "noClass": "无课",
+      "weekday": {
+        "1": "周一",
+        "2": "周二",
+        "3": "周三",
+        "4": "周四",
+        "5": "周五",
+        "6": "周六",
+        "7": "周日"
+      }
     },
     "apps": {
       "title": "应用中心",
@@ -441,9 +557,14 @@
       "notIntegratedTitle": "以下能力尚未接入，偏好仅记录您的意愿",
       "tabs": {
         "account": "账号与安全",
+    "audit": "审计日志",
         "notifications": "通知偏好",
         "privacy": "隐私设置"
       },
+  "audit": {
+    "title": "我的审计日志",
+    "description": "仅显示当前学生账号自己的登录与操作记录。"
+  },
       "account": {
         "title": "账号与安全",
         "desc": "管理您的账号信息和安全设置",
@@ -452,6 +573,11 @@
         "newPassword": "新密码",
         "confirmPassword": "确认新密码",
         "passwordChanged": "密码已修改。",
+    "passwordCurrentRequired": "当前密码不能为空。",
+    "passwordNewRequired": "新密码不能为空。",
+    "passwordTooShort": "新密码长度不能少于 6 位。",
+    "passwordMismatch": "两次输入的新密码不一致。",
+    "passwordChangeFailed": "修改密码失败。",
         "save": "保存设置",
         "twoFactor": "两步验证",
         "twoFactorDesc": "登录时需要验证码，提升账号安全性",
@@ -464,6 +590,7 @@
       "notifications": {
         "title": "通知偏好",
         "desc": "设置您希望接收的通知类型和方式",
+    "channelsTitle": "通知方式",
         "autoSave": "开关即时保存，刷新后仍然生效。",
         "courseNotify": "课程通知",
         "courseNotifyDesc": "课程更新、新作业、考试安排等",

@@ -34,8 +34,8 @@ const PERIOD_LABELS: Record<number, string> = {
 /** 默认展示的节次行；数据里出现更靠后的节次时会自动追加。 */
 const DEFAULT_PERIODS = [1, 2, 3, 4, 5];
 
-/* ── 星期（展示常量） ── */
-const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"] as const;
+/* ── 星期（展示常量：1=周一 … 7=周日；文案走 i18n 的 weekday.*） ── */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /* ── 配色（展示常量） ── */
 const COLOR_MAP: Record<string, { bg: string; border: string; text: string }> = {
@@ -317,7 +317,7 @@ export function ScheduleContent() {
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-sm text-muted-foreground">
-              {week === null ? t("empty") : t("weekOption", { week })}：{t("noClass")}
+                {week === null ? t("emptyNoClass") : t("weekNoClass", { week })}
             </p>
           </CardContent>
         </Card>
@@ -332,12 +332,11 @@ export function ScheduleContent() {
                     <th className="sticky left-0 z-10 w-24 border-b border-r bg-muted/50 px-3 py-3 text-center text-xs font-medium text-muted-foreground">
                       {t("timeColumn")}
                     </th>
-                    {WEEKDAYS.map((day, index) => {
-                      const weekday = index + 1;
+                    {WEEKDAYS.map((weekday) => {
                       const isToday = weekday === todayWeekday;
                       return (
                         <th
-                          key={day}
+                          key={weekday}
                           className={cn(
                             "border-b border-r px-2 py-3 text-center text-xs font-medium last:border-r-0",
                             isToday
@@ -346,7 +345,7 @@ export function ScheduleContent() {
                           )}
                         >
                           <div className="flex flex-col items-center gap-1">
-                            <span>{day}</span>
+                            <span>{t(`weekday.${weekday}`)}</span>
                             {isToday && (
                               <span className="inline-block size-1.5 rounded-full bg-primary" />
                             )}
@@ -367,8 +366,7 @@ export function ScheduleContent() {
                       </td>
 
                       {/* 课程单元格 */}
-                      {WEEKDAYS.map((_, index) => {
-                        const weekday = index + 1;
+                      {WEEKDAYS.map((weekday) => {
                         const entries = grid.get(`${weekday}-${period}`) ?? [];
                         const isToday = weekday === todayWeekday;
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { getTranslations } from "@/lib/static-translations";
 import {
   getDefaultWorkbench,
   type LabExperiment,
@@ -56,17 +57,17 @@ const STATUS_STYLE: Record<LabStatus, string> = {
   expired: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
 };
 
-const STATUS_LABEL: Record<LabStatus, string> = {
-  available: "可开始",
-  inProgress: "进行中",
-  completed: "已完成",
-  expired: "已截止",
+const STATUS_LABEL_KEYS: Record<LabStatus, string> = {
+  available: "status.available",
+  inProgress: "status.inProgress",
+  completed: "status.completed",
+  expired: "status.expired",
 };
 
-const TYPE_LABEL: Record<LabType, string> = {
-  coding: "编程实验",
-  training: "模型训练",
-  data: "数据分析",
+const TYPE_LABEL_KEYS: Record<LabType, string> = {
+  coding: "filter.coding",
+  training: "filter.training",
+  data: "filter.data",
 };
 
 const TYPE_ICON: Record<LabType, React.ElementType> = {
@@ -89,6 +90,7 @@ const STEP_STYLE = {
 };
 
 export default function LabDetailContent({ labId }: { labId: string }) {
+  const t = getTranslations("Student.lab");
   const [experiment, setExperiment] = useState<LabExperiment | null>(null);
   const [capability, setCapability] = useState<WorkspaceCapability | null>(null);
   const [selectedWorkbench, setSelectedWorkbench] = useState<WorkbenchType>("jupyter");
@@ -106,11 +108,11 @@ export default function LabDetailContent({ labId }: { labId: string }) {
       setCapability(await getWorkspaceCapability().catch(() => null));
     } catch (err) {
       setExperiment(null);
-      setError(err instanceof Error ? err.message : "获取实验详情失败。");
+      setError(err instanceof Error ? err.message : t("detail.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [labId]);
+  }, [labId, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -129,7 +131,7 @@ export default function LabDetailContent({ labId }: { labId: string }) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
         <Loader2 className="mb-3 size-8 animate-spin opacity-40" />
-        <p className="text-sm">加载实验详情...</p>
+        <p className="text-sm">{t("detail.loading")}</p>
       </div>
     );
   }
@@ -142,13 +144,13 @@ export default function LabDetailContent({ labId }: { labId: string }) {
           className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          返回实验列表
+          {t("detail.backToList")}
         </Link>
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error || "实验不存在或未对您开放。"}
+          {error || t("detail.notFound")}
         </p>
         <Button variant="outline" size="sm" onClick={() => void loadDetail()}>
-          重试
+          {t("detail.retry")}
         </Button>
       </div>
     );
@@ -156,9 +158,9 @@ export default function LabDetailContent({ labId }: { labId: string }) {
 
   const TypeIcon = experiment.type ? TYPE_ICON[experiment.type] : FlaskConical;
   const blockedReason = !capability || !capability.available
-    ? capability?.message ?? "实验环境状态未知，暂无法启动实验工作区。"
+    ? capability?.message ?? t("detail.envUnknown")
     : experiment.workbenches.length === 0
-      ? "实验模块信息暂未接入，暂无法选择启动方式。"
+      ? t("detail.noWorkbenchModule")
       : "";
   const canEnter = blockedReason === "";
 
@@ -171,21 +173,21 @@ export default function LabDetailContent({ labId }: { labId: string }) {
             className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            返回实验列表
+            {t("detail.backToList")}
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
             {experiment.status ? (
               <Badge className={cn("border-0", STATUS_STYLE[experiment.status])}>
-                {STATUS_LABEL[experiment.status]}
+                  {t(STATUS_LABEL_KEYS[experiment.status])}
               </Badge>
             ) : (
-              <Badge variant="outline">未接入</Badge>
+                <Badge variant="outline">{t("detail.notIntegrated")}</Badge>
             )}
             {experiment.type ? (
-              <Badge variant="outline">{TYPE_LABEL[experiment.type]}</Badge>
+                <Badge variant="outline">{t(TYPE_LABEL_KEYS[experiment.type])}</Badge>
             ) : (
-              <Badge variant="outline">未接入</Badge>
+                <Badge variant="outline">{t("detail.notIntegrated")}</Badge>
             )}
             <Badge variant="secondary">{experiment.course}</Badge>
           </div>
@@ -199,13 +201,13 @@ export default function LabDetailContent({ labId }: { labId: string }) {
         </div>
 
         <div className="grid min-w-full gap-2 sm:grid-cols-3 xl:min-w-[420px]">
-          <Metric icon={Clock} label="预计用时" value={experiment.duration ?? "未接入"} />
+          <Metric icon={Clock} label={t("detail.metricDuration")} value={experiment.duration ?? t("detail.notIntegrated")} />
           <Metric
             icon={Gauge}
-            label="完成进度"
-            value={experiment.progress === null ? "未接入" : `${experiment.progress}%`}
+            label={t("detail.metricProgress")}
+            value={experiment.progress === null ? t("detail.notIntegrated") : `${experiment.progress}%`}
           />
-          <Metric icon={Server} label="默认环境" value={experiment.environment ?? "未接入"} />
+          <Metric icon={Server} label={t("detail.metricEnvironment")} value={experiment.environment ?? t("detail.notIntegrated")} />
         </div>
       </div>
 
@@ -215,7 +217,7 @@ export default function LabDetailContent({ labId }: { labId: string }) {
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2">
                 <TypeIcon className="size-4 text-primary" />
-                实验目标
+                {t("detail.sectionObjectives")}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-1">
@@ -240,7 +242,7 @@ export default function LabDetailContent({ labId }: { labId: string }) {
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2">
                 <Monitor className="size-4 text-primary" />
-                选择实验模块
+                {t("detail.sectionWorkbenches")}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-1">
@@ -293,7 +295,7 @@ export default function LabDetailContent({ labId }: { labId: string }) {
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2">
                 <Layers className="size-4 text-primary" />
-                实验步骤
+                {t("detail.sectionSteps")}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-1">
@@ -307,11 +309,11 @@ export default function LabDetailContent({ labId }: { labId: string }) {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-sm font-medium">{step.title}</h3>
-                          {step.status === "current" && <Badge className="h-4 text-[10px]">当前</Badge>}
+                          {step.status === "current" && <Badge className="h-4 text-[10px]">{t("detail.stepCurrent")}</Badge>}
                         </div>
                         <p className="mt-1 text-xs leading-5 text-muted-foreground">{step.description}</p>
                       </div>
-                      <div className="text-xs text-muted-foreground">{step.estimatedMinutes} 分钟</div>
+                      <div className="text-xs text-muted-foreground">{t("detail.stepMinutes", { minutes: step.estimatedMinutes })}</div>
                     </div>
                   ))}
                 </div>
@@ -327,12 +329,12 @@ export default function LabDetailContent({ labId }: { labId: string }) {
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2">
                 <Play className="size-4 text-primary" />
-                启动实验控制台
+                {t("detail.sectionLaunch")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-lg border bg-muted/30 p-3">
-                <div className="text-xs text-muted-foreground">当前实验模块</div>
+                <div className="text-xs text-muted-foreground">{t("detail.currentWorkbench")}</div>
                 {selected ? (
                   <>
                     <div className="mt-1 text-sm font-semibold">{selected.name}</div>
@@ -340,9 +342,9 @@ export default function LabDetailContent({ labId }: { labId: string }) {
                   </>
                 ) : (
                   <>
-                    <div className="mt-1 text-sm font-semibold">未接入</div>
+                      <div className="mt-1 text-sm font-semibold">{t("detail.notIntegrated")}</div>
                     <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                      实验模板暂无「实验模块」字段，无法选择启动方式。
+                        {t("detail.noWorkbenchField")}
                     </div>
                   </>
                 )}
@@ -359,9 +361,9 @@ export default function LabDetailContent({ labId }: { labId: string }) {
 
               <div className="rounded-lg border bg-background/80 p-3">
                 <div className="mb-2 flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">完成进度</span>
+                    <span className="text-muted-foreground">{t("detail.metricProgress")}</span>
                   <span className="font-medium">
-                    {experiment.progress === null ? "未接入" : `${experiment.progress}%`}
+                      {experiment.progress === null ? t("detail.notIntegrated") : `${experiment.progress}%`}
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -383,16 +385,16 @@ export default function LabDetailContent({ labId }: { labId: string }) {
                   !canEnter && "pointer-events-none opacity-50"
                 )}
               >
-                进入实验控制台
+                  {t("detail.enterConsole")}
                 <ExternalLink className="size-4" />
               </Link>
               {blockedReason && (
                 <p className="text-xs leading-5 text-muted-foreground">{blockedReason}</p>
               )}
-              <Button variant="outline" className="w-full" disabled title="实验报告功能暂未接入">
+                <Button variant="outline" className="w-full" disabled title={t("detail.reportDisabledHint")}>
                 <FileText className="size-4" />
-                查看实验报告
-                <Badge variant="outline" className="ml-1 text-[10px]">未接入</Badge>
+                  {t("detail.viewReport")}
+                  <Badge variant="outline" className="ml-1 text-[10px]">{t("detail.notIntegrated")}</Badge>
               </Button>
             </CardContent>
           </Card>
@@ -401,7 +403,7 @@ export default function LabDetailContent({ labId }: { labId: string }) {
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2">
                 <BookOpen className="size-4 text-primary" />
-                实验资料
+                  {t("detail.sectionMaterials")}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-1">
@@ -410,7 +412,7 @@ export default function LabDetailContent({ labId }: { labId: string }) {
                   {experiment.tags.map((tag) => (
                     <div key={tag} className="flex items-center justify-between rounded-lg border bg-background/80 px-3 py-2">
                       <span>{tag}</span>
-                      <Badge variant="outline" className="text-[10px]">资料</Badge>
+                        <Badge variant="outline" className="text-[10px]">{t("detail.materialBadge")}</Badge>
                     </div>
                   ))}
                 </div>
@@ -423,8 +425,8 @@ export default function LabDetailContent({ labId }: { labId: string }) {
       </div>
 
       <NotIntegratedNote
-        badgeLabel="未接入"
-        title="未接入能力声明（由后端声明，原文呈现）"
+        badgeLabel={t("detail.notIntegrated")}
+        title={t("detail.notIntegratedNoteTitle")}
         items={experiment.notIntegrated}
       />
     </div>
@@ -433,9 +435,10 @@ export default function LabDetailContent({ labId }: { labId: string }) {
 
 /** 无数据源区块的占位：保留原版卡片与外框，仅在数据位置标注「未接入」。 */
 function GapPlaceholder() {
+  const t = getTranslations("Student.lab");
   return (
     <div className="rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
-      未接入
+      {t("detail.notIntegrated")}
     </div>
   );
 }

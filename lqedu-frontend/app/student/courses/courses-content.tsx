@@ -67,14 +67,14 @@ export default function CoursesContent() {
         });
         const body = await response.json();
         if (!response.ok) {
-          throw new Error(body.message ?? "获取课程列表失败。");
+          throw new Error(body.message ?? t("courses.loadFailed"));
         }
         if (!cancelled) {
           setCourses(Array.isArray(body) ? body : []);
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "获取课程列表失败。");
+          setError(err instanceof Error ? err.message : t("courses.loadFailed"));
         }
       } finally {
         if (!cancelled) {
@@ -85,7 +85,7 @@ export default function CoursesContent() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   const filteredCourses = courses.filter((course) => {
     const query = searchQuery.toLowerCase().trim();
@@ -117,13 +117,13 @@ export default function CoursesContent() {
       {loading ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
           <BookOpen className="mb-3 size-10 animate-pulse opacity-40" />
-          <p className="text-sm">加载中...</p>
+          <p className="text-sm">{t("courses.loading")}</p>
         </div>
       ) : filteredCourses.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
           <BookOpen className="mb-3 size-10 opacity-40" />
           <p className="text-sm">
-            {courses.length === 0 ? "暂无课程，请联系教师或管理员为您的班级授权课程。" : "暂无匹配的课程"}
+            {courses.length === 0 ? t("courses.noCourses") : t("courses.noMatchedCourses")}
           </p>
         </div>
       ) : (
@@ -154,19 +154,19 @@ export default function CoursesContent() {
                   {/* 教师 */}
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Users className="size-3" />
-                    {t("courses.teacher")}：{teacherNames || "未分配"}
+                    {t("courses.teacherWithNames", { names: teacherNames || t("courses.teacherUnassigned") })}
                   </p>
 
                   {/* 描述 */}
                   <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">
-                    {course.description || "暂无课程描述"}
+                    {course.description || t("courses.noDescription")}
                   </p>
 
                   {/* 基础统计 */}
                   <div className="flex items-center gap-3 border-t pt-3 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Users className="size-3" />
-                      {course.studentCount} 人
+                      {t("courses.studentCount", { count: course.studentCount })}
                     </span>
                     <span className="truncate font-mono">{course.code ?? course.id}</span>
                   </div>

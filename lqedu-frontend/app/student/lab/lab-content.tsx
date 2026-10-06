@@ -73,7 +73,7 @@ export default function LabContent() {
         } catch (err) {
           if (!cancelled) {
             setExperiments([]);
-            setError(err instanceof Error ? err.message : "加载实验列表失败。");
+            setError(err instanceof Error ? err.message : t("lab.loadFailed"));
           }
         } finally {
           if (!cancelled) {
@@ -87,20 +87,20 @@ export default function LabContent() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [filter, search]);
+  }, [filter, search, t]);
 
   const emptyHint = useMemo(() => {
     if (loading) return null;
     if (error) return error;
-    return "暂无匹配的实验";
-  }, [error, loading]);
+    return t("lab.emptyFiltered");
+  }, [error, loading, t]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2">
         <div className="inline-flex w-fit items-center gap-2 rounded-full border bg-card/70 px-3 py-1 text-xs text-muted-foreground shadow-sm">
           <Layers className="size-3.5 text-primary" />
-          实验详情 · 实验模块 · 工具门户
+          {t("lab.heroChips")}
         </div>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("lab.title")}</h1>
@@ -135,7 +135,7 @@ export default function LabContent() {
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          正在加载实验列表…
+          {t("lab.loading")}
         </div>
       ) : experiments.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
@@ -165,7 +165,7 @@ export default function LabContent() {
                     </Badge>
                   ) : (
                     <Badge variant="outline" className="shrink-0 text-[11px]">
-                      未接入
+                      {t("lab.notIntegrated")}
                     </Badge>
                   )}
                 </CardHeader>
@@ -175,8 +175,8 @@ export default function LabContent() {
                   </p>
                   <div>
                     <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>完成进度</span>
-                      <span>{exp.progress === null ? "未接入" : `${exp.progress}%`}</span>
+                      <span>{t("lab.progress")}</span>
+                      <span>{exp.progress === null ? t("lab.notIntegrated") : `${exp.progress}%`}</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
@@ -187,15 +187,15 @@ export default function LabContent() {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <Badge variant="secondary" className="text-[10px]">
-                      {exp.type ? t(`lab.filter.${exp.type}`) : "未接入"}
+                      {exp.type ? t(`lab.filter.${exp.type}`) : t("lab.notIntegrated")}
                     </Badge>
                     <span className="inline-flex items-center gap-1">
                       <EnvironmentIcon env={exp.environment ?? ""} />
-                      {exp.environment ?? "未接入"}
+                      {exp.environment ?? t("lab.notIntegrated")}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Clock className="size-3.5" />
-                      {t("lab.deadline")}：{exp.deadline ?? "未接入"}
+                      {t("lab.deadlineWithTime", { time: exp.deadline ?? t("lab.notIntegrated") })}
                     </span>
                   </div>
                   <div className="pt-1">
@@ -203,7 +203,7 @@ export default function LabContent() {
                       href={`/student/lab/${exp.id}`}
                       className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted"
                     >
-                      实验详情
+                      {t("lab.viewDetail")}
                       <ArrowRight className="size-3.5" />
                     </Link>
                   </div>

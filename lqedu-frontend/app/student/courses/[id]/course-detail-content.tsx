@@ -51,13 +51,13 @@ interface CourseDetail {
   teachers?: { userId: string; name: string }[];
 }
 
-const TYPE_STYLES: Record<string, { icon: typeof FileText; label: string }> = {
-  DOC: { icon: FileText, label: "文档" },
-  SLIDES: { icon: Presentation, label: "课件" },
-  VIDEO: { icon: FileVideo, label: "视频" },
-  DATASET: { icon: Database, label: "数据集" },
-  CODE: { icon: Code2, label: "代码模板" },
-  OTHER: { icon: Package, label: "其他" },
+const TYPE_STYLES: Record<string, { icon: typeof FileText; labelKey: string }> = {
+  DOC: { icon: FileText, labelKey: "courses.resourceType.DOC" },
+  SLIDES: { icon: Presentation, labelKey: "courses.resourceType.SLIDES" },
+  VIDEO: { icon: FileVideo, labelKey: "courses.resourceType.VIDEO" },
+  DATASET: { icon: Database, labelKey: "courses.resourceType.DATASET" },
+  CODE: { icon: Code2, labelKey: "courses.resourceType.CODE" },
+  OTHER: { icon: Package, labelKey: "courses.resourceType.OTHER" },
 };
 
 function formatSize(bytes: number) {
@@ -99,18 +99,18 @@ export default function CourseDetailContent({ courseId }: { courseId: string }) 
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取课程大纲失败。");
+        throw new Error(body.message ?? t("courses.outlineFailed"));
       }
       setCourse(body.course);
       const tree: CourseChapterItem[] = Array.isArray(body.chapters) ? body.chapters : [];
       setChapters(tree);
       setExpanded(new Set(collectIds(tree)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取课程大纲失败。");
+      setError(err instanceof Error ? err.message : t("courses.outlineFailed"));
     } finally {
       setLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -142,7 +142,7 @@ export default function CourseDetailContent({ courseId }: { courseId: string }) 
       {loading ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
           <BookOpen className="mb-3 size-10 animate-pulse opacity-40" />
-          <p className="text-sm">加载中...</p>
+            <p className="text-sm">{t("courses.loading")}</p>
         </div>
       ) : (
         <>
@@ -156,7 +156,7 @@ export default function CourseDetailContent({ courseId }: { courseId: string }) 
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
-                    <Users className="size-3" /> {course?.studentCount ?? 0} 人
+                      <Users className="size-3" /> {t("courses.studentCount", { count: course?.studentCount ?? 0 })}
                   </span>
                   <Badge variant="outline" className="text-[10px]">
                     {t("courses.status.inProgress")}
@@ -165,7 +165,7 @@ export default function CourseDetailContent({ courseId }: { courseId: string }) 
               </div>
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Users className="size-3" />
-                {t("courses.teacher")}：{teacherNames || "未分配"}
+                {t("courses.teacherWithNames", { names: teacherNames || t("courses.teacherUnassigned") })}
               </p>
               {course?.description && (
                 <p className="text-sm text-muted-foreground">{course.description}</p>
@@ -180,11 +180,11 @@ export default function CourseDetailContent({ courseId }: { courseId: string }) 
           {chapters.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-muted-foreground">
               <FolderOpen className="mb-3 size-10 opacity-40" />
-              <p className="text-sm">暂无章节内容，教师正在建设中。</p>
+              <p className="text-sm">{t("courses.emptyChapters")}</p>
             </div>
           ) : (
             <div className="space-y-2">
-              <h2 className="text-sm font-semibold text-muted-foreground">章节与资源</h2>
+              <h2 className="text-sm font-semibold text-muted-foreground">{t("courses.chaptersAndResources")}</h2>
               {chapters.map((chapter) => (
                 <ChapterNode
                   key={chapter.id}
@@ -216,6 +216,7 @@ function ChapterNode({
   expanded: Set<string>;
   onToggle: (id: string) => void;
 }) {
+  const t = getTranslations("Student");
   const hasChildren = (chapter.children ?? []).length > 0;
   const hasResources = (chapter.resources ?? []).length > 0;
   const isOpen = expanded.has(chapter.id);
@@ -242,7 +243,7 @@ function ChapterNode({
           <span className="flex-1 text-sm font-medium">{chapter.title}</span>
           {(chapter.resourceCount ?? 0) > 0 && (
             <Badge variant="secondary" className="text-[10px]">
-              {chapter.resourceCount} 个资源
+              {t("courses.resourceCount", { count: chapter.resourceCount })}
             </Badge>
           )}
         </button>
@@ -269,6 +270,7 @@ function ChapterNode({
 }
 
 function ResourceRow({ resource }: { resource: CourseResourceItem }) {
+  const t = getTranslations("Student");
   const style = TYPE_STYLES[resource.type] ?? TYPE_STYLES.OTHER;
   const Icon = style.icon;
   return (
@@ -283,7 +285,7 @@ function ResourceRow({ resource }: { resource: CourseResourceItem }) {
           v{resource.version}
         </Badge>
       )}
-      <span className="shrink-0 text-xs text-muted-foreground">{style.label}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{t(style.labelKey)}</span>
     </div>
   );
 }

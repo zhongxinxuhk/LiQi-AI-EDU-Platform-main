@@ -5,6 +5,7 @@ import { ClipboardList, ChevronDown, ChevronRight, Send } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getTranslations, type Translator } from "@/lib/static-translations";
 
 interface MySubmission {
   id: string;
@@ -26,26 +27,27 @@ interface AssignmentItem {
   mySubmission?: MySubmission | null;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  HOMEWORK: "作业",
-  EXAM: "考试",
-  PROJECT: "项目",
+const TYPE_LABEL_KEYS: Record<string, string> = {
+  HOMEWORK: "type.HOMEWORK",
+  EXAM: "type.EXAM",
+  PROJECT: "type.PROJECT",
 };
 
-const SUBMISSION_STATUS: Record<string, string> = {
-  SUBMITTED: "已提交",
-  LATE: "迟交",
-  GRADED: "已评分",
+const SUBMISSION_STATUS_KEYS: Record<string, string> = {
+  SUBMITTED: "submissionStatus.SUBMITTED",
+  LATE: "submissionStatus.LATE",
+  GRADED: "submissionStatus.GRADED",
 };
 
-function formatDeadline(value: string | null | undefined) {
-  if (!value) return "不限时";
+function formatDeadline(value: string | null | undefined, t: Translator) {
+  if (!value) return t("deadlineUnlimited");
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString("zh-CN", { hour12: false });
 }
 
 export default function AssignmentSection({ courseId }: { courseId: string }) {
+  const t = getTranslations("Student.courses.assignment");
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -63,15 +65,15 @@ export default function AssignmentSection({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "获取作业列表失败。");
+        throw new Error(body.message ?? t("loadFailed"));
       }
       setAssignments(Array.isArray(body) ? body : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "获取作业列表失败。");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -104,30 +106,30 @@ export default function AssignmentSection({ courseId }: { courseId: string }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(body.message ?? "提交作业失败。");
+        throw new Error(body.message ?? t("submitFailed"));
       }
-      setSuccess("作业已提交。");
+      setSuccess(t("submitSuccess"));
       setDrafts((current) => ({ ...current, [assignmentId]: "" }));
       await loadAssignments();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "提交作业失败。");
+      setError(err instanceof Error ? err.message : t("submitFailed"));
     }
   }
 
   return (
     <div className="space-y-2">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-        <ClipboardList className="size-4" /> 作业与任务
+        <ClipboardList className="size-4" /> {t("header")}
       </h2>
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {success && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{success}</p>}
 
       {loading ? (
-        <p className="py-4 text-center text-sm text-muted-foreground">加载中...</p>
+        <p className="py-4 text-center text-sm text-muted-foreground">{t("loading")}</p>
       ) : assignments.length === 0 ? (
         <p className="rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground">
-          暂无作业任务。
+          {t("empty")}
         </p>
       ) : (
         assignments.map((assignment) => {
@@ -149,22 +151,22 @@ export default function AssignmentSection({ courseId }: { courseId: string }) {
                 <ClipboardList className="size-4 shrink-0 text-green-600 dark:text-green-400" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{assignment.title}</span>
                 <Badge variant="outline" className="shrink-0 text-[10px]">
-                  {TYPE_LABELS[assignment.type] ?? assignment.type}
+                  {TYPE_LABEL_KEYS[assignment.type] ? t(TYPE_LABEL_KEYS[assignment.type]) : assignment.type}
                 </Badge>
                 {submitted ? (
                   <Badge variant="default" className="shrink-0 text-[10px]">
-                    {SUBMISSION_STATUS[mine?.status ?? ""] ?? mine?.status}
+                    {mine?.status && SUBMISSION_STATUS_KEYS[mine.status] ? t(SUBMISSION_STATUS_KEYS[mine.status]) : mine?.status}
                   </Badge>
                 ) : (
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">未提交</Badge>
+                  <Badge variant="secondary" className="shrink-0 text-[10px]">{t("notSubmitted")}</Badge>
                 )}
               </button>
 
               {isOpen && (
                 <CardContent className="space-y-3 border-t bg-muted/20 p-4">
                   <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-                    <span>满分 {assignment.totalScore}</span>
-                    <span>截止：{formatDeadline(assignment.deadline)}</span>
+                    <span>{t("totalScore", { score: assignment.totalScore })}</span>
+                    <span>{t("deadline", { time: formatDeadline(assignment.deadline, t) })}</span>
                   </div>
                   {assignment.description && (
                     <p className="whitespace-pre-wrap rounded-lg border bg-background px-3 py-2 text-sm">
@@ -175,17 +177,17 @@ export default function AssignmentSection({ courseId }: { courseId: string }) {
                   {submitted ? (
                     <div className="space-y-2 rounded-lg border bg-background px-3 py-2">
                       <p className="text-xs text-muted-foreground">
-                        提交时间：{formatDeadline(mine?.submittedAt)}
+                        {t("submittedAt", { time: formatDeadline(mine?.submittedAt, t) })}
                       </p>
-                      <p className="whitespace-pre-wrap text-sm">{mine?.content || "（无文本内容）"}</p>
+                      <p className="whitespace-pre-wrap text-sm">{mine?.content || t("noContent")}</p>
                       {mine?.score != null && (
                         <p className="text-sm font-medium text-green-700">
-                          得分：{mine.score} / {assignment.totalScore}
+                          {t("score", { score: mine.score, total: assignment.totalScore })}
                         </p>
                       )}
                       {mine?.feedback && (
                         <p className="whitespace-pre-wrap rounded bg-muted/40 px-3 py-2 text-sm">
-                          教师评语：{mine.feedback}
+                          {t("feedback", { feedback: mine.feedback })}
                         </p>
                       )}
                     </div>
@@ -196,7 +198,7 @@ export default function AssignmentSection({ courseId }: { courseId: string }) {
                         onChange={(event) =>
                           setDrafts((current) => ({ ...current, [assignment.id]: event.target.value }))
                         }
-                        placeholder="在此填写提交内容（报告、代码说明或实验结果）"
+                        placeholder={t("placeholder")}
                         className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                       />
                       <div className="flex justify-end">
@@ -206,7 +208,7 @@ export default function AssignmentSection({ courseId }: { courseId: string }) {
                           disabled={!(drafts[assignment.id] ?? "").trim()}
                           onClick={() => void submit(assignment.id)}
                         >
-                          <Send className="size-3.5" /> 提交
+                          <Send className="size-3.5" /> {t("submit")}
                         </Button>
                       </div>
                     </div>
