@@ -48,8 +48,8 @@ import { Button } from "@/components/ui/button";
  *   <li>{@code SCHEDULE_TODAY}：已改为真实课表（{@code edu_schedule_slot}）。因教学周历未接入、
  *       无法推算「当前教学周」，今日课表按<b>星期</b>匹配，每条附真实周次区间，
  *       缺口明细来自后端 {@code notIntegrated}；</li>
- *   <li>{@code APPLICATIONS}（申请进度）：无数据源，顺延第 4 期（动表前需先确认审批层级规则），
- *       按原版行式布局标注「未接入」。</li>
+ *   <li>{@code APPLICATIONS}（申请进度）：已改接真实申请（{@code GET /api/student/applications}，
+ *       第 4 期子束 3）；新建与审批链路未接入，缺口由后端 {@code notIntegrated} 声明。</li>
  * </ul>
  */
 type StudentCourse = {
@@ -90,6 +90,62 @@ type SchedulePayload = {
   slots?: unknown;
   notIntegrated?: unknown;
 };
+
+/** 工作台「我的申请」块的最小字段集（类别文案由申请页负责，此处不渲染）。 */
+type DashboardApplication = {
+  id: string;
+  title: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string | null;
+};
+
+type ApplicationsPayload = {
+  applications?: unknown;
+};
+
+/** 后端状态（枚举名）→ 页面状态；未知值不进入渲染（契约校验降级掉该行）。 */
+const APPLICATION_STATUS: Record<string, DashboardApplication["status"]> = {
+  PENDING: "pending",
+  APPROVED: "approved",
+  REJECTED: "rejected",
+};
+
+const APPLICATION_STATUS_LABEL: Record<DashboardApplication["status"], string> = {
+  pending: "applications.status.pending",
+  approved: "applications.status.approved",
+  rejected: "applications.status.rejected",
+};
+
+const APPLICATION_BADGE_VARIANT: Record<
+  DashboardApplication["status"],
+  "default" | "secondary" | "destructive"
+> = {
+  pending: "secondary",
+  approved: "default",
+  rejected: "destructive",
+};
+
+function readDashboardApplications(value: unknown): DashboardApplication[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const applications: DashboardApplication[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const source = item as Record<string, unknown>;
+    const status =
+      typeof source.status === "string" ? APPLICATION_STATUS[source.status] : undefined;
+    if (!status) continue;
+    if (typeof source.id !== "string" || typeof source.title !== "string") continue;
+    applications.push({
+      id: source.id,
+      title: source.title,
+      status,
+      createdAt: typeof source.createdAt === "string" ? source.createdAt : null,
+    });
+  }
+  return applications;
+}
 
 /**
  * 原版写死的「应用中心」四格。
@@ -150,6 +206,7 @@ export function StudentDashboardContent() {
   const [scheduleSlots, setScheduleSlots] = useState<ScheduleSlot[]>([]);
   const [scheduleNotIntegrated, setScheduleNotIntegrated] = useState<string[]>([]);
   const [scheduleReady, setScheduleReady] = useState(false);
+  const [applications, setApplications] = useState<DashboardApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -162,12 +219,13 @@ export function StudentDashboardContent() {
     }
     setError("");
     try {
-      const [courseResult, notificationResult, unreadResult, scheduleResult] = await Promise.allSettled([
+      const [courseResult, notificationResult, unreadResult, scheduleResult, applicationResult] = await Promise.allSettled([
         fetchJson<StudentCourse[]>("/api/student/courses", t),
         fetchJson<NotificationPage>("/api/student/notifications?page=1&pageSize=5", t),
         fetchJson<{ count: number }>("/api/student/notifications/unread-count", t),
         // 不传 week：后端返回全部生效时段（教学周历未接入，无法推算「当前周」）
         fetchJson<SchedulePayload>("/api/student/schedule", t),
+        fetchJson<ApplicationsPayload>("/api/student/applications", t),
       ]);
 
       const failures: string[] = [];
@@ -201,7 +259,13 @@ export function StudentDashboardContent() {
         failures.push(t("dashboard.failureLabels.schedule"));
       }
 
-      if (failures.length === 4) {
+      if (applicationResult.status === "fulfilled") {
+        setApplications(readDashboardApplications(applicationResult.value.applications));
+      } else {
+        failures.push(t("dashboard.failureLabels.applications"));
+      }
+
+      if (failures.length === 5) {
         setError(t("dashboard.loadFailed"));
       } else if (failures.length > 0) {
         setError(t("dashboard.partialFailure", { items: failures.join("、") }));
@@ -469,18 +533,36 @@ export function StudentDashboardContent() {
               <div className="console-panel">
                 <PanelHeader icon={FileText} title={t("dashboard.myApplications")} href="/student/applications" action={t("dashboard.viewAll")} />
                 <div className="mt-4 space-y-3">
-                  {/* 原版 4 条申请均为编造数据；审批流后端尚未接入，按原行式布局标注「未接入」 */}
-                  <div className="console-status-row flex items-center gap-3 p-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-1 text-sm font-medium">{t("dashboard.applicationEntryTitle")}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t("dashboard.applicationEntryDesc")}
-                      </p>
-                    </div>
-                    <Badge variant="secondary" className="text-[11px]">
-                      {t("dashboard.notIntegrated")}
-                    </Badge>
-                  </div>
+                  {applications.length > 0 ? (
+                    applications.slice(0, 4).map((item) => (
+                      <div
+                        key={item.id}
+                        className="console-status-row flex items-center gap-3 p-3"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-1 text-sm font-medium">{item.title}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {formatTime(item.createdAt, t)}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={APPLICATION_BADGE_VARIANT[item.status]}
+                          className="text-[11px]"
+                        >
+                          {t(APPLICATION_STATUS_LABEL[item.status])}
+                        </Badge>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="py-8 text-center text-sm text-muted-foreground">
+                      {t("dashboard.emptyApplications")}
+                    </p>
+                  )}
+                  {applications.length > 4 && (
+                    <p className="text-center text-xs text-muted-foreground">
+                      {t("dashboard.applicationsTruncated", { total: applications.length, shown: 4 })}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

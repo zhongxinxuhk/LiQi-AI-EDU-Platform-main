@@ -502,6 +502,7 @@
       "scheduleLoadFailed": "获取课表失败。",
       "examsLoadFailed": "获取考试列表失败。",
       "competitionsLoadFailed": "获取竞赛列表失败。",
+      "applicationsLoadFailed": "获取申请列表失败。",
       "invalidWeekParam": "周次参数不合法。"
     },
     "admin": {
@@ -687,7 +688,8 @@
         "courses": "课程列表",
         "notifications": "通知列表",
         "unread": "未读数",
-        "schedule": "课表"
+        "schedule": "课表",
+        "applications": "申请列表"
       },
       "coursesCount": "{count} 门",
       "todayClasses": "今日 {count} 节",
@@ -709,8 +711,8 @@
       "emptySchedule": "暂无排课记录。",
       "emptyNotifications": "暂无通知。",
       "notificationsTruncated": "共 {total} 条，仅展示最近 {shown} 条",
-      "applicationEntryTitle": "资源申请与审批流",
-      "applicationEntryDesc": "后端尚未接入，计划第 4 期实现（动表前需先确认审批层级规则）。",
+      "emptyApplications": "暂无申请记录。",
+      "applicationsTruncated": "共 {total} 条，仅展示前 {shown} 条",
       "requestFailed": "请求失败。",
       "time": {
         "justNow": "刚刚",
@@ -1205,7 +1207,21 @@
         "rejected": "已驳回"
       },
       "submitTime": "提交时间",
-      "empty": "暂无申请记录"
+      "empty": "暂无相关申请记录",
+      "actionUnavailable": "流程未接入（后续期次）",
+      "loading": "正在加载申请…",
+      "loadFailed": "申请列表加载失败。",
+      "retry": "重试",
+      "notIntegrated": "未接入",
+      "notIntegratedTitle": "以下能力尚未接入",
+      "category": {
+        "computeResource": "算力资源",
+        "environment": "环境管理",
+        "competition": "竞赛管理",
+        "aiTool": "AI 工具",
+        "resource": "资源管理",
+        "security": "安全管理"
+      }
     },
     "schedule": {
       "title": "我的课表",
@@ -1242,7 +1258,18 @@
     "apps": {
       "title": "应用中心",
       "subtitle": "常用开发工具和实验环境",
-      "launch": "启动"
+      "launch": "启动",
+      "launchUnavailable": "应用注册表未接入",
+      "descriptions": {
+        "jupyter": "在线编程环境",
+        "vscode": "代码编辑器",
+        "terminal": "命令行终端",
+        "training": "模型训练平台",
+        "dataLab": "数据分析工具",
+        "knowledgeBase": "RAG 知识库",
+        "promptStudio": "Prompt 调试台",
+        "agentBuilder": "Agent 编排台"
+      }
     },
     "settings": {
       "title": "设置",

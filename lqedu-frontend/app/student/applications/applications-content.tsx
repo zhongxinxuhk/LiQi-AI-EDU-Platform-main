@@ -1,83 +1,170 @@
 "use client";
 
-import { useState } from "react";
-import { FileText, Plus, Calendar, Tag } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { getTranslations } from "@/lib/static-translations";
+import { AlertCircle, Calendar, FileText, Loader2, Plus, Tag } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NotIntegratedNote } from "@/components/student/preference-feedback";
 import { cn } from "@/lib/utils";
 
-/* ── 模拟申请数据 ── */
-const APPLICATIONS = [
-  {
-    id: "1",
-    title: "GPU 资源申请 (A100 x1)",
-    status: "approved",
-    time: "2026-06-20",
-    category: "算力资源",
-  },
-  {
-    id: "2",
-    title: "实验环境续期申请",
-    status: "pending",
-    time: "2026-06-22",
-    category: "环境管理",
-  },
-  {
-    id: "3",
-    title: "竞赛团队组建申请",
-    status: "approved",
-    time: "2026-06-18",
-    category: "竞赛管理",
-  },
-  {
-    id: "4",
-    title: "模型微调任务申请",
-    status: "rejected",
-    time: "2026-06-15",
-    category: "AI 工具",
-  },
-  {
-    id: "5",
-    title: "数据集下载申请",
-    status: "approved",
-    time: "2026-06-10",
-    category: "资源管理",
-  },
-  {
-    id: "6",
-    title: "实验室访问权限申请",
-    status: "pending",
-    time: "2026-06-25",
-    category: "安全管理",
-  },
-];
+/*
+ * 我的申请（真实数据）。
+ *
+ * 数据来自 GET /api/student/applications（BFF 用会话身份填充 studentId）：后端返回
+ * 学生本人的申请并按「审批中优先 → 创建时间倒序」排序。新建申请 / 审批链路均未接入
+ * （后端 notIntegrated 声明），写入口一律置灰 + title；页面不含任何演示申请数据。
+ */
 
-type FilterKey = "all" | "pending" | "approved" | "rejected";
+/* ── 类型定义 ── */
+type ApplicationStatus = "pending" | "approved" | "rejected";
 
-const STATUS_CONFIG: Record<
-  string,
-  { label: string; variant: "default" | "secondary" | "destructive" | "outline"; dotClass: string }
-> = {
-  approved: { label: "已通过", variant: "default", dotClass: "bg-green-500" },
-  pending: { label: "审批中", variant: "secondary", dotClass: "bg-yellow-500" },
-  rejected: { label: "已驳回", variant: "destructive", dotClass: "bg-red-500" },
+/** 后端状态（枚举名）→ 页面状态；未知值不进入渲染（契约校验降级掉该行）。 */
+const SERVER_STATUS: Record<string, ApplicationStatus> = {
+  PENDING: "pending",
+  APPROVED: "approved",
+  REJECTED: "rejected",
 };
 
+/** 后端类别（6 类枚举）→ 文案键；未知值不进入渲染（契约校验降级掉该行）。 */
+const CATEGORY_LABEL: Record<string, string> = {
+  COMPUTE_RESOURCE: "category.computeResource",
+  ENVIRONMENT: "category.environment",
+  COMPETITION: "category.competition",
+  AI_TOOL: "category.aiTool",
+  RESOURCE: "category.resource",
+  SECURITY: "category.security",
+};
+
+interface Application {
+  id: string;
+  title: string;
+  category: string;
+  status: ApplicationStatus;
+  createdAt: string | null;
+}
+
+type ApplicationsPayload = {
+  applications?: unknown;
+  notIntegrated?: unknown;
+  message?: unknown;
+};
+
+/**
+ * 渲染侧契约边界：渲染期会被解引用的字段必须全部校验
+ * （缺 id / 标题，或状态 / 类别无法归类 → 丢弃该行，不崩整页）。
+ */
+function readApplications(value: unknown): Application[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const applications: Application[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const source = item as Record<string, unknown>;
+    const status =
+      typeof source.status === "string" ? SERVER_STATUS[source.status] : undefined;
+    if (!status) continue;
+    if (typeof source.id !== "string" || typeof source.title !== "string") continue;
+    if (typeof source.category !== "string" || !CATEGORY_LABEL[source.category]) continue;
+    applications.push({
+      id: source.id,
+      title: source.title,
+      category: source.category,
+      status,
+      createdAt: typeof source.createdAt === "string" ? source.createdAt : null,
+    });
+  }
+  return applications;
+}
+
+/** ISO 时间 → 「YYYY-MM-DD」（本地时区；数据取回后客户端渲染，无水合差异）。 */
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+type FilterKey = ApplicationStatus | "all";
+
+/* ── 筛选配置（纯展示配置，不含申请数据；与原版 4 键一致） ── */
+const FILTERS: { key: string; value: FilterKey }[] = [
+  { key: "filter.all", value: "all" },
+  { key: "filter.pending", value: "pending" },
+  { key: "filter.approved", value: "approved" },
+  { key: "filter.rejected", value: "rejected" },
+];
+
+const STATUS_LABEL: Record<ApplicationStatus, string> = {
+  pending: "status.pending",
+  approved: "status.approved",
+  rejected: "status.rejected",
+};
+
+/* ── 状态徽章与指示条（版式与原版一致：黄 / 绿 / 红三色） ── */
+const STATUS_CONFIG: Record<
+  ApplicationStatus,
+  { variant: "default" | "secondary" | "destructive"; dotClass: string }
+> = {
+  approved: { variant: "default", dotClass: "bg-green-500" },
+  pending: { variant: "secondary", dotClass: "bg-yellow-500" },
+  rejected: { variant: "destructive", dotClass: "bg-red-500" },
+};
+
+/* ── 主组件 ── */
 export function ApplicationsContent() {
+  const t = getTranslations("Student.applications");
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [notIntegrated, setNotIntegrated] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
 
-  const filters: { key: FilterKey; label: string }[] = [
-    { key: "all", label: "全部" },
-    { key: "pending", label: "审批中" },
-    { key: "approved", label: "已通过" },
-    { key: "rejected", label: "已驳回" },
-  ];
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/student/applications", { cache: "no-store" });
+      const payload = (await response.json().catch(() => null)) as ApplicationsPayload | null;
+      if (!response.ok) {
+        throw new Error(
+          typeof payload?.message === "string" ? payload.message : t("loadFailed"),
+        );
+      }
+      setApplications(readApplications(payload?.applications));
+      setNotIntegrated(
+        Array.isArray(payload?.notIntegrated)
+          ? payload.notIntegrated.filter(
+              (item): item is string => typeof item === "string",
+            )
+          : [],
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("loadFailed"));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
-  const filteredApplications = APPLICATIONS.filter((app) => {
-    if (activeFilter === "all") return true;
-    return app.status === activeFilter;
-  });
+  useEffect(() => {
+    // 延迟到下一轮事件循环，避免在 effect 内同步 setState 触发级联渲染
+    // （与考试 / 竞赛页面保持一致的写法）。
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  /* 筛选逻辑（列表已全量取回，本地过滤即真实过滤） */
+  const filtered = useMemo(() => {
+    return applications.filter(
+      (item) => activeFilter === "all" || item.status === activeFilter,
+    );
+  }, [applications, activeFilter]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -85,77 +172,94 @@ export function ApplicationsContent() {
       <div className="flex items-center justify-between">
         <h1 className="flex items-center gap-2 text-2xl font-bold">
           <FileText className="size-6 text-primary" />
-          我的申请
+          {t("title")}
         </h1>
-        <Button size="sm">
+        {/* 原版死按钮「新建申请」：创建流程未接入，保留外观并置灰 + 注明口径 */}
+        <Button size="sm" disabled title={t("actionUnavailable")}>
           <Plus className="size-4" />
-          新建申请
+          {t("newApplication")}
         </Button>
       </div>
 
       {/* ── 筛选标签 ── */}
       <div className="flex gap-2">
-        {filters.map((f) => (
+        {FILTERS.map((f) => (
           <Button
-            key={f.key}
-            variant={activeFilter === f.key ? "default" : "outline"}
+            key={f.value}
+            variant={activeFilter === f.value ? "default" : "outline"}
             size="sm"
-            onClick={() => setActiveFilter(f.key)}
+            onClick={() => setActiveFilter(f.value)}
           >
-            {f.label}
+            {t(f.key)}
           </Button>
         ))}
       </div>
 
-      {/* ── 申请列表 ── */}
-      {filteredApplications.length === 0 ? (
+      {/* ── 申请列表（加载 / 错误不伪装空态 / 空态 / 真实列表） ── */}
+      {loading ? (
+        <Card>
+          <CardContent className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            {t("loading")}
+          </CardContent>
+        </Card>
+      ) : error !== null ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-12">
+            <div className="flex items-center gap-2 text-sm text-destructive">
+              <AlertCircle className="size-4" />
+              {error}
+            </div>
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              {t("retry")}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-            <FileText className="size-10 mb-3 opacity-40" />
-            <p className="text-sm">暂无相关申请记录</p>
+            <FileText className="mb-3 size-10 opacity-40" />
+            <p className="text-sm">{t("empty")}</p>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-3">
-          {filteredApplications.map((app) => {
+          {filtered.map((app) => {
             const statusConf = STATUS_CONFIG[app.status];
 
             return (
-              <Card
-                key={app.id}
-                className="group cursor-pointer transition-shadow hover:shadow-md"
-              >
+              <Card key={app.id} className="transition-shadow hover:shadow-md">
                 <CardContent className="flex items-center gap-4 py-5">
                   {/* 状态指示条 */}
                   <div
                     className={cn(
-                      "w-1 h-10 shrink-0 rounded-full",
+                      "h-10 w-1 shrink-0 rounded-full",
                       statusConf.dotClass
                     )}
                   />
 
                   {/* 主体内容 */}
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-medium truncate">
+                      <h3 className="truncate text-sm font-medium">
                         {app.title}
                       </h3>
                       <Badge
                         variant={statusConf.variant}
                         className="shrink-0 text-[11px]"
                       >
-                        {statusConf.label}
+                        {t(STATUS_LABEL[app.status])}
                       </Badge>
                     </div>
 
                     <div className="mt-1.5 flex items-center gap-4 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Calendar className="size-3" />
-                        {app.time}
+                        {app.createdAt !== null ? formatDate(app.createdAt) : "—"}
                       </span>
                       <span className="flex items-center gap-1">
                         <Tag className="size-3" />
-                        {app.category}
+                        {t(CATEGORY_LABEL[app.category])}
                       </span>
                     </div>
                   </div>
@@ -165,6 +269,12 @@ export function ApplicationsContent() {
           })}
         </div>
       )}
+
+      <NotIntegratedNote
+        items={notIntegrated}
+        badgeLabel={t("notIntegrated")}
+        title={t("notIntegratedTitle")}
+      />
     </div>
   );
 }
