@@ -1,6 +1,7 @@
 "use client";
 
 import { Bot } from "lucide-react";
+import { getTranslations } from "@/lib/static-translations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,13 +24,14 @@ import { useStudentPreferences } from "@/lib/student/preferences";
  * </ul>
  */
 const ROBOTS = [
-  { name: "钉钉机器人", desc: "推送到钉钉群组" },
-  { name: "企业微信机器人", desc: "推送到企业微信群" },
-  { name: "飞书机器人", desc: "推送到飞书群组" },
-  { name: "Slack Webhook", desc: "推送到 Slack 频道" },
+  { key: "dingtalk", nameKey: "robot.bots.dingtalk.name", descKey: "robot.bots.dingtalk.desc" },
+  { key: "wecom", nameKey: "robot.bots.wecom.name", descKey: "robot.bots.wecom.desc" },
+  { key: "feishu", nameKey: "robot.bots.feishu.name", descKey: "robot.bots.feishu.desc" },
+  { key: "slack", nameKey: "robot.bots.slack.name", descKey: "robot.bots.slack.desc" },
 ] as const;
 
 export function RobotManageContent() {
+  const t = getTranslations("Student.notifications");
   // 本页只消费 notIntegrated（能力缺口声明）；偏好子集不参与渲染。
   const { notIntegrated, loading, error, reload } = useStudentPreferences();
 
@@ -37,22 +39,22 @@ export function RobotManageContent() {
     <div className="space-y-6">
       <div className="flex items-center gap-2">
         <Bot className="size-5 text-muted-foreground" />
-        <h1 className="text-lg font-semibold">机器人接收管理</h1>
+        <h1 className="text-lg font-semibold">{t("robot.title")}</h1>
         <Badge variant="outline" className="text-[11px]">
-          未接入
+          {t("common.notIntegratedBadge")}
         </Badge>
       </div>
 
       <Card>
         <CardContent className="space-y-1 p-0">
           <div className="px-5 py-4">
-            <p className="text-sm font-medium">机器人接收管理</p>
-            <p className="text-xs text-muted-foreground mt-0.5">配置机器人渠道，将消息推送到第三方平台。该能力尚未接入，暂无法配置。</p>
+            <p className="text-sm font-medium">{t("robot.title")}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{t("robot.subtitle")}</p>
           </div>
 
           {ROBOTS.map((bot) => (
             <div
-              key={bot.name}
+              key={bot.key}
               className="flex items-center justify-between border-t px-5 py-3.5"
             >
               <div className="flex items-center gap-3">
@@ -60,22 +62,22 @@ export function RobotManageContent() {
                   <Bot className="size-4 text-muted-foreground" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium">{bot.name}</p>
-                  <p className="text-xs text-muted-foreground">{bot.desc}</p>
+                  <p className="text-sm font-medium">{t(bot.nameKey)}</p>
+                  <p className="text-xs text-muted-foreground">{t(bot.descKey)}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px]">
-                  未接入
+                  {t("common.notIntegratedBadge")}
                 </Badge>
                 <Button
                   variant="outline"
                   size="sm"
                   className="h-7 text-xs"
                   disabled
-                  title="机器人下发通道尚未接入"
+                  title={t("robot.configureTitle")}
                 >
-                  配置
+                  {t("robot.configure")}
                 </Button>
               </div>
             </div>
@@ -84,18 +86,18 @@ export function RobotManageContent() {
       </Card>
 
       {loading ? (
-        <PreferenceLoading label="正在加载能力声明…" />
+        <PreferenceLoading label={t("robot.loading")} />
       ) : error ? (
         <PreferenceError
           message={error}
-          retryLabel="重试"
+          retryLabel={t("common.retry")}
           onRetry={() => void reload()}
         />
       ) : (
         <NotIntegratedNote
           items={notIntegrated}
-          badgeLabel="未接入"
-          title="机器人通道接入计划"
+          badgeLabel={t("common.notIntegratedBadge")}
+          title={t("robot.notIntegratedTitle")}
         />
       )}
     </div>

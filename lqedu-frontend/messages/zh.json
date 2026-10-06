@@ -291,14 +291,100 @@
       "title": "消息通知",
       "subtitle": "查看系统通知、课程提醒和审批结果",
       "markAllRead": "全部已读",
-      "filter": {
+      "count": "共 {count} 条消息",
+      "unreadSuffix": "，{count} 条未读",
+      "categories": {
         "all": "全部",
-        "unread": "未读",
-        "course": "课程",
-        "system": "系统",
-        "approval": "审批"
+        "course": "课程消息",
+        "activity": "活动消息",
+        "service": "服务消息",
+        "finance": "账户资金消息"
       },
-      "empty": "暂无通知"
+      "typeLabels": {
+        "FINANCE": "账户资金消息",
+        "COURSE": "课程消息",
+        "GRADE": "成绩消息",
+        "ANNOUNCEMENT": "活动消息",
+        "SYSTEM": "服务消息"
+      },
+      "common": {
+        "saving": "保存中…",
+        "retry": "重试",
+        "notIntegratedBadge": "未接入",
+        "notIntegratedTitle": "以下能力尚未接入，偏好仅记录您的意愿"
+      },
+      "loading": "加载中...",
+      "loadFailed": "获取通知列表失败。",
+      "actionFailed": "操作失败。",
+      "markedRead": "已将 {count} 条消息标记为已读。",
+      "empty": "暂无消息",
+      "emptyFiltered": "暂无该分类的消息",
+      "time": {
+        "justNow": "刚刚",
+        "minutesAgo": "{count} 分钟前",
+        "hoursAgo": "{count} 小时前",
+        "daysAgo": "{count} 天前"
+      },
+      "detail": {
+        "back": "返回消息列表",
+        "loading": "加载中...",
+        "loadFailed": "获取通知详情失败。",
+        "sender": "平台通知",
+        "noContent": "（无正文内容）",
+        "viewLink": "查看详情 →",
+        "fallbackType": "系统消息"
+      },
+      "basic": {
+        "title": "基本接收管理",
+        "subtitle": "选择您希望接收的消息类型。",
+        "loading": "正在加载通知偏好…",
+        "loadFailed": "通知偏好加载失败。",
+        "types": {
+          "course": { "label": "课程通知", "desc": "课程更新、新作业、考试安排" },
+          "experiment": { "label": "实验通知", "desc": "实验环境就绪、截止提醒、评分完成" },
+          "system": { "label": "系统通知", "desc": "平台维护、功能更新、安全提醒" },
+          "approval": { "label": "审批通知", "desc": "资源申请、环境续期等审批结果" },
+          "competition": { "label": "竞赛通知", "desc": "竞赛报名、赛程更新、成绩公布" },
+          "grade": { "label": "成绩通知", "desc": "考试成绩发布、作业评分" }
+        }
+      },
+      "receive": {
+        "title": "消息接收管理",
+        "subtitle": "管理您接收消息的渠道和方式，确保重要信息不遗漏。",
+        "loading": "正在加载渠道偏好…",
+        "loadFailed": "渠道偏好加载失败。",
+        "channels": {
+          "inapp": { "label": "站内消息", "desc": "通过平台内部消息中心接收" },
+          "email": { "label": "邮件通知", "desc": "将重要消息同步发送到邮箱" },
+          "sms": { "label": "短信通知", "desc": "紧急消息通过短信提醒" },
+          "wecom": { "label": "企业微信", "desc": "同步推送到企业微信" }
+        }
+      },
+      "voice": {
+        "title": "语音接收管理",
+        "subtitle": "开启语音通知后，重要消息将通过语音播报提醒。",
+        "loading": "正在加载语音偏好…",
+        "loadFailed": "语音偏好加载失败。",
+        "options": {
+          "enabled": { "label": "语音通知", "desc": "接收消息时播放语音提示" },
+          "dnd": { "label": "免打扰时段", "desc": "22:00 - 08:00 不播放语音" },
+          "urgentOnly": { "label": "仅紧急消息", "desc": "只对审批和系统紧急消息语音播报" }
+        }
+      },
+      "robot": {
+        "title": "机器人接收管理",
+        "subtitle": "配置机器人渠道，将消息推送到第三方平台。该能力尚未接入，暂无法配置。",
+        "loading": "正在加载能力声明…",
+        "notIntegratedTitle": "机器人通道接入计划",
+        "configure": "配置",
+        "configureTitle": "机器人下发通道尚未接入",
+        "bots": {
+          "dingtalk": { "name": "钉钉机器人", "desc": "推送到钉钉群组" },
+          "wecom": { "name": "企业微信机器人", "desc": "推送到企业微信群" },
+          "feishu": { "name": "飞书机器人", "desc": "推送到飞书群组" },
+          "slack": { "name": "Slack Webhook", "desc": "推送到 Slack 频道" }
+        }
+      }
     },
     "applications": {
       "title": "我的申请",

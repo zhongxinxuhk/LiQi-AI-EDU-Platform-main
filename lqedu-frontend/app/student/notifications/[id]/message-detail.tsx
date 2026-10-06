@@ -9,6 +9,7 @@ import {
   Tag,
   User,
 } from "lucide-react";
+import { getTranslations } from "@/lib/static-translations";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,12 +24,13 @@ const TYPE_BADGE_STYLE: Record<string, string> = {
   SYSTEM: "bg-cyan-500 text-white",
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  FINANCE: "账户资金消息",
-  COURSE: "课程消息",
-  GRADE: "成绩消息",
-  ANNOUNCEMENT: "活动消息",
-  SYSTEM: "服务消息",
+/** 类型 → zh.json 键；未知类型回退到 detail.fallbackType（不能直接拼键，否则会显示原始键名）。 */
+const TYPE_LABEL_KEYS: Record<string, string> = {
+  FINANCE: "typeLabels.FINANCE",
+  COURSE: "typeLabels.COURSE",
+  GRADE: "typeLabels.GRADE",
+  ANNOUNCEMENT: "typeLabels.ANNOUNCEMENT",
+  SYSTEM: "typeLabels.SYSTEM",
 };
 
 interface NotificationDetail {
@@ -49,6 +51,7 @@ function formatTime(value: string | null | undefined) {
 }
 
 export function MessageDetailContent() {
+  const t = getTranslations("Student.notifications");
   const params = useParams();
   const id = (params?.id as string) ?? "";
   const [detail, setDetail] = useState<NotificationDetail | null>(null);
@@ -78,7 +81,7 @@ export function MessageDetailContent() {
         });
         const body = await response.json();
         if (!response.ok) {
-          throw new Error(body.message ?? "获取通知详情失败。");
+          throw new Error(body.message ?? t("detail.loadFailed"));
         }
         if (!cancelled) {
           setDetail(body);
@@ -88,7 +91,7 @@ export function MessageDetailContent() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "获取通知详情失败。");
+          setError(err instanceof Error ? err.message : t("detail.loadFailed"));
         }
       } finally {
         if (!cancelled) {
@@ -100,14 +103,14 @@ export function MessageDetailContent() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [id, markRead]);
+  }, [id, markRead, t]);
 
   return (
     <div className="space-y-6">
       <Link href="/student/notifications">
         <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" />
-          返回消息列表
+          {t("detail.back")}
         </Button>
       </Link>
 
@@ -115,7 +118,7 @@ export function MessageDetailContent() {
 
       {loading ? (
         <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">加载中...</CardContent>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">{t("detail.loading")}</CardContent>
         </Card>
       ) : detail ? (
         <Card>
@@ -135,12 +138,12 @@ export function MessageDetailContent() {
                       TYPE_BADGE_STYLE[detail.type] ?? "bg-gray-500 text-white"
                     )}
                   >
-                    {TYPE_LABELS[detail.type] ?? "系统消息"}
+                    {TYPE_LABEL_KEYS[detail.type] ? t(TYPE_LABEL_KEYS[detail.type]) : t("detail.fallbackType")}
                   </Badge>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <User className="size-3.5" />
-                  平台通知
+                  {t("detail.sender")}
                 </span>
               </div>
             </div>
@@ -148,7 +151,7 @@ export function MessageDetailContent() {
             <Separator className="my-5" />
 
             <div className="whitespace-pre-wrap text-sm leading-relaxed">
-              {detail.content || "（无正文内容）"}
+              {detail.content || t("detail.noContent")}
             </div>
 
             {detail.link && (
@@ -158,7 +161,7 @@ export function MessageDetailContent() {
                 rel="noreferrer"
                 className="mt-4 inline-block text-sm text-primary hover:underline"
               >
-                查看详情 →
+                {t("detail.viewLink")}
               </a>
             )}
           </CardContent>
