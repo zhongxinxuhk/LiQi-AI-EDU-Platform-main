@@ -1,7 +1,7 @@
 import { AdminSidebar } from "@/components/layouts/admin-sidebar";
 import { AdminHeader } from "@/components/layouts/admin-header";
 import { PageTransition } from "@/components/navigation/page-transition";
-import { getCurrentIdentity, redirectToLoginAfterUserRemoved, UserNotFoundError } from "@/lib/auth/current-user";
+import { getCurrentIdentity, redirectToLoginAfterUserRemoved, requireIdentityRole, UserNotFoundError } from "@/lib/auth/current-user";
 
 type Props = {
   children: React.ReactNode;
@@ -18,6 +18,7 @@ export default async function AdminLayout({ children }: Props) {
     }
     throw error;
   }
+  requireIdentityRole(identity, "admin");
   return (
     <div className="console-shell flex h-dvh overflow-hidden">
       <AdminSidebar />

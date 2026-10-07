@@ -3,7 +3,8 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { BackendResponseError, backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
-import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import type { AuthenticatedIdentity, AuthRole } from "@/lib/auth/identity";
+import { isRoleDenied } from "@/lib/auth/role-guard";
 import { getTranslations } from "@/lib/static-translations";
 
 const t = getTranslations("Api.auth");
@@ -70,4 +71,15 @@ export async function getCurrentIdentity(): Promise<AuthenticatedIdentity | null
  */
 export function redirectToLoginAfterUserRemoved(): never {
   redirect("/api/auth/session-expired");
+}
+
+/**
+ * 布局级角色网关（P1-13）：身份取到且角色不符 → 跳 `/forbidden`；
+ * 身份取不到（null）不拦截 —— 错误态不伪装成权限结论，交给展示层降级。
+ * 判定见 `lib/auth/role-guard.ts`（纯函数，带单测）。
+ */
+export function requireIdentityRole(identity: AuthenticatedIdentity | null, role: AuthRole): void {
+  if (isRoleDenied(identity, role)) {
+    redirect("/forbidden");
+  }
 }

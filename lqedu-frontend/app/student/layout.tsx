@@ -1,5 +1,5 @@
 import { StudentShell } from "@/components/layouts/student-shell";
-import { getCurrentIdentity, redirectToLoginAfterUserRemoved, UserNotFoundError } from "@/lib/auth/current-user";
+import { getCurrentIdentity, redirectToLoginAfterUserRemoved, requireIdentityRole, UserNotFoundError } from "@/lib/auth/current-user";
 
 type Props = {
   children: React.ReactNode;
@@ -16,6 +16,7 @@ export default async function StudentLayout({ children }: Props) {
     }
     throw error;
   }
+  requireIdentityRole(identity, "student");
   return (
     <StudentShell identity={identity}>{children}</StudentShell>
   );

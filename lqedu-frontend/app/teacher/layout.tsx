@@ -1,7 +1,7 @@
 import { TeacherSidebar } from "@/components/layouts/teacher-sidebar";
 import { TeacherHeader } from "@/components/layouts/teacher-header";
 import { PageTransition } from "@/components/navigation/page-transition";
-import { getCurrentIdentity, redirectToLoginAfterUserRemoved, UserNotFoundError } from "@/lib/auth/current-user";
+import { getCurrentIdentity, redirectToLoginAfterUserRemoved, requireIdentityRole, UserNotFoundError } from "@/lib/auth/current-user";
 
 type Props = {
   children: React.ReactNode;
@@ -18,6 +18,7 @@ export default async function TeacherLayout({ children }: Props) {
     }
     throw error;
   }
+  requireIdentityRole(identity, "teacher");
   return (
     <div className="console-shell flex h-dvh overflow-hidden">
       <TeacherSidebar />
