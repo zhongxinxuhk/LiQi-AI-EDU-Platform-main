@@ -58,10 +58,13 @@ export function isAuthRole(role: string): role is AuthRole {
 export async function authenticateIdentity({
   username,
   password,
+  totpCode,
   headers,
 }: {
   username: string;
   password: string;
+  /** 两步验证码（已开启两步验证的账号第二步提交时携带）。 */
+  totpCode?: string;
   headers?: Record<string, string>;
 }): Promise<AuthenticatedIdentity> {
   if (!username.trim() || !password) {
@@ -74,6 +77,10 @@ export async function authenticateIdentity({
     body: JSON.stringify({
       username: username.trim(),
       password,
+      // 登录用途：已开启两步验证的账号若缺码，后端回 TWO_FACTOR_REQUIRED，
+      // 由登录路由转成第二步提示（见 app/api/auth/login/route.ts）。
+      purpose: "login",
+      ...(totpCode ? { totpCode } : {}),
     }),
   });
 }

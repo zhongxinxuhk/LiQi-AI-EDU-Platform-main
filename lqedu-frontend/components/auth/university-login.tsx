@@ -60,6 +60,10 @@ export function UniversityLogin({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(searchParams.get("error") ?? "");
   const [conflict, setConflict] = useState<LoginConflict | null>(null);
+  // 两步验证（P1-20）：第一步（密码）通过后后端回 requiresTwoFactor，
+  // 界面切到第二步收集验证码；换账号 / 换登录方式时整体复位。
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
   const [todayCampusLoginUrl] = useState(() =>
     typeof window === "undefined"
       ? TODAY_CAMPUS_OAUTH_PATH
@@ -88,6 +92,11 @@ export function UniversityLogin({
       return;
     }
 
+    if (twoFactorRequired && !totpCode.trim()) {
+      setError(t("errTotpRequired"));
+      return;
+    }
+
     setLoading(true);
     setError("");
     setConflict(null);
@@ -100,11 +109,18 @@ export function UniversityLogin({
         role: "student",
         remember,
         challenge,
+        totpCode: twoFactorRequired ? totpCode.trim() : undefined,
       });
       const result = await submitSecureLogin({ envelope, replaceExisting });
 
       if (!result.ok) {
         setConflict(result.conflict);
+        return;
+      }
+
+      if (result.data.requiresTwoFactor) {
+        // 第二步：不跳转、不报错，只把验证码输入框亮出来（密码仍在内存中，重提交时随信封再加密一次）
+        setTwoFactorRequired(true);
         return;
       }
 
@@ -130,6 +146,8 @@ export function UniversityLogin({
   function selectLoginMethod(method: LoginMethodKey) {
     setError("");
     setConflict(null);
+    setTwoFactorRequired(false);
+    setTotpCode("");
 
     if (method === "account") {
       setView("account");
@@ -189,6 +207,8 @@ export function UniversityLogin({
               setView((current) => current === "today-campus" ? "account" : "today-campus");
               setError("");
               setConflict(null);
+              setTwoFactorRequired(false);
+              setTotpCode("");
             }}
           >
             {cornerIcon}
@@ -209,7 +229,14 @@ export function UniversityLogin({
               >
                 <input
                   value={account}
-                  onChange={(event) => setAccount(event.target.value)}
+                  onChange={(event) => {
+                    setAccount(event.target.value);
+                    // 换账号即第一步重新来过：沿用上一步的验证码会打到别的账号上
+                    if (twoFactorRequired) {
+                      setTwoFactorRequired(false);
+                      setTotpCode("");
+                    }
+                  }}
                   placeholder={accountPlaceholder}
                   autoComplete="username"
                 />
@@ -225,6 +252,20 @@ export function UniversityLogin({
                     {showPassword ? <Eye size={24} /> : <EyeOff size={24} />}
                   </button>
                 </div>
+
+                {twoFactorRequired && (
+                  <div className={styles.twoFactorField}>
+                    <input
+                      value={totpCode}
+                      onChange={(event) => setTotpCode(event.target.value)}
+                      placeholder={t("twoFactorPlaceholder")}
+                      autoComplete="one-time-code"
+                      maxLength={12}
+                      aria-label={t("twoFactorLabel")}
+                    />
+                    <p className={styles.twoFactorHint}>{t("twoFactorHint")}</p>
+                  </div>
+                )}
 
                 <div className={styles.rowBetween}>
                   <span>
@@ -251,7 +292,11 @@ export function UniversityLogin({
                       <LoaderCircle size={20} />
                       {t("verifying")}
                     </span>
-                  ) : t("login")}
+                  ) : twoFactorRequired ? (
+                    t("verifyAndLogin")
+                  ) : (
+                    t("login")
+                  )}
                 </button>
               </form>
 

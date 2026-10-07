@@ -16,7 +16,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApiException(ApiException exception) {
         return ResponseEntity.status(exception.status())
-                .body(new ApiErrorResponse(exception.getMessage()));
+                .body(new ApiErrorResponse(exception.getMessage(), exception.code()));
     }
 
     /**

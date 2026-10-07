@@ -42,7 +42,20 @@ interface CredentialPayload {
   challengeId: string;
   nonce: string;
   issuedAt: string;
+  /** 两步验证码：仅第二步提交时携带；参与 SM3 摘要，防中途篡改。 */
+  totpCode?: string;
 }
+
+/** 登录接口成功响应：正常登录带跳转信息；两步验证账号第一步回 requiresTwoFactor。 */
+export type SecureLoginResult =
+  | { requiresTwoFactor: true; message?: string }
+  | {
+      requiresTwoFactor?: false;
+      success: boolean;
+      roles: string[];
+      requiresRoleSelection: boolean;
+      redirectTo: string;
+    };
 
 function randomHex(bytes: number) {
   const values = new Uint8Array(bytes);
@@ -92,12 +105,14 @@ export async function createSecureLoginEnvelope({
   role,
   remember,
   challenge,
+  totpCode,
 }: {
   username: string;
   password: string;
   role: LoginRole;
   remember: boolean;
   challenge: AuthChallenge;
+  totpCode?: string;
 }): Promise<SecureLoginEnvelope> {
   if (!sm2.verifyPublicKey(challenge.publicKey)) {
     throw new Error(t("publicKeyInvalid"));
@@ -115,6 +130,7 @@ export async function createSecureLoginEnvelope({
     deviceId: await getDeviceId(),
     deviceLabel: getDeviceLabel(),
     issuedAt: new Date().toISOString(),
+    ...(totpCode ? { totpCode } : {}),
   };
 
   const payloadText = JSON.stringify(payload);
@@ -164,6 +180,6 @@ export async function submitSecureLogin({
 
   return {
     ok: true as const,
-    data: await response.json(),
+    data: (await response.json()) as SecureLoginResult,
   };
 }

@@ -18,6 +18,8 @@ export interface DecryptedCredentialPayload {
   challengeId: string;
   nonce: string;
   issuedAt: string;
+  /** 两步验证码：仅第二步提交时由客户端携带（参与 SM3 摘要）。 */
+  totpCode?: string;
 }
 
 const AUTH_SM2_SEED = process.env.AUTH_SM2_SEED;

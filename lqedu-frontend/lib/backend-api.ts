@@ -39,11 +39,20 @@ export class BackendUnavailableError extends Error {
 export class BackendResponseError extends Error {
   /** 后端返回的原始 HTTP 状态码。 */
   readonly status: number;
+  /**
+   * 后端错误响应体里的机器可读错误码（可空）。
+   *
+   * <p>有它才能对特定错误做分支 —— 例如两步验证「缺验证码」不是登录失败，
+   * 而要把登录推进到第二步；判据必须是机器码，不能嗅探提示文案（文案一改，
+   * 分支就静默失效，且失效方向往往是「错报成登录失败」）。
+   */
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "BackendResponseError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -128,7 +137,8 @@ async function readBackendJson<T>(response: Response): Promise<T> {
       : typeof body.message === "string"
         ? body.message
         : t("backendHttpFailed", { status: response.status });
-    throw new BackendResponseError(response.status, message);
+    const code = typeof body.code === "string" ? body.code : undefined;
+    throw new BackendResponseError(response.status, message, code);
   }
 
   return body as T;

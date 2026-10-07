@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { QRCode } from "antd";
 import { getTranslations } from "@/lib/static-translations";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,11 @@ import {
   PreferenceLoading,
 } from "@/components/student/preference-feedback";
 import { useStudentPreferences } from "@/lib/student/preferences";
+import {
+  readTwoFactorStatus,
+  type TwoFactorEnrollment,
+  type TwoFactorStatus,
+} from "@/lib/auth/two-factor";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import {
   Shield,
@@ -116,30 +122,7 @@ function AccountSection({
 
       <ChangePasswordCard t={t} />
 
-      {/* 两步验证：无后端能力，保留原版外观并在数据位标注「未接入」，按钮禁用而不是假装能开 */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Smartphone className="size-4 text-primary" />
-              {t("account.twoFactor")}
-            </CardTitle>
-            <Badge variant="outline">{t("notIntegrated")}</Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">{t("account.twoFactorDesc")}</p>
-          <p className="text-xs text-muted-foreground">{t("account.twoFactorNotIntegrated")}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled
-            title={t("account.twoFactorNotIntegrated")}
-          >
-            {t("account.twoFactorAction")}
-          </Button>
-        </CardContent>
-      </Card>
+      <TwoFactorCard t={t} />
 
       {/* 登录设备：无后端能力（平台不记录设备指纹与会话）。
           原版此处列了 3 条编造设备（MacBook / iPhone / Windows PC）与「3 台设备」计数，
@@ -288,6 +271,309 @@ function ChangePasswordCard({ t }: { t: Translator }) {
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * 两步验证卡（P1-20 收口）。
+ *
+ * <p>状态机：未开启 →（开启）录入认证器（二维码 + 密钥 + 验证码确认）→ 已开启
+ * （备用码只展示一次）→（关闭，需验证码）→ 未开启。外壳沿用原卡片版式
+ * （标题 + 徽标 + 描述 + 底部按钮），只把原先禁用的死按钮接到真实接口
+ * {@code /api/auth/me/two-factor} 及其 enroll / confirm / disable 子路径；
+ * 后端为 TOTP（RFC 6238，±1 步窗口），开启后登录期强制校验。
+ *
+ * <p>数据口径：剩余备用码取不到时显示「—」而不是 0；启用时间解析失败同样
+ * 显示「—」。操作错误原样透出后端 4xx 文案（它们本就是给使用者看的）。
+ */
+function TwoFactorCard({ t }: { t: Translator }) {
+  const [status, setStatus] = useState<TwoFactorStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [enrollment, setEnrollment] = useState<TwoFactorEnrollment | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+  const [disabling, setDisabling] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const response = await fetch("/api/auth/me/two-factor", {
+        cache: "no-store",
+        credentials: "include",
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const failure =
+          body && typeof body === "object" && typeof (body as { message?: unknown }).message === "string"
+            ? (body as { message: string }).message
+            : t("account.twoFactorOperationFailed");
+        throw new Error(failure);
+      }
+      const parsed = readTwoFactorStatus(body);
+      if (!parsed) {
+        throw new Error(t("account.twoFactorOperationFailed"));
+      }
+      setStatus(parsed);
+    } catch (caught) {
+      setLoadError(caught instanceof Error ? caught.message : t("account.twoFactorOperationFailed"));
+    } finally {
+      setLoading(false);
+    }
+    // t 是静态取词函数（命名空间级身份稳定），load 身份稳定，可安全作为 effect 依赖
+  }, [t]);
+
+  useEffect(() => {
+    // 延迟到下一轮事件循环，避免在 effect 内同步 setState 触发级联渲染（与页面既有写法一致）
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  async function post(path: string, payload?: unknown): Promise<Record<string, unknown>> {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/auth/me/two-factor${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      });
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!response.ok) {
+        throw new Error(typeof body.message === "string" ? body.message : t("account.twoFactorOperationFailed"));
+      }
+      return body;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startEnroll() {
+    setMessage("");
+    setError("");
+    try {
+      const body = await post("/enroll");
+      const secret = typeof body.secret === "string" ? body.secret : "";
+      const otpauthUri = typeof body.otpauthUri === "string" ? body.otpauthUri : "";
+      if (!secret || !otpauthUri) {
+        throw new Error(t("account.twoFactorOperationFailed"));
+      }
+      setEnrollment({ secret, otpauthUri });
+      setCode("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("account.twoFactorOperationFailed"));
+    }
+  }
+
+  async function confirmEnroll() {
+    if (!/^\d{6}$/.test(code.trim())) {
+      setError(t("account.twoFactorCodeInvalid"));
+      return;
+    }
+    setMessage("");
+    setError("");
+    try {
+      const body = await post("/confirm", { code: code.trim() });
+      const codes = Array.isArray(body.backupCodes)
+        ? body.backupCodes.filter((item): item is string => typeof item === "string")
+        : [];
+      if (codes.length === 0) {
+        throw new Error(t("account.twoFactorOperationFailed"));
+      }
+      setBackupCodes(codes);
+      setEnrollment(null);
+      setCode("");
+      setStatus({
+        enabled: true,
+        pending: false,
+        enabledAt: typeof body.enabledAt === "string" ? body.enabledAt : null,
+        backupCodesRemaining: codes.length,
+      });
+      setMessage(t("account.twoFactorEnabledMessage"));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("account.twoFactorOperationFailed"));
+    }
+  }
+
+  async function disable() {
+    if (!code.trim()) {
+      setError(t("account.twoFactorCodeRequired"));
+      return;
+    }
+    setMessage("");
+    setError("");
+    try {
+      await post("/disable", { code: code.trim() });
+      setDisabling(false);
+      setCode("");
+      setStatus({ enabled: false, pending: false, enabledAt: null, backupCodesRemaining: 0 });
+      setMessage(t("account.twoFactorDisabledMessage"));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("account.twoFactorOperationFailed"));
+    }
+  }
+
+  function cancelFlows() {
+    setEnrollment(null);
+    setDisabling(false);
+    setCode("");
+    setError("");
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Smartphone className="size-4 text-primary" />
+            {t("account.twoFactor")}
+          </CardTitle>
+          {status && (
+            <Badge variant={status.enabled ? "default" : "outline"}>
+              {status.enabled ? t("account.twoFactorEnabledBadge") : t("account.twoFactorDisabledBadge")}
+            </Badge>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">{t("account.twoFactorDesc")}</p>
+
+        {loading && <p className="text-xs text-muted-foreground">{t("loading")}</p>}
+
+        {!loading && loadError && (
+          <PreferenceError message={loadError} retryLabel={t("retry")} onRetry={() => void load()} />
+        )}
+
+        {!loading && !loadError && backupCodes && (
+          <div className="space-y-3">
+            <p className="text-sm font-medium">{t("account.twoFactorBackupTitle")}</p>
+            <p className="text-xs text-muted-foreground">{t("account.twoFactorBackupDesc")}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {backupCodes.map((item) => (
+                <code
+                  key={item}
+                  className="select-all rounded-md border border-border bg-muted px-3 py-1.5 font-mono text-xs tracking-wider"
+                >
+                  {item.slice(0, 5)}-{item.slice(5)}
+                </code>
+              ))}
+            </div>
+            <Button size="sm" onClick={() => setBackupCodes(null)}>
+              {t("account.twoFactorBackupSaved")}
+            </Button>
+          </div>
+        )}
+
+        {!loading && !loadError && !backupCodes && enrollment && (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">{t("account.twoFactorScanHint")}</p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <div className="w-fit rounded-md border border-border bg-white p-2">
+                <QRCode type="svg" value={enrollment.otpauthUri} size={132} bordered={false} errorLevel="M" />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">{t("account.twoFactorSecretHint")}</p>
+                <code className="block break-all rounded-md border border-border bg-muted px-3 py-1.5 font-mono text-xs">
+                  {enrollment.secret}
+                </code>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="two-factor-confirm-code">
+                {t("account.twoFactorCodeLabel")}
+              </label>
+              <Input
+                id="two-factor-confirm-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                placeholder={t("account.twoFactorCodePlaceholder")}
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={6}
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={busy} onClick={() => void confirmEnroll()}>
+                {busy ? t("saving") : t("account.twoFactorConfirm")}
+              </Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={cancelFlows}>
+                {t("account.twoFactorCancel")}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {!loading && !loadError && !backupCodes && !enrollment && status?.enabled && (
+          <div className="space-y-3">
+            <div className="space-y-1 text-xs text-muted-foreground">
+              {status.enabledAt && (
+                <p>{t("account.twoFactorEnabledAt", { time: formatDisplayTime(status.enabledAt) })}</p>
+              )}
+              <p>{t("account.twoFactorBackupRemaining", { count: status.backupCodesRemaining ?? "—" })}</p>
+            </div>
+            {!disabling ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setDisabling(true);
+                  setCode("");
+                  setError("");
+                  setMessage("");
+                }}
+              >
+                {t("account.twoFactorDisable")}
+              </Button>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">{t("account.twoFactorDisableHint")}</p>
+                <Input
+                  id="two-factor-disable-code"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  placeholder={t("account.twoFactorCodePlaceholder")}
+                  autoComplete="one-time-code"
+                  maxLength={12}
+                />
+                <div className="flex gap-2">
+                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => void disable()}>
+                    {busy ? t("saving") : t("account.twoFactorDisableConfirm")}
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={cancelFlows}>
+                    {t("account.twoFactorCancel")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!loading && !loadError && !backupCodes && !enrollment && status && !status.enabled && (
+          <Button size="sm" disabled={busy} onClick={() => void startEnroll()}>
+            {busy ? t("saving") : t("account.twoFactorAction")}
+          </Button>
+        )}
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {message && <p className="text-sm text-emerald-600 dark:text-emerald-400">{message}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** 展示时间：本地时区；解析失败显示「—」，不把非法值伪装成有效时间。 */
+function formatDisplayTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return date.toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 }
 
 /* ── Notification Preferences ── */

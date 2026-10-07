@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/session";
-import { auditForwardHeaders } from "@/lib/backend-api";
+import { auditForwardHeaders, BackendResponseError } from "@/lib/backend-api";
 import { decryptLoginEnvelope } from "@/lib/auth/server-crypto";
 import { authenticateIdentity, getDefaultRole } from "@/lib/auth/identity";
 import { verifySingleDeviceLogin } from "@/lib/auth/session-guard";
@@ -27,11 +27,22 @@ export const POST = withBff(async (request: Request) => {
     return NextResponse.json({ message: t("credentialsRequired") }, { status: 400 });
   }
 
-  const identity = await authenticateIdentity({
-    username: payload.username,
-    password: payload.password,
-    headers: auditForwardHeaders(request),
-  });
+  let identity: Awaited<ReturnType<typeof authenticateIdentity>>;
+  try {
+    identity = await authenticateIdentity({
+      username: payload.username,
+      password: payload.password,
+      totpCode: typeof payload.totpCode === "string" ? payload.totpCode : undefined,
+      headers: auditForwardHeaders(request),
+    });
+  } catch (error) {
+    // 已开启两步验证但本次未带码：这不是登录失败，而是登录流程的第二步。
+    // 回 200 + requiresTwoFactor（不建会话、不动单设备占用），客户端补码后重提交。
+    if (error instanceof BackendResponseError && error.code === "TWO_FACTOR_REQUIRED") {
+      return NextResponse.json({ requiresTwoFactor: true, message: error.message });
+    }
+    throw error;
+  }
   const activeRole = identity.roles.length === 1 ? getDefaultRole(identity.roles) : null;
 
   const singleDevice = await verifySingleDeviceLogin({

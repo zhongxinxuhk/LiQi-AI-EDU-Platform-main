@@ -38,11 +38,14 @@ export const PUT = withBff(async (request: Request) => {
     if (!currentPassword) {
       return NextResponse.json({ message: t("currentPasswordRequired") }, { status: 400 });
     }
+    // purpose=verify-password：这是会话内的当前密码步进校验，不是登录，
+    // 不触发两步验证拦截（否则已开两步验证的学生将无法走改密流程）。
     await backendJson<AuthenticatedIdentity>("/api/auth/password-login", {
       method: "POST",
       body: JSON.stringify({
         username: identity.username,
         password: currentPassword,
+        purpose: "verify-password",
       }),
     });
   }

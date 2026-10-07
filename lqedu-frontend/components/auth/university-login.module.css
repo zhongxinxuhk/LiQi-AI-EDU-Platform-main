@@ -472,6 +472,19 @@
   cursor: pointer;
 }
 
+/* 两步验证第二步（P1-20）：输入框复用 .form input 的既有样式，这里只管排布与提示 */
+.twoFactorField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.twoFactorHint {
+  margin: 0;
+  color: oklch(0.44 0.022 290);
+  font-size: 13px;
+}
+
 .rowBetween {
   display: flex;
   align-items: center;

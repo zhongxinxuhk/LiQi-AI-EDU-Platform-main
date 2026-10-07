@@ -18,19 +18,24 @@ import java.util.stream.Collectors;
 public class IamService {
     private static final UUID ROOT_ADMIN_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final String ROOT_ADMIN_USERNAME = "admin";
+    /** {@link PasswordLoginRequest#purpose()} 的步进校验取值：只验密码，不做两步验证拦截。 */
+    private static final String PURPOSE_VERIFY_PASSWORD = "verify-password";
 
     private final IamRepository repository;
     private final PasswordHashService passwordHashService;
     private final EmailVerificationService emailVerificationService;
+    private final TwoFactorService twoFactorService;
 
     public IamService(
             IamRepository repository,
             PasswordHashService passwordHashService,
-            EmailVerificationService emailVerificationService
+            EmailVerificationService emailVerificationService,
+            TwoFactorService twoFactorService
     ) {
         this.repository = repository;
         this.passwordHashService = passwordHashService;
         this.emailVerificationService = emailVerificationService;
+        this.twoFactorService = twoFactorService;
     }
 
     public IdentityResponse passwordLogin(PasswordLoginRequest request) {
@@ -44,6 +49,12 @@ public class IamService {
 
         if (!passwordHashService.matches(password, user.passwordHash(), user.passwordSalt(), user.passwordAlgo(), user.passwordSubject())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "账号或密码错误。");
+        }
+
+        // 两步验证（P1-20）：默认按「登录」处理（缺省即最严），已开启则校验验证码；
+        // verify-password 是会话内的当前密码步进校验（改密流程使用），不重复要码。
+        if (!PURPOSE_VERIFY_PASSWORD.equalsIgnoreCase(clean(request.purpose()))) {
+            twoFactorService.enforceLogin(user.id(), request.totpCode());
         }
 
         return toIdentity(user);
