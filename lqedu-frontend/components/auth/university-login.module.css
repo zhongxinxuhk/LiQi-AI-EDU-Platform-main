@@ -404,22 +404,15 @@
   margin-bottom: 44px;
 }
 
-.tabs button {
+.tabs span {
   position: relative;
-  border: 0;
-  background: transparent;
-  color: oklch(0.36 0.018 285);
-  cursor: pointer;
+  color: oklch(0.20 0.015 285);
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 0;
 }
 
-.tabs button[data-active="true"] {
-  color: oklch(0.20 0.015 285);
-}
-
-.tabs button[data-active="true"]::after {
+.tabs span[data-active="true"]::after {
   content: "";
   position: absolute;
   right: 0;
@@ -438,8 +431,7 @@
   gap: 18px;
 }
 
-.form input,
-.placeholderPanel input {
+.form input {
   width: 100%;
   height: 58px;
   border: 1px solid oklch(0.88 0.012 290);
@@ -452,8 +444,7 @@
   font-family: var(--font-dm-sans), sans-serif;
 }
 
-.form input:focus,
-.placeholderPanel input:focus {
+.form input:focus {
   border-color: var(--login-accent);
   box-shadow: 0 0 0 3px oklch(0.35 0.15 300 / 12%);
 }
@@ -574,16 +565,14 @@
   font-weight: 520;
 }
 
-.methodList,
-.scanMethods {
+.methodList {
   display: flex;
   justify-content: center;
   gap: 22px;
   margin-top: 24px;
 }
 
-.methodList button,
-.scanMethods button {
+.methodList button {
   display: flex;
   width: 50px;
   height: 50px;
@@ -596,9 +585,7 @@
 }
 
 .methodList svg,
-.methodList img,
-.scanMethods svg,
-.scanMethods img {
+.methodList img {
   width: 28px;
   height: 28px;
   object-fit: contain;
@@ -614,34 +601,12 @@
 }
 
 .qrPanel h2,
-.feishuPanel h2,
-.placeholderPanel h2 {
+.feishuPanel h2 {
   margin: 0 0 34px;
   color: oklch(0.20 0.015 285);
   font-family: var(--font-dm-serif), Georgia, serif;
   font-size: 28px;
   font-weight: 400;
-}
-
-.qrCode {
-  display: flex;
-  width: 260px;
-  height: 260px;
-  align-items: center;
-  justify-content: center;
-  background:
-    repeating-linear-gradient(90deg, #111 0 10px, #fff 10px 20px),
-    repeating-linear-gradient(#111 0 10px, #fff 10px 20px);
-  background-blend-mode: difference;
-  image-rendering: pixelated;
-  border-radius: 8px;
-}
-
-.qrCode span {
-  width: 56px;
-  height: 56px;
-  border: 10px solid #fffdfa;
-  background: var(--login-accent);
 }
 
 .realQrCode {
@@ -703,10 +668,6 @@
   margin-top: 18px;
 }
 
-.scanMethods {
-  margin-top: 28px;
-}
-
 .bigProviderIcon {
   display: flex;
   width: 112px;
@@ -728,36 +689,10 @@
   object-fit: contain;
 }
 
-.feishuPanel p,
-.placeholderPanel p {
+.feishuPanel p {
   margin: -18px 0 36px;
   color: oklch(0.44 0.022 290);
   font-size: 17px;
-}
-
-.placeholderPanel {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: 18px;
-  padding-top: 0;
-}
-
-.placeholderPanel h2 {
-  margin: 0 0 18px;
-  font-family: var(--font-dm-serif), Georgia, serif;
-  font-size: 34px;
-  font-weight: 380;
-  letter-spacing: -0.02em;
-  line-height: 1.18;
-}
-
-.placeholderPanel p {
-  margin: 0 0 12px;
-  font-size: 16px;
-  color: oklch(0.44 0.022 290);
-  line-height: 1.5;
 }
 
 .error {
@@ -821,11 +756,7 @@
     padding: 28px 28px 20px;
   }
 
-  .tabs {
-    gap: 22px;
-  }
-
-  .tabs button {
+  .tabs span {
     font-size: 19px;
   }
 }
@@ -873,15 +804,12 @@
 }
 
 .cornerSwitch,
-.tabs button,
 .primaryButton,
-.methodList button,
-.scanMethods button {
+.methodList button {
   transition: background-color 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
 }
 
-.cornerSwitch:hover,
-.tabs button:hover {
+.cornerSwitch:hover {
   transform: translateY(-1px);
 }
 
@@ -896,7 +824,7 @@
   animation: login-rise-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.tabs button[data-active="true"]::after {
+.tabs span[data-active="true"]::after {
   animation: login-tab-in 220ms ease both;
 }
 
@@ -952,15 +880,10 @@
   animation: login-spin 850ms linear infinite;
 }
 
-.methodList button:hover,
-.scanMethods button:hover {
+.methodList button:hover {
   transform: translateY(-2px) scale(1.04);
   background: oklch(0.91 0.06 300 / 50%);
   box-shadow: 0 10px 24px oklch(0.35 0.15 300 / 10%);
-}
-
-.qrCode {
-  animation: login-qr-pulse 1800ms ease-in-out infinite;
 }
 
 .error {
@@ -1017,11 +940,6 @@
   to { transform: rotate(360deg); }
 }
 
-@keyframes login-qr-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 oklch(0.35 0.15 300 / 10%); }
-  50% { box-shadow: 0 0 0 10px oklch(0.35 0.15 300 / 0%); }
-}
-
 @keyframes login-error-in {
   0% { opacity: 0; transform: translateX(-6px); }
   60% { transform: translateX(3px); }
@@ -1068,7 +986,6 @@
   .qrPanel,
   .feishuPanel,
   .form > *,
-  .qrCode,
   .error,
   .conflict,
   .flowStep,
@@ -1082,10 +999,8 @@
   }
 
   .cornerSwitch,
-  .tabs button,
   .primaryButton,
   .methodList button,
-  .scanMethods button,
   .homeLink {
     transition: none;
   }
