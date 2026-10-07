@@ -1,16 +1,11 @@
 import { sm2, sm3, sm4 } from "sm-crypto";
+import { backendAdminJson, BackendResponseError } from "@/lib/backend-api";
 import { requiredSecretEnv } from "@/lib/server-env";
 import type { LoginRole, SecureLoginEnvelope } from "@/lib/auth/secure-login";
+import { deriveSm2Keypair } from "@/lib/auth/sm2-keypair";
 import { getTranslations } from "@/lib/static-translations";
 
 const t = getTranslations("Api.auth");
-
-interface ChallengeRecord {
-  challengeId: string;
-  nonce: string;
-  role: LoginRole;
-  expiresAt: number;
-}
 
 export interface DecryptedCredentialPayload {
   username: string;
@@ -26,10 +21,9 @@ export interface DecryptedCredentialPayload {
 
 const AUTH_SM2_SEED = process.env.AUTH_SM2_SEED;
 let keypair: { publicKey: string; privateKey: string } | undefined;
-const challenges = new Map<string, ChallengeRecord>();
 
 function getKeypair() {
-  keypair ??= sm2.generateKeyPairHex(
+  keypair ??= deriveSm2Keypair(
     requiredSecretEnv(AUTH_SM2_SEED, "AUTH_SM2_SEED", {
       minLength: 16,
       developmentFallback: "lqedu-auth-dev-sm2-seed",
@@ -44,16 +38,25 @@ function randomHex(bytes: number) {
   return Array.from(values, (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-export function createAuthChallenge(role: LoginRole) {
+/**
+ * 签发一次性登录挑战（P1-12）。
+ *
+ * <p>挑战状态存在后端共享存储（{@code sys_auth_challenge}），不再是本进程的 Map ——
+ * 多实例部署时任何实例都能消费；过期行由后端写入路径清理。
+ */
+export async function createAuthChallenge(role: LoginRole) {
   const challengeId = randomHex(16);
   const nonce = randomHex(16);
   const expiresAt = Date.now() + 2 * 60 * 1000;
 
-  challenges.set(challengeId, {
-    challengeId,
-    nonce,
-    role,
-    expiresAt,
+  await backendAdminJson<void>("/api/admin/auth/challenges", {
+    method: "POST",
+    body: JSON.stringify({
+      challengeId,
+      nonce,
+      role,
+      expiresAt: new Date(expiresAt).toISOString(),
+    }),
   });
 
   return {
@@ -65,15 +68,33 @@ export function createAuthChallenge(role: LoginRole) {
   };
 }
 
-export function decryptLoginEnvelope(envelope: SecureLoginEnvelope): DecryptedCredentialPayload {
+/**
+ * 消费挑战（一次性）：未命中 / 已过期都映射为「挑战已过期」。
+ *
+ * <p><b>先消费、后解密</b>：并发提交同一 challengeId 时只有一方拿得到挑战记录，
+ * 重放由后端数据库的原子消费挡住。代价是「信封校验失败也会烧掉挑战」——
+ * 客户端重新取一次挑战即可，这是安全侧更保守的取舍。
+ */
+async function consumeChallenge(challengeId: string) {
+  try {
+    return await backendAdminJson<{ nonce: string; role: string }>(
+      `/api/admin/auth/challenges/${encodeURIComponent(challengeId)}/consume`,
+      { method: "POST" },
+    );
+  } catch (error) {
+    if (error instanceof BackendResponseError && error.status === 404) {
+      throw new Error(t("challengeExpired"));
+    }
+    throw error;
+  }
+}
+
+export async function decryptLoginEnvelope(envelope: SecureLoginEnvelope): Promise<DecryptedCredentialPayload> {
   if (envelope.algorithm !== "SM2-SM4" || envelope.cipherMode !== "C1C3C2") {
     throw new Error(t("cryptoUnsupported"));
   }
 
-  const challenge = challenges.get(envelope.challengeId);
-  if (!challenge || challenge.expiresAt < Date.now()) {
-    throw new Error(t("challengeExpired"));
-  }
+  const challenge = await consumeChallenge(envelope.challengeId);
 
   const keyMaterialText = sm2.doDecrypt(envelope.encryptedKey, getKeypair().privateKey, 1);
   const keyMaterial = JSON.parse(String(keyMaterialText)) as { key: string; iv: string };
@@ -88,6 +109,5 @@ export function decryptLoginEnvelope(envelope: SecureLoginEnvelope): DecryptedCr
     throw new Error(t("integrityFailed"));
   }
 
-  challenges.delete(envelope.challengeId);
   return payload;
 }

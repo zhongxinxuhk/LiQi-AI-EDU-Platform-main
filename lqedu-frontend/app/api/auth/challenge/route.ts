@@ -16,5 +16,5 @@ export const GET = withBff(async (request: Request) => {
     return NextResponse.json({ message: t("unknownLoginRole") }, { status: 400 });
   }
 
-  return NextResponse.json(createAuthChallenge(role as LoginRole));
+  return NextResponse.json(await createAuthChallenge(role as LoginRole));
 }, t("challengeCreateFailed"));

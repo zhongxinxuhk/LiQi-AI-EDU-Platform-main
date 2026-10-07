@@ -22,7 +22,7 @@ export const POST = withBff(async (request: Request) => {
     return NextResponse.json({ message: t("loginEnvelopeRequired") }, { status: 400 });
   }
 
-  const payload = decryptLoginEnvelope(body.envelope);
+  const payload = await decryptLoginEnvelope(body.envelope);
   if (!payload.username || !payload.password) {
     return NextResponse.json({ message: t("credentialsRequired") }, { status: 400 });
   }
@@ -34,7 +34,7 @@ export const POST = withBff(async (request: Request) => {
   });
   const activeRole = identity.roles.length === 1 ? getDefaultRole(identity.roles) : null;
 
-  const singleDevice = verifySingleDeviceLogin({
+  const singleDevice = await verifySingleDeviceLogin({
     username: payload.username,
     role: payload.role,
     deviceId: payload.deviceId,
