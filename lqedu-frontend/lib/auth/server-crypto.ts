@@ -1,5 +1,6 @@
 import { sm2, sm3, sm4 } from "sm-crypto";
 import { backendAdminJson, BackendResponseError } from "@/lib/backend-api";
+import { BffError } from "@/lib/bff";
 import { requiredSecretEnv } from "@/lib/server-env";
 import type { LoginRole, SecureLoginEnvelope } from "@/lib/auth/secure-login";
 import { deriveSm2Keypair } from "@/lib/auth/sm2-keypair";
@@ -74,6 +75,10 @@ export async function createAuthChallenge(role: LoginRole) {
  * <p><b>先消费、后解密</b>：并发提交同一 challengeId 时只有一方拿得到挑战记录，
  * 重放由后端数据库的原子消费挡住。代价是「信封校验失败也会烧掉挑战」——
  * 客户端重新取一次挑战即可，这是安全侧更保守的取舍。
+ *
+ * <p>复盘修正（P1-12）：未命中抛 {@link BffError#badRequest}，让「挑战已过期」以
+ * 400 + 具体文案抵达客户端；此前抛裸 Error 会被 withBff 归一成 500 + 兜底文案，
+ * 并在服务端记成 unexpected error。
  */
 async function consumeChallenge(challengeId: string) {
   try {
@@ -83,7 +88,7 @@ async function consumeChallenge(challengeId: string) {
     );
   } catch (error) {
     if (error instanceof BackendResponseError && error.status === 404) {
-      throw new Error(t("challengeExpired"));
+      throw BffError.badRequest(t("challengeExpired"));
     }
     throw error;
   }
@@ -91,7 +96,7 @@ async function consumeChallenge(challengeId: string) {
 
 export async function decryptLoginEnvelope(envelope: SecureLoginEnvelope): Promise<DecryptedCredentialPayload> {
   if (envelope.algorithm !== "SM2-SM4" || envelope.cipherMode !== "C1C3C2") {
-    throw new Error(t("cryptoUnsupported"));
+    throw BffError.badRequest(t("cryptoUnsupported"));
   }
 
   const challenge = await consumeChallenge(envelope.challengeId);
@@ -106,7 +111,7 @@ export async function decryptLoginEnvelope(envelope: SecureLoginEnvelope): Promi
   const digest = sm3(`${payload.challengeId}.${payload.nonce}.${payloadText}`);
 
   if (digest !== envelope.digest || payload.nonce !== challenge.nonce || payload.role !== challenge.role) {
-    throw new Error(t("integrityFailed"));
+    throw BffError.badRequest(t("integrityFailed"));
   }
 
   return payload;

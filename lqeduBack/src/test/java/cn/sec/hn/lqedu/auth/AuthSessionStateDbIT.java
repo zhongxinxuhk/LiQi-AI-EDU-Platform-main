@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
@@ -13,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 登录会话状态的真实数据库集成测试（P1-12）。
@@ -206,6 +208,37 @@ class AuthSessionStateDbIT {
 
         assertThat(outcome.allowed()).isTrue();
         assertThat(countActiveLogins()).isEqualTo(1);
+    }
+
+    @Test
+    void roleSwitchDoesNotBypassSingleDevice() {
+        // 复盘修正回归：role 是信封自选值，不该成为第二条占用的通行证（V25 主键收紧为 username）。
+        service.guardSingleDevice("stu-01", "student", DEVICE_A, "Chrome / Win32", false);
+
+        AuthSessionStateService.SessionGuardOutcome outcome =
+                service.guardSingleDevice("stu-01", "teacher", DEVICE_B, "Edge / Win10", false);
+
+        assertThat(outcome.allowed()).isFalse();
+        assertThat(outcome.deviceLabel()).isEqualTo("Chrome / Win32");
+        assertThat(countActiveLogins()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT device_id FROM sys_auth_active_login", String.class))
+                .isEqualTo(DEVICE_A);
+
+        // 替换后 role 列刷新为最近一次登录声明的角色（记录列，不参与键）。
+        assertThat(service.guardSingleDevice("stu-01", "teacher", DEVICE_B, "Edge / Win10", true).allowed()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT role FROM sys_auth_active_login", String.class))
+                .isEqualTo("teacher");
+    }
+
+    @Test
+    void usernameIsTheOnlyOccupancyKeyAtDatabaseLevel() {
+        service.guardSingleDevice("stu-01", "student", DEVICE_A, "Chrome / Win32", false);
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO sys_auth_active_login
+                    (username, role, device_id, device_label, last_seen_at, expires_at)
+                VALUES ('stu-01', 'teacher', ?, 'Edge / Win10', NOW(), NOW() + INTERVAL '7 days')
+                """, DEVICE_B)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

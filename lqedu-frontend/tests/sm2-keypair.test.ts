@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { sm2 } from "sm-crypto";
 import { deriveSm2Keypair, SM2_KEYPAIR_DERIVATION_LABEL } from "@/lib/auth/sm2-keypair";
 
-/** n - 1（SM2 曲线阶 - 1，64 位十六进制小写）：与私钥同为 64 位，字典序比较即数值比较。 */
-const SM2_ORDER_MINUS_ONE = "fffffffefefefefefefefefefefefefef7203df6b21c6052b53bbf40939d54122";
+/** SM2 推荐曲线阶 n（GB/T 32918，64 位十六进制小写）。 */
+const SM2_ORDER = "fffffffeffffffffffffffffffffffff7203df6b21c6052b53bbf40939d54123";
+/** 私钥上界 n - 1：阶的末位为 3，3 → 2 即减一（无借位）；与私钥同为 64 位，字典序比较即数值比较。 */
+const SM2_ORDER_MINUS_ONE = SM2_ORDER.slice(0, -1) + "2";
 
 describe("deriveSm2Keypair（P1-12：SM2 密钥对确定性派生）", () => {
   it("同一种子恒定派生出同一密钥对（多实例 / 重启一致）", () => {
@@ -22,9 +24,14 @@ describe("deriveSm2Keypair（P1-12：SM2 密钥对确定性派生）", () => {
     for (const seed of ["a", "seed-with-letters-only", "0123456789", SM2_KEYPAIR_DERIVATION_LABEL]) {
       const { privateKey } = deriveSm2Keypair(seed);
       expect(privateKey, seed).toMatch(/^[0-9a-f]{64}$/);
-      expect(privateKey > "0".repeat(64), seed).toBe(true);
+      expect(privateKey, seed).not.toBe("0".repeat(64));
       expect(privateKey <= SM2_ORDER_MINUS_ONE, seed).toBe(true);
     }
+  });
+
+  it("常量自检：阶为 64 位十六进制且首尾与 SM2 推荐参数一致（防再次抄错长度）", () => {
+    expect(SM2_ORDER).toHaveLength(64);
+    expect(SM2_ORDER).toMatch(/^fffffffe[0-9a-f]{48}39d54123$/);
   });
 
   it("公钥为 130 位未压缩格式且通过 sm-crypto 校验", () => {

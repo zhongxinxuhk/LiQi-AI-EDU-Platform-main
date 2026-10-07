@@ -18,9 +18,10 @@ import java.util.Set;
  * 重启即失效、过期挑战无人清理。现在统一落在 PG（{@code sys_auth_challenge} /
  * {@code sys_auth_active_login}），BFF 变为无状态调用方。
  *
- * <p>单一状态源在数据库，因此过期判定只认数据库时钟（Repository 内用 {@code NOW()}），
- * 应用层的时间只用于「写入什么值」；并发登录由咨询锁 + 行锁串行化（见
- * {@link ActiveLoginRepository#lockByKey(String, String)}）。
+ * <p>挑战的消费 / 清理使用数据库时钟（{@code NOW()}，安全判定单一时钟源）；单设备占位的
+ * 时间戳与过期判定由应用时钟写入与比较（7 天粒度下多实例偏差可忽略，DB 时钟仍用于
+ * purge 与 {@code updated_at} 审计列）。并发登录由咨询锁 + 行锁串行化（见
+ * {@link ActiveLoginRepository#lockByKey(String)}）。
  */
 @Service
 public class AuthSessionStateService {
@@ -94,7 +95,8 @@ public class AuthSessionStateService {
      * <p>语义与旧内存实现一致：同设备重复登录 = 放行并刷新；异设备默认拒绝（携带对方
      * 设备标识与最近登录时间供页面展示）；{@code replaceExisting} = 顶掉旧设备。
      * 差异（本次修复）：过期行视为不存在（不再永久占用）；用户名归一化后比对
-     * （trim + 小写，与旧 keyOf 的大小写不敏感语义一致）。
+     * （trim + 小写，与旧 keyOf 的大小写不敏感语义一致）；占位键自 V25 起只含用户名
+     * （role 由登录信封自选、不参与键，杜绝按 role 分裂占位绕过单设备）。
      */
     @Transactional
     public SessionGuardOutcome guardSingleDevice(String username, String role, String deviceId,
@@ -105,22 +107,22 @@ public class AuthSessionStateService {
         String label = requireDeviceLabel(deviceLabel);
 
         activeLoginRepository.purgeExpired();
-        activeLoginRepository.lockByKey(role, normalizedUsername);
+        activeLoginRepository.lockByKey(normalizedUsername);
 
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime expiresAt = now.plus(ACTIVE_LOGIN_TTL);
         Optional<ActiveLoginRepository.ActiveLoginRow> existing =
-                activeLoginRepository.findForUpdate(role, normalizedUsername);
+                activeLoginRepository.findForUpdate(normalizedUsername);
         if (existing.isPresent()) {
             ActiveLoginRepository.ActiveLoginRow row = existing.get();
             boolean occupiedByOtherDevice = row.expiresAt().isAfter(now) && !row.deviceId().equals(deviceId);
             if (occupiedByOtherDevice && !replaceExisting) {
                 return SessionGuardOutcome.conflict(row.deviceLabel(), row.lastSeenAt());
             }
-            activeLoginRepository.update(role, normalizedUsername, deviceId, label, now, expiresAt);
+            activeLoginRepository.update(normalizedUsername, role, deviceId, label, now, expiresAt);
             return SessionGuardOutcome.permit();
         }
-        activeLoginRepository.insert(role, normalizedUsername, deviceId, label, now, expiresAt);
+        activeLoginRepository.insert(normalizedUsername, role, deviceId, label, now, expiresAt);
         return SessionGuardOutcome.permit();
     }
 

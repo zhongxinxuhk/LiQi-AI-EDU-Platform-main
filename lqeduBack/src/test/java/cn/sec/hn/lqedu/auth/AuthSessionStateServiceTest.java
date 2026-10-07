@@ -115,22 +115,22 @@ class AuthSessionStateServiceTest {
 
     @Test
     void guard_firstLoginInsertsNormalizedRowAndPermits() {
-        when(activeLoginRepository.findForUpdate("student", "stu-01")).thenReturn(Optional.empty());
+        when(activeLoginRepository.findForUpdate("stu-01")).thenReturn(Optional.empty());
 
         AuthSessionStateService.SessionGuardOutcome outcome =
                 service.guardSingleDevice("  STU-01  ", "student", DEVICE_A, "Chrome / Win32", false);
 
         assertThat(outcome.allowed()).isTrue();
-        verify(activeLoginRepository).lockByKey("student", "stu-01");
+        verify(activeLoginRepository).lockByKey("stu-01");
         verify(activeLoginRepository).insert(
-                eq("student"), eq("stu-01"), eq(DEVICE_A), eq("Chrome / Win32"),
+                eq("stu-01"), eq("student"), eq(DEVICE_A), eq("Chrome / Win32"),
                 any(OffsetDateTime.class), any(OffsetDateTime.class));
         verify(activeLoginRepository, never()).update(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void guard_sameDevicePermitsAndRefreshes() {
-        when(activeLoginRepository.findForUpdate("student", "stu-01")).thenReturn(Optional.of(
+        when(activeLoginRepository.findForUpdate("stu-01")).thenReturn(Optional.of(
                 row(DEVICE_A, "Chrome / Win32", OffsetDateTime.now().plusDays(6))));
 
         AuthSessionStateService.SessionGuardOutcome outcome =
@@ -138,7 +138,7 @@ class AuthSessionStateServiceTest {
 
         assertThat(outcome.allowed()).isTrue();
         verify(activeLoginRepository).update(
-                eq("student"), eq("stu-01"), eq(DEVICE_A), eq("Chrome / Win32"),
+                eq("stu-01"), eq("student"), eq(DEVICE_A), eq("Chrome / Win32"),
                 any(OffsetDateTime.class), any(OffsetDateTime.class));
         verify(activeLoginRepository, never()).insert(any(), any(), any(), any(), any(), any());
     }
@@ -146,7 +146,7 @@ class AuthSessionStateServiceTest {
     @Test
     void guard_otherDeviceConflictsWithOccupantDetailsWithoutWriting() {
         OffsetDateTime lastSeen = OffsetDateTime.now().minusHours(3);
-        when(activeLoginRepository.findForUpdate("student", "stu-01")).thenReturn(Optional.of(
+        when(activeLoginRepository.findForUpdate("stu-01")).thenReturn(Optional.of(
                 new ActiveLoginRepository.ActiveLoginRow(DEVICE_B, "Edge / Win10", lastSeen, OffsetDateTime.now().plusDays(5))));
 
         AuthSessionStateService.SessionGuardOutcome outcome =
@@ -161,7 +161,7 @@ class AuthSessionStateServiceTest {
 
     @Test
     void guard_replaceTakesOverFromOtherDevice() {
-        when(activeLoginRepository.findForUpdate("admin", "root")).thenReturn(Optional.of(
+        when(activeLoginRepository.findForUpdate("root")).thenReturn(Optional.of(
                 row(DEVICE_B, "Edge / Win10", OffsetDateTime.now().minusHours(1))));
 
         AuthSessionStateService.SessionGuardOutcome outcome =
@@ -169,13 +169,13 @@ class AuthSessionStateServiceTest {
 
         assertThat(outcome.allowed()).isTrue();
         verify(activeLoginRepository).update(
-                eq("admin"), eq("root"), eq(DEVICE_A), eq("Chrome / Win32"),
+                eq("root"), eq("admin"), eq(DEVICE_A), eq("Chrome / Win32"),
                 any(OffsetDateTime.class), any(OffsetDateTime.class));
     }
 
     @Test
     void guard_treatsExpiredRowAsAbsent() {
-        when(activeLoginRepository.findForUpdate("teacher", "tea-01")).thenReturn(Optional.of(
+        when(activeLoginRepository.findForUpdate("tea-01")).thenReturn(Optional.of(
                 row(DEVICE_B, "Edge / Win10", OffsetDateTime.now().minusDays(1))));
 
         AuthSessionStateService.SessionGuardOutcome outcome =
@@ -183,8 +183,23 @@ class AuthSessionStateServiceTest {
 
         assertThat(outcome.allowed()).isTrue();
         verify(activeLoginRepository).update(
-                eq("teacher"), eq("tea-01"), eq(DEVICE_A), eq("Chrome / Win32"),
+                eq("tea-01"), eq("teacher"), eq(DEVICE_A), eq("Chrome / Win32"),
                 any(OffsetDateTime.class), any(OffsetDateTime.class));
+    }
+
+    @Test
+    void guard_roleSwitchDoesNotBypassSingleDevice() {
+        // 复盘修正回归：同一账号换一个「信封 role」（客户端自选）再登录，仍按同一占用判定，
+        // 不能凭 role 不同在另一台设备拿到第二条并行会话。
+        when(activeLoginRepository.findForUpdate("stu-01")).thenReturn(Optional.of(
+                row(DEVICE_B, "Edge / Win10", OffsetDateTime.now().plusDays(5))));
+
+        AuthSessionStateService.SessionGuardOutcome outcome =
+                service.guardSingleDevice("stu-01", "teacher", DEVICE_A, "Chrome / Win32", false);
+
+        assertThat(outcome.allowed()).isFalse();
+        assertThat(outcome.deviceLabel()).isEqualTo("Edge / Win10");
+        verify(activeLoginRepository, never()).insert(any(), any(), any(), any(), any(), any());
     }
 
     @Test
