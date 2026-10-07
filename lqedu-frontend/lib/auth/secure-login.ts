@@ -30,6 +30,11 @@ export interface LoginConflict {
   message: string;
   deviceLabel?: string;
   lastSeenAt?: string;
+  /**
+   * 「替换会话」重试专用短时票据：由 BFF 在 409 响应里签发（两步验证已通过），
+   * 重试时原样带回即可免二次要码；不能由客户端构造（服务端验签 + 绑定账号/设备）。
+   */
+  twoFactorTicket?: string;
 }
 
 interface CredentialPayload {
@@ -152,9 +157,12 @@ export async function createSecureLoginEnvelope({
 export async function submitSecureLogin({
   envelope,
   replaceExisting,
+  twoFactorTicket,
 }: {
   envelope: SecureLoginEnvelope;
   replaceExisting: boolean;
+  /** 409 冲突响应下发的短时票据；「替换会话」重试时原样带回。 */
+  twoFactorTicket?: string;
 }) {
   const response = await fetch("/api/auth/login", {
     method: "POST",
@@ -163,6 +171,7 @@ export async function submitSecureLogin({
     body: JSON.stringify({
       envelope,
       conflictStrategy: replaceExisting ? "replace" : "reject",
+      ...(twoFactorTicket ? { twoFactorTicket } : {}),
     }),
   });
 

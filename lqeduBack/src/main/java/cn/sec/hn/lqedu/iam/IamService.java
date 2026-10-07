@@ -52,7 +52,8 @@ public class IamService {
         }
 
         // 两步验证（P1-20）：默认按「登录」处理（缺省即最严），已开启则校验验证码；
-        // verify-password 是会话内的当前密码步进校验（改密流程使用），不重复要码。
+        // verify-password 只验密码、不重复要码（改密步进校验；以及登录路由在「替换会话」
+        // 重试时凭短时票据走这里 —— 该票据担保两步验证刚已通过）。
         if (!PURPOSE_VERIFY_PASSWORD.equalsIgnoreCase(clean(request.purpose()))) {
             twoFactorService.enforceLogin(user.id(), request.totpCode());
         }

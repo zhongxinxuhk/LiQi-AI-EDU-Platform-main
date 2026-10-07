@@ -82,6 +82,8 @@ export function UniversityLogin({
   }, [t, title, view]);
 
   async function loginWithPassword(replaceExisting = false) {
+    // 「替换会话」重试：把 409 响应的短时票据原样带回（两步验证刚已通过，免二次要码）。
+    const twoFactorTicket = replaceExisting ? conflict?.twoFactorTicket : undefined;
     if (!agreed) {
       setError(t("errAgreement"));
       return;
@@ -111,7 +113,7 @@ export function UniversityLogin({
         challenge,
         totpCode: twoFactorRequired ? totpCode.trim() : undefined,
       });
-      const result = await submitSecureLogin({ envelope, replaceExisting });
+      const result = await submitSecureLogin({ envelope, replaceExisting, twoFactorTicket });
 
       if (!result.ok) {
         setConflict(result.conflict);
