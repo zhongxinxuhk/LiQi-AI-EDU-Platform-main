@@ -29,6 +29,11 @@ import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useClientMounted } from "@/lib/use-client-mounted";
 
+/*
+ * 门户首页（营销展示页）—— 按 §5.1.2 口径「标注保留」，不建 `sys_portal_content`：
+ * 本页不含任何接口取数，核心能力 / 技术架构 / 课程 / 资质均为静态展示内容；
+ * footer 显式标注「静态介绍页」，课程与实验数量为展示示例，绝不冒充实时数据。
+ */
 export default function HomePage() {
   return <HomeContent />;
 }
@@ -542,6 +547,9 @@ function HomeContent() {
       <footer className="relative z-10 border-t border-border/30 py-8 text-center">
         <p className="text-xs text-muted-foreground">
           © 2026 LiQi AI — {tCommon("appName")}
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t("staticDisplayNote")}
         </p>
       </footer>
     </div>
