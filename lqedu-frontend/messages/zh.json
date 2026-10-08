@@ -265,7 +265,7 @@
       "privacyPolicy": "隐私政策",
       "errEmailRequired": "请先填写邮箱地址。",
       "errCodeSendFailed": "验证码发送失败，请稍后重试。",
-      "codeSent": "验证码已发送，请查收邮箱。",
+      "codeSent": "邮件已发送，请查收邮箱。",
       "errAgreement": "请先阅读并同意用户协议和隐私政策。",
       "errEmailCodeRequired": "请填写邮箱和验证码。",
       "errRegisterFailed": "注册失败，请稍后重试。",

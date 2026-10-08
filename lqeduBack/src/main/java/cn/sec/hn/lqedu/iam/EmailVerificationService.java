@@ -30,9 +30,13 @@ public class EmailVerificationService {
 
     public EmailVerificationCodeResponse sendRegistrationCode(EmailVerificationCodeRequest request) {
         String email = normalizeEmail(request.email());
-        if (repository.findUserByEmail(email).isPresent()) {
-            throw new ApiException(HttpStatus.CONFLICT, "该邮箱已注册。");
-        }
+        // P1-3 防用户枚举：响应 / 限流 / 落库 / 失败面必须与「邮箱是否已注册」无关 ——
+        // 修复前对已注册邮箱直接抛 409「该邮箱已注册。」，未认证调用方可据此批量探测账号。
+        // 现在两条路径同构，仅邮件正文分叉：已注册邮箱收到「已注册提醒」（不含验证码，
+        // 避免把注册接口变成邮箱码登录 / 绕过两步验证）；其落库记录的验证码是从未寄出的
+        // 随机值，因此「连发两次的 429」「register 的错误码 / 过期 / 次数」这些观测
+        // 也无从反推邮箱是否已注册。
+        boolean emailRegistered = repository.findUserByEmail(email).isPresent();
         if (repository.existsRecentEmailVerification(email, PURPOSE_REGISTER, SEND_COOLDOWN_SECONDS)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "验证码发送过于频繁，请稍后再试。");
         }
@@ -43,7 +47,11 @@ public class EmailVerificationService {
         String code = generateCode();
         String salt = randomSalt();
         String hash = hash(email, code, salt);
-        smtpMailService.sendVerificationCode(email, code, CODE_TTL_MINUTES);
+        if (emailRegistered) {
+            smtpMailService.sendEmailAlreadyRegisteredNotice(email);
+        } else {
+            smtpMailService.sendVerificationCode(email, code, CODE_TTL_MINUTES);
+        }
         repository.createEmailVerificationCode(
                 email,
                 PURPOSE_REGISTER,

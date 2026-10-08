@@ -84,21 +84,37 @@ public class SmtpMailService {
     }
 
     public void sendVerificationCode(String email, String code, int expiresInMinutes) {
+        send(email, "LiQi AI 实训平台注册验证码", buildText(code, expiresInMinutes), buildHtml(code, expiresInMinutes));
+    }
+
+    /**
+     * 「该邮箱已注册」提醒（P1-3 防用户枚举）。
+     *
+     * <p>注册发码端点对已注册邮箱不再回 409，而是走与未注册邮箱相同的响应路径；
+     * 邮件正文是两条路径唯一的差异。因此这里必须与 {@link #sendVerificationCode}
+     * 共用同一投递实现（同一 SMTP 选路 / 每日计数 / 异常兜底）—— 否则「提醒模板」
+     * 一旦独有失败模式（如仅它构造失败），就又成了可枚举的信号。
+     */
+    public void sendEmailAlreadyRegisteredNotice(String email) {
+        send(email, "LiQi AI 实训平台注册提醒", buildRegisteredNoticeText(), buildRegisteredNoticeHtml());
+    }
+
+    private void send(String email, String subject, String text, String html) {
         SmtpMailConfigRecord config = requireAvailableServer(PURPOSE_REGISTER);
         JavaMailSenderImpl sender = buildSender(config);
         MimeMessage message = sender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
             helper.setTo(email);
-            helper.setSubject("LiQi AI 实训平台注册验证码");
+            helper.setSubject(subject);
             helper.setFrom(fromAddress(config));
-            helper.setText(buildText(code, expiresInMinutes), buildHtml(code, expiresInMinutes));
+            helper.setText(text, html);
             sender.send(message);
             repository.incrementSmtpDailySentCount(config.id(), LocalDate.now());
         } catch (MessagingException | UnsupportedEncodingException exception) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "验证码邮件构造失败，请检查发件人配置。");
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "注册邮件构造失败，请检查发件人配置。");
         } catch (MailException exception) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "验证码邮件发送失败，请检查 SMTP 服务器配置。");
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "注册邮件发送失败，请检查 SMTP 服务器配置。");
         }
     }
 
@@ -244,6 +260,25 @@ public class SmtpMailService {
                   <p>该验证码 %d 分钟内有效，请勿转发给他人。</p>
                 </div>
                 """.formatted(code, expiresInMinutes);
+    }
+
+    private static String buildRegisteredNoticeText() {
+        return """
+                您尝试用此邮箱注册 LiQi AI 实训平台账号，但该邮箱已注册。
+
+                如为本人操作：请直接登录平台；如忘记密码，请联系平台管理员重置。
+                如非本人操作：请忽略本邮件，您的账号不受影响。
+                """;
+    }
+
+    private static String buildRegisteredNoticeHtml() {
+        return """
+                <div style="font-family:Arial,'Microsoft YaHei',sans-serif;line-height:1.7;color:#111827">
+                  <p>您尝试用此邮箱注册 LiQi AI 实训平台账号，但该邮箱已注册。</p>
+                  <p>如为本人操作：请直接登录平台；如忘记密码，请联系平台管理员重置。</p>
+                  <p>如非本人操作：请忽略本邮件，您的账号不受影响。</p>
+                </div>
+                """;
     }
 
     private static String maskSecret(String value) {

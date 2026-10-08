@@ -82,10 +82,14 @@ public class IamService {
             emailVerificationService.verifyRegistrationCode(email, request.emailCode());
             return registerAdditionalRole(existingByEmail.get(), role);
         }
+        // P1-3 同类收口：用户名占位检查移到验证码校验之后 —— 修复前「无码即可 409」，
+        // 未认证调用方可用它探测任意用户名是否存在；现在必须先持有发往该邮箱的
+        // 有效验证码才会看到 409（代价：冲突时验证码已被消费，与并发下
+        // DuplicateKeyException 的既有口径一致）。
+        emailVerificationService.verifyRegistrationCode(email, request.emailCode());
         if (repository.findUserByUsername(username).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "账号已存在。");
         }
-        emailVerificationService.verifyRegistrationCode(email, request.emailCode());
 
         try {
             PasswordHashService.PasswordSecret secret = password == null ? null : passwordHashService.hash(username, password);
