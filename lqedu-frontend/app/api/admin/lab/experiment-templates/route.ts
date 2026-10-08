@@ -21,13 +21,12 @@ export const GET = withBff(async (request: Request) => {
 }, t("experimentTemplatesLoadFailed"));
 
 export const POST = withBff(async (request: Request) => {
-  const session = await requireAdminSession();
+  await requireAdminSession();
   const body = await request.json();
   return NextResponse.json(
     await backendAdminJson("/api/admin/experiment-templates", {
       method: "POST",
       body: JSON.stringify(body),
-      headers: { "X-LQEDU-Actor-User-Id": session.userId },
     })
   );
 }, t("experimentTemplateCreateFailed"));

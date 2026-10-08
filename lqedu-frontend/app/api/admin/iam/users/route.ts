@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
-import { adminActorHeaders, requireAdminSession } from "@/lib/auth/admin-guard";
+import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
 
@@ -21,11 +21,10 @@ export const GET = withBff(async (request: Request) => {
 }, t("usersLoadFailed"));
 
 export const DELETE = withBff(async (request: Request) => {
-  const session = await requireAdminSession();
+  await requireAdminSession();
   const body = await request.json();
   await backendAdminJson("/api/admin/iam/users", {
     method: "DELETE",
-    headers: adminActorHeaders(session.userId),
     body: JSON.stringify(body),
   });
   return new NextResponse(null, { status: 204 });

@@ -174,13 +174,48 @@ export async function backendAdminJson<T>(path: string, init?: RequestInit): Pro
   return readBackendJson<T>(response);
 }
 
+/**
+ * 身份/凭据头名（小写；`Headers` 大小写不敏感，按名字删除即可覆盖任意大小写变体）。
+ */
+const IDENTITY_HEADER_NAMES = ["x-lqedu-actor-user-id", "x-lqedu-actor-role"] as const;
+
+/**
+ * 管理端请求头装配 —— 全站**唯一**允许写入身份/凭据头的位置（P1-8 收口）。
+ *
+ * <p>后端在 P0-2 立项前只能信任 `X-LQEDU-Actor-*`（尚无真实会话），因此这些头
+ * 必须只从**服务端会话**派生、且任何 BFF handler 都无法覆盖：调用方传入的同名头
+ * （任意大小写）与 `Authorization` 一律先剥离、再用派生值写成。否则一个「把客户端头
+ * 透传进 init.headers」的普通拼写错误就会静默伪造身份与审计 actor。
+ *
+ * <p>Content-Type 缺省 application/json；其余自定义头（Accept 等）原样保留。
+ */
+function buildBackendAdminHeaders(
+  initHeaders: HeadersInit | undefined,
+  token: string,
+  actorHeaders: Record<string, string>,
+): Headers {
+  const headers = new Headers(initHeaders);
+  for (const name of IDENTITY_HEADER_NAMES) {
+    headers.delete(name);
+  }
+  headers.delete("authorization");
+  if (!headers.has("content-type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  headers.set("Authorization", `Basic ${token}`);
+  for (const [name, value] of Object.entries(actorHeaders)) {
+    headers.set(name, value);
+  }
+  return headers;
+}
+
 export async function backendAdminFetch(path: string, init?: RequestInit): Promise<Response> {
   // 不得回退到默认凭据：缺失即抛错，避免以 admin/admin 静默调用后端
   const username = requireAdminCredential(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME");
   const password = requireAdminCredential(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD");
   const token = Buffer.from(`${username}:${password}`).toString("base64");
   const session = await getSession().catch(() => null);
-  const actorHeaders = session
+  const actorHeaders: Record<string, string> = session
     ? {
         "X-LQEDU-Actor-User-Id": session.userId,
         ...(session.role ? { "X-LQEDU-Actor-Role": session.role } : {}),
@@ -189,12 +224,7 @@ export async function backendAdminFetch(path: string, init?: RequestInit): Promi
 
   return fetchBackend(backendUrl(path), {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Basic ${token}`,
-      ...actorHeaders,
-      ...init?.headers,
-    },
+    headers: buildBackendAdminHeaders(init?.headers, token, actorHeaders),
     cache: "no-store",
   });
 }

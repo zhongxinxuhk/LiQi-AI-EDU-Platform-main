@@ -12,9 +12,3 @@ import { requireRole } from "@/lib/bff";
 export async function requireAdminSession() {
   return requireRole("admin");
 }
-
-export function adminActorHeaders(userId: string) {
-  return {
-    "X-LQEDU-Actor-User-Id": userId,
-  };
-}

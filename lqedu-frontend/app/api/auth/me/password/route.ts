@@ -52,9 +52,6 @@ export const PUT = withBff(async (request: Request) => {
 
   await backendAdminJson(`/api/admin/iam/users/${session.userId}/reset-password`, {
     method: "POST",
-    headers: {
-      "X-LQEDU-Actor-User-Id": session.userId,
-    },
     body: JSON.stringify({ password: newPassword }),
   });
 

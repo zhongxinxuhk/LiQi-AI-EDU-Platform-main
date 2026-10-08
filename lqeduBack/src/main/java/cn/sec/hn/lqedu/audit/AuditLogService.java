@@ -5,10 +5,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class AuditLogService {
+    /** actor 角色头白名单（P1-8）：与 AuthRole 三值一致，见 normalizeActorRole。 */
+    private static final Set<String> ACTOR_ROLES = Set.of("student", "teacher", "admin");
+
     private final AuditLogRepository repository;
 
     public AuditLogService(AuditLogRepository repository) {
@@ -73,7 +77,7 @@ public class AuditLogService {
         repository.insert(
                 AuditEventType.OPERATION,
                 actorUserId,
-                clean(actorRole),
+                normalizeActorRole(actorRole),
                 null,
                 clean(action) == null ? "用户操作" : clean(action),
                 clean(target),
@@ -102,7 +106,7 @@ public class AuditLogService {
         repository.insert(
                 eventType == null ? AuditEventType.OPERATION : eventType,
                 actorUserId,
-                clean(actorRole),
+                normalizeActorRole(actorRole),
                 null,
                 clean(action) == null ? "用户操作" : clean(action),
                 clean(target),
@@ -178,6 +182,19 @@ public class AuditLogService {
             return null;
         }
         return identity.roles().get(0).name();
+    }
+
+    /**
+     * 归一化请求头来源的 actor 角色（P1-8 收口）。
+     *
+     * <p>后端在 P0-2 立项前信任 {@code X-LQEDU-Actor-Role}，但它是<b>外部字符串</b>：
+     * 未校验直接落库会以任意长文本污染审计（{@code audit_log.actor_role} 仅 VARCHAR(32)），
+     * 也可能把伪造角色写进归属记录。只接受与 {@code AuthRole} 相同的三个角色，
+     * 其余一律记为 null（未知角色）——不转发原文，也不把它当合法身份。
+     */
+    static String normalizeActorRole(String value) {
+        String cleaned = clean(value);
+        return cleaned != null && ACTOR_ROLES.contains(cleaned) ? cleaned : null;
     }
 
     private static String clean(String value) {

@@ -12,13 +12,12 @@ export const GET = withBff(async () => {
 }, t("labImagesLoadFailed"));
 
 export const POST = withBff(async (request: Request) => {
-  const session = await requireAdminSession();
+  await requireAdminSession();
   const body = await request.json();
   return NextResponse.json(
     await backendAdminJson("/api/admin/lab-images", {
       method: "POST",
       body: JSON.stringify(body),
-      headers: { "X-LQEDU-Actor-User-Id": session.userId },
     })
   );
 }, t("labImageCreateFailed"));

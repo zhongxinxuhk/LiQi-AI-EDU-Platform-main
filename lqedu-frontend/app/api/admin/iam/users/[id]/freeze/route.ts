@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
-import { adminActorHeaders, requireAdminSession } from "@/lib/auth/admin-guard";
+import { requireAdminSession } from "@/lib/auth/admin-guard";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
 
@@ -10,11 +10,10 @@ export const POST = withBff(async (
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) => {
-  const session = await requireAdminSession();
+  await requireAdminSession();
   const { id } = await params;
   return NextResponse.json(await backendAdminJson(`/api/admin/iam/users/${id}/freeze`, {
     method: "POST",
-    headers: adminActorHeaders(session.userId),
     body: JSON.stringify({}),
   }));
 }, t("userFreezeFailed"));
