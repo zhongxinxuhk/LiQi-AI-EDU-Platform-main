@@ -104,6 +104,16 @@ class CourseStudentListDbIT {
     }
 
     @Test
+    void boundedQueriesApplyLimitWithStableOrdering() {
+        assertThat(repository.listCoursesByTeacher(teacherWang, 1))
+                .extracting(CourseRecord::name).containsExactly("课程二");
+        assertThat(repository.listCoursesForStudent(studentYi, 1))
+                .extracting(CourseRecord::name).containsExactly("课程二");
+        assertThat(repository.listCoursesByClass(classOne, 10))
+                .extracting(CourseRecord::name).containsExactly("课程二", "课程一");
+    }
+
+    @Test
     void batchRelationLookupHandlesEmptyIdList() {
         assertThat(repository.listTeachersByCourseIds(List.of())).isEmpty();
         assertThat(repository.listClassesByCourseIds(List.of())).isEmpty();

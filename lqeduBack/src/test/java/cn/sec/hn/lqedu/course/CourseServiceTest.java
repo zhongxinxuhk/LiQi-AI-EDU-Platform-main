@@ -124,6 +124,25 @@ class CourseServiceTest {
     }
 
     @Test
+    void listTeacherCourses_appliesBoundedLimit() {
+        when(repository.listCoursesByTeacher(teacherId, 100)).thenReturn(List.of());
+
+        assertThat(service.listTeacherCourses(teacherId)).isEmpty();
+
+        verify(repository).listCoursesByTeacher(teacherId, 100);
+        verify(repository, never()).listCoursesByTeacher(teacherId);
+    }
+
+    @Test
+    void listCoursesByClass_appliesBoundedLimit() {
+        when(repository.listCoursesByClass(classId, 100)).thenReturn(List.of());
+
+        assertThat(service.listCoursesByClass(classId)).isEmpty();
+
+        verify(repository).listCoursesByClass(classId, 100);
+    }
+
+    @Test
     void listStudentCourses_missingStudent_throwsBadRequest() {
         assertThatThrownBy(() -> service.listStudentCourses(null))
                 .isInstanceOf(ApiException.class)
@@ -134,7 +153,7 @@ class CourseServiceTest {
     @Test
     void listStudentCourses_filtersToAuthorizedCoursesOnly() {
         CourseRecord authorized = sampleRecord(courseId, "AI101", "深度学习", "ACTIVE");
-        when(repository.listCoursesForStudent(studentId)).thenReturn(List.of(authorized));
+        when(repository.listCoursesForStudent(studentId, 100)).thenReturn(List.of(authorized));
         when(repository.listTeachersByCourseIds(List.of(courseId))).thenReturn(List.of(
                 new CourseTeacherRecord(courseId, teacherId, "王老师", "主讲", "ACTIVE")));
         when(repository.listClassesByCourseIds(List.of(courseId))).thenReturn(List.of());
@@ -150,7 +169,7 @@ class CourseServiceTest {
 
     @Test
     void listStudentCourses_noCourses_skipsRelationQueries() {
-        when(repository.listCoursesForStudent(studentId)).thenReturn(List.of());
+        when(repository.listCoursesForStudent(studentId, 100)).thenReturn(List.of());
 
         assertThat(service.listStudentCourses(studentId)).isEmpty();
 

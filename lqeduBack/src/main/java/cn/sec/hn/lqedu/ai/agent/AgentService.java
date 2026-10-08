@@ -12,6 +12,9 @@ import java.util.UUID;
 
 @Service
 public class AgentService {
+    /** 学生运行记录列表上限：与仓储层 clamp（1..100）一致，防无界返回；固定「最近 50 条」。 */
+    private static final int RUN_LIST_LIMIT = 50;
+
     private final AgentRepository repository;
     private final CourseRepository courseRepository;
     private final CourseCurriculumRepository curriculumRepository;
@@ -99,7 +102,7 @@ public class AgentService {
 
     public List<AgentRunResponse> listRunsForStudent(UUID studentId) {
         requireNotNull(studentId, "学生不能为空。");
-        return repository.listRunsByUser(studentId, 50);
+        return repository.listRunsByUser(studentId, RUN_LIST_LIMIT);
     }
 
     private String mockExecute(AgentFlowRecord flow, String input) {

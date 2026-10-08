@@ -56,31 +56,61 @@ public class CourseRepository {
         return total == null ? 0 : total;
     }
 
+    /** 教师课程（无上限）：仅聚合 / 计数路径使用；列表接口请用带 limit 的重载。 */
     public List<CourseRecord> listCoursesByTeacher(UUID teacherId) {
-        return jdbcTemplate.query(COURSE_SELECT + """
+        return queryCoursesByTeacher(teacherId, null);
+    }
+
+    /** 教师课程（列表口径）：LIMIT 下推 SQL，超限截断最旧（更新倒序），防无界返回。 */
+    public List<CourseRecord> listCoursesByTeacher(UUID teacherId, int limit) {
+        return queryCoursesByTeacher(teacherId, Math.max(limit, 1));
+    }
+
+    private List<CourseRecord> queryCoursesByTeacher(UUID teacherId, Integer limit) {
+        String sql = COURSE_SELECT + """
                  JOIN edu_course_teacher own ON own.course_id = c.id
                  WHERE own.teacher_id = ?
                    AND own.status = 'ACTIVE'
                    AND c.status = 'ACTIVE'
-                """ + GROUP_ORDER, this::mapCourse, teacherId);
+                """ + GROUP_ORDER;
+        if (limit == null) {
+            return jdbcTemplate.query(sql, this::mapCourse, teacherId);
+        }
+        return jdbcTemplate.query(sql + " LIMIT ?", this::mapCourse, teacherId, limit);
     }
 
+    /** 学生课程（无上限）：仅聚合 / 计数路径使用；列表接口请用带 limit 的重载。 */
     public List<CourseRecord> listCoursesForStudent(UUID studentId) {
-        return jdbcTemplate.query(COURSE_SELECT + """
+        return queryCoursesForStudent(studentId, null);
+    }
+
+    /** 学生课程（列表口径）：LIMIT 下推 SQL，超限截断最旧（更新倒序），防无界返回。 */
+    public List<CourseRecord> listCoursesForStudent(UUID studentId, int limit) {
+        return queryCoursesForStudent(studentId, Math.max(limit, 1));
+    }
+
+    private List<CourseRecord> queryCoursesForStudent(UUID studentId, Integer limit) {
+        String sql = COURSE_SELECT + """
                  JOIN edu_course_class sc ON sc.course_id = c.id AND sc.status = 'ACTIVE'
                  JOIN edu_class cl ON cl.id = sc.class_id AND cl.status = 'ACTIVE'
                  JOIN edu_class_student st ON st.class_id = cl.id AND st.student_id = ? AND st.status = 'ACTIVE'
                  WHERE c.status = 'ACTIVE'
-                """ + GROUP_ORDER, this::mapCourse, studentId);
+                """ + GROUP_ORDER;
+        if (limit == null) {
+            return jdbcTemplate.query(sql, this::mapCourse, studentId);
+        }
+        return jdbcTemplate.query(sql + " LIMIT ?", this::mapCourse, studentId, limit);
     }
 
-    public List<CourseRecord> listCoursesByClass(UUID classId) {
-        return jdbcTemplate.query(COURSE_SELECT + """
+    /** 班级课程（列表口径）：LIMIT 下推 SQL，超限截断最旧（更新倒序），防无界返回。 */
+    public List<CourseRecord> listCoursesByClass(UUID classId, int limit) {
+        String sql = COURSE_SELECT + """
                  JOIN edu_course_class bc ON bc.course_id = c.id
                  WHERE bc.class_id = ?
                    AND bc.status = 'ACTIVE'
                    AND c.status = 'ACTIVE'
-                """ + GROUP_ORDER, this::mapCourse, classId);
+                """ + GROUP_ORDER;
+        return jdbcTemplate.query(sql + " LIMIT ?", this::mapCourse, classId, Math.max(limit, 1));
     }
 
     public Optional<CourseRecord> findCourseById(UUID id) {

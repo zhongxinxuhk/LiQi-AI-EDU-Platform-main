@@ -110,6 +110,15 @@ class AgentServiceTest {
     }
 
     @Test
+    void listRunsForStudent_appliesBoundedLimit() {
+        when(repository.listRunsByUser(studentId, 50)).thenReturn(List.of());
+
+        assertThat(service.listRunsForStudent(studentId)).isEmpty();
+
+        verify(repository).listRunsByUser(studentId, 50);
+    }
+
+    @Test
     void listForStudent_returnsRepositoryVisibleSet() {
         List<AgentFlowRecord> rows = List.of(
                 flow("PUBLISHED", null, teacherId),

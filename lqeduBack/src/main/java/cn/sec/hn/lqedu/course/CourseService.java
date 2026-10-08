@@ -15,6 +15,12 @@ import java.util.stream.Collectors;
 
 @Service
 public class CourseService {
+    /**
+     * 维度课程列表（教师 / 学生 / 班级）单次返回上限：与管理端 pageSize clamp（100）、
+     * Agent 运行记录上限同量级；超限按既有排序截断最旧（updated_at DESC），防无界响应。
+     */
+    private static final int COURSE_LIST_LIMIT = 100;
+
     private final CourseRepository repository;
 
     public CourseService(CourseRepository repository) {
@@ -96,7 +102,7 @@ public class CourseService {
 
     public List<CourseResponse> listTeacherCourses(UUID teacherId) {
         requireNotNull(teacherId, "教师不能为空。");
-        return repository.listCoursesByTeacher(teacherId).stream()
+        return repository.listCoursesByTeacher(teacherId, COURSE_LIST_LIMIT).stream()
                 .map(record -> toResponse(record))
                 .toList();
     }
@@ -130,7 +136,7 @@ public class CourseService {
 
     public List<CourseResponse> listStudentCourses(UUID studentId) {
         requireNotNull(studentId, "学生不能为空。");
-        List<CourseRecord> records = repository.listCoursesForStudent(studentId);
+        List<CourseRecord> records = repository.listCoursesForStudent(studentId, COURSE_LIST_LIMIT);
         if (records.isEmpty()) {
             return List.of();
         }
@@ -150,7 +156,7 @@ public class CourseService {
 
     public List<CourseResponse> listCoursesByClass(UUID classId) {
         requireNotNull(classId, "班级不能为空。");
-        return repository.listCoursesByClass(classId).stream()
+        return repository.listCoursesByClass(classId, COURSE_LIST_LIMIT).stream()
                 .map(record -> toResponse(record))
                 .toList();
     }
