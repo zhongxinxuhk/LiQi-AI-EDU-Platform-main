@@ -187,19 +187,22 @@ const IDENTITY_HEADER_NAMES = ["x-lqedu-actor-user-id", "x-lqedu-actor-role"] as
  * （任意大小写）与 `Authorization` 一律先剥离、再用派生值写成。否则一个「把客户端头
  * 透传进 init.headers」的普通拼写错误就会静默伪造身份与审计 actor。
  *
- * <p>Content-Type 缺省 application/json；其余自定义头（Accept 等）原样保留。
+ * <p>Content-Type 缺省 application/json；`FormData` 请求体除外 —— multipart 的
+ * Content-Type 必须由 fetch 生成（含 boundary），预置 JSON 会让后端收到错误的类型。
+ * 其余自定义头（Accept 等）原样保留。
  */
 function buildBackendAdminHeaders(
   initHeaders: HeadersInit | undefined,
   token: string,
   actorHeaders: Record<string, string>,
+  body?: BodyInit | null,
 ): Headers {
   const headers = new Headers(initHeaders);
   for (const name of IDENTITY_HEADER_NAMES) {
     headers.delete(name);
   }
   headers.delete("authorization");
-  if (!headers.has("content-type")) {
+  if (!headers.has("content-type") && !(body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
   headers.set("Authorization", `Basic ${token}`);
@@ -224,7 +227,7 @@ export async function backendAdminFetch(path: string, init?: RequestInit): Promi
 
   return fetchBackend(backendUrl(path), {
     ...init,
-    headers: buildBackendAdminHeaders(init?.headers, token, actorHeaders),
+    headers: buildBackendAdminHeaders(init?.headers, token, actorHeaders, init?.body),
     cache: "no-store",
   });
 }

@@ -109,4 +109,16 @@ describe("backendAdminFetch 身份头装配（P1-8 收口）", () => {
     expect(headers.get("Accept")).toBe("text/event-stream");
     expect(headers.get("Content-Type")).toBe("application/octet-stream");
   });
+
+  it("FormData 请求体：不预置 JSON，Content-Type 交给 fetch 生成 multipart 边界", async () => {
+    getSessionMock.mockResolvedValue(null);
+
+    const form = new FormData();
+    form.set("avatar", new File([new Uint8Array([1, 2, 3])], "avatar.png", { type: "image/png" }));
+    await backendAdminFetch("/api/admin/example", { method: "POST", body: form });
+
+    const requestHeaders = capturedHeaders();
+    expect(requestHeaders.get("Content-Type")).toBeNull();
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(form);
+  });
 });
