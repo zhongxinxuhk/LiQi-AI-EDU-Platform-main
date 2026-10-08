@@ -11,32 +11,78 @@ import java.util.UUID;
 
 @Repository
 public class RagRepository {
+    private static final String KB_SELECT = """
+            SELECT kb.id, kb.name, kb.scope, kb.course_id, kb.owner_id, kb.status,
+                   (SELECT COUNT(*) FROM rag_document d WHERE d.kb_id = kb.id AND d.status = 'ACTIVE') AS document_count,
+                   (SELECT COUNT(*) FROM rag_chunk c WHERE c.kb_id = kb.id) AS chunk_count
+              FROM rag_knowledge_base kb
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public RagRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<KnowledgeBaseRecord> listKnowledgeBases(UUID ownerId, UUID courseId) {
-        ArrayList<Object> args = new ArrayList<>();
-        List<String> clauses = new ArrayList<>();
-        if (ownerId != null) {
-            clauses.add("kb.owner_id = ?");
-            args.add(ownerId);
-        }
-        if (courseId != null) {
-            clauses.add("kb.course_id = ?");
-            args.add(courseId);
-        }
-        String where = clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
-        return jdbcTemplate.query("""
-                SELECT kb.id, kb.name, kb.scope, kb.course_id, kb.owner_id, kb.status,
-                       (SELECT COUNT(*) FROM rag_document d WHERE d.kb_id = kb.id AND d.status = 'ACTIVE') AS document_count,
-                       (SELECT COUNT(*) FROM rag_chunk c WHERE c.kb_id = kb.id) AS chunk_count
-                  FROM rag_knowledge_base kb
-                """ + where + """
+    /**
+     * 学生可见知识库（单条 SQL 下推，替代「全表 + 逐条授权查询」）：
+     * PUBLIC 全量；COURSE 且存在学生 ACTIVE 班级授权；其余 scope 仅创建者本人可见。
+     * 可见性口径与 {@code RagService#canStudentAccess} 一致，排序保持 created_at DESC。
+     */
+    public List<KnowledgeBaseRecord> listKnowledgeBasesForStudent(UUID studentId) {
+        return jdbcTemplate.query(KB_SELECT + """
+                 WHERE kb.status = 'ACTIVE'
+                   AND (
+                         kb.scope = 'PUBLIC'
+                      OR (kb.scope = 'COURSE'
+                          AND kb.course_id IS NOT NULL
+                          AND EXISTS (
+                              SELECT 1
+                                FROM edu_course_class cc
+                                JOIN edu_class cl ON cl.id = cc.class_id AND cl.status = 'ACTIVE'
+                                JOIN edu_class_student st ON st.class_id = cl.id
+                               WHERE cc.course_id = kb.course_id
+                                 AND cc.status = 'ACTIVE'
+                                 AND st.student_id = ?
+                                 AND st.status = 'ACTIVE'
+                          ))
+                      OR (kb.scope NOT IN ('PUBLIC', 'COURSE') AND kb.owner_id = ?)
+                   )
                  ORDER BY kb.created_at DESC
-                """, (rs, rowNum) -> new KnowledgeBaseRecord(
+                """, this::mapKnowledgeBase, studentId, studentId);
+    }
+
+    /**
+     * 教师可用知识库（单条 SQL 下推，替代「全表 + 逐条 teacherOwnsCourse」）：
+     * 本人创建的在前、其任教课程下的在后，两段内部均按 created_at DESC。
+     */
+    public List<KnowledgeBaseRecord> listKnowledgeBasesForTeacher(UUID teacherId) {
+        return jdbcTemplate.query(KB_SELECT + """
+                 WHERE kb.owner_id = ?
+                    OR (kb.course_id IS NOT NULL
+                        AND EXISTS (
+                            SELECT 1
+                              FROM edu_course_teacher ct
+                             WHERE ct.course_id = kb.course_id
+                               AND ct.teacher_id = ?
+                               AND ct.status = 'ACTIVE'
+                        ))
+                 ORDER BY CASE WHEN kb.owner_id = ? THEN 0 ELSE 1 END, kb.created_at DESC
+                """, this::mapKnowledgeBase, teacherId, teacherId, teacherId);
+    }
+
+    public Optional<KnowledgeBaseRecord> findKnowledgeBaseById(UUID id) {
+        try {
+            return Optional.ofNullable(jdbcTemplate.queryForObject(KB_SELECT + """
+                     WHERE kb.id = ?
+                    """, this::mapKnowledgeBase, id));
+        } catch (EmptyResultDataAccessException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private KnowledgeBaseRecord mapKnowledgeBase(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        return new KnowledgeBaseRecord(
                 rs.getObject("id", UUID.class),
                 rs.getString("name"),
                 rs.getString("scope"),
@@ -45,30 +91,7 @@ public class RagRepository {
                 rs.getString("status"),
                 rs.getLong("document_count"),
                 rs.getLong("chunk_count")
-        ), args.toArray());
-    }
-
-    public Optional<KnowledgeBaseRecord> findKnowledgeBaseById(UUID id) {
-        try {
-            return Optional.ofNullable(jdbcTemplate.queryForObject("""
-                    SELECT kb.id, kb.name, kb.scope, kb.course_id, kb.owner_id, kb.status,
-                           (SELECT COUNT(*) FROM rag_document d WHERE d.kb_id = kb.id AND d.status = 'ACTIVE') AS document_count,
-                           (SELECT COUNT(*) FROM rag_chunk c WHERE c.kb_id = kb.id) AS chunk_count
-                      FROM rag_knowledge_base kb
-                     WHERE kb.id = ?
-                    """, (rs, rowNum) -> new KnowledgeBaseRecord(
-                    rs.getObject("id", UUID.class),
-                    rs.getString("name"),
-                    rs.getString("scope"),
-                    rs.getObject("course_id", UUID.class),
-                    rs.getObject("owner_id", UUID.class),
-                    rs.getString("status"),
-                    rs.getLong("document_count"),
-                    rs.getLong("chunk_count")
-            ), id));
-        } catch (EmptyResultDataAccessException ignored) {
-            return Optional.empty();
-        }
+        );
     }
 
     public KnowledgeBaseRecord createKnowledgeBase(KnowledgeBaseUpsertRequest request, UUID ownerId) {

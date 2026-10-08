@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -199,6 +200,38 @@ public class CourseRepository {
                    AND status = 'ACTIVE'
                  ORDER BY created_at ASC
                 """, this::mapClass, courseId);
+    }
+
+    public List<CourseTeacherRecord> listTeachersByCourseIds(List<UUID> courseIds) {
+        if (courseIds == null || courseIds.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = String.join(", ", Collections.nCopies(courseIds.size(), "?"));
+        return jdbcTemplate.query("""
+                SELECT ct.course_id, ct.teacher_id, ct.role_label, ct.status,
+                       COALESCE(u.display_name_zh, u.display_name_en, u.username) AS teacher_name
+                  FROM edu_course_teacher ct
+                  JOIN app_user u ON u.id = ct.teacher_id
+                 WHERE ct.course_id IN (""" + placeholders + """
+                )
+                   AND ct.status = 'ACTIVE'
+                 ORDER BY ct.created_at ASC
+                """, this::mapTeacher, courseIds.toArray());
+    }
+
+    public List<CourseClassRecord> listClassesByCourseIds(List<UUID> courseIds) {
+        if (courseIds == null || courseIds.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = String.join(", ", Collections.nCopies(courseIds.size(), "?"));
+        return jdbcTemplate.query("""
+                SELECT course_id, class_id, status
+                  FROM edu_course_class
+                 WHERE course_id IN (""" + placeholders + """
+                )
+                   AND status = 'ACTIVE'
+                 ORDER BY created_at ASC
+                """, this::mapClass, courseIds.toArray());
     }
 
     private String buildCourseWhere(String query, String status, List<Object> args) {

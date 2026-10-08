@@ -28,13 +28,7 @@ public class AgentService {
 
     public List<AgentFlowRecord> listForTeacher(UUID teacherId) {
         requireTeacherId(teacherId);
-        List<AgentFlowRecord> own = repository.listFlows(teacherId);
-        List<AgentFlowRecord> courseFlows = repository.listFlows(null).stream()
-                .filter(flow -> flow.courseId() != null && courseRepository.teacherOwnsCourse(flow.courseId(), teacherId))
-                .toList();
-        return java.util.stream.Stream.concat(own.stream(), courseFlows.stream())
-                .distinct()
-                .toList();
+        return repository.listFlowsForTeacher(teacherId);
     }
 
     public AgentFlowRecord createFlow(UUID teacherId, AgentFlowUpsertRequest request) {
@@ -63,11 +57,7 @@ public class AgentService {
 
     public List<AgentFlowRecord> listForStudent(UUID studentId) {
         requireNotNull(studentId, "学生不能为空。");
-        return repository.listFlows(null).stream()
-                .filter(flow -> "PUBLISHED".equals(flow.status()))
-                .filter(flow -> flow.courseId() == null
-                        || curriculumRepository.studentAuthorizedForCourse(studentId, flow.courseId()))
-                .toList();
+        return repository.listFlowsForStudent(studentId);
     }
 
     /**

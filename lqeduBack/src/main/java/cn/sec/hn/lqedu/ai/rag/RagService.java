@@ -31,16 +31,7 @@ public class RagService {
 
     public List<KnowledgeBaseRecord> listForTeacher(UUID teacherId) {
         requireNotNull(teacherId, "教师不能为空。");
-        List<KnowledgeBaseRecord> own = repository.listKnowledgeBases(teacherId, null);
-        List<KnowledgeBaseRecord> teacherCourses = new ArrayList<>();
-        for (KnowledgeBaseRecord kb : repository.listKnowledgeBases(null, null)) {
-            if (kb.courseId() != null && courseRepository.teacherOwnsCourse(kb.courseId(), teacherId)
-                    && own.stream().noneMatch(item -> item.id().equals(kb.id()))) {
-                teacherCourses.add(kb);
-            }
-        }
-        own.addAll(teacherCourses);
-        return own;
+        return repository.listKnowledgeBasesForTeacher(teacherId);
     }
 
     public KnowledgeBaseRecord createKnowledgeBase(
@@ -75,13 +66,7 @@ public class RagService {
 
     public List<KnowledgeBaseRecord> listForStudent(UUID studentId) {
         requireNotNull(studentId, "学生不能为空。");
-        List<KnowledgeBaseRecord> visible = new ArrayList<>();
-        for (KnowledgeBaseRecord kb : repository.listKnowledgeBases(null, null)) {
-            if ("ACTIVE".equals(kb.status()) && canStudentAccess(studentId, kb)) {
-                visible.add(kb);
-            }
-        }
-        return visible;
+        return repository.listKnowledgeBasesForStudent(studentId);
     }
 
     public RagQueryResponse query(UUID studentId, UUID kbId, QueryRequest request) {

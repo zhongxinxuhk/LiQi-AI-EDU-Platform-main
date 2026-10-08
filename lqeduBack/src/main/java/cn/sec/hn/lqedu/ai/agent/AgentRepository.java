@@ -10,31 +10,62 @@ import java.util.UUID;
 
 @Repository
 public class AgentRepository {
+    private static final String FLOW_SELECT = """
+            SELECT f.id, f.name, f.description, f.definition, f.status, f.course_id, f.created_by,
+                   (SELECT COUNT(*) FROM ai_agent_run r WHERE r.flow_id = f.id) AS run_count
+              FROM ai_agent_flow f
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public AgentRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<AgentFlowRecord> listFlows(UUID createdBy) {
-        String sql = """
-                SELECT f.id, f.name, f.description, f.definition, f.status, f.course_id, f.created_by,
-                       (SELECT COUNT(*) FROM ai_agent_run r WHERE r.flow_id = f.id) AS run_count
-                  FROM ai_agent_flow f
-                """;
-        if (createdBy != null) {
-            sql += " WHERE f.created_by = ?";
-            return jdbcTemplate.query(sql + " ORDER BY f.updated_at DESC", this::mapFlow, createdBy);
-        }
-        return jdbcTemplate.query(sql + " ORDER BY f.updated_at DESC", this::mapFlow);
+    /**
+     * 学生可见流程（单条 SQL 下推，替代「全表 + 逐条授权查询」）：
+     * PUBLISHED 且为全局（无课程）或学生经有效班级授权，排序保持 updated_at DESC。
+     */
+    public List<AgentFlowRecord> listFlowsForStudent(UUID studentId) {
+        return jdbcTemplate.query(FLOW_SELECT + """
+                 WHERE f.status = 'PUBLISHED'
+                   AND (f.course_id IS NULL
+                        OR EXISTS (
+                            SELECT 1
+                              FROM edu_course_class cc
+                              JOIN edu_class cl ON cl.id = cc.class_id AND cl.status = 'ACTIVE'
+                              JOIN edu_class_student st ON st.class_id = cl.id
+                             WHERE cc.course_id = f.course_id
+                               AND cc.status = 'ACTIVE'
+                               AND st.student_id = ?
+                               AND st.status = 'ACTIVE'
+                        ))
+                 ORDER BY f.updated_at DESC
+                """, this::mapFlow, studentId);
+    }
+
+    /**
+     * 教师可用流程（单条 SQL 下推，替代「全表 + 逐条 teacherOwnsCourse + 去重」）：
+     * 本人创建的在前、其任教课程下的在后；两段内部均按 updated_at DESC。
+     */
+    public List<AgentFlowRecord> listFlowsForTeacher(UUID teacherId) {
+        return jdbcTemplate.query(FLOW_SELECT + """
+                 WHERE f.created_by = ?
+                    OR (f.course_id IS NOT NULL
+                        AND EXISTS (
+                            SELECT 1
+                              FROM edu_course_teacher ct
+                             WHERE ct.course_id = f.course_id
+                               AND ct.teacher_id = ?
+                               AND ct.status = 'ACTIVE'
+                        ))
+                 ORDER BY CASE WHEN f.created_by = ? THEN 0 ELSE 1 END, f.updated_at DESC
+                """, this::mapFlow, teacherId, teacherId, teacherId);
     }
 
     public Optional<AgentFlowRecord> findFlowById(UUID id) {
         try {
-            return Optional.ofNullable(jdbcTemplate.queryForObject("""
-                    SELECT f.id, f.name, f.description, f.definition, f.status, f.course_id, f.created_by,
-                           (SELECT COUNT(*) FROM ai_agent_run r WHERE r.flow_id = f.id) AS run_count
-                      FROM ai_agent_flow f
+            return Optional.ofNullable(jdbcTemplate.queryForObject(FLOW_SELECT + """
                      WHERE f.id = ?
                     """, this::mapFlow, id));
         } catch (EmptyResultDataAccessException ignored) {

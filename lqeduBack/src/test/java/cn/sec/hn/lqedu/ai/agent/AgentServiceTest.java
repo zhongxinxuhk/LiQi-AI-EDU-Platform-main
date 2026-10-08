@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -109,18 +110,24 @@ class AgentServiceTest {
     }
 
     @Test
-    void listForStudent_filtersToPublishedAndAuthorized() {
-        UUID courseId = UUID.randomUUID();
-        List<AgentFlowRecord> all = List.of(
+    void listForStudent_returnsRepositoryVisibleSet() {
+        List<AgentFlowRecord> rows = List.of(
                 flow("PUBLISHED", null, teacherId),
-                flow("PUBLISHED", courseId, teacherId),
-                flow("DRAFT", null, teacherId),
                 flow("PUBLISHED", UUID.randomUUID(), teacherId));
-        when(repository.listFlows(null)).thenReturn(all);
-        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(true);
+        when(repository.listFlowsForStudent(studentId)).thenReturn(rows);
 
         List<AgentFlowRecord> visible = service.listForStudent(studentId);
 
         assertThat(visible).hasSize(2);
+        verifyNoInteractions(curriculumRepository);
+    }
+
+    @Test
+    void listForTeacher_returnsRepositoryVisibleSet() {
+        List<AgentFlowRecord> rows = List.of(flow("DRAFT", null, teacherId));
+        when(repository.listFlowsForTeacher(teacherId)).thenReturn(rows);
+
+        assertThat(service.listForTeacher(teacherId)).containsExactlyElementsOf(rows);
+        verifyNoInteractions(curriculumRepository);
     }
 }

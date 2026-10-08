@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,17 +56,27 @@ class RagServiceTest {
     }
 
     @Test
-    void listForStudent_includesPublicAndCourseScoped() {
+    void listForStudent_returnsRepositoryVisibleSet() {
         KnowledgeBaseRecord publicKb = kb("PUBLIC", null, otherOwner);
         KnowledgeBaseRecord courseKb = kb("COURSE", courseId, otherOwner);
-        KnowledgeBaseRecord privateKb = kb("PERSONAL", null, otherOwner);
-        when(repository.listKnowledgeBases(null, null)).thenReturn(List.of(publicKb, courseKb, privateKb));
-        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(true);
+        when(repository.listKnowledgeBasesForStudent(studentId)).thenReturn(List.of(publicKb, courseKb));
 
         List<KnowledgeBaseRecord> visible = service.listForStudent(studentId);
 
         assertThat(visible).hasSize(2);
-        assertThat(visible).extracting(KnowledgeBaseRecord::scope).containsExactlyInAnyOrder("PUBLIC", "COURSE");
+        assertThat(visible).extracting(KnowledgeBaseRecord::scope).containsExactly("PUBLIC", "COURSE");
+        verifyNoInteractions(curriculumRepository);
+    }
+
+    @Test
+    void listForTeacher_returnsRepositoryVisibleSet() {
+        KnowledgeBaseRecord own = kb("PERSONAL", null, teacherId);
+        when(repository.listKnowledgeBasesForTeacher(teacherId)).thenReturn(List.of(own));
+
+        List<KnowledgeBaseRecord> visible = service.listForTeacher(teacherId);
+
+        assertThat(visible).containsExactly(own);
+        verifyNoInteractions(curriculumRepository);
     }
 
     @Test

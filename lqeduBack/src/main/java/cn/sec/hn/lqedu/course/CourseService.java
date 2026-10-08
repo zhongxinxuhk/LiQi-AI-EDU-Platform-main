@@ -6,9 +6,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class CourseService {
@@ -127,8 +130,21 @@ public class CourseService {
 
     public List<CourseResponse> listStudentCourses(UUID studentId) {
         requireNotNull(studentId, "学生不能为空。");
-        return repository.listCoursesForStudent(studentId).stream()
-                .map(record -> toResponse(record, true))
+        List<CourseRecord> records = repository.listCoursesForStudent(studentId);
+        if (records.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> courseIds = records.stream().map(CourseRecord::id).distinct().toList();
+        Map<UUID, List<CourseTeacherResponse>> teachersByCourse = repository.listTeachersByCourseIds(courseIds).stream()
+                .collect(Collectors.groupingBy(CourseTeacherRecord::courseId, LinkedHashMap::new,
+                        Collectors.mapping(CourseService::toTeacherResponse, Collectors.toList())));
+        Map<UUID, List<CourseClassResponse>> classesByCourse = repository.listClassesByCourseIds(courseIds).stream()
+                .collect(Collectors.groupingBy(CourseClassRecord::courseId, LinkedHashMap::new,
+                        Collectors.mapping(CourseService::toClassResponse, Collectors.toList())));
+        return records.stream()
+                .map(record -> toResponse(record,
+                        teachersByCourse.getOrDefault(record.id(), List.of()),
+                        classesByCourse.getOrDefault(record.id(), List.of())))
                 .toList();
     }
 
@@ -187,17 +203,21 @@ public class CourseService {
     }
 
     private CourseResponse toResponse(CourseRecord record, boolean loadRelations) {
-        List<CourseTeacherResponse> teachers = loadRelations
-                ? repository.listTeachersByCourse(record.id()).stream()
-                        .map(teacher -> new CourseTeacherResponse(
-                                teacher.teacherId(), teacher.teacherName(), teacher.roleLabel(), teacher.status()))
-                        .toList()
-                : List.of();
-        List<CourseClassResponse> classes = loadRelations
-                ? repository.listClassesByCourse(record.id()).stream()
-                        .map(relation -> new CourseClassResponse(relation.classId(), relation.status()))
-                        .toList()
-                : List.of();
+        if (!loadRelations) {
+            return toResponse(record, List.of(), List.of());
+        }
+        List<CourseTeacherResponse> teachers = repository.listTeachersByCourse(record.id()).stream()
+                .map(CourseService::toTeacherResponse)
+                .toList();
+        List<CourseClassResponse> classes = repository.listClassesByCourse(record.id()).stream()
+                .map(CourseService::toClassResponse)
+                .toList();
+        return toResponse(record, teachers, classes);
+    }
+
+    private CourseResponse toResponse(CourseRecord record,
+                                      List<CourseTeacherResponse> teachers,
+                                      List<CourseClassResponse> classes) {
         return new CourseResponse(
                 record.id(),
                 record.schoolId(),
@@ -214,6 +234,15 @@ public class CourseService {
                 teachers,
                 classes
         );
+    }
+
+    private static CourseTeacherResponse toTeacherResponse(CourseTeacherRecord teacher) {
+        return new CourseTeacherResponse(teacher.teacherId(), teacher.teacherName(),
+                teacher.roleLabel(), teacher.status());
+    }
+
+    private static CourseClassResponse toClassResponse(CourseClassRecord relation) {
+        return new CourseClassResponse(relation.classId(), relation.status());
     }
 
     private static void requireName(CourseUpsertRequest request) {

@@ -135,15 +135,27 @@ class CourseServiceTest {
     void listStudentCourses_filtersToAuthorizedCoursesOnly() {
         CourseRecord authorized = sampleRecord(courseId, "AI101", "深度学习", "ACTIVE");
         when(repository.listCoursesForStudent(studentId)).thenReturn(List.of(authorized));
-        when(repository.listTeachersByCourse(courseId)).thenReturn(List.of(
+        when(repository.listTeachersByCourseIds(List.of(courseId))).thenReturn(List.of(
                 new CourseTeacherRecord(courseId, teacherId, "王老师", "主讲", "ACTIVE")));
-        when(repository.listClassesByCourse(courseId)).thenReturn(List.of());
+        when(repository.listClassesByCourseIds(List.of(courseId))).thenReturn(List.of());
 
         List<CourseResponse> responses = service.listStudentCourses(studentId);
 
         assertThat(responses).hasSize(1);
         assertThat(responses.get(0).teachers()).hasSize(1);
         assertThat(responses.get(0).teachers().get(0).name()).isEqualTo("王老师");
+        verify(repository).listTeachersByCourseIds(List.of(courseId));
+        verify(repository).listClassesByCourseIds(List.of(courseId));
+    }
+
+    @Test
+    void listStudentCourses_noCourses_skipsRelationQueries() {
+        when(repository.listCoursesForStudent(studentId)).thenReturn(List.of());
+
+        assertThat(service.listStudentCourses(studentId)).isEmpty();
+
+        verify(repository, never()).listTeachersByCourseIds(any());
+        verify(repository, never()).listClassesByCourseIds(any());
     }
 
     @Test
