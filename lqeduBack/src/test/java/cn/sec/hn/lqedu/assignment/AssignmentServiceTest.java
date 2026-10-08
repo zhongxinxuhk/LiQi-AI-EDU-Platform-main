@@ -101,6 +101,47 @@ class AssignmentServiceTest {
     }
 
     @Test
+    void studentSubmit_unsafeFileUrl_throwsBadRequest() {
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment("PUBLISHED")));
+        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(true);
+
+        List<String> unsafe = List.of(
+                "javascript:alert(1)",
+                "data:text/html;base64,PHNjcmlwdD4=",
+                "file:///etc/passwd",
+                "//evil.example.com/a.pdf",
+                "/uploads/../../etc/passwd",
+                "https://user:pass@example.com/a.pdf",
+                "https://example.com/a b.pdf");
+
+        for (String fileUrl : unsafe) {
+            assertThatThrownBy(() -> service.studentSubmit(
+                    studentId, assignmentId, new SubmissionUpsertRequest("答案", fileUrl)))
+                    .as("fileUrl=%s", fileUrl)
+                    .isInstanceOf(ApiException.class)
+                    .extracting(e -> ((ApiException) e).status())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        verify(repository, never()).upsertSubmission(any(), any(), any(), any());
+    }
+
+    @Test
+    void studentSubmit_safeFileUrls_passValidation() {
+        when(repository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment("PUBLISHED")));
+        when(curriculumRepository.studentAuthorizedForCourse(studentId, courseId)).thenReturn(true);
+        when(repository.upsertSubmission(eq(assignmentId), eq(studentId), any(), eq("SUBMITTED")))
+                .thenReturn(new SubmissionRecord(submissionId, assignmentId, studentId, "张三",
+                        "答案", null, "SUBMITTED", OffsetDateTime.now(), null, null, null, null));
+
+        assertThat(service.studentSubmit(studentId, assignmentId,
+                new SubmissionUpsertRequest("答案", "https://files.example.com/sub/1.pdf")).status())
+                .isEqualTo("SUBMITTED");
+        assertThat(service.studentSubmit(studentId, assignmentId,
+                new SubmissionUpsertRequest("答案", "/uploads/submission-1.pdf")).status())
+                .isEqualTo("SUBMITTED");
+    }
+
+    @Test
     void studentSubmit_afterDeadline_marksLate() {
         AssignmentRecord overdue = new AssignmentRecord(assignmentId, courseId, null, null, "作业", "HOMEWORK",
                 null, BigDecimal.valueOf(100), OffsetDateTime.now().minusDays(1),

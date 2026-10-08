@@ -12,9 +12,14 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class WorkspaceService {
+    /** 代理基路径唯一合法形态：服务端按会话 UUID 生成（/api/workspaces/{uuid}/proxy），不含任何外部输入。 */
+    private static final Pattern PROXY_BASE_PATH_PATTERN = Pattern.compile(
+            "^/api/workspaces/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/proxy$");
+
     private final WorkspaceRepository workspaceRepository;
     private final IamRepository iamRepository;
     private final Duration sessionTtl;
@@ -107,7 +112,7 @@ public class WorkspaceService {
     }
 
     private WorkspaceSessionResponse toResponse(WorkspaceSessionRecord session) {
-        String base = session.proxyBasePath();
+        String base = requireSafeProxyBasePath(session.proxyBasePath());
         List<WorkspaceToolResponse> tools = List.of(
                 new WorkspaceToolResponse(
                         "jupyter",
@@ -160,6 +165,17 @@ public class WorkspaceService {
                 session.expiresAt(),
                 tools
         );
+    }
+
+    /**
+     * 下发前端前复核代理基路径：该值本应完全由服务端生成；一旦出现越界形态
+     * （历史脏数据 / 人工篡改）即拒绝返回，避免被拼进 iframe / fetch 地址。
+     */
+    private static String requireSafeProxyBasePath(String base) {
+        if (base == null || !PROXY_BASE_PATH_PATTERN.matcher(base).matches()) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "工作区代理路径异常，已拒绝返回。");
+        }
+        return base;
     }
 
     private static UUID requireUserId(UUID userId) {

@@ -9,12 +9,23 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class AssignmentService {
+    /** 提交文件链接长度上限（与浏览器地址栏常用上限同量级）。 */
+    private static final int MAX_FILE_URL_LENGTH = 2048;
+
+    /** 站内相对路径白名单：仅 URL path 合法字符，防控制字符 / 引号 / 反斜杠等注入面。 */
+    private static final Pattern SITE_RELATIVE_FILE_URL =
+            Pattern.compile("^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$");
+
     private final AssignmentRepository repository;
     private final CourseRepository courseRepository;
     private final CourseCurriculumRepository curriculumRepository;
@@ -115,6 +126,7 @@ public class AssignmentService {
         if (!"PUBLISHED".equals(assignment.status())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "该作业当前不可提交。");
         }
+        requireSafeFileUrl(request == null ? null : request.fileUrl());
         String status = "SUBMITTED";
         if (assignment.deadline() != null && assignment.deadline().isBefore(OffsetDateTime.now())) {
             status = "LATE";
@@ -171,6 +183,42 @@ public class AssignmentService {
     private static void requireTitle(AssignmentUpsertRequest request) {
         if (request == null || request.title() == null || request.title().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "作业名称不能为空。");
+        }
+    }
+
+    /**
+     * 提交文件链接白名单：只放行 http/https 绝对地址（不含账号信息）与站内相对路径，
+     * 拒绝 javascript: / data: / file: / 协议相对地址（//host）与 .. 穿越 —— 该字段会原样下发展示。
+     */
+    private static void requireSafeFileUrl(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        String value = raw.trim();
+        if (value.length() > MAX_FILE_URL_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "文件链接过长（限 2048 字符内）。");
+        }
+        if (value.startsWith("/")) {
+            if (value.startsWith("//") || value.contains("..")
+                    || !SITE_RELATIVE_FILE_URL.matcher(value).matches()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "文件链接的相对路径不合法（不得包含 .. 或指向站外地址）。");
+            }
+            return;
+        }
+        URI uri;
+        try {
+            uri = new URI(value);
+        } catch (URISyntaxException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "文件链接格式不正确。");
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        boolean webAbsolute = ("http".equals(scheme) || "https".equals(scheme))
+                && uri.getRawAuthority() != null && !uri.getRawAuthority().isBlank()
+                && uri.getUserInfo() == null;
+        if (!webAbsolute) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "文件链接仅支持 http/https 绝对地址或站内相对路径。");
         }
     }
 

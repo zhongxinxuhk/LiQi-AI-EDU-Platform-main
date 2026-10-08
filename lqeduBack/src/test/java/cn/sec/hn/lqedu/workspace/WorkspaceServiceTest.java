@@ -97,6 +97,22 @@ class WorkspaceServiceTest {
     }
 
     @Test
+    void startWorkspace_tamperedProxyBasePath_throwsInternalServerError() {
+        when(iamRepository.findUserById(userId)).thenReturn(Optional.of(user()));
+        when(workspaceRepository.upsertSession(eq(userId), eq("lab-1"), any()))
+                .thenReturn(session(userId, "STARTING"));
+        when(workspaceRepository.markRunning(sessionId)).thenReturn(new WorkspaceSessionRecord(
+                sessionId, userId, "lab-1", "RUNNING",
+                "//evil.example.com/steal", OffsetDateTime.now().plusHours(4)));
+
+        assertThatThrownBy(() -> service("stub").startWorkspace(
+                new WorkspaceStartRequest(userId, "lab-1", "jupyter")))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
     void stopWorkspace_missingSession_throwsNotFound() {
         when(workspaceRepository.findById(sessionId)).thenReturn(Optional.empty());
 

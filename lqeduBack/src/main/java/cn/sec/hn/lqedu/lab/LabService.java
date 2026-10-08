@@ -9,9 +9,16 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Service
 public class LabService {
+    /** 镜像引用白名单：字母数字开头，仅 . _ : / @ -，≤255 字符（供后续容器平台直连使用的字符串）。 */
+    private static final Pattern DOCKER_REF_PATTERN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,254}$");
+
+    /** 数据存储引用白名单：字母数字开头，仅 . _ / -，≤255 字符（对象存储 bucket / 前缀）。 */
+    private static final Pattern BUCKET_REF_PATTERN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$");
+
     private final LabRepository repository;
     private final CourseRepository courseRepository;
     private final CourseCurriculumRepository curriculumRepository;
@@ -32,6 +39,7 @@ public class LabService {
 
     public LabImageResponse createImage(LabImageUpsertRequest request, UUID operatorId) {
         requireName(request);
+        requireSafeDockerRef(request.dockerRef());
         return toResponse(repository.createImage(request, operatorId));
     }
 
@@ -55,6 +63,7 @@ public class LabService {
 
     public DatasetResponse createDataset(DatasetUpsertRequest request, UUID ownerId) {
         requireName(request);
+        requireSafeBucketRef(request.bucketRef());
         return toResponse(repository.createDataset(request, ownerId));
     }
 
@@ -237,6 +246,30 @@ public class LabService {
     private void requireCourse(UUID courseId) {
         if (courseId == null || courseRepository.findCourseById(courseId).isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "课程不存在。");
+        }
+    }
+
+    /** 镜像引用：拒绝 .. 与白名单外字符（空格 / 分号 / 引号等），避免下游拼命令或路径时被注入。 */
+    private static void requireSafeDockerRef(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        String value = raw.trim();
+        if (!DOCKER_REF_PATTERN.matcher(value).matches() || value.contains("..")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "镜像引用格式不正确（限 255 字符，仅字母 / 数字 / . _ : / @ -，且不得包含 ..）。");
+        }
+    }
+
+    /** 数据集存储引用：同上，额外禁止 @（非存储路径字符）。 */
+    private static void requireSafeBucketRef(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        String value = raw.trim();
+        if (!BUCKET_REF_PATTERN.matcher(value).matches() || value.contains("..")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "数据集存储引用格式不正确（限 255 字符，仅字母 / 数字 / . _ / -，且不得包含 ..）。");
         }
     }
 

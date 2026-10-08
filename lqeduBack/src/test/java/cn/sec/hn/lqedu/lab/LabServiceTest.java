@@ -19,6 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -46,6 +47,39 @@ class LabServiceTest {
     private CourseRecord course() {
         return new CourseRecord(courseId, null, "AI101", "深度学习", null, "ACTIVE", null,
                 OffsetDateTime.now(), OffsetDateTime.now(), 1, 1, 30);
+    }
+
+    @Test
+    void createImage_unsafeDockerRef_throwsBadRequest() {
+        LabImageUpsertRequest request = new LabImageUpsertRequest(
+                "基础镜像", "1.0", "Python", "python:3.11; rm -rf /", "描述");
+
+        assertThatThrownBy(() -> service.createImage(request, teacherId))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        verify(repository, never()).createImage(any(), any());
+    }
+
+    @Test
+    void createImage_safeDockerRef_passesValidation() {
+        LabImageUpsertRequest request = new LabImageUpsertRequest(
+                "基础镜像", "1.0", "Python", "registry.example.com/lqedu/python:3.11-slim", "描述");
+        when(repository.createImage(any(), any())).thenReturn(image(teacherId, imageId, "DRAFT"));
+
+        assertThat(service.createImage(request, teacherId).status()).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void createDataset_unsafeBucketRef_throwsBadRequest() {
+        DatasetUpsertRequest request = new DatasetUpsertRequest(
+                "数据集", "PUBLIC", null, "s3://bucket/../../etc/passwd", "描述");
+
+        assertThatThrownBy(() -> service.createDataset(request, teacherId))
+                .isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        verify(repository, never()).createDataset(any(), any());
     }
 
     @Test
