@@ -42,13 +42,6 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${dmSans.variable} ${dmSerif.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('theme');var d=document.documentElement;if(!t||t==='system'){t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'}if(t==='dark')d.classList.add('dark');else d.classList.remove('dark')}catch(e){}})()`,
-          }}
-        />
-      </head>
       <body suppressHydrationWarning className="min-h-full flex flex-col">
         <AntdRegistry>
           <ThemeProvider>

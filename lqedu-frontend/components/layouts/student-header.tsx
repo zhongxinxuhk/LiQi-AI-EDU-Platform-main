@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAndRedirect } from "@/lib/auth/logout-client";
 import { LogoutOverlay } from "@/components/auth/logout-overlay";
 import { ROLE_OPTIONS, RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
@@ -140,7 +139,6 @@ export function StudentHeader({ identity }: { identity: AuthenticatedIdentity | 
 
         {/* ── Right ── */}
         <div className="flex items-center gap-0.5">
-          <ThemeToggle />
 
           {/* ── Bell Notification ── */}
           <DropdownMenu

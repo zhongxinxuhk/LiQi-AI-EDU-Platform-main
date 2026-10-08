@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAndRedirect } from "@/lib/auth/logout-client";
 import { LogoutOverlay } from "@/components/auth/logout-overlay";
 import { ROLE_OPTIONS, RoleSwitcherSheet } from "@/components/layouts/role-switcher-sheet";
@@ -56,7 +55,6 @@ export function TeacherHeader({ identity }: { identity: AuthenticatedIdentity | 
         </div>
 
         <div className="flex items-center gap-1">
-          <ThemeToggle />
 
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent focus:outline-none">

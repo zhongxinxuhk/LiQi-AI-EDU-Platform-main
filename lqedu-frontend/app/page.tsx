@@ -26,7 +26,6 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { useClientMounted } from "@/lib/use-client-mounted";
 
 /*
@@ -190,7 +189,6 @@ function HomeContent() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <ThemeToggle />
           <Link href="/login/register">
             <div className="group inline-flex h-9 items-center gap-2 overflow-hidden rounded-lg border border-border/50 bg-background/70 px-4 text-sm font-semibold text-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.97]">
               <UserPlus className="size-3.5" />

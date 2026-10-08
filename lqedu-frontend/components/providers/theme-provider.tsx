@@ -1,83 +1,34 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect } from "react";
 
-type Theme = "light" | "dark" | "system";
-type ResolvedTheme = "light" | "dark";
+/**
+ * 全站白色主题（2026-10-08 用户指令）。
+ *
+ * <p>平台统一使用浅色（白色）主题，不再提供深色 / 跟随系统切换：主题与操作系统
+ * 偏好（`prefers-color-scheme`）及历史 `localStorage.theme` 一律无关，恒定浅色。
+ * `globals.css` 的 `.dark` 变量与深色样式保留但当前不可达（回退成本低）；
+ * 任何组件都不应再向 `<html>` 添加 `dark` 类。
+ */
+type ResolvedTheme = "light";
 
 interface ThemeContextValue {
-  theme: Theme;
+  theme: ResolvedTheme;
   resolvedTheme: ResolvedTheme;
-  setTheme: (theme: Theme) => void;
 }
 
-const STORAGE_KEY = "theme";
+const LIGHT_THEME: ThemeContextValue = { theme: "light", resolvedTheme: "light" };
 
-const ThemeContext = createContext<ThemeContextValue>({
-  theme: "system",
-  resolvedTheme: "light",
-  setTheme: () => {},
-});
+const ThemeContext = createContext<ThemeContextValue>(LIGHT_THEME);
 
 export function useTheme() {
   return useContext(ThemeContext);
 }
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
-
-function applyThemeClass(resolved: ResolvedTheme) {
-  const root = document.documentElement;
-  if (resolved === "dark") {
-    root.classList.add("dark");
-  } else {
-    root.classList.remove("dark");
-  }
-}
-
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === "undefined") return "system";
-    return (localStorage.getItem(STORAGE_KEY) as Theme | null) || "system";
-  });
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => {
-    if (typeof window === "undefined") return "light";
-    const stored = (localStorage.getItem(STORAGE_KEY) as Theme | null) || "system";
-    return stored === "system" ? getSystemTheme() : stored;
-  });
-
   useEffect(() => {
-    applyThemeClass(resolvedTheme);
-  }, [resolvedTheme]);
-
-  useEffect(() => {
-    const mql = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = () => {
-      if (theme === "system") {
-        const resolved = getSystemTheme();
-        setResolvedTheme(resolved);
-        applyThemeClass(resolved);
-      }
-    };
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, [theme]);
-
-  const setTheme = useCallback((newTheme: Theme) => {
-    setThemeState(newTheme);
-    localStorage.setItem(STORAGE_KEY, newTheme);
-    const resolved = newTheme === "system" ? getSystemTheme() : newTheme;
-    setResolvedTheme(resolved);
-    applyThemeClass(resolved);
+    document.documentElement.classList.remove("dark");
   }, []);
 
-  return (
-    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={LIGHT_THEME}>{children}</ThemeContext.Provider>;
 }
