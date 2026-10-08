@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { getTranslations, type Translator } from "@/lib/static-translations";
+import { listLabs } from "@/lib/labs/api";
 import {
   Bell,
   BookOpen,
@@ -50,6 +51,10 @@ import { Button } from "@/components/ui/button";
  *       缺口明细来自后端 {@code notIntegrated}；</li>
  *   <li>{@code APPLICATIONS}（申请进度）：已改接真实申请（{@code GET /api/student/applications}，
  *       第 4 期子束 3）；新建与审批链路未接入，缺口由后端 {@code notIntegrated} 声明。</li>
+ *   <li>快捷入口「实验 / AI 实训 / 考试 / 竞赛」已接真：目录/清单来自 {@code /api/labs}、
+ *       {@code /api/student/ai/models}（仅启用模型）、{@code /api/student/exams}、
+ *       {@code /api/student/competitions}（会话身份由服务端填充），显示真实数量；
+ *       空数据显示「暂无*」，取数失败显示「—」。</li>
  * </ul>
  */
 type StudentCourse = {
@@ -147,6 +152,23 @@ function readDashboardApplications(value: unknown): DashboardApplication[] {
   return applications;
 }
 
+/** 考试 / 竞赛列表载荷（快捷入口只统计数量，对象元素契约与列表页一致）。 */
+type ExamsPayload = { exams?: unknown };
+type CompetitionsPayload = { competitions?: unknown };
+
+/** 统计数组中的对象元素个数（非数组 / 非对象元素不计入，不抛错）。 */
+function countListItems(value: unknown): number {
+  return Array.isArray(value)
+    ? value.filter((item) => item !== null && typeof item === "object").length
+    : 0;
+}
+
+/** 快捷入口取值：null（未就绪 / 取数失败）→「—」；0 →「暂无*」；>0 → 计数文案。 */
+function quickStatValue(count: number | null, format: (count: number) => string, empty: string): string {
+  if (count === null) return "—";
+  return count > 0 ? format(count) : empty;
+}
+
 /**
  * 原版写死的「应用中心」四格。
  *
@@ -207,6 +229,11 @@ export function StudentDashboardContent() {
   const [scheduleNotIntegrated, setScheduleNotIntegrated] = useState<string[]>([]);
   const [scheduleReady, setScheduleReady] = useState(false);
   const [applications, setApplications] = useState<DashboardApplication[]>([]);
+  // 快捷入口计数：null = 未就绪 / 取数失败（显示「—」），0 = 空数据（显示「暂无*」）
+  const [examsCount, setExamsCount] = useState<number | null>(null);
+  const [competitionsCount, setCompetitionsCount] = useState<number | null>(null);
+  const [labsCount, setLabsCount] = useState<number | null>(null);
+  const [aiModelsCount, setAiModelsCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -219,13 +246,28 @@ export function StudentDashboardContent() {
     }
     setError("");
     try {
-      const [courseResult, notificationResult, unreadResult, scheduleResult, applicationResult] = await Promise.allSettled([
+      const [
+        courseResult,
+        notificationResult,
+        unreadResult,
+        scheduleResult,
+        applicationResult,
+        examResult,
+        competitionResult,
+        labResult,
+        aiModelResult,
+      ] = await Promise.allSettled([
         fetchJson<StudentCourse[]>("/api/student/courses", t),
         fetchJson<NotificationPage>("/api/student/notifications?page=1&pageSize=5", t),
         fetchJson<{ count: number }>("/api/student/notifications/unread-count", t),
         // 不传 week：后端返回全部生效时段（教学周历未接入，无法推算「当前周」）
         fetchJson<SchedulePayload>("/api/student/schedule", t),
         fetchJson<ApplicationsPayload>("/api/student/applications", t),
+        // 快捷入口计数（实验目录 / 可用模型 / 考试 / 竞赛真实清单）
+        fetchJson<ExamsPayload>("/api/student/exams", t),
+        fetchJson<CompetitionsPayload>("/api/student/competitions", t),
+        listLabs(),
+        fetchJson<unknown>("/api/student/ai/models", t),
       ]);
 
       const failures: string[] = [];
@@ -265,7 +307,31 @@ export function StudentDashboardContent() {
         failures.push(t("dashboard.failureLabels.applications"));
       }
 
-      if (failures.length === 5) {
+      if (examResult.status === "fulfilled") {
+        setExamsCount(countListItems(examResult.value.exams));
+      } else {
+        failures.push(t("dashboard.failureLabels.exams"));
+      }
+
+      if (competitionResult.status === "fulfilled") {
+        setCompetitionsCount(countListItems(competitionResult.value.competitions));
+      } else {
+        failures.push(t("dashboard.failureLabels.competitions"));
+      }
+
+      if (labResult.status === "fulfilled") {
+        setLabsCount(labResult.value.length);
+      } else {
+        failures.push(t("dashboard.failureLabels.labs"));
+      }
+
+      if (aiModelResult.status === "fulfilled") {
+        setAiModelsCount(countListItems(aiModelResult.value));
+      } else {
+        failures.push(t("dashboard.failureLabels.aiModels"));
+      }
+
+      if (failures.length === 9) {
         setError(t("dashboard.loadFailed"));
       } else if (failures.length > 0) {
         setError(t("dashboard.partialFailure", { items: failures.join("、") }));
@@ -294,10 +360,30 @@ export function StudentDashboardContent() {
 
   const quickApps = [
     { icon: BookOpen, label: t("dashboard.quick.courses"), href: "/student/courses", value: courses.length > 0 ? t("dashboard.coursesCount", { count: courses.length }) : "—" },
-    { icon: FlaskConical, label: t("dashboard.quick.lab"), href: "/student/lab", value: t("dashboard.notIntegrated") },
-    { icon: Brain, label: t("dashboard.quick.ai"), href: "/student/ai", value: t("dashboard.notIntegrated") },
-    { icon: ClipboardCheck, label: t("dashboard.quick.exam"), href: "/student/exam", value: t("dashboard.notIntegrated") },
-    { icon: Trophy, label: t("dashboard.quick.competition"), href: "/student/competition", value: t("dashboard.notIntegrated") },
+    {
+      icon: FlaskConical,
+      label: t("dashboard.quick.lab"),
+      href: "/student/lab",
+      value: quickStatValue(labsCount, (count) => t("dashboard.labsCount", { count }), t("dashboard.labsNone")),
+    },
+    {
+      icon: Brain,
+      label: t("dashboard.quick.ai"),
+      href: "/student/ai",
+      value: quickStatValue(aiModelsCount, (count) => t("dashboard.aiModelsCount", { count }), t("dashboard.aiModelsNone")),
+    },
+    {
+      icon: ClipboardCheck,
+      label: t("dashboard.quick.exam"),
+      href: "/student/exam",
+      value: quickStatValue(examsCount, (count) => t("dashboard.examsCount", { count }), t("dashboard.examsNone")),
+    },
+    {
+      icon: Trophy,
+      label: t("dashboard.quick.competition"),
+      href: "/student/competition",
+      value: quickStatValue(competitionsCount, (count) => t("dashboard.competitionsCount", { count }), t("dashboard.competitionsNone")),
+    },
     {
       icon: Calendar,
       label: t("dashboard.quick.schedule"),
