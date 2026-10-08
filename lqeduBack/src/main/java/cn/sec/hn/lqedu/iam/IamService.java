@@ -224,17 +224,19 @@ public class IamService {
     }
 
     public IdentityResponse freezeUser(UUID id, UUID actorUserId) {
-        ensureUserCanChangeStatus(id, actorUserId, "不能禁用自己的账户。");
-        UserRecord user = repository.updateUserStatus(id, "FROZEN")
+        UserRecord target = repository.findUserById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
-        return toIdentity(user);
+        ensureUserCanChangeStatus(target, actorUserId, "不能禁用自己的账户。");
+        return toIdentity(repository.updateUserStatus(id, "FROZEN")
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。")));
     }
 
     public IdentityResponse unfreezeUser(UUID id, UUID actorUserId) {
-        ensureUserCanChangeStatus(id, actorUserId, "不能启用自己的账户。");
-        UserRecord user = repository.updateUserStatus(id, "ACTIVE")
+        UserRecord target = repository.findUserById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
-        return toIdentity(user);
+        ensureUserCanChangeStatus(target, actorUserId, "不能启用自己的账户。");
+        return toIdentity(repository.updateUserStatus(id, "ACTIVE")
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。")));
     }
 
     @Transactional
@@ -482,11 +484,14 @@ public class IamService {
         }
     }
 
-    private void ensureUserCanChangeStatus(UUID targetUserId, UUID actorUserId, String selfActionMessage) {
-        if (targetUserId.equals(actorUserId)) {
+    private void ensureUserCanChangeStatus(UserRecord user, UUID actorUserId, String selfActionMessage) {
+        if (user.id().equals(actorUserId)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, selfActionMessage);
         }
-        if (isRootAdmin(targetUserId)) {
+        // P1-17 口径统一：与删除路径（ensureUserCanBeDeleted）及前端 isRootAdmin 一致 ——
+        // 根管理员 = 固定 UUID 或用户名 admin；此前此路径只按 UUID 判定，
+        // 非固定 UUID 的同名根管理员可被冻结但不可被删除，属两处口径不一致。
+        if (isRootAdmin(user)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "不能启用或禁用根管理员账户。");
         }
     }
