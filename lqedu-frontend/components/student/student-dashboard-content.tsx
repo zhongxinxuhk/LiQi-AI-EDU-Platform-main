@@ -395,7 +395,9 @@ export function StudentDashboardContent() {
   /**
    * hero 右侧三格。原版为编造的「今日课程 4 / 待完成实验 7 / AI 调用 34」：
    * 首格改为真实今日排课数，中间格改为真实未读通知数，
-   * 末格「待完成实验」无数据源，数据位标注「未接入」。
+   * 末格「待完成实验」无数据源 —— 目录契约 {@code StudentLabSummaryResponse} 无状态 /
+   * 进度字段，后端 {@code LabService} 亦声明「平台暂无学生-实验进度数据」；数据位标注
+   * 「未接入」为终态口径（P1-18 收口，见方案 §5.1.4-33）。
    */
   const heroStats: [string, string][] = [
     [t("dashboard.heroTodayCourses"), scheduleReady ? String(todaySlots.length) : "—"],
