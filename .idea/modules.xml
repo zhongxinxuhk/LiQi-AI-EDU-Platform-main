@@ -2,7 +2,6 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/LiQi-AI-EDU-Platform.iml" filepath="$PROJECT_DIR$/.idea/LiQi-AI-EDU-Platform.iml" />
       <module fileurl="file://$PROJECT_DIR$/lqedu-frontend/lqedu-frontend.iml" filepath="$PROJECT_DIR$/lqedu-frontend/lqedu-frontend.iml" />
     </modules>
   </component>

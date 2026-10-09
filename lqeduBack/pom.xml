@@ -172,7 +172,6 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <argLine>
-                        --enable-final-field-mutation=ALL-UNNAMED
                         -XX:+EnableDynamicAgentLoading
                     </argLine>
                 </configuration>
@@ -181,7 +180,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <jvmArguments>--enable-final-field-mutation=ALL-UNNAMED</jvmArguments>
+                    <jvmArguments>-XX:+EnableDynamicAgentLoading</jvmArguments>
                 </configuration>
             </plugin>
         </plugins>
