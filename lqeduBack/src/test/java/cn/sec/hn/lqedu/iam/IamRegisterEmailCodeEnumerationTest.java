@@ -1,6 +1,9 @@
 package cn.sec.hn.lqedu.iam;
 
 import cn.sec.hn.lqedu.audit.AuditLogService;
+import cn.sec.hn.lqedu.auth.AuthTokenAugmentor;
+import cn.sec.hn.lqedu.auth.AuthTokenService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -59,10 +62,18 @@ class IamRegisterEmailCodeEnumerationTest {
                 mock(TodayCampusService.class),
                 smtpMailService,
                 emailVerificationService,
-                mock(AuditLogService.class));
+                mock(AuditLogService.class),
+                legacyTokenAugmentor());
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
+    }
+
+    /** legacy 模式的令牌附加器：登录 / 注册应答原样返回（本测试只锁枚举面，与 P0-2 无关）。 */
+    private static AuthTokenAugmentor legacyTokenAugmentor() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        return new AuthTokenAugmentor(
+                new AuthTokenService("legacy", "", 1800, 604800, objectMapper), objectMapper);
     }
 
     @Test

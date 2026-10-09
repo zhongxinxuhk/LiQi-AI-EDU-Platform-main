@@ -74,6 +74,7 @@ class EndpointAuthScanTest {
             "POST /api/auth/password-login",
             "POST /api/auth/register",
             "POST /api/auth/register/email-code",
+            "POST /api/auth/token/refresh",
             "POST /api/auth/today-campus/authorization",
             "POST /api/auth/today-campus/callback"
     );

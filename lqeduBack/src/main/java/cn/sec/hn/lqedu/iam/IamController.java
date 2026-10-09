@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.iam;
 
 import cn.sec.hn.lqedu.audit.AuditLogService;
+import cn.sec.hn.lqedu.auth.AuthTokenAugmentor;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,6 +27,7 @@ public class IamController {
     private final SmtpMailService smtpMailService;
     private final EmailVerificationService emailVerificationService;
     private final AuditLogService auditLogService;
+    private final AuthTokenAugmentor authTokenAugmentor;
 
     public IamController(
             IamService iamService,
@@ -33,7 +35,8 @@ public class IamController {
             TodayCampusService todayCampusService,
             SmtpMailService smtpMailService,
             EmailVerificationService emailVerificationService,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            AuthTokenAugmentor authTokenAugmentor
     ) {
         this.iamService = iamService;
         this.feishuService = feishuService;
@@ -41,14 +44,16 @@ public class IamController {
         this.smtpMailService = smtpMailService;
         this.emailVerificationService = emailVerificationService;
         this.auditLogService = auditLogService;
+        this.authTokenAugmentor = authTokenAugmentor;
     }
 
     @PostMapping("/auth/password-login")
-    public IdentityResponse passwordLogin(@RequestBody PasswordLoginRequest request, HttpServletRequest httpRequest) {
+    public Object passwordLogin(@RequestBody PasswordLoginRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = iamService.passwordLogin(request);
             auditLogService.recordLogin(identity, "密码登录", true, null, request.username(), httpRequest);
-            return identity;
+            // P0-2 子束 1：dual / bearer 下附加令牌对（legacy 原样返回，平铺字段始终不变）
+            return authTokenAugmentor.withAuthTokens(identity, request.deviceId());
         } catch (RuntimeException exception) {
             auditLogService.recordLoginFailure("密码登录", request.username(), exception.getMessage(), httpRequest);
             throw exception;
@@ -56,11 +61,11 @@ public class IamController {
     }
 
     @PostMapping("/auth/register")
-    public IdentityResponse register(@RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
+    public Object register(@RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = iamService.register(request);
             auditLogService.recordLogin(identity, "注册并登录", true, null, request.email(), httpRequest);
-            return identity;
+            return authTokenAugmentor.withAuthTokens(identity, null);
         } catch (RuntimeException exception) {
             auditLogService.recordLoginFailure("注册并登录", request.email(), exception.getMessage(), httpRequest);
             throw exception;
@@ -166,11 +171,11 @@ public class IamController {
     }
 
     @PostMapping("/auth/feishu/callback")
-    public IdentityResponse feishuCallback(@RequestBody FeishuCallbackRequest request, HttpServletRequest httpRequest) {
+    public Object feishuCallback(@RequestBody FeishuCallbackRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = feishuService.loginWithCode(request);
             auditLogService.recordLogin(identity, "飞书登录", true, null, "feishu", httpRequest);
-            return identity;
+            return authTokenAugmentor.withAuthTokens(identity, null);
         } catch (RuntimeException exception) {
             auditLogService.recordLoginFailure("飞书登录", "feishu", exception.getMessage(), httpRequest);
             throw exception;
@@ -183,11 +188,11 @@ public class IamController {
     }
 
     @PostMapping("/auth/today-campus/callback")
-    public IdentityResponse todayCampusCallback(@RequestBody TodayCampusCallbackRequest request, HttpServletRequest httpRequest) {
+    public Object todayCampusCallback(@RequestBody TodayCampusCallbackRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = todayCampusService.loginWithCode(request);
             auditLogService.recordLogin(identity, "今日校园登录", true, null, "today-campus", httpRequest);
-            return identity;
+            return authTokenAugmentor.withAuthTokens(identity, null);
         } catch (RuntimeException exception) {
             auditLogService.recordLoginFailure("今日校园登录", "today-campus", exception.getMessage(), httpRequest);
             throw exception;
