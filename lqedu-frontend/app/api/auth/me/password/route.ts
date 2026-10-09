@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson, backendJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
-import type { AuthenticatedIdentity } from "@/lib/auth/identity";
+import { expectAuthenticatedIdentity, type AuthenticatedIdentity } from "@/lib/auth/identity";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
 
@@ -33,7 +33,12 @@ export const PUT = withBff(async (request: Request) => {
     return NextResponse.json({ message: t("newPasswordTooShort") }, { status: 400 });
   }
 
-  const identity = await backendAdminJson<AuthenticatedIdentity>(`/api/admin/iam/users/${session.userId}`);
+  // 上游 2xx 形状不符 → BackendShapeError（withBff 归一 502 UPSTREAM），
+  // 不让 `identity.passwordConfigured` 这类解引用炸成 500 误报 BFF 缺陷。
+  const identity = expectAuthenticatedIdentity(
+    await backendAdminJson<unknown>(`/api/admin/iam/users/${session.userId}`),
+    "/api/admin/iam/users/{userId}",
+  );
   if (identity.passwordConfigured !== false) {
     if (!currentPassword) {
       return NextResponse.json({ message: t("currentPasswordRequired") }, { status: 400 });

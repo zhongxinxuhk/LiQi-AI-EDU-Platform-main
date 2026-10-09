@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { createSession } from "@/lib/session";
 import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
 import { bffMessage } from "@/lib/bff";
-import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
+import { expectAuthenticatedIdentity, getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
 import { getTranslations } from "@/lib/static-translations";
 
 const t = getTranslations("Api.auth");
@@ -62,11 +62,16 @@ export async function GET(
       }
 
       try {
-        const identity = await backendJson<AuthenticatedIdentity>(managedProvider.callbackPath, {
-          method: "POST",
-          headers: auditForwardHeaders(request),
-          body: JSON.stringify({ code, redirectUri }),
-        });
+        // 与其余会话建立点同口径：上游 2xx 形状不符 → BackendShapeError → 302 回登录页；
+        // 绝不把形状不符的身份落成会话（`createSession` 对入参不做校验）。
+        const identity = expectAuthenticatedIdentity(
+          await backendJson<unknown>(managedProvider.callbackPath, {
+            method: "POST",
+            headers: auditForwardHeaders(request),
+            body: JSON.stringify({ code, redirectUri }),
+          }),
+          managedProvider.callbackPath,
+        );
         const activeRole = resolveOAuthDefaultRole(provider, identity);
         await createSession(identity.userId, identity.roles, activeRole);
 

@@ -3,7 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { BackendResponseError, backendAdminJson } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
-import type { AuthenticatedIdentity, AuthRole } from "@/lib/auth/identity";
+import { expectAuthenticatedIdentity, type AuthenticatedIdentity, type AuthRole } from "@/lib/auth/identity";
 import { isRoleDenied } from "@/lib/auth/role-guard";
 import { getTranslations } from "@/lib/static-translations";
 
@@ -35,7 +35,12 @@ export async function getCurrentIdentity(): Promise<AuthenticatedIdentity | null
     return null;
   }
   try {
-    return await backendAdminJson<AuthenticatedIdentity>(`/api/admin/iam/users/${session.userId}`);
+    // 上游 2xx 形状不符 → BackendShapeError → 下方 catch 归为「身份取不到」（null），
+    // 与函数契约一致；不校验的话坏身份会穿透到布局层 `identity.roles.includes(...)` 炸成 500。
+    return expectAuthenticatedIdentity(
+      await backendAdminJson<unknown>(`/api/admin/iam/users/${session.userId}`),
+      "/api/admin/iam/users/{userId}",
+    );
   } catch (error) {
     // 按「错误类型 + 原始状态码」判定，不按错误文案嗅探。
     //

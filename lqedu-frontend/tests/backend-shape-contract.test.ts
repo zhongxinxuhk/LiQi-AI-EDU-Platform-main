@@ -9,9 +9,17 @@ import { getTranslations } from "@/lib/static-translations";
  * 兜底成 500「内部错误」—— 把<b>上游契约漂移</b>误报成<b>BFF 自身缺陷</b>。
  * 本批改为显式形状校验：不符 → BackendShapeError → 502（上游故障）；
  * 既不得静默返回空数组（造假数据），也不得把内部细节透给客户端。
+ *
+ * <p>检测轮补齐（2026-10-09）：同类「裸解引用」漏网 3 处 —— `me/password`（null 身份体
+ * 炸 500）、`current-user`（坏身份穿透布局层炸 500）、OAuth 回调（形状不符的身份落成
+ * 坏会话）—— 一并按同一模式收口。
  */
 
-const { getSessionMock } = vi.hoisted(() => ({ getSessionMock: vi.fn() }));
+const { getSessionMock, createSessionMock, cookiesGetMock } = vi.hoisted(() => ({
+  getSessionMock: vi.fn(),
+  createSessionMock: vi.fn(() => Promise.resolve()),
+  cookiesGetMock: vi.fn(),
+}));
 
 vi.hoisted(() => {
   process.env.BACKEND_API_URL = "http://backend.internal";
@@ -19,15 +27,33 @@ vi.hoisted(() => {
   process.env.BACKEND_ADMIN_PASSWORD = "bff-secret";
 });
 
-vi.mock("@/lib/session", () => ({ getSession: getSessionMock }));
+vi.mock("@/lib/session", () => ({
+  getSession: getSessionMock,
+  createSession: createSessionMock,
+}));
+
+// OAuth 回调读 state cookie；createSession 已 mock，cookie 清理发生在响应对象上。
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: cookiesGetMock,
+    set: () => undefined,
+    delete: () => undefined,
+  }),
+}));
+
+// current-user 在模块层 import `redirect`（仅「会话失效清理」路径调用），测试里替换为桩。
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
 import { BackendShapeError, expectBackendArray } from "@/lib/backend-api";
 import { expectAuthenticatedIdentity } from "@/lib/auth/identity";
+import { getCurrentIdentity } from "@/lib/auth/current-user";
 import { GET as modelsGet } from "@/app/api/student/ai/models/route";
 import { GET as templatesGet } from "@/app/api/student/ai/prompt-templates/route";
 import { GET as courseGet } from "@/app/api/student/courses/[id]/route";
 import { GET as assignmentsGet } from "@/app/api/student/courses/[id]/assignments/route";
 import { POST as registerPost } from "@/app/api/auth/register/route";
+import { PUT as passwordPut } from "@/app/api/auth/me/password/route";
+import { GET as oauthGet } from "@/app/api/auth/oauth/[provider]/route";
 
 const tc = getTranslations("Api.common");
 
@@ -144,5 +170,98 @@ describe("形状校验助手", () => {
     expect(() => expectAuthenticatedIdentity({ userId: USER_ID }, "/probe")).toThrow(BackendShapeError);
     expect(() => expectAuthenticatedIdentity({ userId: USER_ID, roles: [1] }, "/probe")).toThrow(BackendShapeError);
     expect(() => expectAuthenticatedIdentity(null, "/probe")).toThrow(BackendShapeError);
+  });
+});
+
+describe("检测轮收口：me/password、current-user、OAuth 回调", () => {
+  const STATE = "state-0123456789";
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    getSessionMock.mockReset();
+    getSessionMock.mockResolvedValue({
+      userId: USER_ID,
+      role: "student",
+      roles: ["student"],
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    createSessionMock.mockClear();
+    cookiesGetMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("getCurrentIdentity：上游身份体形状不符 → null（布局层降级，不炸 500）", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+
+    await expect(getCurrentIdentity()).resolves.toBeNull();
+  });
+
+  it("getCurrentIdentity：形状正确 → 原样返回", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "probe-user",
+      roles: ["student"],
+      status: "active",
+    }));
+
+    await expect(getCurrentIdentity()).resolves.toMatchObject({
+      userId: USER_ID,
+      roles: ["student"],
+    });
+  });
+
+  it("改密接口：上游身份体为 null → 502（此前 TypeError 炸成 500）", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(null));
+
+    const response = await passwordPut(new Request("http://localhost/api/auth/me/password", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ newPassword: "new-pass-123" }),
+    }));
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ message: tc("backendRequestFailed") });
+  });
+
+  it("OAuth 回调：身份体 roles 非数组 → 不落会话、302 回登录页", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "probe-user",
+      roles: "student",
+      status: "active",
+    }));
+    cookiesGetMock.mockReturnValue({ value: STATE });
+
+    const response = await oauthGet(
+      new Request(`http://localhost/api/auth/oauth/feishu?code=code-1&state=${STATE}`, { method: "GET" }),
+      { params: Promise.resolve({ provider: "feishu" }) },
+    );
+
+    expect(createSessionMock).not.toHaveBeenCalled();
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/login?error=");
+  });
+
+  it("OAuth 回调：形状正确 → 建会话并跳 /login/roles", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "probe-user",
+      roles: ["student"],
+      status: "active",
+    }));
+    cookiesGetMock.mockReturnValue({ value: STATE });
+
+    const response = await oauthGet(
+      new Request(`http://localhost/api/auth/oauth/feishu?code=code-2&state=${STATE}`, { method: "GET" }),
+      { params: Promise.resolve({ provider: "feishu" }) },
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/login/roles");
+    expect(createSessionMock).toHaveBeenCalledWith(USER_ID, ["student"], "student");
   });
 });
