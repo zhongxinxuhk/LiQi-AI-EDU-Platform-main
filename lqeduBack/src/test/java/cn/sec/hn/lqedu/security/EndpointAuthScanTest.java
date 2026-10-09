@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.security;
 
 import cn.sec.hn.lqedu.audit.AuditLogService;
 import cn.sec.hn.lqedu.auth.AuthSessionStateService;
+import cn.sec.hn.lqedu.iam.AuthRole;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
@@ -34,6 +36,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * ① 白名单外一律 401 —— 安全链必须在 DispatcherServlet 之前拒绝，既不放行到业务代码，
  *    也就不存在 5xx；② 白名单面被显式钉死（见 publicSurfaceIsPinned），
  * 新增 /api/auth/** 端点会触发失败，迫使改动经过安全评审而非被通配符静默放行。
+ * ③ 带凭据矩阵：已认证的非管理员主体（teacher / student）在全部守卫端点一律 403 ——
+ *    401 只证明「门在业务前就关」，403 才证明「门只对 BACKEND_ADMIN 开」。
  *
  * <p>为什么不请求白名单端点：它们会真正执行到业务逻辑（登录 / 注册 / 回调），依赖 PG 与
  * 外部服务，在无库的测试环境里断言「可达」只会引入环境依赖；白名单端点行为由各自单测覆盖，
@@ -117,6 +121,44 @@ class EndpointAuthScanTest {
 
         assertThat(violations)
                 .as("以下守卫端点未拒绝未认证请求（预期一律 401；5xx 说明业务代码被提前触达）")
+                .isEmpty();
+    }
+
+    /**
+     * 带凭据矩阵：已认证的「非管理员」主体（teacher / student，与 {@link AuthRole} 同源）在全部守卫端点一律 403。
+     *
+     * <p>与未认证扫描互补 —— 401 证明「门在业务之前就关」，403 才证明「门只对 BACKEND_ADMIN 开」。
+     * 当前生产后端只有单一服务账号（BACKEND_ADMIN），不存在真实的非管理员凭据；本用例用
+     * spring-security-test 的 {@code user()} 注入「已认证但角色不足」的主体，穿真实安全链，
+     * 钉住 authorization 规则本身。P0-2 双模落地后，可平滑替换为真实非管理员令牌的端到端扫描。
+     *
+     * <p>口径边界：凭据校验（Basic 账密）不在本用例内 —— 正例由 SecurityHeadersTest 的 httpBasic 200 覆盖，
+     * 反例（无凭据）由 401 扫描覆盖；这里只判定「认证通过之后、角色不够」的一段。
+     */
+    @Test
+    void nonAdminPrincipalsGetForbiddenOnEveryGuardedEndpoint() throws Exception {
+        List<Endpoint> guarded = discoverEndpoints().stream()
+                .filter(endpoint -> !isPublic(endpoint.path()))
+                .toList();
+        assertThat(guarded)
+                .as("端点枚举疑似失效（预期不少于 %s 条），扫描测试不允许静默空转", MIN_GUARDED_ENDPOINTS)
+                .hasSizeGreaterThanOrEqualTo(MIN_GUARDED_ENDPOINTS);
+
+        List<String> violations = new ArrayList<>();
+        for (AuthRole role : List.of(AuthRole.teacher, AuthRole.student)) {
+            for (Endpoint endpoint : guarded) {
+                int status = mockMvc.perform(request(HttpMethod.valueOf(endpoint.method()), endpoint.path())
+                                .with(user("scan-" + role.name()).roles(role.name())))
+                        .andReturn().getResponse().getStatus();
+                if (status != HttpServletResponse.SC_FORBIDDEN) {
+                    violations.add("[%s] %s %s [%s] -> %s".formatted(role, endpoint.method(), endpoint.path(),
+                            endpoint.handler(), status));
+                }
+            }
+        }
+
+        assertThat(violations)
+                .as("以下端点对非管理员角色未返回 403（401 = 主体未被认证；2xx/5xx = 越权放行或误触业务代码）")
                 .isEmpty();
     }
 
