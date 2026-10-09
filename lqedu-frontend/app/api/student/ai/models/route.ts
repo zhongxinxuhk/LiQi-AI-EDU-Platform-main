@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { backendAdminJson } from "@/lib/backend-api";
+import { backendAdminJson, expectBackendArray } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
@@ -13,6 +13,9 @@ export const GET = withBff(async () => {
   if (!session || session.role !== "student" || !session.roles.includes("student")) {
     return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
-  const models = (await backendAdminJson("/api/admin/ai-models")) as { enabled: boolean }[];
+  const models = expectBackendArray<{ enabled: boolean }>(
+    await backendAdminJson("/api/admin/ai-models"),
+    "/api/admin/ai-models",
+  );
   return NextResponse.json(models.filter((model) => model.enabled));
 }, t("modelsLoadFailed"));

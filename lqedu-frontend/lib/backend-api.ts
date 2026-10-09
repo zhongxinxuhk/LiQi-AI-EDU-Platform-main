@@ -56,6 +56,40 @@ export class BackendResponseError extends Error {
   }
 }
 
+/**
+ * 上游应答违反契约：请求成功（2xx），但响应体形状不符合预期。
+ *
+ * <p>必须与「BFF 自身缺陷」区分开：不建模的话，形状不符只会在下游的
+ * `.filter` / `.map` / `identity.roles.includes(...)` 处炸成 TypeError，
+ * 最终以 500「内部错误」示人 —— 把<b>上游契约漂移</b>误报成<b>BFF 缺陷</b>，
+ * 误导告警归因与排障方向。由 {@code lib/bff.ts} 归一到 502（上游故障）。
+ *
+ * <p>{@link detail} 仅进服务端日志，绝不返回给客户端（可能含上游数据片段）。
+ */
+export class BackendShapeError extends Error {
+  readonly detail: string;
+
+  constructor(detail: string) {
+    super("Backend payload shape violation");
+    this.name = "BackendShapeError";
+    this.detail = detail;
+  }
+}
+
+/**
+ * 断言上游返回的是数组（形状不符 → {@link BackendShapeError}）。
+ *
+ * <p>供「后端 200 但 body 形状不合契约」的读端点使用：契约漂移归 502，
+ * 而不是静默返回空数组（那会造假数据）或在下游解引用处炸成 500。
+ */
+export function expectBackendArray<T>(value: unknown, endpoint: string): T[] {
+  if (!Array.isArray(value)) {
+    const observed = value === null ? "null" : typeof value;
+    throw new BackendShapeError(`${endpoint} expected JSON array, got ${observed}`);
+  }
+  return value as T[];
+}
+
 /** 后端请求超时上限（毫秒）。与方案 §六.5 约定的 8~10s 对齐。 */
 const BACKEND_TIMEOUT_MS = 10_000;
 

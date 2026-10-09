@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { BackendResponseError, BackendUnavailableError } from "@/lib/backend-api";
+import { BackendResponseError, BackendShapeError, BackendUnavailableError } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { getTranslations } from "@/lib/static-translations";
 import type { SessionPayload, UserRole } from "@/shared/types/auth";
@@ -101,6 +101,12 @@ function normalizeError(error: unknown, fallback: string): BffError {
   // 请求根本没送达后端（连接被拒 / DNS 失败 / 超时）。
   if (error instanceof BackendUnavailableError) {
     return BffError.unavailable();
+  }
+  // 上游 2xx 但应答形状不符契约：属上游故障，归一为 502 —— 契约漂移不得在下游
+  // 解引用处炸成 500（那会把上游问题误报成 BFF 自身缺陷，误导告警与排障）。
+  if (error instanceof BackendShapeError) {
+    console.error("Backend payload shape violation", { detail: error.detail });
+    return new BffError(502, "UPSTREAM", t("backendRequestFailed"));
   }
   // JSON 解析失败等，属调用方输入问题。
   if (error instanceof SyntaxError) {

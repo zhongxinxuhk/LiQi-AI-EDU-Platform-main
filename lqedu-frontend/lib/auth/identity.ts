@@ -1,5 +1,5 @@
 import "server-only";
-import { backendJson } from "@/lib/backend-api";
+import { BackendShapeError, backendJson } from "@/lib/backend-api";
 import { getTranslations } from "@/lib/static-translations";
 import type { UserRole } from "@/shared/types/auth";
 
@@ -55,6 +55,28 @@ export function isAuthRole(role: string): role is AuthRole {
   return AUTH_ROLES.includes(role as AuthRole);
 }
 
+/**
+ * 校验登录 / 注册应答的身份形状（userId 为非空字符串、roles 为字符串数组）。
+ *
+ * <p>形状不符属<b>上游契约漂移</b> → 抛 {@link BackendShapeError}（由 `lib/bff.ts`
+ * 归一到 502）。不校验的话，`identity.roles.includes(...)` 这类解引用会在下游炸成
+ * TypeError → 500，「上游故障」被误报成「BFF 缺陷」。
+ */
+export function expectAuthenticatedIdentity(value: unknown, endpoint: string): AuthenticatedIdentity {
+  const candidate = value as Partial<AuthenticatedIdentity> | null;
+  const valid = candidate !== null
+    && typeof candidate === "object"
+    && typeof candidate.userId === "string"
+    && candidate.userId.length > 0
+    && Array.isArray(candidate.roles)
+    && candidate.roles.every((role) => typeof role === "string");
+  if (!valid) {
+    const observed = candidate === null ? "null" : typeof candidate;
+    throw new BackendShapeError(`${endpoint} identity shape mismatch (${observed})`);
+  }
+  return candidate as AuthenticatedIdentity;
+}
+
 export async function authenticateIdentity({
   username,
   password,
@@ -77,7 +99,7 @@ export async function authenticateIdentity({
     throw new Error(t("credentialsRequired"));
   }
 
-  return backendJson<AuthenticatedIdentity>("/api/auth/password-login", {
+  const response = await backendJson<unknown>("/api/auth/password-login", {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -92,4 +114,5 @@ export async function authenticateIdentity({
       ...(totpCode ? { totpCode } : {}),
     }),
   });
+  return expectAuthenticatedIdentity(response, "/api/auth/password-login");
 }

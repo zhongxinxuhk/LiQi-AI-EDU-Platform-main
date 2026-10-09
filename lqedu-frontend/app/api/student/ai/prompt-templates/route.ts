@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { backendAdminJson } from "@/lib/backend-api";
+import { backendAdminJson, expectBackendArray } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
@@ -13,6 +13,9 @@ export const GET = withBff(async () => {
   if (!session || session.role !== "student" || !session.roles.includes("student")) {
     return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
-  const templates = (await backendAdminJson("/api/admin/ai-prompt-templates")) as { status: string }[];
+  const templates = expectBackendArray<{ status: string }>(
+    await backendAdminJson("/api/admin/ai-prompt-templates"),
+    "/api/admin/ai-prompt-templates",
+  );
   return NextResponse.json(templates.filter((template) => template.status === "ACTIVE"));
 }, t("promptTemplatesLoadFailed"));

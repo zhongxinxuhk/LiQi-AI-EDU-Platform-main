@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { backendAdminJson } from "@/lib/backend-api";
+import { backendAdminJson, expectBackendArray } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
@@ -26,9 +26,10 @@ export const GET = withBff(async (_request: Request, context: RouteContext) => {
     return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
   const { id } = await context.params;
-  const courses = (await backendAdminJson(
-    `/api/admin/students/${session.userId}/courses`
-  )) as StudentCourse[];
+  const courses = expectBackendArray<StudentCourse>(
+    await backendAdminJson(`/api/admin/students/${session.userId}/courses`),
+    "/api/admin/students/{id}/courses",
+  );
   const course = courses.find((item) => item.id === id);
   if (!course) {
     return NextResponse.json({ message: t("courseNotOpen") }, { status: 403 });

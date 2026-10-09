@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { backendAdminJson } from "@/lib/backend-api";
+import { backendAdminJson, expectBackendArray } from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
@@ -16,9 +16,10 @@ export const GET = withBff(async (_request: Request, context: RouteContext) => {
     return NextResponse.json({ message: tc("needStudent") }, { status: 403 });
   }
   const { id } = await context.params;
-  const assignments = (await backendAdminJson(
-    `/api/admin/students/${session.userId}/courses/${id}/assignments`
-  )) as { id: string }[];
+  const assignments = expectBackendArray<{ id: string }>(
+    await backendAdminJson(`/api/admin/students/${session.userId}/courses/${id}/assignments`),
+    "/api/admin/students/{id}/courses/{id}/assignments",
+  );
   const withSubmissions = await Promise.all(
     assignments.map(async (assignment) => {
       const mySubmission = await backendAdminJson(
