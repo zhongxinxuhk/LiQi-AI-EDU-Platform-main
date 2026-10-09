@@ -45,7 +45,12 @@ export const POST = withBff(async (request: Request) => {
     return NextResponse.json({ message: t("avatarTooLarge") }, { status: 400 });
   }
 
-  const formData = await request.formData();
+  // 非 multipart 请求体（如 JSON）会让 formData() 抛 TypeError —— 那是调用方输入问题，
+  // 必须按「非法请求体 → 400」归一，不能让 withBff 的兜底把它升成 500。
+  const formData = await request.formData().catch(() => null);
+  if (!formData) {
+    return NextResponse.json({ message: tc("badRequest") }, { status: 400 });
+  }
   const file = formData.get("avatar");
   if (!(file instanceof File)) {
     return NextResponse.json({ message: t("avatarSelectFile") }, { status: 400 });
