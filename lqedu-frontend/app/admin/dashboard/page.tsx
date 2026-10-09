@@ -2,7 +2,6 @@ import { useTranslations } from "@/lib/static-translations";
 import {
   Activity,
   AlertTriangle,
-  ArrowUpRight,
   BookOpen,
   Cpu,
   Database,
@@ -14,13 +13,12 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 
 const METRICS = [
-  { icon: Users, labelKey: "totalUsers", value: "2,847", delta: "+12.4%", tone: "blue", bars: [34, 48, 42, 64, 58, 72, 80] },
-  { icon: BookOpen, labelKey: "totalCourses", value: "156", delta: "+8", tone: "green", bars: [38, 40, 55, 52, 66, 70, 76] },
-  { icon: FlaskConical, labelKey: "totalExperiments", value: "432", delta: "+31", tone: "purple", bars: [28, 44, 51, 46, 61, 73, 88] },
-  { icon: Activity, labelKey: "onlineUsers", value: "389", delta: "+18.2%", tone: "amber", bars: [45, 50, 66, 54, 70, 84, 78] },
+  { icon: Users, labelKey: "totalUsers", value: "2,847", delta: "+12.4%", tone: "blue" },
+  { icon: BookOpen, labelKey: "totalCourses", value: "156", delta: "+8", tone: "green" },
+  { icon: FlaskConical, labelKey: "totalExperiments", value: "432", delta: "+31", tone: "blue" },
+  { icon: Activity, labelKey: "onlineUsers", value: "389", delta: "+18.2%", tone: "blue" },
 ] as const;
 
 const RESOURCES = [
@@ -64,24 +62,11 @@ function DashboardContent() {
 
   return (
     <div className="console-page space-y-5">
-      <section className="console-hero console-hero-grid">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-3xl">
-            <Badge variant="secondary" className="mb-3">Platform Command Center</Badge>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">平台运营控制台</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              汇总用户、课程、实验、算力和安全状态，面向日常运维、资源调度和教学保障的统一视图。
-            </p>
-          </div>
-          <div className="grid min-w-[280px] grid-cols-3 gap-2">
-            {["在线 389", "告警 3", "GPU 85%"].map((item) => (
-              <div key={item} className="rounded-xl border border-border/70 bg-background/50 px-3 py-2 text-center">
-                <p className="text-sm font-semibold">{item.split(" ")[1]}</p>
-                <p className="text-[11px] text-muted-foreground">{item.split(" ")[0]}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+      <section className="lq-page-head">
+        <h1 className="lq-page-title">平台运营总览</h1>
+        <p className="lq-page-desc">
+          汇总用户、课程、实验、算力与安全状态 · 数据更新于 2026-10-09 23:30
+        </p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -95,18 +80,22 @@ function DashboardContent() {
           <PanelHeader icon={Gauge} title="资源态势" desc="CPU、内存、GPU 和存储利用率" />
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {RESOURCES.map((resource) => (
-              <div key={resource.labelKey} className="console-status-row p-4">
-                <div className="flex items-center justify-between gap-3">
+              <div key={resource.labelKey} className="lq-meter p-4">
+                <div className="lq-meter-head">
                   <div className="flex items-center gap-2">
-                    <span className={`console-icon-tile ${toneText(resource.tone)}`}>
+                    <span className="console-icon-tile">
                       <resource.icon className="size-4" />
                     </span>
                     <span className="text-sm font-medium">{t(resource.labelKey)}</span>
                   </div>
-                  <span className="text-sm font-semibold">{resource.value}</span>
+                  <span className="lq-meter-value">{resource.value}</span>
                 </div>
-                <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
-                  <div className={`h-full rounded-full ${toneBg(resource.tone)}`} style={{ width: `${resource.progress}%` }} />
+                <div className="lq-meter-track mt-3">
+                  <div
+                    className="lq-meter-fill"
+                    data-tone={resource.tone === "amber" ? "warn" : undefined}
+                    style={{ width: `${resource.progress}%` }}
+                  />
                 </div>
               </div>
             ))}
@@ -115,13 +104,23 @@ function DashboardContent() {
 
         <div className="console-panel">
           <PanelHeader icon={AlertTriangle} title={t("systemAlerts")} desc={t("last24h")} />
-          <div className="mt-4 space-y-3">
+          <div className="mt-1">
             {ALERTS.map((alert) => (
-              <div key={alert.msg} className="console-status-row flex items-start gap-3 p-3">
-                <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${alert.type === "error" ? "bg-red-500" : alert.type === "warning" ? "bg-amber-500" : "bg-sky-500"}`} />
+              <div key={alert.msg} className="lq-row items-start">
+                <span
+                  className="lq-status-dot mt-1.5"
+                  style={{
+                    background:
+                      alert.type === "error"
+                        ? "var(--lq-danger-dot)"
+                        : alert.type === "warning"
+                          ? "var(--lq-warning-dot)"
+                          : "var(--lq-info-dot)",
+                  }}
+                />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{alert.msg}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{alert.time}</p>
+                  <p className="lq-row-title">{alert.msg}</p>
+                  <p className="lq-row-meta">{alert.time}</p>
                 </div>
               </div>
             ))}
@@ -132,15 +131,17 @@ function DashboardContent() {
       <section className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
         <div className="console-panel">
           <PanelHeader icon={Activity} title={t("recentOperations")} desc="最近平台变更" />
-          <div className="mt-4 space-y-3">
+          <div className="mt-1">
             {OPERATIONS.map((op) => (
-              <div key={`${op.user}-${op.time}`} className="console-status-row flex items-start gap-3 p-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-xs font-semibold text-primary">
+              <div key={`${op.user}-${op.time}`} className="lq-row items-start">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-hover text-xs font-semibold text-text-secondary">
                   {op.user[0]}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm"><span className="font-medium">{op.user}</span> {op.action}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{op.time}</p>
+                  <p className="text-sm">
+                    <span className="font-medium">{op.user}</span> {op.action}
+                  </p>
+                  <p className="lq-row-meta">{op.time}</p>
                 </div>
               </div>
             ))}
@@ -149,20 +150,32 @@ function DashboardContent() {
 
         <div className="console-panel">
           <PanelHeader icon={Server} title={t("serviceStatus")} desc={t("allServices")} />
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {SERVICES.map((service) => (
-              <div key={service.name} className="console-status-row flex items-center gap-3 p-3">
-                <span className={`console-icon-tile ${service.status === "healthy" ? "text-emerald-600" : "text-amber-600"}`}>
-                  <service.icon className="size-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{service.name}</p>
-                  <p className="text-xs text-muted-foreground">可用性 {service.uptime}</p>
-                </div>
-                <span className={`size-2.5 rounded-full ${service.status === "healthy" ? "bg-emerald-500" : "bg-amber-500"}`} />
-              </div>
-            ))}
-          </div>
+          <table className="lq-table mt-3">
+            <thead>
+              <tr>
+                <th>服务</th>
+                <th>状态</th>
+                <th className="lq-num">可用性</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SERVICES.map((service) => (
+                <tr key={service.name}>
+                  <td className="font-medium text-text-primary">{service.name}</td>
+                  <td>
+                    <span
+                      className="lq-status"
+                      data-tone={service.status === "healthy" ? "ok" : "warn"}
+                    >
+                      <span className="lq-status-dot" />
+                      {service.status === "healthy" ? "正常" : "降级"}
+                    </span>
+                  </td>
+                  <td className="lq-num">{service.uptime}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
     </div>
@@ -175,43 +188,30 @@ function MetricCard({
   value,
   delta,
   tone,
-  bars,
 }: {
   icon: typeof Users;
   label: string;
   value: string;
   delta: string;
   tone: "blue" | "green" | "purple" | "amber";
-  bars: readonly number[];
 }) {
   return (
-    <div className="console-metric">
-      <div className="flex items-start justify-between gap-3">
-        <span className={`console-icon-tile ${toneText(tone)}`}>
-          <Icon className="size-5" />
+    <div className="lq-kpi">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-text-tertiary">{label}</span>
+        <span className="console-icon-tile">
+          <Icon className="size-4" />
         </span>
-        <Badge variant="outline" className="gap-1">
-          <ArrowUpRight className="size-3" />
-          {delta}
-        </Badge>
       </div>
-      <div className="mt-4 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-2xl font-semibold tracking-tight">{value}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{label}</p>
-        </div>
-        <Sparkline bars={bars} />
+      <div className="lq-kpi-row">
+        <span className="lq-kpi-value">{value}</span>
+        <span
+          className="lq-kpi-delta"
+          data-tone={tone === "amber" ? "warn" : "up"}
+        >
+          {delta.startsWith("+") ? `↑ ${delta.slice(1)}` : delta}
+        </span>
       </div>
-    </div>
-  );
-}
-
-function Sparkline({ bars }: { bars: readonly number[] }) {
-  return (
-    <div className="console-sparkline w-24">
-      {bars.map((height, index) => (
-        <span key={`${height}-${index}`} style={{ height: `${height}%` }} />
-      ))}
     </div>
   );
 }
@@ -224,18 +224,10 @@ function PanelHeader({ icon: Icon, title, desc }: { icon: typeof Activity; title
           <Icon className="size-4" />
         </span>
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          <p className="text-xs text-muted-foreground">{desc}</p>
+          <h2 className="lq-section-title">{title}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
         </div>
       </div>
     </div>
   );
-}
-
-function toneText(tone: string) {
-  return tone === "blue" ? "text-sky-600" : tone === "green" ? "text-emerald-600" : tone === "amber" ? "text-amber-600" : "text-violet-600";
-}
-
-function toneBg(tone: string) {
-  return tone === "blue" ? "bg-sky-500" : tone === "green" ? "bg-emerald-500" : tone === "amber" ? "bg-amber-500" : "bg-violet-500";
 }

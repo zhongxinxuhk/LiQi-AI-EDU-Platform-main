@@ -1,21 +1,18 @@
 import type { Metadata } from "next";
-import { DM_Sans, DM_Serif_Display, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import "antd/dist/reset.css";
 import "./globals.css";
+import "./tokens.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { NavigationProgress } from "@/components/navigation/navigation-progress";
 
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
+// 修复：原DM_Sans 不含中文字形，中文全部回退到系统字体。
+// 现改为 Inter（拉丁/数字）+ 系统中文字体栈，中文由 PingFang SC / Noto Sans SC 承接。
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-});
-
-const dmSerif = DM_Serif_Display({
-  variable: "--font-dm-serif",
-  subsets: ["latin"],
-  weight: "400",
 });
 
 const geistMono = Geist_Mono({
@@ -37,7 +34,7 @@ export default function RootLayout({
     <html
       lang="zh-CN"
       suppressHydrationWarning
-      className={`${dmSans.variable} ${dmSerif.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
         <script

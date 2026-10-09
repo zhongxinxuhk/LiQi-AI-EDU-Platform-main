@@ -1,0 +1,977 @@
+/* ============================================================
+   LiQi AI EDU · Design Tokens v2
+   ------------------------------------------------------------
+   替代 globals.css 中的紫色 / 渐变 / 毛玻璃体系。
+   引入方式（app/layout.tsx，紧随 globals.css 之后）：
+     import "./tokens.css";
+
+   原则：
+   1. 单一中性灰阶 + 1 个主色，不做品牌紫
+   2. 层级靠 1px 描边与留白，不靠阴影与渐变
+   3. 圆角只有 6 / 8 / 999 三档
+   4. 颜色只用于传达状态，不用于装饰
+   ============================================================ */
+
+:root {
+  /* ---------- 中性色 Neutral ---------- */
+  --lq-bg: #f7f7f8;
+  --lq-surface: #ffffff;
+  --lq-surface-sunken: #fafafa;
+  --lq-surface-hover: #f0f0f1;
+
+  --lq-text-primary: #111111;
+  --lq-text-secondary: #3c3c43;
+  --lq-text-tertiary: #6b6b6b;
+  --lq-text-quaternary: #86868b;
+  --lq-text-disabled: #a1a1a6;
+  --lq-text-on-primary: #ffffff;
+
+  --lq-border-subtle: #f0f0f1;
+  --lq-border: #e4e4e7;
+  --lq-border-strong: #d4d4d8;
+
+  /* ---------- 主色 Primary（近黑，非紫） ---------- */
+  --lq-primary: #111111;
+  --lq-primary-hover: #1c1c1e;
+  --lq-primary-active: #000000;
+  --lq-primary-soft: #f0f0f1;
+
+  /* ---------- 状态色 Status ---------- */
+  --lq-success-bg: #ecfdf3;
+  --lq-success-border: #a9e3c0;
+  --lq-success-text: #04663a;
+  --lq-success-dot: #12b76a;
+
+  --lq-warning-bg: #fff7e8;
+  --lq-warning-border: #f2d19b;
+  --lq-warning-text: #8a5200;
+  --lq-warning-dot: #f79009;
+
+  --lq-danger-bg: #fef2f2;
+  --lq-danger-border: #f5b9b9;
+  --lq-danger-text: #99231f;
+  --lq-danger-dot: #f04438;
+
+  --lq-info-bg: #f2f7fc;
+  --lq-info-border: #b4d0ea;
+  --lq-info-text: #1b4e85;
+  --lq-info-dot: #2e90fa;
+
+  /* ---------- 圆角 Radius：只有 3 档 ---------- */
+  --lq-radius-sm: 6px;
+  --lq-radius-md: 8px;
+  --lq-radius-full: 999px;
+
+  /* ---------- 间距 Spacing：4px 基数 ---------- */
+  --lq-space-1: 4px;
+  --lq-space-2: 8px;
+  --lq-space-3: 12px;
+  --lq-space-4: 16px;
+  --lq-space-5: 20px;
+  --lq-space-6: 24px;
+  --lq-space-8: 32px;
+
+  /* ---------- 阴影 Elevation：仅浮层可用 ---------- */
+  --lq-shadow-overlay: 0 1px 2px rgb(0 0 0 / 6%);
+
+  /* ---------- 字体 Typography ---------- */
+  --lq-font-sans:
+    "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei",
+    sans-serif;
+  --lq-font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  /* ---------- 布局 Layout ---------- */
+  --lq-sidebar-w: 232px;
+  --lq-topbar-h: 64px;
+  --lq-content-max: 1440px;
+}
+
+.dark {
+  --lq-bg: #0f0f10;
+  --lq-surface: #17171a;
+  --lq-surface-sunken: #101012;
+  --lq-surface-hover: #232326;
+
+  --lq-text-primary: #f5f5f6;
+  --lq-text-secondary: #d4d4d8;
+  --lq-text-tertiary: #a1a1aa;
+  --lq-text-quaternary: #8b8b93;
+  --lq-text-disabled: #63636b;
+  --lq-text-on-primary: #ffffff;
+
+  --lq-border-subtle: #232326;
+  --lq-border: #2a2a2e;
+  --lq-border-strong: #3a3a40;
+
+  --lq-primary: #f5f5f6;
+  --lq-primary-hover: #ffffff;
+  --lq-primary-active: #e4e4e7;
+  --lq-primary-soft: #232326;
+
+  --lq-success-bg: #0d2a1d;
+  --lq-success-border: #1c5c3c;
+  --lq-success-text: #6ee7a8;
+  --lq-success-dot: #12b76a;
+
+  --lq-warning-bg: #2a1f0a;
+  --lq-warning-border: #6b4d10;
+  --lq-warning-text: #fcd34d;
+  --lq-warning-dot: #f79009;
+
+  --lq-danger-bg: #2a1214;
+  --lq-danger-border: #6b2226;
+  --lq-danger-text: #fda29b;
+  --lq-danger-dot: #f04438;
+
+  --lq-info-bg: #0f2033;
+  --lq-info-border: #1e4266;
+  --lq-info-text: #93c5fd;
+  --lq-info-dot: #2e90fa;
+}
+
+/* ============================================================
+   控制台外壳 Console Shell
+   纯色 + 描边，无渐变、无毛玻璃、无网格纹理
+   ============================================================ */
+
+.lq-shell {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--lq-bg);
+}
+
+.lq-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: var(--lq-sidebar-w);
+  flex-shrink: 0;
+  background: var(--lq-surface);
+  border-right: 1px solid var(--lq-border);
+}
+
+.lq-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--lq-space-5);
+  height: var(--lq-topbar-h);
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-brand-mark {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--lq-radius-sm);
+  background: var(--lq-primary);
+}
+
+.lq-brand-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lq-text-primary);
+}
+
+/* ---------- 侧边导航 ---------- */
+
+.lq-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--lq-space-3);
+  overflow-y: auto;
+}
+
+.lq-nav-group + .lq-nav-group {
+  margin-top: var(--lq-space-4);
+}
+
+.lq-nav-label {
+  padding: var(--lq-space-1) var(--lq-space-2) var(--lq-space-2);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lq-text-disabled);
+}
+
+.lq-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--lq-radius-sm);
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.lq-nav-item:hover {
+  background: var(--lq-surface-hover);
+  color: var(--lq-text-primary);
+}
+
+.lq-nav-item[data-active="true"] {
+  background: var(--lq-primary);
+  color: var(--lq-text-on-primary);
+  font-weight: 500;
+}
+
+.lq-sidebar-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--lq-space-4);
+  border-top: 1px solid var(--lq-border);
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--lq-radius-full);
+  background: var(--lq-border);
+}
+
+/* ---------- 顶栏 ---------- */
+
+.lq-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lq-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lq-space-4);
+  height: var(--lq-topbar-h);
+  flex-shrink: 0;
+  padding: 0 var(--lq-space-6);
+  background: var(--lq-surface);
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-crumb {
+  font-size: 13px;
+  color: var(--lq-text-quaternary);
+}
+
+.lq-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--lq-space-6);
+}
+
+.lq-content-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lq-space-6);
+  width: min(100%, var(--lq-content-max));
+  margin: 0 auto;
+}
+
+/* ============================================================
+   页面元素 Page Elements
+   ============================================================ */
+
+.lq-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lq-page-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--lq-text-primary);
+}
+
+.lq-page-desc {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--lq-text-quaternary);
+}
+
+.lq-section-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--lq-text-primary);
+}
+
+/* ---------- 卡片 ---------- */
+
+.lq-card {
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: var(--lq-radius-md);
+  padding: var(--lq-space-5);
+}
+
+.lq-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lq-space-3);
+  margin-bottom: var(--lq-space-4);
+}
+
+.lq-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--lq-space-4);
+}
+
+.lq-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lq-space-4);
+}
+
+@media (max-width: 1100px) {
+  .lq-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .lq-grid-4,
+  .lq-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lq-sidebar {
+    display: none;
+  }
+}
+
+/* ---------- KPI ---------- */
+
+.lq-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: var(--lq-radius-md);
+  padding: var(--lq-space-5);
+}
+
+.lq-kpi-label {
+  font-size: 13px;
+  color: var(--lq-text-tertiary);
+}
+
+.lq-kpi-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.lq-kpi-value {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--lq-text-primary);
+}
+
+.lq-kpi-delta {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-kpi-delta[data-tone="up"] {
+  color: var(--lq-success-text);
+}
+.lq-kpi-delta[data-tone="warn"] {
+  color: var(--lq-warning-text);
+}
+.lq-kpi-delta[data-tone="down"] {
+  color: var(--lq-danger-text);
+}
+
+/* ---------- 进度条 ---------- */
+
+.lq-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lq-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-meter-value {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--lq-text-primary);
+}
+
+.lq-meter-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--lq-border-subtle);
+  overflow: hidden;
+}
+
+.lq-meter-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--lq-primary);
+}
+
+.lq-meter-fill[data-tone="warn"] {
+  background: var(--lq-warning-dot);
+}
+.lq-meter-fill[data-tone="danger"] {
+  background: var(--lq-danger-dot);
+}
+
+/* ---------- 状态标记 ---------- */
+
+.lq-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.lq-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--lq-radius-full);
+  flex-shrink: 0;
+}
+
+.lq-status[data-tone="ok"] {
+  color: var(--lq-success-text);
+}
+.lq-status[data-tone="ok"] .lq-status-dot {
+  background: var(--lq-success-dot);
+}
+
+.lq-status[data-tone="warn"] {
+  color: var(--lq-warning-text);
+}
+.lq-status[data-tone="warn"] .lq-status-dot {
+  background: var(--lq-warning-dot);
+}
+
+.lq-status[data-tone="danger"] {
+  color: var(--lq-danger-text);
+}
+.lq-status[data-tone="danger"] .lq-status-dot {
+  background: var(--lq-danger-dot);
+}
+
+.lq-status[data-tone="info"] {
+  color: var(--lq-info-text);
+}
+.lq-status[data-tone="info"] .lq-status-dot {
+  background: var(--lq-info-dot);
+}
+
+/* ---------- 标签 ---------- */
+
+.lq-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--lq-radius-full);
+  border: 1px solid var(--lq-border);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lq-badge[data-tone="ok"] {
+  background: var(--lq-success-bg);
+  border-color: var(--lq-success-border);
+  color: var(--lq-success-text);
+}
+.lq-badge[data-tone="warn"] {
+  background: var(--lq-warning-bg);
+  border-color: var(--lq-warning-border);
+  color: var(--lq-warning-text);
+}
+.lq-badge[data-tone="danger"] {
+  background: var(--lq-danger-bg);
+  border-color: var(--lq-danger-border);
+  color: var(--lq-danger-text);
+}
+.lq-badge[data-tone="info"] {
+  background: var(--lq-info-bg);
+  border-color: var(--lq-info-border);
+  color: var(--lq-info-text);
+}
+.lq-badge[data-tone="neutral"] {
+  background: var(--lq-surface-sunken);
+  color: var(--lq-text-tertiary);
+}
+
+/* ---------- 按钮 ---------- */
+
+.lq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--lq-radius-sm);
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.lq-btn-primary {
+  background: var(--lq-primary);
+  color: var(--lq-text-on-primary);
+}
+
+.lq-btn-primary:hover {
+  background: var(--lq-primary-hover);
+}
+
+.lq-btn-secondary {
+  background: var(--lq-surface);
+  border-color: var(--lq-border-strong);
+  color: var(--lq-text-primary);
+}
+
+.lq-btn-secondary:hover {
+  background: var(--lq-surface-hover);
+}
+
+.lq-btn-ghost {
+  background: transparent;
+  color: var(--lq-text-secondary);
+}
+
+.lq-btn-ghost:hover {
+  background: var(--lq-surface-hover);
+  color: var(--lq-text-primary);
+}
+
+.lq-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- 数据表 ---------- */
+
+.lq-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lq-table thead th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lq-text-quaternary);
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-table tbody td {
+  padding: 11px 12px;
+  color: var(--lq-text-secondary);
+  border-bottom: 1px solid var(--lq-border-subtle);
+}
+
+.lq-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.lq-table tbody tr:hover td {
+  background: var(--lq-surface-sunken);
+}
+
+.lq-table .lq-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- 列表行 ---------- */
+
+.lq-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--lq-border-subtle);
+}
+
+.lq-row:last-child {
+  border-bottom: none;
+}
+
+.lq-row-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lq-text-primary);
+}
+
+.lq-row-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--lq-text-quaternary);
+}
+
+/* ---------- 空状态 ---------- */
+
+.lq-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  padding: 48px 24px;
+  border: 1px dashed var(--lq-border-strong);
+  border-radius: var(--lq-radius-md);
+  text-align: center;
+}
+
+.lq-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lq-text-primary);
+}
+
+.lq-empty-desc {
+  font-size: 13px;
+  color: var(--lq-text-quaternary);
+}
+
+/* ---------- 焦点可见性（无障碍） ---------- */
+
+.lq-btn:focus-visible,
+.lq-nav-item:focus-visible {
+  outline: 2px solid var(--lq-info-dot);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Ant Design 对齐
+   仅 5 个文件使用 antd，此处统一其圆角与描边，
+   消除其与 shadcn token 的冲突
+   ============================================================ */
+
+.ant-btn {
+  border-radius: var(--lq-radius-sm) !important;
+  box-shadow: none !important;
+  font-weight: 500;
+}
+
+.ant-card,
+.ant-modal-content,
+.ant-dropdown-menu {
+  border-radius: var(--lq-radius-md) !important;
+  box-shadow: var(--lq-shadow-overlay) !important;
+}
+
+.ant-table-thead > tr > th {
+  background: var(--lq-surface) !important;
+  color: var(--lq-text-quaternary) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+
+.ant-table-tbody > tr > td {
+  border-bottom-color: var(--lq-border-subtle) !important;
+}
+
+.ant-tag {
+  border-radius: var(--lq-radius-full) !important;
+}
+
+/* ============================================================
+   旧 console-* 体系覆写
+   ------------------------------------------------------------
+   策略：不改动 40+ 页面的 TSX，仅在本文件重定义这些类。
+   好处：一次性生效、零破坏风险、可随时回滚。
+
+   下面这一段是「去 AI 味」的实际执行处。
+   ============================================================ */
+
+:root {
+  /* 中和紫色变量 —— 所有引用 tsinghua-lilac 的渐变一并变中性 */
+  --tsinghua-lilac: #f0f0f1;
+  --tsinghua-lilac-strong: #d4d4d8;
+  --tsinghua-lilac-ink: #111111;
+
+  /* 主色去紫 */
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --accent: #f0f0f1;
+  --accent-foreground: #111111;
+  --ring: #111111;
+
+  /* 画布去渐变 */
+  --background: #f7f7f8;
+  --card: #ffffff;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+
+  /* 圆角收敛 */
+  --radius: 8px;
+
+  --font-dm-sans: var(--font-inter);
+}
+
+/* 兼容别名：DM Serif 已移除，但 3 个 CSS 文件仍在引用 var(--font-dm-serif)。
+   统一指向 Inter 字体栈，避免回退到 Georgia/serif 造成风格分裂。 */
+:root {
+  --font-dm-serif: var(--font-inter);
+}
+
+.dark {
+  --tsinghua-lilac: #232326;
+  --tsinghua-lilac-strong: #3a3a40;
+  --tsinghua-lilac-ink: #f5f5f6;
+
+  --primary: #f5f5f6;
+  --primary-foreground: #111111;
+  --accent: #232326;
+  --accent-foreground: #f5f5f6;
+  --ring: #f5f5f6;
+
+  --background: #0f0f10;
+  --card: #17171a;
+  --border: #2a2a2e;
+  --input: #2a2a2e;
+}
+
+/* ---------- 外壳：去渐变、去网格纹理 ---------- */
+
+.console-shell {
+  background: var(--lq-bg);
+}
+
+.console-sidebar {
+  background: var(--lq-surface);
+  box-shadow: none;
+  border-right: 1px solid var(--lq-border);
+}
+
+/* 关闭侧栏的网格纹理与右侧紫色光带 */
+.console-sidebar::before,
+.console-sidebar::after {
+  display: none;
+}
+
+.console-header {
+  background: var(--lq-surface);
+  box-shadow: none;
+  border-bottom: 1px solid var(--lq-border);
+}
+
+/* 关闭顶部紫色渐变分隔线 */
+.console-header::after {
+  display: none;
+}
+
+.console-main {
+  background: var(--lq-bg);
+}
+
+.student-main {
+  background: var(--lq-bg);
+}
+
+.dark .student-main {
+  background: var(--lq-bg);
+}
+
+/* ---------- 卡片：1px 描边替代阴影与毛玻璃 ---------- */
+
+.console-hero,
+.console-panel,
+.console-metric,
+.console-module-card {
+  border: 1px solid var(--lq-border);
+  background: var(--lq-surface);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.console-hero {
+  border-radius: var(--lq-radius-md);
+  padding: var(--lq-space-5);
+  background: var(--lq-surface);
+}
+
+/* 关闭 hero 的网格底纹 */
+.console-hero-grid {
+  background-image: none;
+}
+
+.console-panel,
+.console-module-card {
+  border-radius: var(--lq-radius-md);
+  padding: var(--lq-space-5);
+}
+
+.console-metric {
+  border-radius: var(--lq-radius-md);
+  padding: var(--lq-space-5);
+  min-height: auto;
+}
+
+.console-status-row {
+  border: none;
+  border-bottom: 1px solid var(--lq-border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+
+.console-status-row:last-child {
+  border-bottom: none;
+}
+
+/* ---------- 图标底色块：去紫渐变，改为纯色方块 ---------- */
+
+.console-icon-tile {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--lq-radius-sm);
+  border: none;
+  background: var(--lq-surface-hover);
+  color: var(--lq-text-secondary);
+  box-shadow: none;
+}
+
+/* ---------- 导航：去双层伪元素渐变 ---------- */
+
+.console-nav-link::before,
+.console-nav-link::after {
+  display: none;
+}
+
+.console-nav-link:hover {
+  background: var(--lq-surface-hover);
+  color: var(--lq-text-primary);
+}
+
+.console-nav-link.is-active {
+  background: var(--lq-primary);
+  color: var(--lq-text-on-primary);
+  box-shadow: none;
+  border-radius: var(--lq-radius-sm);
+}
+
+.console-nav-link:hover .console-nav-icon,
+.console-nav-link.is-active .console-nav-icon {
+  color: inherit;
+  transform: none;
+}
+
+/* 激活指示条：去掉发光 */
+.sidebar-active-bar {
+  background: var(--lq-primary);
+  box-shadow: none;
+  animation: none;
+  border-radius: 999px;
+}
+
+.console-subnav {
+  animation: none;
+  border-left: 1px solid var(--lq-border);
+}
+
+.console-collapse-button:hover,
+.console-bottom-collapse:hover {
+  transform: none;
+  box-shadow: none;
+  background: var(--lq-surface-hover);
+}
+
+.console-profile-card,
+.console-bottom-collapse {
+  box-shadow: none;
+}
+
+.console-sparkline > span {
+  border-radius: 2px;
+  background: var(--lq-border-strong);
+}
+
+.role-switcher-sheet {
+  background: var(--lq-surface);
+  box-shadow: var(--lq-shadow-overlay);
+}
+
+/* ---------- 关闭页面切换动画的过度动效 ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .console-nav-link,
+  .console-nav-icon {
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+}
+
+/* ============================================================
+   CSS Module 覆写
+   ------------------------------------------------------------
+   3 个 .module.css 自带私有变量与渐变，作用域隔离，
+   全局 token 管不到，需用 :global 穿透。
+   注意：这只是「止血」，彻底方案是把这些文件里的
+   oklch(...) 硬编码色值替换为 var(--lq-*)。
+   ============================================================ */
+
+/* ---------- 登录页 / 注册页 ---------- */
+
+:global(.page) {
+  --login-accent: var(--lq-primary) !important;
+  --login-accent-hover: var(--lq-primary-hover) !important;
+  background: var(--lq-surface) !important;
+  color: var(--lq-text-primary) !important;
+}
+
+:global(.page) :global(.brandPanel h1) {
+  font-family: var(--lq-font-sans) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
+}
+
+:global(.page) :global(.brandPanel) {
+  border-right-color: var(--lq-border) !important;
+}
+
+:global(.page) :global(.brandText),
+:global(.page) :global(.hint),
+:global(.page) :global(.meta) {
+  color: var(--lq-text-tertiary) !important;
+}
+
+/* ---------- 工具外壳 ---------- */
+
+:global(.toolShell),
+:global(.shell) {
+  background: var(--lq-bg) !important;
+  border-color: var(--lq-border) !important;
+}

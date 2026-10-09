@@ -25,7 +25,8 @@ export default async function TeacherLayout({ children }: Props) {
       <TeacherSidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <TeacherHeader identity={identity} />
-        <main className="console-main student-main flex-1 overflow-auto p-5">
+        {/* 修复：同 admin，移除冲突的 student-main 暖黄底色 */}
+        <main className="console-main flex-1 overflow-auto p-5">
           <PageTransition>{children}</PageTransition>
         </main>
       </div>
