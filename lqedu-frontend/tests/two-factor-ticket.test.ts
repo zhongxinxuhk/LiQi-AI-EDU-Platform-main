@@ -27,7 +27,13 @@ describe("two-factor-ticket（两步验证已通过短时票据）", () => {
 
   it("篡改签名失败", async () => {
     const token = await issueTwoFactorTicket(CLAIMS);
-    const tampered = token.slice(0, -1) + (token.endsWith("A") ? "B" : "A");
+    // 必须按字节篡改：直接替换 base64url 末位字符会踩「补位比特」——末位仅 4 位有效数据，
+    // 原末位恰为 A-D 时换成 A/B 解码字节不变，签名仍合法（历史偶发 ~8% 假失败的根因）。
+    const [header, payload, signature] = token.split(".");
+    const signatureBytes = Buffer.from(signature, "base64url");
+    signatureBytes[0] ^= 0x01;
+    const tampered = [header, payload, signatureBytes.toString("base64url")].join(".");
+    expect(tampered).not.toBe(token);
     expect(await verifyTwoFactorTicket(tampered, { deviceId: CLAIMS.deviceId })).toBeNull();
   });
 
