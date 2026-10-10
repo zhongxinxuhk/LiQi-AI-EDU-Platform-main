@@ -4,6 +4,12 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### 环境变量与本地配置（含真实凭据，严禁提交） ###
+.env
+.env.local
+.env.*.local
+!.env.example
+
 ### STS ###
 .apt_generated
 .classpath
