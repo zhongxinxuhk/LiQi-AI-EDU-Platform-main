@@ -386,6 +386,7 @@
   "Api": {
     "common": {
       "unauthorized": "未登录。",
+      "sessionExpired": "登录状态已失效，请重新登录。",
       "forbidden": "无权执行此操作。",
       "notFound": "请求的资源不存在。",
       "backendUnavailable": "后端服务暂时不可用，请稍后重试。",

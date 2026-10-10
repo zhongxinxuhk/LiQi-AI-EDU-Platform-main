@@ -45,7 +45,7 @@ vi.mock("next/headers", () => ({
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
 import { BackendShapeError, expectBackendArray } from "@/lib/backend-api";
-import { expectAuthenticatedIdentity } from "@/lib/auth/identity";
+import { authenticateIdentity, expectAuthenticatedIdentity, toSessionAuthTokens } from "@/lib/auth/identity";
 import { getCurrentIdentity } from "@/lib/auth/current-user";
 import { GET as modelsGet } from "@/app/api/student/ai/models/route";
 import { GET as templatesGet } from "@/app/api/student/ai/prompt-templates/route";
@@ -142,6 +142,54 @@ describe("上游形状不符 → 502（不再炸成 500）", () => {
     expect(await response.json()).toEqual({ message: tc("backendRequestFailed") });
   });
 
+  it("注册：应答带 authTokens → createSession 收到令牌对（deviceId 未绑定）", async () => {
+    createSessionMock.mockClear();
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "new-user",
+      roles: ["student"],
+      status: "active",
+      authTokens: { accessToken: "access-1", refreshToken: "refresh-1", accessTokenExpiresIn: 1800, refreshTokenExpiresIn: 604800 },
+    }));
+
+    const request = new Request("http://localhost/api/auth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "new-user", password: "p", role: "student" }),
+    });
+
+    const response = await registerPost(request);
+
+    expect(response.status).toBe(200);
+    // authTokens 只保留 access + refresh（过期秒数是展示用元数据，不进会话 claim）。
+    expect(createSessionMock).toHaveBeenCalledWith(USER_ID, ["student"], "student", {
+      accessToken: "access-1",
+      refreshToken: "refresh-1",
+    });
+  });
+
+  it("注册：authTokens 形状不符 → 502（不落半残会话）", async () => {
+    createSessionMock.mockClear();
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "new-user",
+      roles: ["student"],
+      status: "active",
+      authTokens: { accessToken: "access-only" },
+    }));
+
+    const request = new Request("http://localhost/api/auth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "new-user", password: "p", role: "student" }),
+    });
+
+    const response = await registerPost(request);
+
+    expect(response.status).toBe(502);
+    expect(createSessionMock).not.toHaveBeenCalled();
+  });
+
   it("形状正确时原样工作（模型列表按 enabled 过滤）", async () => {
     fetchMock.mockResolvedValue(jsonResponse([
       { id: "m1", enabled: true },
@@ -170,6 +218,43 @@ describe("形状校验助手", () => {
     expect(() => expectAuthenticatedIdentity({ userId: USER_ID }, "/probe")).toThrow(BackendShapeError);
     expect(() => expectAuthenticatedIdentity({ userId: USER_ID, roles: [1] }, "/probe")).toThrow(BackendShapeError);
     expect(() => expectAuthenticatedIdentity(null, "/probe")).toThrow(BackendShapeError);
+  });
+
+  it("expectAuthenticatedIdentity：authTokens 合法则归一（丢展示用元数据），缺席不影响", () => {
+    const identity = expectAuthenticatedIdentity({
+      userId: USER_ID,
+      roles: ["student"],
+      authTokens: { accessToken: "a", refreshToken: "r", accessTokenExpiresIn: 1800 },
+    }, "/probe");
+
+    expect(identity.authTokens).toEqual({ accessToken: "a", refreshToken: "r" });
+    expect(expectAuthenticatedIdentity({ userId: USER_ID, roles: ["student"] }, "/probe").authTokens)
+      .toBeUndefined();
+  });
+
+  it("expectAuthenticatedIdentity：authTokens 在场但形状不符 → BackendShapeError（不降级为无令牌）", () => {
+    expect(() => expectAuthenticatedIdentity(
+      { userId: USER_ID, roles: ["student"], authTokens: { accessToken: "a" } },
+      "/probe",
+    )).toThrow(BackendShapeError);
+    expect(() => expectAuthenticatedIdentity(
+      { userId: USER_ID, roles: ["student"], authTokens: { accessToken: "", refreshToken: "r" } },
+      "/probe",
+    )).toThrow(BackendShapeError);
+    expect(() => expectAuthenticatedIdentity(
+      { userId: USER_ID, roles: ["student"], authTokens: "pair" },
+      "/probe",
+    )).toThrow(BackendShapeError);
+  });
+
+  it("toSessionAuthTokens：补上设备标识（续期必须回传同一值）；无令牌返回 null", () => {
+    expect(toSessionAuthTokens(
+      { authTokens: { accessToken: "a", refreshToken: "r" } },
+      "device-1",
+    )).toEqual({ accessToken: "a", refreshToken: "r", deviceId: "device-1" });
+    expect(toSessionAuthTokens({ authTokens: { accessToken: "a", refreshToken: "r" } }))
+      .toEqual({ accessToken: "a", refreshToken: "r" });
+    expect(toSessionAuthTokens({}, "device-1")).toBeNull();
   });
 });
 
@@ -262,6 +347,67 @@ describe("检测轮收口：me/password、current-user、OAuth 回调", () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toContain("/login/roles");
-    expect(createSessionMock).toHaveBeenCalledWith(USER_ID, ["student"], "student");
+    expect(createSessionMock).toHaveBeenCalledWith(USER_ID, ["student"], "student", null);
+  });
+
+  it("OAuth 回调：应答带 authTokens → createSession 收到令牌对（deviceId 未绑定）", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "probe-user",
+      roles: ["student"],
+      status: "active",
+      authTokens: { accessToken: "access-1", refreshToken: "refresh-1" },
+    }));
+    cookiesGetMock.mockReturnValue({ value: STATE });
+
+    const response = await oauthGet(
+      new Request(`http://localhost/api/auth/oauth/feishu?code=code-3&state=${STATE}`, { method: "GET" }),
+      { params: Promise.resolve({ provider: "feishu" }) },
+    );
+
+    expect(response.status).toBe(307);
+    expect(createSessionMock).toHaveBeenCalledWith(USER_ID, ["student"], "student", {
+      accessToken: "access-1",
+      refreshToken: "refresh-1",
+    });
+  });
+});
+
+describe("密码登录设备标识透传（P0-2 子束 1）", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("带 deviceId：请求体含 deviceId（后端据此把令牌绑定到该设备）", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "probe",
+      roles: ["student"],
+      status: "active",
+    }));
+
+    await authenticateIdentity({ username: " probe ", password: "p", deviceId: "device-1" });
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({ username: "probe", purpose: "login", deviceId: "device-1" });
+  });
+
+  it("不带 deviceId（既有调用方）→ 请求体不含该字段", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      userId: USER_ID,
+      username: "probe",
+      roles: ["student"],
+      status: "active",
+    }));
+
+    await authenticateIdentity({ username: "probe", password: "p" });
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).not.toHaveProperty("deviceId");
   });
 });

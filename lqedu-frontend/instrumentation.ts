@@ -22,4 +22,10 @@ export async function register(): Promise<void> {
   // 动态引入：避免把会话签名库打进 Edge 运行时的 bundle。
   const { assertSessionSecretConfigured } = await import("@/lib/auth/session-token");
   assertSessionSecretConfigured();
+
+  // 令牌转发模式（P0-2 子束 1）：取值只在 legacy / dual / bearer 三档内，拼错 = 配置错误。
+  // 不在启动期拦截的话，它会伪装成「灰度还没开始」（静默按 legacy 跑），直到后端先切模式
+  // 引发大批 401 才被发现。独立小模块，避免把传输层依赖带进启动钩子。
+  const { assertBackendAuthModeConfigured } = await import("@/lib/backend-auth-mode");
+  assertBackendAuthModeConfigured();
 }

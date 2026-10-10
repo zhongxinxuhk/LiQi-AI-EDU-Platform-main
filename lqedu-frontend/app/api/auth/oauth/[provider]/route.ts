@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { createSession } from "@/lib/session";
 import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
 import { bffMessage } from "@/lib/bff";
-import { expectAuthenticatedIdentity, getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
+import { expectAuthenticatedIdentity, getDefaultRole, toSessionAuthTokens, type AuthenticatedIdentity } from "@/lib/auth/identity";
 import { getTranslations } from "@/lib/static-translations";
 
 const t = getTranslations("Api.auth");
@@ -73,7 +73,9 @@ export async function GET(
           managedProvider.callbackPath,
         );
         const activeRole = resolveOAuthDefaultRole(provider, identity);
-        await createSession(identity.userId, identity.roles, activeRole);
+        // dual / bearer 下后端会随回调应答签发令牌对（deviceId 未绑定：OAuth 无设备标识）；
+        // legacy 下缺席 → null，会话与改造前一致。
+        await createSession(identity.userId, identity.roles, activeRole, toSessionAuthTokens(identity));
 
         const response = NextResponse.redirect(new URL("/login/roles", request.url));
         response.cookies.delete(managedProvider.stateCookie);

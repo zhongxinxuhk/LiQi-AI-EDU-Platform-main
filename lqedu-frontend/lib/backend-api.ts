@@ -1,6 +1,8 @@
 import "server-only";
-import { getSession } from "@/lib/session";
+import { backendAuthMode } from "@/lib/backend-auth-mode";
+import { deleteSession, getSession, persistSessionAuthTokens } from "@/lib/session";
 import { getTranslations } from "@/lib/static-translations";
+import type { AuthTokens } from "@/shared/types/auth";
 
 const t = getTranslations("Api.common");
 
@@ -73,6 +75,21 @@ export class BackendShapeError extends Error {
     super("Backend payload shape violation");
     this.name = "BackendShapeError";
     this.detail = detail;
+  }
+}
+
+/**
+ * 透明续期被后端明确拒绝（P0-2 子束 1）：会话的令牌对已不可用。
+ *
+ * <p>与 {@link BackendResponseError} 区分开：那是「后端对某个业务请求回了错」，
+ * 由各 BFF 路由按 4xx/5xx 语义转发；本错误表示<b>会话本身的凭据已被后端拒绝</b>
+ * （refresh 过期 / 设备不匹配 / 令牌无效），BFF 已清会话，正确动作是回登录页
+ * （由 `lib/bff.ts` 归一为 401）。fail-closed：绝不回退到 Basic 旧路径继续试。
+ */
+export class BackendSessionExpiredError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BackendSessionExpiredError";
   }
 }
 
@@ -227,7 +244,7 @@ const IDENTITY_HEADER_NAMES = ["x-lqedu-actor-user-id", "x-lqedu-actor-role"] as
  */
 function buildBackendAdminHeaders(
   initHeaders: HeadersInit | undefined,
-  token: string,
+  credentials: { basic: string; bearer?: string },
   actorHeaders: Record<string, string>,
   body?: BodyInit | null,
 ): Headers {
@@ -239,18 +256,91 @@ function buildBackendAdminHeaders(
   if (!headers.has("content-type") && !(body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  headers.set("Authorization", `Basic ${token}`);
+  // 二选一，绝不并存：dual / bearer 且会话带令牌时发 Bearer（P0-2 子束 1），否则沿用
+  // 服务端 Basic。身份头在 Bearer 路径下仍原样保留 —— 退场是子束 2 的事，且后端
+  // dual / bearer 下只认令牌、过滤器直接无视这两个头。
+  headers.set(
+    "Authorization",
+    credentials.bearer ? `Bearer ${credentials.bearer}` : `Basic ${credentials.basic}`,
+  );
   for (const [name, value] of Object.entries(actorHeaders)) {
     headers.set(name, value);
   }
   return headers;
 }
 
+/** 后端「access 过期」机器码：BFF 据此触发透明续期（见立项报告 §四）。 */
+const TOKEN_EXPIRED_CODE = "TOKEN_EXPIRED";
+
+/** 读响应体里的机器码；clone 以免消费调用方随后还要读的响应体。 */
+async function peekResponseCode(response: Response): Promise<string | undefined> {
+  try {
+    const body = await response.clone().json() as { code?: unknown };
+    return typeof body?.code === "string" ? body.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 清会话（fail-closed）。RSC 渲染期不允许写 cookie —— 失败仅告警，由后续请求重新判定。 */
+async function discardSession(): Promise<void> {
+  try {
+    await deleteSession();
+  } catch (error) {
+    console.warn("Discard session failed outside a cookie-writable context", error);
+  }
+}
+
+/**
+ * 用 refresh 令牌换新令牌对（P0-2 子束 1 透明续期）。
+ *
+ * <p>三种结局严格区分（按后端的答复判定，不嗅探文案）：
+ * - 成功 → 新令牌对（deviceId 沿用原绑定，后端按同一设备重签）；
+ * - 后端<b>明确拒绝</b>（4xx，如 refresh 过期 / 设备不匹配）→ 清会话后抛
+ *   {@link BackendSessionExpiredError}（fail-closed 回登录）；
+ * - 后端 5xx / 传输失败 → 令牌可能仍然有效，<b>不</b>销毁会话，按既有上游故障
+ *   语义上抛（503 / 502）——一次后端抖动不该把所有在线用户踢下线。
+ */
+async function refreshAuthTokens(auth: AuthTokens): Promise<AuthTokens> {
+  const response = await fetchBackend(backendUrl("/api/auth/token/refresh"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      refreshToken: auth.refreshToken,
+      ...(auth.deviceId ? { deviceId: auth.deviceId } : {}),
+    }),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    if (response.status >= 500) {
+      console.error("Backend token refresh failed", { status: response.status });
+      throw new BackendResponseError(response.status, t("backendRequestFailed"));
+    }
+    console.warn("Backend token refresh rejected", { status: response.status });
+    await discardSession();
+    throw new BackendSessionExpiredError(t("sessionExpired"));
+  }
+
+  const body = await response.json().catch(() => null) as Partial<AuthTokens> | null;
+  if (!body
+    || typeof body.accessToken !== "string" || !body.accessToken
+    || typeof body.refreshToken !== "string" || !body.refreshToken) {
+    throw new BackendShapeError("/api/auth/token/refresh expected accessToken + refreshToken");
+  }
+
+  return {
+    accessToken: body.accessToken,
+    refreshToken: body.refreshToken,
+    ...(auth.deviceId ? { deviceId: auth.deviceId } : {}),
+  };
+}
+
 export async function backendAdminFetch(path: string, init?: RequestInit): Promise<Response> {
   // 不得回退到默认凭据：缺失即抛错，避免以 admin/admin 静默调用后端
   const username = requireAdminCredential(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME");
   const password = requireAdminCredential(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD");
-  const token = Buffer.from(`${username}:${password}`).toString("base64");
+  const basicToken = Buffer.from(`${username}:${password}`).toString("base64");
   const session = await getSession().catch(() => null);
   const actorHeaders: Record<string, string> = session
     ? {
@@ -259,9 +349,34 @@ export async function backendAdminFetch(path: string, init?: RequestInit): Promi
       }
     : {};
 
-  return fetchBackend(backendUrl(path), {
+  const send = (bearer?: string) => fetchBackend(backendUrl(path), {
     ...init,
-    headers: buildBackendAdminHeaders(init?.headers, token, actorHeaders, init?.body),
+    headers: buildBackendAdminHeaders(init?.headers, { basic: basicToken, bearer }, actorHeaders, init?.body),
     cache: "no-store",
   });
+  const auth = session?.auth ?? null;
+
+  // legacy（默认）或会话内没有令牌（部署前建立的旧会话 / 后端未签发）：逐字沿用旧路径
+  // （Basic + 身份头），本批默认零行为变化。不做「bearer 下无令牌就提前拒绝」的特判 ——
+  // 凭据是否够用由后端裁决，BFF 只负责搬运；后端拒绝会以 401 显式呈现，不会静默放行。
+  if (backendAuthMode() === "legacy" || !auth) {
+    return send();
+  }
+
+  const response = await send(auth.accessToken);
+
+  // access 过期（401 + TOKEN_EXPIRED 机器码）→ 续期 → 原请求重试一次。
+  // 判据必须是机器码：文案一变分支就静默失效，且失效方向是「把可续期的会话错报成失效」。
+  // （重试重新走 init；当前全站请求体都是字符串或 FormData，可安全重发。）
+  if (response.status !== 401 || (await peekResponseCode(response)) !== TOKEN_EXPIRED_CODE) {
+    return response;
+  }
+
+  const refreshed = await refreshAuthTokens(auth);
+  const persisted = await persistSessionAuthTokens(refreshed);
+  if (!persisted) {
+    // 新令牌本次请求仍可用；写不回 cookie 只影响后续请求（会再续期一次，本版 refresh 不轮换）。
+    console.warn("Refreshed auth tokens were not persisted", { path });
+  }
+  return send(refreshed.accessToken);
 }

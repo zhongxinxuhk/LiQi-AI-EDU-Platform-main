@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/session";
 import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
-import { expectAuthenticatedIdentity, getDefaultRole } from "@/lib/auth/identity";
+import { expectAuthenticatedIdentity, getDefaultRole, toSessionAuthTokens } from "@/lib/auth/identity";
 import { withBff } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
 
@@ -29,7 +29,9 @@ export const POST = withBff(async (request: Request) => {
   }), "/api/auth/register");
   const requestedRole = body.role && identity.roles.includes(body.role) ? body.role : null;
   const activeRole = requestedRole ?? (identity.roles.length === 1 ? getDefaultRole(identity.roles) : null);
-  await createSession(identity.userId, identity.roles, activeRole);
+  // dual / bearer 下后端会随注册应答签发令牌对（deviceId 未绑定：注册请求无设备标识，
+  // 续期时不校验设备）；legacy 下缺席 → null，会话与改造前一致。
+  await createSession(identity.userId, identity.roles, activeRole, toSessionAuthTokens(identity));
   const redirectTo = activeRole === "teacher"
     ? "/teacher/settings"
     : activeRole === "student"

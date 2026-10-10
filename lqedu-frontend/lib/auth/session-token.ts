@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { JWTPayload } from "jose";
 import { requiredSecretEnv } from "@/lib/server-env";
-import type { SessionPayload, UserRole } from "@/shared/types/auth";
+import type { AuthTokens, SessionPayload, UserRole } from "@/shared/types/auth";
 
 const SESSION_SECRET = process.env.SESSION_SECRET;
 let encodedKey: Uint8Array | undefined;
@@ -14,6 +14,7 @@ type RawSessionPayload = JWTPayload & {
   role?: unknown;
   roles?: unknown;
   expiresAt?: unknown;
+  auth?: unknown;
 };
 
 function isUserRole(role: unknown): role is UserRole {
@@ -32,6 +33,42 @@ function normalizeExpiresAt(value: unknown): Date | null {
   }
 
   return null;
+}
+
+/**
+ * 会话内嵌令牌对的形状校验（P0-2 子束 1）。
+ *
+ * <p>缺字段是合法状态 —— 旧会话与 legacy 模式本来就没有令牌对。但字段<b>在场且形状
+ * 不符</b>（例如只带 access 没带 refresh）一律视为「无令牌」并记一条告警，而不是作废
+ * 整个会话：令牌的效力最终由后端裁决，丢掉坏凭据是退到「无凭据」（dual 下仍可走
+ * Basic 过渡路径）；反过来把会话判死会把我方一次序列化 bug 放大成「全员被登出」。
+ * bearer 模式下「无凭据」会被后端 401 显式挡住，不存在静默放行。
+ */
+function normalizeAuthTokens(value: unknown): AuthTokens | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+
+  const candidate = value as Partial<AuthTokens> | null;
+  const valid = candidate !== null
+    && typeof candidate === "object"
+    && typeof candidate.accessToken === "string"
+    && candidate.accessToken.length > 0
+    && typeof candidate.refreshToken === "string"
+    && candidate.refreshToken.length > 0;
+
+  if (!valid) {
+    console.warn("Session auth tokens shape violation; treated as absent");
+    return null;
+  }
+
+  return {
+    accessToken: candidate.accessToken!,
+    refreshToken: candidate.refreshToken!,
+    ...(typeof candidate.deviceId === "string" && candidate.deviceId
+      ? { deviceId: candidate.deviceId }
+      : {}),
+  };
 }
 
 function normalizePayload(payload: RawSessionPayload): SessionPayload | null {
@@ -55,11 +92,14 @@ function normalizePayload(payload: RawSessionPayload): SessionPayload | null {
     return null;
   }
 
+  const auth = normalizeAuthTokens(payload.auth);
+
   return {
     userId: payload.userId,
     role,
     roles,
     expiresAt,
+    ...(auth ? { auth } : {}),
   };
 }
 
@@ -90,6 +130,7 @@ export async function signSessionToken(payload: SessionPayload): Promise<string>
     role: payload.role,
     roles: payload.roles,
     expiresAt: payload.expiresAt.toISOString(),
+    ...(payload.auth ? { auth: payload.auth } : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()

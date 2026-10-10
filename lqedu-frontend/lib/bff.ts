@@ -1,6 +1,11 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { BackendResponseError, BackendShapeError, BackendUnavailableError } from "@/lib/backend-api";
+import {
+  BackendResponseError,
+  BackendSessionExpiredError,
+  BackendShapeError,
+  BackendUnavailableError,
+} from "@/lib/backend-api";
 import { getSession } from "@/lib/session";
 import { getTranslations } from "@/lib/static-translations";
 import type { SessionPayload, UserRole } from "@/shared/types/auth";
@@ -94,6 +99,11 @@ function normalizeError(error: unknown, fallback: string): BffError {
   if (error instanceof BffError) {
     return error;
   }
+  // 令牌续期被后端明确拒绝（P0-2 子束 1）：会话凭据已不可用，传输层已清会话（fail-closed）。
+  // 回 401 引导重新登录；不得归 5xx —— 那会被客户端当成「稍后重试」而卡在坏会话上。
+  if (error instanceof BackendSessionExpiredError) {
+    return BffError.unauthorized(error.message);
+  }
   // 后端返回了非 2xx：状态码透传（4xx）/ 归 502（5xx）。
   if (error instanceof BackendResponseError) {
     return BffError.upstream(error.status, error.message);
@@ -117,7 +127,9 @@ function normalizeError(error: unknown, fallback: string): BffError {
 
 /** 错误本身是否已携带可信状态码（携带时不允许被 override 覆盖）。 */
 function hasExplicitStatus(error: unknown): boolean {
-  return error instanceof BffError || error instanceof BackendResponseError;
+  return error instanceof BffError
+    || error instanceof BackendResponseError
+    || error instanceof BackendSessionExpiredError;
 }
 
 /**

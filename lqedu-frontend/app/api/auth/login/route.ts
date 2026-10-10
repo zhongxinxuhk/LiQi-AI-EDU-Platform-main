@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createSession } from "@/lib/session";
 import { auditForwardHeaders, BackendResponseError } from "@/lib/backend-api";
 import { decryptLoginEnvelope } from "@/lib/auth/server-crypto";
-import { authenticateIdentity, getDefaultRole } from "@/lib/auth/identity";
+import { authenticateIdentity, getDefaultRole, toSessionAuthTokens } from "@/lib/auth/identity";
 import { verifySingleDeviceLogin } from "@/lib/auth/session-guard";
 import { issueTwoFactorTicket, verifyTwoFactorTicket } from "@/lib/auth/two-factor-ticket";
 import type { SecureLoginEnvelope } from "@/lib/auth/secure-login";
@@ -30,6 +30,12 @@ export const POST = withBff(async (request: Request) => {
     return NextResponse.json({ message: t("credentialsRequired") }, { status: 400 });
   }
 
+  // SM2 信封内的设备标识：写进令牌对绑定与会话 claim（后端按同一值绑定设备，
+  // 续期必须回传一致值）。单设备守卫（P1-12）用的是同一个值，语义保持一处。
+  const deviceId = typeof payload.deviceId === "string" && payload.deviceId
+    ? payload.deviceId
+    : undefined;
+
   const replaceExisting = body.conflictStrategy === "replace";
   const twoFactorTicket = typeof body.twoFactorTicket === "string" ? body.twoFactorTicket : "";
 
@@ -46,6 +52,7 @@ export const POST = withBff(async (request: Request) => {
         username: payload.username,
         password: payload.password,
         twoFactorProven: true,
+        deviceId,
         headers: auditForwardHeaders(request),
       });
       if (candidate.userId === claims.userId) {
@@ -60,6 +67,7 @@ export const POST = withBff(async (request: Request) => {
         username: payload.username,
         password: payload.password,
         totpCode: typeof payload.totpCode === "string" ? payload.totpCode : undefined,
+        deviceId,
         headers: auditForwardHeaders(request),
       });
     } catch (error) {
@@ -92,7 +100,9 @@ export const POST = withBff(async (request: Request) => {
     return NextResponse.json({ ...singleDevice.conflict, twoFactorTicket: ticket }, { status: 409 });
   }
 
-  await createSession(identity.userId, identity.roles, activeRole);
+  // dual / bearer 下把后端令牌对写进会话 claim（legacy 下 identity.authTokens 缺席 → null，
+  // 会话与改造前逐字一致）。见 docs/P0-2鉴权模型改造立项报告.md 决策点 D1。
+  await createSession(identity.userId, identity.roles, activeRole, toSessionAuthTokens(identity, deviceId));
 
   return NextResponse.json({
     success: true,
