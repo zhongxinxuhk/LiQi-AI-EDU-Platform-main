@@ -1,11 +1,11 @@
 package cn.sec.hn.lqedu.course;
 
+import cn.sec.hn.lqedu.auth.ActorUserId;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -61,7 +61,7 @@ public class CourseCurriculumController {
     public CourseResourceResponse createResource(
             @PathVariable UUID chapterId,
             @RequestBody CourseResourceUpsertRequest request,
-            @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId
+            @ActorUserId UUID actorUserId
     ) {
         return service.createResource(chapterId, request, actorUserId);
     }

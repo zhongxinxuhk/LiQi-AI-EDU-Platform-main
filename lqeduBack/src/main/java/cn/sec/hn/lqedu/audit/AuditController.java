@@ -1,11 +1,12 @@
 package cn.sec.hn.lqedu.audit;
 
+import cn.sec.hn.lqedu.auth.ActorRole;
+import cn.sec.hn.lqedu.auth.ActorUserId;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.ResponseEntity;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,8 +36,8 @@ public class AuditController {
     @PostMapping("/events")
     public ResponseEntity<Void> recordEvent(
             @RequestBody AuditLogCreateRequest request,
-            @RequestHeader(name = "X-LQEDU-Actor-User-Id", required = false) UUID actorUserId,
-            @RequestHeader(name = "X-LQEDU-Actor-Role", required = false) String actorRole,
+            @ActorUserId UUID actorUserId,
+            @ActorRole String actorRole,
             HttpServletRequest httpRequest
     ) {
         auditLogService.recordManualEvent(
