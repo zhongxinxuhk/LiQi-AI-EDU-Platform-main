@@ -4,9 +4,8 @@
 
 前端访问后端的统一入口在 [`lib/backend-api.ts`](./lib/backend-api.ts)，配置文件在：
 
-- [`.env.development`](./.env.development)：开发环境，默认 `BACKEND_API_URL=http://127.0.0.1:8080`
-- [`.env.production`](./.env.production)：生产环境，默认 `BACKEND_API_URL=https://eduspi.sec.hn.cn`
-- [`.env.example`](./.env.example)：可提交的变量清单模板
+- [`.env.example`](./.env.example)：可提交的变量清单模板（开发 / 生产取值差异见文件内注释）
+- `.env.local`：本地真实值（已 gitignore，不入库）
 
 后端地址变量：
 
