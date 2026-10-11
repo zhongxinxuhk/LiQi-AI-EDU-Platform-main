@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  *
  * <p>密钥仅后端持有（{@code LQEDU_AUTH_JWT_SECRET}），BFF 只透传不验签。令牌载荷含
  * userId / username / roles / deviceId / typ(access|refresh) / iat / exp；access 短 TTL，
- * refresh 与会话期对齐。legacy 模式整体休眠（签发 / 验证一律拒绝调用）。
+ * refresh 与会话期对齐。终态（子束 4）下始终启用：密钥必填，签发 / 验证无条件执行。
  *
  * <p>实现为 JDK 原生 HMAC + Base64URL + Jackson，不引入 JWT 三方库 —— 与既有
  * 「少依赖、可审计」的口径一致（前端侧 HS256 亦为自实现）。
@@ -42,7 +42,6 @@ public class AuthTokenService {
     private static final Pattern PLACEHOLDER_PATTERN =
             Pattern.compile("(?i)(replace[_-]?me|change[_-]?me|put[_-]|your[_-]|placeholder|example)");
 
-    private final AuthMode mode;
     private final String secret;
     private final long accessTtlSeconds;
     private final long refreshTtlSeconds;
@@ -51,19 +50,17 @@ public class AuthTokenService {
 
     @Autowired
     public AuthTokenService(
-            @Value("${lqedu.auth.mode:legacy}") String mode,
             @Value("${lqedu.auth.jwt-secret:}") String secret,
             @Value("${lqedu.auth.access-ttl-seconds:1800}") long accessTtlSeconds,
             @Value("${lqedu.auth.refresh-ttl-seconds:604800}") long refreshTtlSeconds,
             ObjectMapper objectMapper
     ) {
-        this(mode, secret, accessTtlSeconds, refreshTtlSeconds, objectMapper, Clock.systemUTC());
+        this(secret, accessTtlSeconds, refreshTtlSeconds, objectMapper, Clock.systemUTC());
     }
 
     /** 测试用：注入固定时钟，验证过期判定与 iat / exp 计算。 */
-    AuthTokenService(String mode, String secret, long accessTtlSeconds, long refreshTtlSeconds,
+    AuthTokenService(String secret, long accessTtlSeconds, long refreshTtlSeconds,
                      ObjectMapper objectMapper, Clock clock) {
-        this.mode = AuthMode.from(mode);
         this.secret = secret == null ? "" : secret.trim();
         this.accessTtlSeconds = accessTtlSeconds;
         this.refreshTtlSeconds = refreshTtlSeconds;
@@ -72,29 +69,19 @@ public class AuthTokenService {
     }
 
     /**
-     * 启动期校验（快速失败）：dual / bearer 模式下密钥必填且不得短于 32 位；
-     * legacy（默认）不需要密钥 —— 令牌能力整体休眠。
+     * 启动期校验（快速失败）：终态（子束 4）下密钥必填且不得短于 32 位。
      */
     @PostConstruct
     void validateConfiguration() {
-        if (enabled() && (secret.length() < MIN_SECRET_LENGTH || PLACEHOLDER_PATTERN.matcher(secret).find())) {
+        if (secret.length() < MIN_SECRET_LENGTH || PLACEHOLDER_PATTERN.matcher(secret).find()) {
             throw new IllegalStateException("缺少必填凭据：LQEDU_AUTH_JWT_SECRET（lqedu.auth.jwt-secret），"
-                    + "在 lqedu.auth.mode=" + mode + " 下长度不得少于 " + MIN_SECRET_LENGTH
+                    + "长度不得少于 " + MIN_SECRET_LENGTH
                     + " 位且不得为占位值（.env.example 的 REPLACE_ME_ 形态），请通过环境变量注入随机值。");
         }
     }
 
-    public AuthMode mode() {
-        return mode;
-    }
-
-    public boolean enabled() {
-        return mode != AuthMode.legacy;
-    }
-
     /** 签发 access + refresh 令牌对（同一 iat，过期时间各自计算）。 */
     public AuthTokenPair issuePair(UUID userId, String username, List<String> roles, String deviceId) {
-        requireEnabled();
         Instant issuedAt = clock.instant();
         String access = issue(new AuthTokenClaims(userId, username, roles, deviceId,
                 AuthTokenType.access, issuedAt, issuedAt.plusSeconds(accessTtlSeconds)));
@@ -111,7 +98,6 @@ public class AuthTokenService {
      * 也不做 refresh 一次性轮换。
      */
     public AuthTokenClaims verify(String token) {
-        requireEnabled();
         String[] parts = token == null ? new String[0] : token.split("\\.");
         if (parts.length != 3) {
             throw invalid();
@@ -197,12 +183,6 @@ public class AuthTokenService {
 
     private static String base64Url(byte[] raw) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
-    }
-
-    private void requireEnabled() {
-        if (!enabled()) {
-            throw new IllegalStateException("令牌模式未启用（lqedu.auth.mode=legacy）。");
-        }
     }
 
     private static AuthTokenException invalid() {

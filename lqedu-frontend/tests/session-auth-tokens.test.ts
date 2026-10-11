@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * 会话内嵌令牌对的存取契约（P0-2 子束 1，决策点 D1）：
  * ① 带令牌 → 会话 JWT 往返后令牌对原样可读；不带令牌（legacy）→ claim 里<b>不含</b>
  *    该字段（不是「含一个 null」），保证会话与改造前逐字一致；
- * ② 换角色（`activateSessionRole`）必须保留令牌对 —— 丢掉它，角色选择页的后续请求
- *    在 dual 下会退化成 Basic、在 bearer 下直接 401；
+ * ② 换角色（`activateSessionRole`）必须保留令牌对 —— 丢掉它，角色选择页的后续
+ *    业务请求就没有可搬运的凭据（P0-2 子束 4 终态：无令牌即 401 → 回登录）；
  * ③ 续期写回只更换令牌、保留<b>原会话到期时间</b>（续期不延长会话寿命，寿命由
  *    refresh TTL 决定）；坏形状的令牌对视为「无令牌」而不是作废整个会话。
  */

@@ -12,8 +12,8 @@ import java.util.UUID;
 
 /**
  * 把 {@link ActorUserId} / {@link ActorRole} 参数注入为 {@link ActorResolver} 的解析结果
- * （P0-2 子束 2）。Controller 因此不再接触 {@code X-LQEDU-Actor-*} 请求头本身 ——
- * dual / bearer 下参数即令牌 actor，legacy 下与改造前逐字一致。
+ * （P0-2 子束 2）。Controller 因此不再接触任何身份请求头 ——
+ * 终态（子束 4）下参数即令牌 actor，未认证时为 {@code null}。
  *
  * <p>由 {@code config/WebConfig} 注册。自定义解析器在 Spring 的兜底解析器（「按名取请求参数」）
  * 之前匹配，故 {@code UUID} / {@code String} 这类简单类型不会被兜底逻辑抢先解析成 null。

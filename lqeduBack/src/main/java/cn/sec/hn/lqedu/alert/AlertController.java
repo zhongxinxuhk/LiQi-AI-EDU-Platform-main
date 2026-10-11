@@ -16,8 +16,7 @@ import java.util.UUID;
  *
  * <p>鉴权沿用现有约定：后端不直接解析会话，由前端 BFF 层统一施加
  * {@code requireRole("admin")} 校验。actor 身份经 {@link ActorUserId} 注入
- * （P0-2 子束 2 起：dual / bearer 取令牌，legacy 退回旧头，见
- * {@code cn.sec.hn.lqedu.auth.ActorResolver}）。
+ * （P0-2：来自令牌 actor，见 {@code cn.sec.hn.lqedu.auth.ActorResolver}）。
  */
 @RestController
 @RequestMapping("/api/admin/alerts")

@@ -18,33 +18,29 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 用户令牌过滤器（P0-2 子束 1）。
+ * 用户令牌过滤器（P0-2 子束 1；子束 4 起为唯一业务凭据通道）。
  *
- * <p>语义（由 {@code lqedu.auth.mode} 决定）：
+ * <p>语义（终态，旧头 / Basic 业务路径已随子束 4 删除）：
  * <ul>
- *   <li>{@code legacy}：休眠（直接放行，零行为变化）；</li>
- *   <li>{@code dual} / {@code bearer}：请求带 {@code Authorization: Bearer <token>} 时验签，
- *       成功则把 actor 同时注入 {@link SecurityContextHolder} 与 {@link ActorContext}
- *       （角色映射为 {@code ROLE_*} 权限）；</li>
+ *   <li>请求带 {@code Authorization: Bearer <token>} 时验签，成功则把 actor 同时注入
+ *       {@link SecurityContextHolder} 与 {@link ActorContext}（角色映射为 {@code ROLE_*} 权限）；</li>
  *   <li>验签失败一律 401（机器码 {@code TOKEN_EXPIRED} / {@code TOKEN_INVALID}），
- *       <b>不静默回退旧路径</b> —— 否则令牌问题会被 Basic 兜底掩盖，灰度期永远观测不到；</li>
- *   <li>不带 Bearer 的请求原样放行：dual 仍可走 Basic（过渡），bearer 下 Basic 已关闭、
- *       由安全链按授权规则拒绝。</li>
+ *       <b>不静默回退</b>；</li>
+ *   <li>不带 Bearer 的请求原样放行 —— 是否放行由安全链裁决（服务账号仅可访问登录前
+ *       系统端点，其余路径只认令牌 principal）。</li>
  * </ul>
  *
- * <p>refresh 令牌不能当访问令牌用（typ != access → 401）。旧身份头
- * {@code X-LQEDU-Actor-*} 在 dual / bearer 下被过滤器无视：actor 只从令牌取。
+ * <p>refresh 令牌不能当访问令牌用（typ != access → 401）。actor 只从令牌取：
+ * 旧身份头已随子束 4 删除，全仓零读点。
  */
 public class AuthTokenFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
 
-    private final AuthMode mode;
     private final AuthTokenService tokenService;
     private final ObjectMapper objectMapper;
 
-    public AuthTokenFilter(String mode, AuthTokenService tokenService, ObjectMapper objectMapper) {
-        this.mode = AuthMode.from(mode);
+    public AuthTokenFilter(AuthTokenService tokenService, ObjectMapper objectMapper) {
         this.tokenService = tokenService;
         this.objectMapper = objectMapper;
     }
@@ -52,10 +48,6 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        if (mode == AuthMode.legacy) {
-            filterChain.doFilter(request, response);
-            return;
-        }
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header == null || !header.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
             filterChain.doFilter(request, response);

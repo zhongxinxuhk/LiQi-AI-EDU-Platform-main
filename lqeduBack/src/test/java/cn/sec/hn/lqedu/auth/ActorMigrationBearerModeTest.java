@@ -26,13 +26,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * bearer 模式（终态）「信任切换」端到端验收（P0-2 子束 2）：令牌是 actor 的唯一来源，
+ * 终态「信任切换」端到端验收（P0-2 子束 2；子束 4 后为唯一模式）：令牌是 actor 的唯一来源，
  * 旧身份头连读都不读 —— 伪造头既不能改写业务参数，也不能污染审计，更不能凭空获得教师语义。
  *
- * <p>与 {@code ActorMigrationDualModeTest} 的分工：dual 证「令牌优先 + 旧路径兼容」，
- * bearer 证「旧头被彻底踢出读取路径」。未经认证的伪造头请求被安全链 401 拦截的行为
- * 已由 {@code AuthTokenBearerModeTest} 钉死，这里只覆盖「带合法令牌 + 伪造头」的混合场景；
- * 子束 3 起这些用例同时证明方法级授权按令牌角色生效（学生令牌压不过 admin/teacher 策略）。
+ * <p>未经认证的伪造头请求被安全链 401 拦截的行为已由 {@code AuthTokenBearerModeTest} 钉死，
+ * 这里只覆盖「带合法令牌 + 伪造头」的混合场景；这些用例同时证明方法级授权按令牌角色生效
+ * （学生令牌压不过 admin/teacher 策略）。
  */
 @SpringBootTest(properties = {
         "lqedu.middleware.verify-on-startup=false",

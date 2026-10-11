@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 /**
  * 给「会建立 BFF 会话」的身份应答（登录 / 注册 / 两个 OAuth 回调）附加 {@code authTokens}。
  *
- * <p>legacy 模式原样返回（零行为变化）。dual / bearer 下追加字段而<b>保持原有平铺字段不变</b>，
- * 以便尚未升级的 BFF 继续按旧契约解析 —— 灰度期两端可独立升级、任意顺序。
+ * <p>终态（子束 4）下必定附加；追加字段时<b>保持原有平铺字段不变</b> ——
+ * 老版本 BFF 仍可按旧契约解析，升级顺序无强依赖。
  */
 @Component
 public class AuthTokenAugmentor {
@@ -23,9 +23,6 @@ public class AuthTokenAugmentor {
     }
 
     public Object withAuthTokens(IdentityResponse identity, String deviceId) {
-        if (!tokenService.enabled()) {
-            return identity;
-        }
         ObjectNode node = objectMapper.valueToTree(identity);
         node.set("authTokens", objectMapper.valueToTree(tokenService.issuePair(
                 identity.userId(),

@@ -6,7 +6,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 @SpringBootTest(properties = {
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
-        "spring.flyway.enabled=false"
+        "spring.flyway.enabled=false",
+        "lqedu.auth.jwt-secret=lqedu-application-test-secret-0123456789"
 })
 class LqeduApplicationTests {
 

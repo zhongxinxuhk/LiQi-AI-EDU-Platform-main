@@ -52,9 +52,6 @@ public class MethodAuthorizationInterceptor implements HandlerInterceptor {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
         }
-        if (!authorizationService.enforcementEnabled()) {
-            return true;
-        }
         if (isPublicPath(request.getRequestURI())) {
             return true;
         }
@@ -64,12 +61,9 @@ public class MethodAuthorizationInterceptor implements HandlerInterceptor {
 
         UUID actorId = actorResolver.userId(request).orElse(null);
         if (actorId == null) {
-            if (authorizationService.tokenActorRequired()) {
-                // bearer 下业务端点只可能以令牌到达（链路只放行令牌 principal）；这里防链路被误改。
-                throw new ApiException(HttpStatus.FORBIDDEN, "无权限访问该功能。");
-            }
-            // dual 过渡期：Basic 直连（无 actor 可判）维持既有行为，方法级授权不参与。
-            return true;
+            // 终态只认令牌 actor（链路只放行令牌 principal）；无 actor 一律 fail-closed，
+            // 这里同时防御安全链被误改的情况。
+            throw new ApiException(HttpStatus.FORBIDDEN, "无权限访问该功能。");
         }
 
         RequireAnyRole anyRole = resolveAnnotation(handlerMethod, RequireAnyRole.class);
@@ -80,7 +74,7 @@ public class MethodAuthorizationInterceptor implements HandlerInterceptor {
             throw new ApiException(HttpStatus.FORBIDDEN, "无权限访问该功能。");
         }
 
-        List<String> actorRoles = actorRoles(request);
+        List<String> actorRoles = actorRoles();
         try {
             if (anyRole != null) {
                 authorizationService.requireAnyRole(actorRoles, anyRole.value());
@@ -109,13 +103,10 @@ public class MethodAuthorizationInterceptor implements HandlerInterceptor {
         return methodLevel != null ? methodLevel : handlerMethod.getBeanType().getAnnotation(type);
     }
 
-    /** 令牌角色集合优先；dual / legacy 的旧头路径退化为单值角色（沿用子束 2 的统一解析）。 */
-    private List<String> actorRoles(HttpServletRequest request) {
+    /** 令牌角色集合（actor 只来自验签令牌，随子束 4 无任何旧头回退）。 */
+    private List<String> actorRoles() {
         ActorContext.Actor actor = ActorContext.current();
-        if (actor != null) {
-            return actor.roles();
-        }
-        return actorResolver.role(request).map(List::of).orElseGet(List::of);
+        return actor == null ? List.of() : actor.roles();
     }
 
     /** 从 URI 模板变量取路径身份参数；缺失或非 UUID 一律 null（非 admin 将被拒绝）。 */

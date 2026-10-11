@@ -115,7 +115,7 @@ public class AcademicController {
             @RequestBody ClassJoinRequest request,
             @ActorUserId UUID actorUserId
     ) {
-        // 入参 studentId 必须与登录身份一致；actor 缺失（legacy / 过渡直连）沿用入参（子束 4 删除回退）。
+        // 入参 studentId 必须与登录身份一致（不一致 403）；actor 缺失同样 403（fail-closed）。
         UUID studentId = authorizationService.bindActorIdentity(actorUserId, request.studentId());
         return service.joinClassByCode(new ClassJoinRequest(studentId, request.joinCode(), request.requestMessage()));
     }

@@ -17,7 +17,7 @@
 
 - `SESSION_SECRET`：Next.js 会话 JWT 签名密钥
 - `AUTH_SM2_SEED`：登录挑战 SM2 密钥派生种子
-- `BACKEND_ADMIN_USERNAME` / `BACKEND_ADMIN_PASSWORD`：前端 Route Handler 访问后端管理接口的 Basic 账号
+- `BACKEND_ADMIN_USERNAME` / `BACKEND_ADMIN_PASSWORD`：前端 Route Handler 访问后端「登录前系统端点」（`/api/admin/auth/**`）的服务账号 Basic 凭据（P0-2 子束 4 后业务端点只认会话内嵌 Bearer）
 - `CHAOXING_OAUTH_URL`：可选，未纳入后端统一托管的超星 OAuth 授权地址
 
 生产环境如果缺少 `SESSION_SECRET`、`AUTH_SM2_SEED`、`BACKEND_ADMIN_USERNAME` 或 `BACKEND_ADMIN_PASSWORD`，前端服务端代码会直接报错，避免弱默认值上线。

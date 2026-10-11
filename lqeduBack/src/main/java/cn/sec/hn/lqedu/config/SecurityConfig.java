@@ -35,18 +35,12 @@ import java.util.List;
 public class SecurityConfig {
 
     /**
-     * 安全链（P0-2 子束 1 起按 {@code lqedu.auth.mode} 分化）。
+     * 安全链（P0-2 终态，子束 4「退场与固化」后固定为 bearer）。
      *
-     * <ul>
-     *   <li>{@code legacy}（默认）：与改造前完全一致（Basic + {@code hasRole(BACKEND_ADMIN)}），
-     *       令牌过滤器休眠 —— 升级本批代码本身零行为变化；</li>
-     *   <li>{@code dual}（过渡）：令牌与 Basic 旧路径都接受；{@code /api/admin/**} 与
-     *       {@code /api/workspaces/**} 的授权口径为「已认证」，角色 + 归属的方法级授权自本档起
-     *       对「能解析出 actor 的请求」生效（P0-2 子束 3）；</li>
-     *   <li>{@code bearer}（终态）：Basic 保留但唯一可达面收窄到 {@code /api/admin/auth/**}
-     *       （登录前系统端点，见立项报告 §五·补 决策 3）；其余路径只认用户令牌，
-     *       服务账号在业务面一律 403；未认证请求由 JSON 401 入口点接管。</li>
-     * </ul>
+     * <p>Basic 保留但唯一可达面收窄到 {@code /api/admin/auth/**}（登录前系统端点，
+     * 见立项报告 §五·补 决策 3）；其余路径只认用户令牌 principal，服务账号在业务面一律
+     * 403（旧头 / Basic 业务路径代码已随子束 4 删除）；未认证请求由 JSON 401 入口点接管。
+     * {@code lqedu.auth.mode} 仍读取并强校验 —— legacy / dual / 未知值启动失败。
      */
     @Bean
     SecurityFilterChain securityFilterChain(
@@ -54,9 +48,11 @@ public class SecurityConfig {
             CorsConfigurationSource corsConfigurationSource,
             AuthTokenService authTokenService,
             ObjectMapper objectMapper,
-            @Value("${lqedu.auth.mode:legacy}") String rawAuthMode
+            @Value("${lqedu.auth.mode:bearer}") String rawAuthMode
     ) throws Exception {
-        AuthMode authMode = AuthMode.from(rawAuthMode);
+        // 终态只支持 bearer：legacy / dual / 未知值在此启动失败（回退 = 回滚发布版本，见立项报告 §六）。
+        // 校验结果不再参与分支 —— 旧路径代码已随子束 4 删除。
+        AuthMode.from(rawAuthMode);
         AuthenticationEntryPoint jsonUnauthorizedEntryPoint = (request, response, authException) -> {
             response.setContentType("application/json;charset=UTF-8");
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -91,32 +87,18 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> {
                     authorize.requestMatchers("/", "/error").permitAll()
                             .requestMatchers("/api/system/middleware/health").permitAll()
-                            .requestMatchers("/api/auth/**").permitAll();
-                    if (authMode == AuthMode.legacy) {
-                        authorize.requestMatchers("/api/workspaces/**").hasRole("BACKEND_ADMIN")
-                                .requestMatchers("/api/admin/**").hasRole("BACKEND_ADMIN");
-                        authorize.anyRequest().authenticated();
-                    } else if (authMode == AuthMode.dual) {
-                        authorize.requestMatchers("/api/workspaces/**").authenticated()
-                                .requestMatchers("/api/admin/**").authenticated();
-                        authorize.anyRequest().authenticated();
-                    } else {
-                        // bearer（终态）：登录前系统端点保留唯一豁免面 —— 服务账号（Basic）仅可访问
-                        // /api/admin/auth/**；其余一切只认用户令牌。
-                        authorize.requestMatchers("/api/admin/auth/**").authenticated()
-                                .requestMatchers("/api/workspaces/**").access(tokenPrincipalOnly)
-                                .requestMatchers("/api/admin/**").access(tokenPrincipalOnly);
-                        authorize.anyRequest().access(tokenPrincipalOnly);
-                    }
+                            .requestMatchers("/api/auth/**").permitAll()
+                            // 登录前系统端点：服务账号（Basic）唯一可达面（R1；子束 3 决策）。
+                            .requestMatchers("/api/admin/auth/**").authenticated()
+                            // 其余一切只认用户令牌 principal（服务账号在业务面一律拒绝）。
+                            .requestMatchers("/api/workspaces/**").access(tokenPrincipalOnly)
+                            .requestMatchers("/api/admin/**").access(tokenPrincipalOnly);
+                    authorize.anyRequest().access(tokenPrincipalOnly);
                 });
-        if (authMode == AuthMode.bearer) {
-            // 服务账号仍需装配（唯一可达面已收窄到 /api/admin/auth/**，见上方授权分支）。
-            http.httpBasic(httpBasic -> httpBasic.authenticationEntryPoint(jsonUnauthorizedEntryPoint))
-                    .exceptionHandling(handling -> handling.authenticationEntryPoint(jsonUnauthorizedEntryPoint));
-        } else {
-            http.httpBasic(httpBasic -> httpBasic.authenticationEntryPoint(jsonUnauthorizedEntryPoint));
-        }
-        http.addFilterBefore(new AuthTokenFilter(rawAuthMode, authTokenService, objectMapper),
+        // 服务账号仍需装配（唯一可达面已收窄到 /api/admin/auth/**，见上方授权分支）。
+        http.httpBasic(httpBasic -> httpBasic.authenticationEntryPoint(jsonUnauthorizedEntryPoint))
+                .exceptionHandling(handling -> handling.authenticationEntryPoint(jsonUnauthorizedEntryPoint));
+        http.addFilterBefore(new AuthTokenFilter(authTokenService, objectMapper),
                 UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

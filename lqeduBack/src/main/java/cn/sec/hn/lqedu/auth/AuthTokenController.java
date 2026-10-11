@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 令牌续期端点（P0-2 子束 1）。
+ * 令牌续期端点（P0-2 子束 1；子束 4 起为终态唯一登录续期通道）。
  *
  * <p>BFF 在 access 过期（401 {@code TOKEN_EXPIRED}）时用 refresh 换新令牌对；
  * 端点本身在 {@code /api/auth/**}（permitAll）之下 —— 认证凭据就是请求体里的 refresh 令牌。
@@ -32,11 +32,6 @@ public class AuthTokenController {
 
     @PostMapping("/token/refresh")
     public AuthTokenPair refresh(@RequestBody(required = false) RefreshTokenRequest request) {
-        if (!tokenService.enabled()) {
-            // legacy：令牌能力整体休眠（也没有任何有效令牌可换），显式 501 而不是伪装成 404。
-            throw new ApiException(HttpStatus.NOT_IMPLEMENTED, "AUTH_MODE_LEGACY",
-                    "当前未启用令牌模式（lqedu.auth.mode=legacy）。");
-        }
         String refreshToken = clean(request == null ? null : request.refreshToken());
         if (refreshToken == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "缺少 refreshToken。");

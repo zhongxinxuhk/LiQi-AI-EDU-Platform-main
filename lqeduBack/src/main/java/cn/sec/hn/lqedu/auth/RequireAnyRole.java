@@ -13,8 +13,8 @@ import java.lang.annotation.Target;
  * 统一执行，Controller 不再自行拼角色判断。admin 恒为超集 —— 命中 admin 直接放行
  * （角色矩阵里 admin 一列即「全部放行」）。
  *
- * <p>可标注在类（整个 Controller）或方法上；方法级注解覆盖类级同型注解。判定只在
- * {@code lqedu.auth.mode != legacy} 且请求能解析出 actor 时生效（见立项报告 §五·补 决策 2）。
+ * <p>可标注在类（整个 Controller）或方法上；方法级注解覆盖类级同型注解。判定绑定令牌
+ * actor，无 actor 一律 403（fail-closed；见立项报告 §五·补）。
  */
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)

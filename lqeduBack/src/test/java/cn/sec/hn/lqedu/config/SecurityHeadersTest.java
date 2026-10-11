@@ -36,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
         "spring.flyway.enabled=false",
-        "spring.security.user.password=security-headers-test-only"
+        "spring.security.user.password=security-headers-test-only",
+        "lqedu.auth.jwt-secret=security-headers-test-secret-0123456789"
 })
 @AutoConfigureMockMvc
 class SecurityHeadersTest {

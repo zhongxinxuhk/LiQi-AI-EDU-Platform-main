@@ -63,17 +63,19 @@ class IamRegisterEmailCodeEnumerationTest {
                 smtpMailService,
                 emailVerificationService,
                 mock(AuditLogService.class),
-                legacyTokenAugmentor());
+                tokenAugmentor());
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
 
-    /** legacy 模式的令牌附加器：登录 / 注册应答原样返回（本测试只锁枚举面，与 P0-2 无关）。 */
-    private static AuthTokenAugmentor legacyTokenAugmentor() {
+    /** 令牌附加器（本测试只锁枚举面，不触达令牌逻辑）：用强密钥装配，满足终态启动校验。 */
+    private static AuthTokenAugmentor tokenAugmentor() {
         ObjectMapper objectMapper = new ObjectMapper();
         return new AuthTokenAugmentor(
-                new AuthTokenService("legacy", "", 1800, 604800, objectMapper), objectMapper);
+                new AuthTokenService("iam-register-enumeration-test-secret-0123456789", 1800, 604800,
+                        objectMapper),
+                objectMapper);
     }
 
     @Test

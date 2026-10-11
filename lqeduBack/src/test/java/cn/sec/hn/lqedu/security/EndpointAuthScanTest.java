@@ -50,7 +50,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
         "spring.flyway.enabled=false",
-        "spring.security.user.password=endpoint-auth-scan-test-only"
+        "spring.security.user.password=endpoint-auth-scan-test-only",
+        "lqedu.auth.jwt-secret=endpoint-auth-scan-test-secret-0123456789"
 })
 @AutoConfigureMockMvc
 class EndpointAuthScanTest {
@@ -64,6 +65,9 @@ class EndpointAuthScanTest {
             "/api/auth/",
             "/api/system/middleware/health"
     );
+
+    /** 登录前系统端点（Basic 唯一可达面，R1）：任何已认证主体可达，不在 403 矩阵内。 */
+    private static final List<String> SERVICE_PATH_PREFIXES = List.of("/api/admin/auth/");
 
     /** 白名单端点全集（method + path）：新增即需同步本清单，并复核放行依据。 */
     private static final Set<String> EXPECTED_PUBLIC_ENDPOINTS = Set.of(
@@ -128,18 +132,20 @@ class EndpointAuthScanTest {
     /**
      * 带凭据矩阵：已认证的「非管理员」主体（teacher / student，与 {@link AuthRole} 同源）在全部守卫端点一律 403。
      *
-     * <p>与未认证扫描互补 —— 401 证明「门在业务之前就关」，403 才证明「门只对 BACKEND_ADMIN 开」。
-     * 当前生产后端只有单一服务账号（BACKEND_ADMIN），不存在真实的非管理员凭据；本用例用
-     * spring-security-test 的 {@code user()} 注入「已认证但角色不足」的主体，穿真实安全链，
-     * 钉住 authorization 规则本身。P0-2 双模落地后，可平滑替换为真实非管理员令牌的端到端扫描。
+     * <p>与未认证扫描互补 —— 401 证明「门在业务之前就关」，403 才证明「业务面只对令牌 principal 开」。
+     * 本用例用 spring-security-test 的 {@code user()} 注入「已认证但非令牌」的主体，穿真实安全链，
+     * 钉住 authorization 规则本身；真实令牌的角色矩阵扫描由 {@code RoleMatrixBearerModeTest} 承担。
      *
      * <p>口径边界：凭据校验（Basic 账密）不在本用例内 —— 正例由 SecurityHeadersTest 的 httpBasic 200 覆盖，
-     * 反例（无凭据）由 401 扫描覆盖；这里只判定「认证通过之后、角色不够」的一段。
+     * 反例（无凭据）由 401 扫描覆盖；这里只判定「认证通过之后、仍进不了业务面」的一段。
+     * 登录前系统端点（{@code /api/admin/auth/**}）对任何已认证主体开放，已显式排除
+     * （其策略由 {@code RoleMatrixBearerModeTest} 钉死）。
      */
     @Test
     void nonAdminPrincipalsGetForbiddenOnEveryGuardedEndpoint() throws Exception {
         List<Endpoint> guarded = discoverEndpoints().stream()
                 .filter(endpoint -> !isPublic(endpoint.path()))
+                .filter(endpoint -> !isServiceEndpoint(endpoint.path()))
                 .toList();
         assertThat(guarded)
                 .as("端点枚举疑似失效（预期不少于 %s 条），扫描测试不允许静默空转", MIN_GUARDED_ENDPOINTS)
@@ -205,6 +211,10 @@ class EndpointAuthScanTest {
 
     private static boolean isPublic(String path) {
         return PUBLIC_PATH_PREFIXES.stream().anyMatch(path::startsWith);
+    }
+
+    private static boolean isServiceEndpoint(String path) {
+        return SERVICE_PATH_PREFIXES.stream().anyMatch(path::startsWith);
     }
 
     private record Endpoint(String method, String path, String handler) {

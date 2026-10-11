@@ -54,7 +54,7 @@ public class IamController {
         try {
             IdentityResponse identity = iamService.passwordLogin(request);
             auditLogService.recordLogin(identity, "密码登录", true, null, request.username(), httpRequest);
-            // P0-2 子束 1：dual / bearer 下附加令牌对（legacy 原样返回，平铺字段始终不变）
+            // P0-2：附带令牌对（平铺字段始终不变，老 BFF 仍可按旧契约解析）
             return authTokenAugmentor.withAuthTokens(identity, request.deviceId());
         } catch (RuntimeException exception) {
             auditLogService.recordLoginFailure("密码登录", request.username(), exception.getMessage(), httpRequest);

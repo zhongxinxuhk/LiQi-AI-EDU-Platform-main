@@ -1,5 +1,4 @@
 import "server-only";
-import { backendAuthMode } from "@/lib/backend-auth-mode";
 import { deleteSession, getSession, persistSessionAuthTokens } from "@/lib/session";
 import { getTranslations } from "@/lib/static-translations";
 import type { AuthTokens } from "@/shared/types/auth";
@@ -226,17 +225,29 @@ export async function backendAdminJson<T>(path: string, init?: RequestInit): Pro
 }
 
 /**
- * 身份/凭据头名（小写；`Headers` 大小写不敏感，按名字删除即可覆盖任意大小写变体）。
+ * 旧身份头名（小写；`Headers` 大小写不敏感，按名字删除即可覆盖任意大小写变体）。
+ *
+ * <p>这两个头的读取点已随 P0-2 子束 4 全部退场；此处保留剥离动作作纵深防御 ——
+ * 调用方传入的同名头绝不允许透传给后端（哪怕回滚的发布版本重新信任它们）。
  */
 const IDENTITY_HEADER_NAMES = ["x-lqedu-actor-user-id", "x-lqedu-actor-role"] as const;
 
 /**
- * 管理端请求头装配 —— 全站**唯一**允许写入身份/凭据头的位置（P1-8 收口）。
+ * 服务账号 Basic 的唯一可达面（登录前系统端点，P0-2 子束 4）。
  *
- * <p>后端在 P0-2 立项前只能信任 `X-LQEDU-Actor-*`（尚无真实会话），因此这些头
- * 必须只从**服务端会话**派生、且任何 BFF handler 都无法覆盖：调用方传入的同名头
- * （任意大小写）与 `Authorization` 一律先剥离、再用派生值写成。否则一个「把客户端头
- * 透传进 init.headers」的普通拼写错误就会静默伪造身份与审计 actor。
+ * <p>与后端 `SecurityConfig` 的授权分支一一对应：只有 `/api/admin/auth/**`
+ * （session-guard / 登录挑战签发与消费）仍用服务账号 Basic；业务端点一律
+ * 只认会话内嵌的用户 Bearer，Basic 不再作为任何回退路径。
+ */
+const SERVICE_ACCOUNT_PATH_PREFIX = "/api/admin/auth/";
+
+/**
+ * 管理端请求头装配 —— 全站**唯一**允许写入凭据头的位置（P1-8 收口）。
+ *
+ * <p>调用方传入的 `Authorization` 与旧身份头（任意大小写）一律先剥离：
+ * 凭据只能由本函数按 {@link backendAdminFetch} 的派生结果写入，
+ * 确保任何 BFF handler 都无法伪造身份。{@code authorization} 为 null 时
+ * <b>不写</b> Authorization —— 由后端对缺失凭据回 401 显式裁决（fail-closed）。
  *
  * <p>Content-Type 缺省 application/json；`FormData` 请求体除外 —— multipart 的
  * Content-Type 必须由 fetch 生成（含 boundary），预置 JSON 会让后端收到错误的类型。
@@ -244,8 +255,7 @@ const IDENTITY_HEADER_NAMES = ["x-lqedu-actor-user-id", "x-lqedu-actor-role"] as
  */
 function buildBackendAdminHeaders(
   initHeaders: HeadersInit | undefined,
-  credentials: { basic: string; bearer?: string },
-  actorHeaders: Record<string, string>,
+  authorization: string | null,
   body?: BodyInit | null,
 ): Headers {
   const headers = new Headers(initHeaders);
@@ -256,15 +266,8 @@ function buildBackendAdminHeaders(
   if (!headers.has("content-type") && !(body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  // 二选一，绝不并存：dual / bearer 且会话带令牌时发 Bearer（P0-2 子束 1），否则沿用
-  // 服务端 Basic。身份头在 Bearer 路径下仍原样保留 —— 退场是子束 2 的事，且后端
-  // dual / bearer 下只认令牌、过滤器直接无视这两个头。
-  headers.set(
-    "Authorization",
-    credentials.bearer ? `Bearer ${credentials.bearer}` : `Basic ${credentials.basic}`,
-  );
-  for (const [name, value] of Object.entries(actorHeaders)) {
-    headers.set(name, value);
+  if (authorization !== null) {
+    headers.set("Authorization", authorization);
   }
   return headers;
 }
@@ -337,33 +340,32 @@ async function refreshAuthTokens(auth: AuthTokens): Promise<AuthTokens> {
 }
 
 export async function backendAdminFetch(path: string, init?: RequestInit): Promise<Response> {
-  // 不得回退到默认凭据：缺失即抛错，避免以 admin/admin 静默调用后端
-  const username = requireAdminCredential(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME");
-  const password = requireAdminCredential(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD");
-  const basicToken = Buffer.from(`${username}:${password}`).toString("base64");
   const session = await getSession().catch(() => null);
-  const actorHeaders: Record<string, string> = session
-    ? {
-        "X-LQEDU-Actor-User-Id": session.userId,
-        ...(session.role ? { "X-LQEDU-Actor-Role": session.role } : {}),
-      }
-    : {};
 
-  const send = (bearer?: string) => fetchBackend(backendUrl(path), {
+  const send = (authorization: string | null) => fetchBackend(backendUrl(path), {
     ...init,
-    headers: buildBackendAdminHeaders(init?.headers, { basic: basicToken, bearer }, actorHeaders, init?.body),
+    headers: buildBackendAdminHeaders(init?.headers, authorization, init?.body),
     cache: "no-store",
   });
-  const auth = session?.auth ?? null;
 
-  // legacy（默认）或会话内没有令牌（部署前建立的旧会话 / 后端未签发）：逐字沿用旧路径
-  // （Basic + 身份头），本批默认零行为变化。不做「bearer 下无令牌就提前拒绝」的特判 ——
-  // 凭据是否够用由后端裁决，BFF 只负责搬运；后端拒绝会以 401 显式呈现，不会静默放行。
-  if (backendAuthMode() === "legacy" || !auth) {
-    return send();
+  // 服务账号 Basic 仅存于登录前系统端点（P0-2 子束 4）：不得回退到默认凭据，
+  // 缺失即抛错，避免以 admin/admin 静默调用后端。
+  if (path.startsWith(SERVICE_ACCOUNT_PATH_PREFIX)) {
+    const username = requireAdminCredential(BACKEND_ADMIN_USERNAME, "BACKEND_ADMIN_USERNAME");
+    const password = requireAdminCredential(BACKEND_ADMIN_PASSWORD, "BACKEND_ADMIN_PASSWORD");
+    return send(`Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`);
   }
 
-  const response = await send(auth.accessToken);
+  const auth = session?.auth ?? null;
+
+  // 无令牌（部署前建立的旧会话 / 后端未签发）：不携带任何凭据，由后端 401 显式裁决
+  // （fail-closed，正确动作是回登录页）。不做提前拒绝的特判 —— 凭据是否够用由后端裁决，
+  // BFF 只负责搬运；后端拒绝会以 401 显式呈现，不会静默放行。
+  if (!auth) {
+    return send(null);
+  }
+
+  const response = await send(`Bearer ${auth.accessToken}`);
 
   // access 过期（401 + TOKEN_EXPIRED 机器码）→ 续期 → 原请求重试一次。
   // 判据必须是机器码：文案一变分支就静默失效，且失效方向是「把可续期的会话错报成失效」。
@@ -378,5 +380,5 @@ export async function backendAdminFetch(path: string, init?: RequestInit): Promi
     // 新令牌本次请求仍可用；写不回 cookie 只影响后续请求（会再续期一次，本版 refresh 不轮换）。
     console.warn("Refreshed auth tokens were not persisted", { path });
   }
-  return send(refreshed.accessToken);
+  return send(`Bearer ${refreshed.accessToken}`);
 }

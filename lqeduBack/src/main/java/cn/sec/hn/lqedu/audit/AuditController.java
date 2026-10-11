@@ -44,7 +44,7 @@ public class AuditController {
             @ActorUserId UUID actorUserId,
             HttpServletRequest httpRequest
     ) {
-        // 自助与 admin 面板共用本端点：非 admin 强制按本人过滤（legacy 无 actor 时原样透传）。
+        // 自助与 admin 面板共用本端点：非 admin 强制按本人过滤（actor 缺失一律 403）。
         UUID effectiveActorId = authorizationService.restrictActorFilter(
                 actorUserId, actorResolver.hasRole(httpRequest, "admin"), requestedActorId);
         return auditLogService.list(type, effectiveActorId, q, page, pageSize);

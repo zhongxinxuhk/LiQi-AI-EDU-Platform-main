@@ -11,9 +11,8 @@ import java.util.Set;
 /**
  * 操作审计拦截器。
  *
- * <p>P0-2 子束 2 起 actor 统一经 {@link ActorResolver} 解析：Bearer 令牌验签通过时记录令牌
- * 身份，旧身份头只在 legacy / dual 的过渡路径生效（bearer 下连读都不读）——伪造头不能再
- * 污染审计（此前本类直接读 {@code X-LQEDU-Actor-*} 请求头）。
+ * <p>P0-2 子束 2 起 actor 统一经 {@link ActorResolver} 解析；子束 4 起 actor 只来自验签
+ * 令牌 —— 伪造身份头不能再污染审计（本类不再读任何身份请求头）。
  */
 @Component
 public class AuditOperationInterceptor implements HandlerInterceptor {

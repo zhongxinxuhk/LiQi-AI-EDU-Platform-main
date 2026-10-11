@@ -41,7 +41,14 @@ function stubSession(role: "student" | "admin" | null, userId = USER_ID) {
   getSessionMock.mockResolvedValue(
     role === null
       ? null
-      : { userId, role, roles: [role], expiresAt: new Date(Date.now() + 60_000) },
+      : {
+          userId,
+          role,
+          roles: [role],
+          expiresAt: new Date(Date.now() + 60_000),
+          // P0-2 子束 4：业务端点只认会话内嵌 Bearer，桩会话必须带令牌。
+          auth: { accessToken: "access-1", refreshToken: "refresh-1", deviceId: "device-1" },
+        },
   );
 }
 
@@ -152,8 +159,8 @@ describe("POST /api/auth/avatar（P2 收口）", () => {
     const headers = init?.headers as Headers;
     // FormData 请求体不得预置 JSON：Content-Type 由 fetch 生成 multipart 边界。
     expect(headers.get("Content-Type")).toBeNull();
-    expect(headers.get("X-LQEDU-Actor-User-Id")).toBe(USER_ID);
-    expect(headers.get("Authorization")).toMatch(/^Basic /);
+    expect(headers.get("X-LQEDU-Actor-User-Id")).toBeNull();
+    expect(headers.get("Authorization")).toBe("Bearer access-1");
   });
 
   it("后端 4xx：状态码与业务文案透传", async () => {
