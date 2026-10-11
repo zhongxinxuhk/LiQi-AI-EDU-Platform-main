@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.platformsetting;
 
+import cn.sec.hn.lqedu.auth.RequireAnyRole;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/admin/platform-settings")
+@RequireAnyRole("admin")
 public class PlatformSettingController {
     private final PlatformSettingService service;
 

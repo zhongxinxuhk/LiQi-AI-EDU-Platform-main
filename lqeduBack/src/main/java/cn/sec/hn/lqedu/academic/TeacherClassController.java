@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.academic;
 
+import cn.sec.hn.lqedu.auth.RequireSelfOrAdmin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +18,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/admin/teachers/{teacherId}/classes")
+@RequireSelfOrAdmin("teacherId")
 public class TeacherClassController {
     private final AcademicService service;
 

@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.resource;
 
+import cn.sec.hn.lqedu.auth.RequireAnyRole;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/admin/resources/storage")
+@RequireAnyRole("admin")
 public class StorageController {
 
     private final StorageService service;

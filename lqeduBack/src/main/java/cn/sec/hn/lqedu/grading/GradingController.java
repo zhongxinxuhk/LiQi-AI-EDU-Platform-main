@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.grading;
 
+import cn.sec.hn.lqedu.auth.RequireSelfOrAdmin;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,6 +20,7 @@ public class GradingController {
     }
 
     @PostMapping("/teachers/{teacherId}/submissions/{submissionId}/grade")
+    @RequireSelfOrAdmin("teacherId")
     public GradingResponse manualGrade(
             @PathVariable UUID teacherId,
             @PathVariable UUID submissionId,
@@ -28,6 +30,7 @@ public class GradingController {
     }
 
     @PostMapping("/teachers/{teacherId}/assignments/{assignmentId}/auto-grade")
+    @RequireSelfOrAdmin("teacherId")
     public List<GradingResponse> autoGradeAssignment(
             @PathVariable UUID teacherId, @PathVariable UUID assignmentId) {
         return service.autoGradeAssignment(teacherId, assignmentId);

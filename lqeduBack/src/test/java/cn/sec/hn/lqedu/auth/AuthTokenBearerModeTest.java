@@ -21,7 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * bearer 模式（终态）：只有令牌能过；单超管 Basic 退场；旧身份头不是凭据。
+ * bearer 模式（终态）：业务面只有令牌能过；服务账号（Basic）收窄到登录前系统端点
+ * （{@code /api/admin/auth/**}，P0-2 子束 3 R1 决策）；旧身份头不是凭据。
  */
 @SpringBootTest(properties = {
         "lqedu.middleware.verify-on-startup=false",
@@ -71,12 +72,23 @@ class AuthTokenBearerModeTest {
     }
 
     @Test
-    void basicServiceAccountCredentialIsRetired() throws Exception {
+    void basicServiceAccountIsScopedToSystemEndpoints() throws Exception {
+        // R1 决策：登录页在建会话之前必须能调 session-guard / challenges，Basic 保留但只开这一面。
         mockMvc.perform(post("/api/admin/auth/session-guard")
                         .with(httpBasic("admin", "bearer-mode-test-only"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(SESSION_GUARD_BODY))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void basicServiceAccountIsForbiddenOnBusinessEndpoints() throws Exception {
+        // 业务面只认用户令牌：服务账号在 /api/admin/** 的其余路径一律 403（tokenPrincipalOnly）。
+        mockMvc.perform(post("/api/admin/notifications")
+                        .with(httpBasic("admin", "bearer-mode-test-only"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

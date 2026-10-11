@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.application;
 
+import cn.sec.hn.lqedu.auth.RequireSelfOrAdmin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +16,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/admin")
+@RequireSelfOrAdmin("studentId")
 public class ApplicationController {
 
     private final ApplicationService service;

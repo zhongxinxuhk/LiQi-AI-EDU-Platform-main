@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.config;
 
+import cn.sec.hn.lqedu.auth.ActorContext;
 import cn.sec.hn.lqedu.auth.AuthMode;
 import cn.sec.hn.lqedu.auth.AuthTokenFilter;
 import cn.sec.hn.lqedu.auth.AuthTokenService;
@@ -8,6 +9,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -18,6 +21,7 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
@@ -36,10 +40,12 @@ public class SecurityConfig {
      * <ul>
      *   <li>{@code legacy}（默认）：与改造前完全一致（Basic + {@code hasRole(BACKEND_ADMIN)}），
      *       令牌过滤器休眠 —— 升级本批代码本身零行为变化；</li>
-     *   <li>{@code dual} / {@code bearer}：装配用户令牌过滤器；{@code /api/admin/**} 与
-     *       {@code /api/workspaces/**} 的授权口径暂为「已认证」—— 角色 + 归属的方法级授权
-     *       在子束 3 下沉后端，此前 BFF 仍是唯一入口、其角色网关（403 矩阵）未变；</li>
-     *   <li>{@code bearer}：Basic 关闭（单超管凭据退场），未认证请求由 JSON 401 入口点接管。</li>
+     *   <li>{@code dual}（过渡）：令牌与 Basic 旧路径都接受；{@code /api/admin/**} 与
+     *       {@code /api/workspaces/**} 的授权口径为「已认证」，角色 + 归属的方法级授权自本档起
+     *       对「能解析出 actor 的请求」生效（P0-2 子束 3）；</li>
+     *   <li>{@code bearer}（终态）：Basic 保留但唯一可达面收窄到 {@code /api/admin/auth/**}
+     *       （登录前系统端点，见立项报告 §五·补 决策 3）；其余路径只认用户令牌，
+     *       服务账号在业务面一律 403；未认证请求由 JSON 401 入口点接管。</li>
      * </ul>
      */
     @Bean
@@ -56,6 +62,12 @@ public class SecurityConfig {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.getWriter().write("{\"message\":\"未授权访问。\"}");
         };
+        // bearer 下的业务面判据：principal 必须是 AuthTokenFilter 验签后注入的 actor。
+        // 匿名主体（principal 为字符串）与服务账号（UserDetails）都不满足 —— 后者仅剩
+        // /api/admin/auth/** 这一条显式规则可达（见下方授权分支）。
+        AuthorizationManager<RequestAuthorizationContext> tokenPrincipalOnly = (authentication, context) ->
+                new AuthorizationDecision(authentication.get() != null
+                        && authentication.get().getPrincipal() instanceof ActorContext.Actor);
 
         http.cors(cors -> cors.configurationSource(corsConfigurationSource))
                 // CSRF = disable 是**有据可依的取舍**，不是漏配：
@@ -83,14 +95,23 @@ public class SecurityConfig {
                     if (authMode == AuthMode.legacy) {
                         authorize.requestMatchers("/api/workspaces/**").hasRole("BACKEND_ADMIN")
                                 .requestMatchers("/api/admin/**").hasRole("BACKEND_ADMIN");
-                    } else {
+                        authorize.anyRequest().authenticated();
+                    } else if (authMode == AuthMode.dual) {
                         authorize.requestMatchers("/api/workspaces/**").authenticated()
                                 .requestMatchers("/api/admin/**").authenticated();
+                        authorize.anyRequest().authenticated();
+                    } else {
+                        // bearer（终态）：登录前系统端点保留唯一豁免面 —— 服务账号（Basic）仅可访问
+                        // /api/admin/auth/**；其余一切只认用户令牌。
+                        authorize.requestMatchers("/api/admin/auth/**").authenticated()
+                                .requestMatchers("/api/workspaces/**").access(tokenPrincipalOnly)
+                                .requestMatchers("/api/admin/**").access(tokenPrincipalOnly);
+                        authorize.anyRequest().access(tokenPrincipalOnly);
                     }
-                    authorize.anyRequest().authenticated();
                 });
         if (authMode == AuthMode.bearer) {
-            http.httpBasic(AbstractHttpConfigurer::disable)
+            // 服务账号仍需装配（唯一可达面已收窄到 /api/admin/auth/**，见上方授权分支）。
+            http.httpBasic(httpBasic -> httpBasic.authenticationEntryPoint(jsonUnauthorizedEntryPoint))
                     .exceptionHandling(handling -> handling.authenticationEntryPoint(jsonUnauthorizedEntryPoint));
         } else {
             http.httpBasic(httpBasic -> httpBasic.authenticationEntryPoint(jsonUnauthorizedEntryPoint));

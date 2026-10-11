@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -30,7 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>与 {@code ActorMigrationDualModeTest} 的分工：dual 证「令牌优先 + 旧路径兼容」，
  * bearer 证「旧头被彻底踢出读取路径」。未经认证的伪造头请求被安全链 401 拦截的行为
- * 已由 {@code AuthTokenBearerModeTest} 钉死，这里只覆盖「带合法令牌 + 伪造头」的混合场景。
+ * 已由 {@code AuthTokenBearerModeTest} 钉死，这里只覆盖「带合法令牌 + 伪造头」的混合场景；
+ * 子束 3 起这些用例同时证明方法级授权按令牌角色生效（学生令牌压不过 admin/teacher 策略）。
  */
 @SpringBootTest(properties = {
         "lqedu.middleware.verify-on-startup=false",
@@ -68,10 +70,10 @@ class ActorMigrationBearerModeTest {
     @MockitoBean
     private AuditLogService auditLogService;
 
-    /** 令牌是唯一 actor 来源：伪造旧头不能进业务参数，也不能出现在审计字段里。 */
+    /** 令牌是唯一 actor 来源：伪造旧头不能进业务参数，也不能出现在审计字段里（admin 令牌过 admin 策略）。 */
     @Test
     void tokenActorIsTheOnlyActorEvenWithForgedLegacyHeaders() throws Exception {
-        String accessToken = tokenService.issuePair(TOKEN_USER_ID, "probe", List.of("student"), "device-1")
+        String accessToken = tokenService.issuePair(TOKEN_USER_ID, "probe", List.of("admin"), "device-1")
                 .accessToken();
 
         mockMvc.perform(post(ALERT_PATH)
@@ -84,11 +86,11 @@ class ActorMigrationBearerModeTest {
         verify(auditLogService, never()).recordOperation(
                 eq(FORGED_USER_ID), any(), any(), any(), any(), any(), anyInt(), any(), any(), any());
         verify(auditLogService).recordOperation(
-                eq(TOKEN_USER_ID), eq("student"), any(), any(), eq("POST"),
+                eq(TOKEN_USER_ID), eq("admin"), any(), any(), eq("POST"),
                 eq(ALERT_PATH), anyInt(), any(), any(), any());
     }
 
-    /** 伪造 teacher 旧头不能获得教师语义：hasRole 只看令牌角色集合。 */
+    /** 伪造 teacher 旧头不能获得教师语义：方法级授权只看令牌角色集合，学生令牌直接 403。 */
     @Test
     void forgedTeacherRoleHeaderCannotGrantTeacherSemantics() throws Exception {
         String accessToken = tokenService.issuePair(TOKEN_USER_ID, "probe", List.of("student"), "device-1")
@@ -100,10 +102,10 @@ class ActorMigrationBearerModeTest {
                         .header("X-LQEDU-Actor-Role", "teacher")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(NOTIFICATION_BODY))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
 
-        verify(notificationService).sendNotification(
-                eq(TOKEN_USER_ID), any(NotificationSendRequest.class), eq(false));
+        verify(notificationService, never()).sendNotification(
+                any(), any(NotificationSendRequest.class), anyBoolean());
     }
 
     /** 迁移不能误伤正当流程：teacher 令牌在没有任何旧头时照常获得教师语义。 */

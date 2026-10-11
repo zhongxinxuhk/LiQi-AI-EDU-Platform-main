@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.iam;
 
+import cn.sec.hn.lqedu.auth.RequireSelfOrAdmin;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/admin/iam/users")
+@RequireSelfOrAdmin("userId")
 public class UserAvatarController {
 
     private final UserAvatarService service;

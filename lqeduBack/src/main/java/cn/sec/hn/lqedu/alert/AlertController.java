@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.alert;
 
 import cn.sec.hn.lqedu.auth.ActorUserId;
+import cn.sec.hn.lqedu.auth.RequireAnyRole;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/admin/alerts")
+@RequireAnyRole("admin")
 public class AlertController {
     private final AlertService service;
 

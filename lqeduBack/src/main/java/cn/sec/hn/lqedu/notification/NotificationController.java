@@ -2,6 +2,8 @@ package cn.sec.hn.lqedu.notification;
 
 import cn.sec.hn.lqedu.auth.ActorResolver;
 import cn.sec.hn.lqedu.auth.ActorUserId;
+import cn.sec.hn.lqedu.auth.RequireAnyRole;
+import cn.sec.hn.lqedu.auth.RequireSelfOrAdmin;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,7 @@ public class NotificationController {
     }
 
     @PostMapping("/notifications")
+    @RequireAnyRole("teacher")
     public Map<String, Object> sendNotification(
             @RequestBody NotificationSendRequest request,
             @ActorUserId UUID senderId,
@@ -39,6 +42,7 @@ public class NotificationController {
     /* ── 学生维度 ── */
 
     @GetMapping("/students/{studentId}/notifications")
+    @RequireSelfOrAdmin("studentId")
     public NotificationPageResponse listForStudent(
             @PathVariable UUID studentId,
             @RequestParam(defaultValue = "1") int page,
@@ -48,23 +52,27 @@ public class NotificationController {
     }
 
     @GetMapping("/students/{studentId}/notifications/unread-count")
+    @RequireSelfOrAdmin("studentId")
     public Map<String, Long> unreadCount(@PathVariable UUID studentId) {
         return Map.of("count", service.unreadCount(studentId));
     }
 
     @GetMapping("/students/{studentId}/notifications/{notificationId}")
+    @RequireSelfOrAdmin("studentId")
     public NotificationResponse getForStudent(
             @PathVariable UUID studentId, @PathVariable UUID notificationId) {
         return service.getForStudent(studentId, notificationId);
     }
 
     @PostMapping("/students/{studentId}/notifications/{notificationId}/read")
+    @RequireSelfOrAdmin("studentId")
     public NotificationResponse markRead(
             @PathVariable UUID studentId, @PathVariable UUID notificationId) {
         return service.markRead(studentId, notificationId);
     }
 
     @PostMapping("/students/{studentId}/notifications/read-all")
+    @RequireSelfOrAdmin("studentId")
     public Map<String, Long> markAllRead(@PathVariable UUID studentId) {
         return Map.of("marked", service.markAllRead(studentId));
     }

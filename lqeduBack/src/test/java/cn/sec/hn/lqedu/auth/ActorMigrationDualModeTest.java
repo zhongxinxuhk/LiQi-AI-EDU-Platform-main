@@ -38,6 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * ① 带令牌时，即使伪造旧头，业务与审计拿到的都是令牌身份（令牌优先）；
  * ② 无令牌的 Basic 旧路径，旧头仍是 actor 来源（过渡期兼容，与改造前逐字一致）；
  * ③ 旧头角色（单值等值、不区分大小写）仍能驱动教师语义 —— 直到子束 4 删除旧头。
+ * 子束 3 起，带令牌的请求还要过方法级授权（alerts = admin、notifications = teacher），
+ * 无令牌的 Basic 过渡路径（② ③）不受影响 —— 决策见立项报告 §五·补 §2。
  */
 @SpringBootTest(properties = {
         "lqedu.middleware.verify-on-startup=false",
@@ -76,10 +78,10 @@ class ActorMigrationDualModeTest {
     @MockitoBean
     private AuditLogService auditLogService;
 
-    /** ① 令牌优先：伪造旧头（包括 admin 角色）不能改写业务 actor，也不能污染审计。 */
+    /** ① 令牌优先：伪造旧头（包括 admin 角色）不能改写业务 actor，也不能污染审计（admin 令牌过 admin 策略）。 */
     @Test
     void tokenActorWinsOverForgedLegacyHeadersForBusinessAndAudit() throws Exception {
-        String accessToken = tokenService.issuePair(TOKEN_USER_ID, "probe", List.of("student"), "device-1")
+        String accessToken = tokenService.issuePair(TOKEN_USER_ID, "probe", List.of("admin"), "device-1")
                 .accessToken();
 
         mockMvc.perform(post(ALERT_PATH)
@@ -92,7 +94,7 @@ class ActorMigrationDualModeTest {
         verify(auditLogService, never()).recordOperation(
                 eq(FORGED_USER_ID), any(), any(), any(), any(), any(), anyInt(), any(), any(), any());
         verify(auditLogService).recordOperation(
-                eq(TOKEN_USER_ID), eq("student"), any(), any(), eq("POST"),
+                eq(TOKEN_USER_ID), eq("admin"), any(), any(), eq("POST"),
                 eq(ALERT_PATH), anyInt(), any(), any(), any());
     }
 

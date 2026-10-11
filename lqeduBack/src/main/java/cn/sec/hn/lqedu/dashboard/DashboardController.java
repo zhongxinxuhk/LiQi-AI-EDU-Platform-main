@@ -1,5 +1,7 @@
 package cn.sec.hn.lqedu.dashboard;
 
+import cn.sec.hn.lqedu.auth.RequireAnyRole;
+import cn.sec.hn.lqedu.auth.RequireSelfOrAdmin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,12 +33,14 @@ public class DashboardController {
 
     /** 管理端数据看板聚合。 */
     @GetMapping("/dashboard/summary")
+    @RequireAnyRole("admin")
     public AdminDashboardSummaryResponse adminSummary() {
         return service.adminSummary();
     }
 
     /** 教师教学工作台聚合。 */
     @GetMapping("/teachers/{teacherId}/dashboard")
+    @RequireSelfOrAdmin("teacherId")
     public TeacherDashboardSummaryResponse teacherSummary(@PathVariable UUID teacherId) {
         return service.teacherSummary(teacherId);
     }

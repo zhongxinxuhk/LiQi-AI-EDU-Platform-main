@@ -3,6 +3,8 @@ package cn.sec.hn.lqedu.iam;
 import cn.sec.hn.lqedu.audit.AuditLogService;
 import cn.sec.hn.lqedu.auth.ActorUserId;
 import cn.sec.hn.lqedu.auth.AuthTokenAugmentor;
+import cn.sec.hn.lqedu.auth.RequireAnyRole;
+import cn.sec.hn.lqedu.auth.RequireSelfOrAdmin;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -78,6 +80,7 @@ public class IamController {
     }
 
     @GetMapping("/admin/iam/users")
+    @RequireAnyRole("admin")
     public UserPageResponse listUsers(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String qType,
@@ -93,16 +96,19 @@ public class IamController {
     }
 
     @PostMapping("/admin/iam/users")
+    @RequireAnyRole("admin")
     public IdentityResponse createUser(@RequestBody AdminCreateUserRequest request) {
         return iamService.createUser(request);
     }
 
     @GetMapping("/admin/iam/users/{id}")
+    @RequireSelfOrAdmin("id")
     public IdentityResponse getUser(@PathVariable UUID id) {
         return iamService.getUser(id);
     }
 
     @PostMapping("/admin/iam/users/{id}/freeze")
+    @RequireAnyRole("admin")
     public IdentityResponse freezeUser(
             @PathVariable UUID id,
             @ActorUserId UUID actorUserId
@@ -111,6 +117,7 @@ public class IamController {
     }
 
     @PostMapping("/admin/iam/users/{id}/unfreeze")
+    @RequireAnyRole("admin")
     public IdentityResponse unfreezeUser(
             @PathVariable UUID id,
             @ActorUserId UUID actorUserId
@@ -119,16 +126,19 @@ public class IamController {
     }
 
     @PutMapping("/admin/iam/users/{id}")
+    @RequireAnyRole("admin")
     public IdentityResponse updateUser(@PathVariable UUID id, @RequestBody UpdateUserRequest request) {
         return iamService.updateUser(id, request);
     }
 
     @PutMapping("/admin/iam/users/{id}/roles")
+    @RequireAnyRole("admin")
     public IdentityResponse updateUserRoles(@PathVariable UUID id, @RequestBody UserRolesUpdateRequest request) {
         return iamService.updateUserRoles(id, request);
     }
 
     @PostMapping("/admin/iam/users/{id}/reset-password")
+    @RequireSelfOrAdmin("id")
     public IdentityResponse resetUserPassword(
             @PathVariable UUID id,
             @RequestBody ResetPasswordRequest request,
@@ -138,16 +148,19 @@ public class IamController {
     }
 
     @PutMapping("/admin/iam/users/{id}/profile")
+    @RequireSelfOrAdmin("id")
     public IdentityResponse updateUserProfile(@PathVariable UUID id, @RequestBody UserProfileUpdateRequest request) {
         return iamService.updateUserProfile(id, request);
     }
 
     @DeleteMapping("/admin/iam/users/{id}/external-identities/{identityId}")
+    @RequireAnyRole("admin")
     public IdentityResponse unbindExternalIdentity(@PathVariable UUID id, @PathVariable UUID identityId) {
         return iamService.unbindExternalIdentity(id, identityId);
     }
 
     @DeleteMapping("/admin/iam/users/{id}")
+    @RequireAnyRole("admin")
     public ResponseEntity<Void> deleteUser(
             @PathVariable UUID id,
             @ActorUserId UUID actorUserId
@@ -157,6 +170,7 @@ public class IamController {
     }
 
     @DeleteMapping("/admin/iam/users")
+    @RequireAnyRole("admin")
     public ResponseEntity<Void> deleteUsers(
             @RequestBody BulkDeleteUsersRequest request,
             @ActorUserId UUID actorUserId
@@ -200,36 +214,43 @@ public class IamController {
     }
 
     @GetMapping("/admin/iam/idp/feishu")
+    @RequireAnyRole("admin")
     public FeishuConfigResponse getFeishuConfig() {
         return feishuService.getConfig();
     }
 
     @PutMapping("/admin/iam/idp/feishu")
+    @RequireAnyRole("admin")
     public FeishuConfigResponse saveFeishuConfig(@RequestBody FeishuConfigRequest request) {
         return feishuService.saveConfig(request);
     }
 
     @GetMapping("/admin/iam/idp/today-campus")
+    @RequireAnyRole("admin")
     public TodayCampusConfigResponse getTodayCampusConfig() {
         return todayCampusService.getConfig();
     }
 
     @PutMapping("/admin/iam/idp/today-campus")
+    @RequireAnyRole("admin")
     public TodayCampusConfigResponse saveTodayCampusConfig(@RequestBody TodayCampusConfigRequest request) {
         return todayCampusService.saveConfig(request);
     }
 
     @GetMapping("/admin/iam/smtp")
+    @RequireAnyRole("admin")
     public List<SmtpMailConfigResponse> getSmtpMailConfig() {
         return smtpMailService.getConfigs();
     }
 
     @PutMapping("/admin/iam/smtp")
+    @RequireAnyRole("admin")
     public List<SmtpMailConfigResponse> saveSmtpMailConfig(@RequestBody List<SmtpMailConfigRequest> requests) {
         return smtpMailService.saveConfigs(requests);
     }
 
     @PostMapping("/admin/iam/smtp/test")
+    @RequireAnyRole("admin")
     public SmtpMailConfigResponse testSmtpMailConfig(@RequestBody SmtpMailTestRequest request) {
         return smtpMailService.testSend(request.serverId(), request.testEmail());
     }

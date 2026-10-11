@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.auth;
 
 import cn.sec.hn.lqedu.iam.ApiException;
+import cn.sec.hn.lqedu.auth.ServiceEndpoint;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,12 +16,13 @@ import java.util.Map;
 /**
  * 登录会话状态接口（P1-12，仅由前端 BFF 调用）。
  *
- * <p>鉴权沿用现有约定：{@code /api/admin/**} 在 SecurityConfig 中强制 BACKEND_ADMIN
- * Basic 凭据，与其余 BFF 出口一致。SM2 解密与 i18n 文案仍在 Next BFF，本接口只负责
- * 「挑战 / 单设备占用」这两类状态的共享读写。
+ * <p>P0-2 子束 3 起标记为 {@link ServiceEndpoint}（登录前系统端点）：这些调用发生在建立用户会话
+ * 之前，bearer 模式下保留服务账号（Basic）访问，且是 Basic 在 bearer 下的唯一可达面。
+ * SM2 解密与 i18n 文案仍在 Next BFF，本接口只负责「挑战 / 单设备占用」这两类状态的共享读写。
  */
 @RestController
 @RequestMapping("/api/admin/auth")
+@ServiceEndpoint
 public class AuthStateController {
 
     private final AuthSessionStateService service;
