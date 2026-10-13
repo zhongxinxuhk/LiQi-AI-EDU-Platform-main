@@ -8,9 +8,19 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import cn.sec.hn.lqedu.iam.ApiException;
+import org.springframework.http.HttpStatus;
 
 import javax.sql.DataSource;
 import java.util.UUID;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -59,7 +69,14 @@ class ApplicationDbIT {
                 count("edu_application"),
                 count("edu_application_review"));
 
-        service = new ApplicationService(new ApplicationRepository(jdbc), new IamRepository(jdbc));
+        // 使用真实 @Transactional 代理，验证状态更新与审批记录的原子性。
+        TransactionInterceptor advice = new TransactionInterceptor();
+        advice.setTransactionManager(new DataSourceTransactionManager(dataSource));
+        advice.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        ProxyFactory factory = new ProxyFactory(new ApplicationService(new ApplicationRepository(jdbc), new IamRepository(jdbc)));
+        factory.setProxyTargetClass(true);
+        factory.addAdvice(advice);
+        service = (ApplicationService) factory.getProxy();
     }
 
     @AfterAll
@@ -203,6 +220,91 @@ class ApplicationDbIT {
     /* ══════════════════════════════════════════════════════════════════
        夹具
        ══════════════════════════════════════════════════════════════════ */
+
+    @Test
+    void workflow_createReviewAndStudentReadsResult() {
+        UUID student = newStudent("workflow-student");
+        UUID admin = newUser("workflow-admin", "admin");
+        var created = service.create(student, new ApplicationCreateRequest("  实验环境申请  ", "ENVIRONMENT", "  需要课程实验环境  "));
+        assertThat(created.title()).isEqualTo("实验环境申请");
+        assertThat(created.detail()).isEqualTo("需要课程实验环境");
+        assertThat(created.status()).isEqualTo("PENDING");
+        var approved = service.review(admin, created.id(), new ApplicationReviewRequest("APPROVED", "  同意，待人工开通  "));
+        assertThat(approved.status()).isEqualTo("APPROVED");
+        var visible = service.studentDetail(student, created.id());
+        assertThat(visible.reviewComment()).isEqualTo("同意，待人工开通");
+        assertThat(visible.reviewedAt()).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT reviewer_id FROM edu_application_review WHERE application_id = ?", UUID.class, created.id())).isEqualTo(admin);
+        assertThatThrownBy(() -> service.review(admin, created.id(), new ApplicationReviewRequest("REJECTED", "重复审批")))
+                .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(service.studentDetail(student, created.id()).status()).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void workflow_rejectAndProtectStudentOwnership() {
+        UUID student = newStudent("workflow-owner");
+        UUID other = newStudent("workflow-other");
+        UUID admin = newUser("workflow-reject-admin", "admin");
+        var created = service.create(student, new ApplicationCreateRequest("资源", "RESOURCE", "申请数据集"));
+        assertThatThrownBy(() -> service.studentDetail(other, created.id()))
+                .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThatThrownBy(() -> service.review(other, created.id(), new ApplicationReviewRequest("APPROVED", "伪造")))
+                .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(service.review(admin, created.id(), new ApplicationReviewRequest("REJECTED", "资料不足")).status()).isEqualTo("REJECTED");
+        assertThatThrownBy(() -> service.review(admin, UUID.randomUUID(), new ApplicationReviewRequest("APPROVED", "不存在")))
+                .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void workflow_reviewInsertFailureRollsBackStatus() {
+        UUID student = newStudent("workflow-rollback-student");
+        UUID admin = newUser("workflow-rollback-admin", "admin");
+        var created = service.create(student, new ApplicationCreateRequest("资源", "RESOURCE", "申请数据集"));
+        // 构造已有 stage 1 的冲突，证明 INSERT 失败不会留下已通过但无本次结论的半提交。
+        jdbc.update("INSERT INTO edu_application_review(id, application_id, decision) VALUES (?, ?, 'REJECTED')", UUID.randomUUID(), created.id());
+        assertThatThrownBy(() -> service.review(admin, created.id(), new ApplicationReviewRequest("APPROVED", "同意")))
+                .isInstanceOf(DataAccessException.class);
+        assertThat(service.studentDetail(student, created.id()).status()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void workflow_concurrentReviewHasExactlyOneWinner() throws Exception {
+        UUID student = newStudent("workflow-race-student");
+        UUID admin = newUser("workflow-race-admin", "admin");
+        UUID second = newUser("workflow-race-admin2", "admin");
+        var created = service.create(student, new ApplicationCreateRequest("资源", "RESOURCE", "申请数据集"));
+        var executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            var first = executor.submit(() -> raceReview(start, admin, created.id(), "APPROVED"));
+            var other = executor.submit(() -> raceReview(start, second, created.id(), "REJECTED"));
+            start.countDown();
+            assertThat(List.of(first.get(15, TimeUnit.SECONDS), other.get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder("OK", "CONFLICT");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM edu_application_review WHERE application_id = ?", Integer.class, created.id())).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT decision FROM edu_application_review WHERE application_id = ?", String.class, created.id()))
+                    .isEqualTo(service.studentDetail(student, created.id()).status());
+        } finally { executor.shutdownNow(); }
+    }
+
+    private static String raceReview(CountDownLatch start, UUID admin, UUID id, String decision) throws InterruptedException {
+        start.await();
+        try { service.review(admin, id, new ApplicationReviewRequest(decision, "并发审批")); return "OK"; }
+        catch (ApiException exception) {
+            if (exception.status() != HttpStatus.CONFLICT) throw exception;
+            return "CONFLICT";
+        }
+    }
+
+    @Test
+    void workflow_adminPaginationAndFilter() {
+        UUID student = newStudent("workflow-page-student");
+        service.create(student, new ApplicationCreateRequest("分页", "SECURITY", "权限申请"));
+        var page = service.adminList("PENDING", 1, 1);
+        assertThat(page.items()).hasSize(1).allSatisfy(item -> assertThat(item.status()).isEqualTo("PENDING"));
+        assertThat(page.total()).isPositive();
+        assertThat(service.adminList(null, 1, 500).pageSize()).isEqualTo(100);
+        assertThat(service.adminList(null, Integer.MAX_VALUE, 100).items()).isEmpty();
+    }
 
     private static int count(String table) {
         Integer value = jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { backendAdminJson } from "@/lib/backend-api";
-import { withBff, requireRole } from "@/lib/bff";
+import { withBff, requireRole, BffError } from "@/lib/bff";
 import { getTranslations } from "@/lib/static-translations";
 
 const t = getTranslations("Api.student");
@@ -18,3 +18,14 @@ export const GET = withBff(async () => {
     await backendAdminJson(`/api/admin/students/${session.userId}/applications`),
   );
 }, t("applicationsLoadFailed"));
+
+export const POST = withBff(async (request: Request) => {
+  const session = await requireRole("student");
+  const body = await request.json();
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw BffError.badRequest(getTranslations("Api.common")("badRequest"));
+  // 只转发业务字段，丢弃客户端伪造的 studentId / status 等身份与审批字段。
+  return NextResponse.json(await backendAdminJson(`/api/admin/students/${session.userId}/applications`, {
+    method: "POST",
+    body: JSON.stringify({ title: body.title, category: body.category, detail: body.detail }),
+  }), { status: 201 });
+}, t("applicationCreateFailed"));

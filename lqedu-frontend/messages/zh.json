@@ -503,9 +503,12 @@
       "examsLoadFailed": "获取考试列表失败。",
       "competitionsLoadFailed": "获取竞赛列表失败。",
       "applicationsLoadFailed": "获取申请列表失败。",
+      "applicationCreateFailed": "提交申请失败。",
       "invalidWeekParam": "周次参数不合法。"
     },
     "admin": {
+      "applicationsLoadFailed": "获取申请列表失败。",
+      "applicationReviewFailed": "审批申请失败。",
       "unsupportedAction": "不支持的操作。",
       "classesLoadFailed": "获取班级列表失败。",
       "classCreateFailed": "创建班级失败。",
@@ -711,7 +714,7 @@
       "heroTodayCourses": "今日课程",
       "heroPendingExperiments": "待完成实验",
       "heroTitle": "学习控制台",
-      "heroSubtitle": "聚合您在学课程、今日课表与站内通知，全部按当前登录学生维度实时统计；申请与实验进度等能力尚未接入，均显式标注，不以假数据填充。",
+      "heroSubtitle": "聚合您在学课程、今日课表与站内通知，全部按当前登录学生维度实时统计；实验进度等能力尚未接入，均显式标注，不以假数据填充。",
       "refresh": "刷新",
       "loading": "加载中...",
       "statusActive": "进行中",
@@ -1209,6 +1212,20 @@
       "title": "我的申请",
       "subtitle": "查看资源申请、环境续期等申请记录",
       "newApplication": "新建申请",
+      "titleLabel": "申请标题",
+      "categoryLabel": "申请类别",
+      "detailLabel": "申请说明",
+      "reviewComment": "审批意见",
+      "reviewedAt": "审批时间",
+      "submit": "提交申请",
+      "submitting": "提交中…",
+      "cancel": "取消",
+      "close": "关闭",
+      "created": "申请已提交，等待管理员审批。",
+      "viewDetail": "查看详情",
+      "requestFailed": "请求失败，请稍后重试。",
+      "invalidResponse": "申请数据格式异常，请刷新重试。",
+      "fulfillmentNote": "审批通过仅表示管理员同意申请，不代表算力已发放、环境已开通或权限已调整。",
       "filter": {
         "all": "全部",
         "pending": "审批中",
@@ -1966,7 +1983,17 @@
     }
   },
   "Admin": {
+    "applications": {
+      "title": "申请审批", "statusLabel": "申请状态", "refresh": "刷新",
+      "student": "申请人", "decision": "审批结论", "review": "审批", "view": "查看详情",
+      "submitReview": "确认审批", "submitting": "提交中…",
+      "finalDecision": "单级审批提交后不可修改，请核对申请说明与审批意见。",
+      "reviewed": "审批结果已保存。",
+      "conflict": "该申请已被审批，列表已刷新，请查看最新结果。",
+      "pagination": "第 {page} 页，共 {total} 条", "previous": "上一页", "next": "下一页"
+    },
     "nav": {
+      "applications": "申请审批",
       "dashboard": "数据看板",
       "users": "用户管理",
       "userList": "用户列表",

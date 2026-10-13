@@ -8,13 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NotIntegratedNote } from "@/components/student/preference-feedback";
 import { cn } from "@/lib/utils";
+import { ApplicationCreateForm } from "@/components/student/application-create-form";
+import { ApplicationDetailView } from "@/components/student/application-detail";
+import { applicationJson, readApplicationDetail, type ApplicationDetail } from "@/lib/applications";
 
 /*
  * 我的申请（真实数据）。
  *
  * 数据来自 GET /api/student/applications（BFF 用会话身份填充 studentId）：后端返回
- * 学生本人的申请并按「审批中优先 → 创建时间倒序」排序。新建申请 / 审批链路均未接入
- * （后端 notIntegrated 声明），写入口一律置灰 + title；页面不含任何演示申请数据。
+ * 学生本人的申请并按「审批中优先 → 创建时间倒序」排序。可创建并查看审批结果，
+ * 资源自动执行等剩余缺口由后端 notIntegrated 如实声明。
  */
 
 /* ── 类型定义 ── */
@@ -116,13 +119,27 @@ const STATUS_CONFIG: Record<
 };
 
 /* ── 主组件 ── */
+const t = getTranslations("Student.applications");
+
 export function ApplicationsContent() {
-  const t = getTranslations("Student.applications");
   const [applications, setApplications] = useState<Application[]>([]);
   const [notIntegrated, setNotIntegrated] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
+  const [creating, setCreating] = useState(false);
+  const [detail, setDetail] = useState<ApplicationDetail | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [created, setCreated] = useState(false);
+
+  async function openDetail(id: string) {
+    setDetail(null); setDetailError(null); setDetailLoading(true);
+    try {
+      setDetail(readApplicationDetail(await applicationJson(await fetch(`/api/student/applications/${id}`, { cache: "no-store" }))));
+    } catch (caught) { setDetailError(caught instanceof Error ? caught.message : t("loadFailed")); }
+    finally { setDetailLoading(false); }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -148,7 +165,7 @@ export function ApplicationsContent() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     // 延迟到下一轮事件循环，避免在 effect 内同步 setState 触发级联渲染
@@ -174,12 +191,22 @@ export function ApplicationsContent() {
           <FileText className="size-6 text-primary" />
           {t("title")}
         </h1>
-        {/* 原版死按钮「新建申请」：创建流程未接入，保留外观并置灰 + 注明口径 */}
-        <Button size="sm" disabled title={t("actionUnavailable")}>
+        <Button size="sm" disabled={creating} onClick={() => { setCreating(true); setCreated(false); }}>
           <Plus className="size-4" />
           {t("newApplication")}
         </Button>
       </div>
+
+      {creating && <ApplicationCreateForm onCancel={() => setCreating(false)} onCreated={() => {
+        setCreating(false); setCreated(true); setActiveFilter("all"); void load();
+      }} />}
+      {created && <p role="status" className="text-sm text-primary">{t("created")}</p>}
+      {detailLoading && <p role="status">{t("loading")}</p>}
+      {detailError && <p role="alert" className="text-destructive">{detailError}</p>}
+      {detail && <Card><CardContent className="space-y-4 py-5">
+        <div className="flex items-center justify-between gap-4"><h2 className="font-medium break-words">{detail.title} · {t(STATUS_LABEL[SERVER_STATUS[detail.status]])}</h2><Button variant="outline" onClick={() => setDetail(null)}>{t("close")}</Button></div>
+        <ApplicationDetailView item={detail} />
+      </CardContent></Card>}
 
       {/* ── 筛选标签 ── */}
       <div className="flex gap-2">
@@ -263,6 +290,7 @@ export function ApplicationsContent() {
                       </span>
                     </div>
                   </div>
+                  <Button size="sm" variant="outline" disabled={detailLoading} onClick={() => void openDetail(app.id)}>{t("viewDetail")}</Button>
                 </CardContent>
               </Card>
             );

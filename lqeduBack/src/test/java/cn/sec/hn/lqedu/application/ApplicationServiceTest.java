@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
  * {@link ApplicationService} 单元测试。
  *
  * <p>覆盖：记录 → 响应的映射（6 类枚举 / 状态 / 创建时间）、空列表、归属校验，以及
- * 「未接入」能力是否如实声明（新建与审批链路未接入，不得由后端假装已生效）。
+ * 「未接入」能力是否如实声明（审批通过不代表资源已自动发放），以及写入参数校验。
  */
 @ExtendWith(MockitoExtension.class)
 class ApplicationServiceTest {
@@ -127,5 +127,33 @@ class ApplicationServiceTest {
                 .hasMessageContaining("缺少学生 ID")
                 .extracting(e -> ((ApiException) e).status())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void createRejectsInvalidOrOversizedFields() {
+        stubStudent();
+        for (var request : List.of(
+                new ApplicationCreateRequest(" ", "RESOURCE", "说明"),
+                new ApplicationCreateRequest("a".repeat(201), "RESOURCE", "说明"),
+                new ApplicationCreateRequest("标题", "OTHER", "说明"),
+                new ApplicationCreateRequest("标题", null, "说明"),
+                new ApplicationCreateRequest("标题", "RESOURCE", " "),
+                new ApplicationCreateRequest("标题", "RESOURCE", "a".repeat(5001)))) {
+            assertThatThrownBy(() -> service.create(studentId, request))
+                    .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        org.mockito.Mockito.verifyNoInteractions(repository);
+    }
+
+    @Test
+    void reviewRejectsPendingDecisionAndEmptyOrOversizedComment() {
+        when(iamRepository.findRoles(studentId)).thenReturn(List.of(AuthRole.admin));
+        for (var request : List.of(new ApplicationReviewRequest("PENDING", "说明"),
+                new ApplicationReviewRequest("APPROVED", " "),
+                new ApplicationReviewRequest("REJECTED", "a".repeat(2001)))) {
+            assertThatThrownBy(() -> service.review(studentId, UUID.randomUUID(), request))
+                    .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        org.mockito.Mockito.verifyNoInteractions(repository);
     }
 }

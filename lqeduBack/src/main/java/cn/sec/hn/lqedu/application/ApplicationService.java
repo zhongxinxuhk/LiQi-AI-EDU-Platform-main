@@ -5,6 +5,7 @@ import cn.sec.hn.lqedu.iam.AuthRole;
 import cn.sec.hn.lqedu.iam.IamRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +13,7 @@ import java.util.UUID;
 /**
  * 申请服务（第 4 期子束 3）。
  *
- * <p>本期为<b>学生只读</b>：返回学生本人的申请列表。规则依据《第 4 期业务规则确认单》
+ * <p>支持学生创建、本人查询与管理员单级审批。规则依据《第 4 期业务规则确认单》
  * C 部分（按推荐）：C1 6 类枚举；C2 单级审批（表已按 stage 预留）；C3 审批人管理员；
  * C4 无撤回与附件。
  */
@@ -22,12 +23,11 @@ public class ApplicationService {
     /**
      * 本模块尚未接入的能力。
      *
-     * <p>由后端声明、前端原样呈现（与考试 / 竞赛 / 课表同构）：没有创建与审批入口，
-     * 页面不能把「新建申请」当成「已能提交」。
+     * <p>审批结论不代表外部资源已发放；将真实审批与尚未接入的履约分开声明。
      */
     private static final List<String> NOT_INTEGRATED = List.of(
-            "新建申请（表单与提交接口）：未接入，入口置灰；申请创建流程后续期次落地",
-            "审批执行（管理员审批台、结论回写与状态流转）：未接入；审批表按单级设计先建备用（升多级只加行）",
+            "资源自动执行：未接入；审批通过仅记录管理员结论，不自动发放算力、开通环境或调整权限",
+            "审批结果主动通知：未接入，请在申请详情中查看审批意见与时间",
             "撤回与附件：未接入（按确认单 C4 本期不做：原版无此类控件；附件依赖 MinIO，属第 7 期外部依赖）"
     );
 
@@ -37,6 +37,69 @@ public class ApplicationService {
     public ApplicationService(ApplicationRepository repository, IamRepository iamRepository) {
         this.repository = repository;
         this.iamRepository = iamRepository;
+    }
+
+    @Transactional
+    public ApplicationDetailResponse create(UUID studentId, ApplicationCreateRequest request) {
+        requireStudent(studentId);
+        if (request == null) throw badRequest("缺少申请内容。");
+        String title = requiredText(request.title(), 200, "申请标题");
+        String detail = requiredText(request.detail(), 5000, "申请说明");
+        String category = request.category();
+        try {
+            ApplicationCategory.valueOf(category == null ? "" : category);
+        } catch (IllegalArgumentException exception) {
+            throw badRequest("申请类别不合法。");
+        }
+        return repository.findDetail(repository.create(studentId, title, category, detail), studentId).orElseThrow();
+    }
+
+    public ApplicationDetailResponse studentDetail(UUID studentId, UUID applicationId) {
+        requireStudent(studentId);
+        return repository.findDetail(applicationId, studentId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "申请不存在。"));
+    }
+
+    public ApplicationPageResponse adminList(String status, int page, int pageSize) {
+        String filter = status == null || status.isBlank() ? null : status;
+        if (filter != null) {
+            try { ApplicationStatus.valueOf(filter); }
+            catch (IllegalArgumentException exception) { throw badRequest("申请状态不合法。"); }
+        }
+        int normalizedPage = Math.max(1, page);
+        int size = Math.min(100, Math.max(1, pageSize));
+        return new ApplicationPageResponse(repository.listForAdmin(filter, size, (long) (normalizedPage - 1) * size),
+                repository.countForAdmin(filter), normalizedPage, size);
+    }
+
+    @Transactional
+    public ApplicationDetailResponse review(UUID reviewerId, UUID applicationId, ApplicationReviewRequest request) {
+        if (reviewerId == null || !iamRepository.findRoles(reviewerId).contains(AuthRole.admin)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "仅管理员可审批申请。");
+        }
+        if (request == null || !("APPROVED".equals(request.decision()) || "REJECTED".equals(request.decision()))) {
+            throw badRequest("审批结论只能为通过或驳回。");
+        }
+        String comment = requiredText(request.comment(), 2000, "审批意见");
+        if (!repository.decide(applicationId, request.decision())) {
+            if (repository.findDetail(applicationId, null).isEmpty()) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "申请不存在。");
+            }
+            throw new ApiException(HttpStatus.CONFLICT, "申请已审批，请刷新查看最新结果。");
+        }
+        repository.recordReview(applicationId, reviewerId, request.decision(), comment);
+        return repository.findDetail(applicationId, null).orElseThrow();
+    }
+
+    private static String requiredText(String value, int maxLength, String label) {
+        if (value == null || value.isBlank()) throw badRequest(label + "不能为空。");
+        String text = value.strip();
+        if (text.length() > maxLength) throw badRequest(label + "不能超过 " + maxLength + " 字符。");
+        return text;
+    }
+
+    private static ApiException badRequest(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, message);
     }
 
     /** 查询学生本人的申请列表。 */
