@@ -14,6 +14,12 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
 
 const studentId = "11111111-1111-4111-8111-111111111111";
 const adminId = "22222222-2222-4222-8222-222222222222";
+const teacherId = "33333333-3333-4333-8333-333333333333";
+const courseId = "44444444-4444-4444-8444-444444444444";
+let exam, attempt, result;
+let examCreates = 0, examSubmits = 0;
+const studentExam = () => ({ exam: exam.exam, serverNow: new Date().toISOString(), attempt: attempt ?? null, result: result ?? null,
+  questions: attempt ? exam.questions.map(q => ({ id:q.id,type:q.type,stem:q.stem,options:q.options,score:q.score })) : [] });
 const secret = crypto.randomBytes(48).toString("hex");
 let application;
 let creates = 0;
@@ -27,11 +33,33 @@ const fixture = http.createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : null;
-  const role = req.headers.authorization === "Bearer smoke-admin" ? "admin" : "student";
+  const role = req.headers.authorization === "Bearer smoke-admin" ? "admin" : req.headers.authorization === "Bearer smoke-teacher" ? "teacher" : "student";
   if (url.pathname.startsWith("/api/admin/iam/users/")) return send({
-    userId: role === "admin" ? adminId : studentId, username: role, roles: [role], status: "ACTIVE",
+    userId: role === "admin" ? adminId : role === "teacher" ? teacherId : studentId, username: role, roles: [role], status: "ACTIVE",
     profile: { displayNameZh: role === "admin" ? "审批管理员" : "申请学生" },
   });
+  if (url.pathname === `/api/admin/teachers/${teacherId}/courses`) return send([{ id: courseId, name: "浏览器验收课程" }]);
+  if (url.pathname === "/api/admin/teacher-exams") {
+    if (req.method === "POST") {
+      examCreates++;
+      exam = { exam: { ...body, id: crypto.randomUUID(), status: "DRAFT", totalScore: body.questions.reduce((sum,q)=>sum+q.score,0) },
+        questions: body.questions.map(q=>({...q,id:crypto.randomUUID()})), submissions: [] };
+      return send(exam,201);
+    }
+    return send(exam ? [exam.exam] : []);
+  }
+  if (exam && url.pathname === `/api/admin/teacher-exams/${exam.exam.id}/publish`) { exam.exam.status="PUBLISHED";return send(exam); }
+  if (exam && url.pathname === `/api/admin/teacher-exams/${exam.exam.id}`) return send(exam);
+  if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}/start`) {
+    attempt ??= { startedAt: new Date().toISOString(), deadlineAt: new Date(Date.now()+3600000).toISOString() }; return send(studentExam());
+  }
+  if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}/submissions`) {
+    examSubmits++;
+    assert.deepEqual(body.answers.map(a=>a.answer),[["0"]]);
+    result={id:crypto.randomUUID(),status:"AUTO_GRADED",score:10,submittedAt:new Date().toISOString(),answers:body.answers.map(a=>({...a,score:10}))};
+    exam.submissions=[{studentId,studentName:"申请学生",status:result.status,score:10,submittedAt:result.submittedAt}];return send(studentExam());
+  }
+  if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}`) return send(studentExam());
   if (url.pathname === `/api/admin/students/${studentId}/applications`) {
     if (req.method === "POST") {
       creates++;
@@ -60,7 +88,7 @@ function token(role) {
   const base64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
   const header = base64({ alg: "HS256" });
-  const payload = base64({ userId: role === "admin" ? adminId : studentId, role, roles: [role],
+  const payload = base64({ userId: role === "admin" ? adminId : role === "teacher" ? teacherId : studentId, role, roles: [role],
     expiresAt: new Date((now + 3600) * 1000).toISOString(), iat: now, exp: now + 3600,
     auth: { accessToken: `smoke-${role}`, refreshToken: "smoke-refresh" } });
   return `${header}.${payload}.${crypto.createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url")}`;
@@ -116,6 +144,7 @@ async function main() {
     await ap.getByRole("button", { name: "确认审批", exact: true }).click();
     await ap.getByText("审批结果已保存。", { exact: true }).waitFor();
     assert.equal(reviews, 1);
+    await ap.locator(".ant-drawer-close").click();
     await sp.reload();
     await sp.getByRole("button", { name: "查看详情", exact: true }).click();
     await sp.getByText("同意申请，请联系管理员安排。", { exact: true }).waitFor();
@@ -126,19 +155,69 @@ async function main() {
     }
     // An administrator with a stale pending row must receive a conflict and refresh, never claim success.
     application.status = "PENDING"; conflict = true;
-    await ap.getByRole("button", { name: "刷新", exact: true }).click();
+    // 非精确名匹配：antd 的 Button 在 loading 时会插入 aria-label="loading" 的图标，
+    // 会把可访问名变成「loading 刷新」，精确匹配在某些时序下会落空。
+    await ap.getByRole("button", { name: "刷新" }).click();
     await ap.getByRole("button", { name: "审批", exact: true }).click();
     await ap.getByLabel("审批意见", { exact: true }).fill("并发结论");
     await ap.getByRole("button", { name: "确认审批", exact: true }).click();
     await ap.getByText("该申请已被审批，列表已刷新，请查看最新结果。", { exact: true }).waitFor();
+    await ap.getByRole("dialog").waitFor({state:"hidden"});
     failList = true;
-    await ap.getByRole("button", { name: "刷新", exact: true }).click();
-    await ap.getByRole("alert").waitFor();
+    await ap.getByRole("button", { name: "刷新" }).click();
+    await ap.locator(".ant-alert-error").waitFor();
     failList = false;
     await ap.getByRole("button", { name: "重试", exact: true }).click();
     await ap.getByText("暂无相关申请记录", { exact: true }).waitFor();
+    const { page: tp } = await context("teacher");
+    await tp.goto(`${base}/teacher/exams`);
+    await tp.getByRole("button", { name: "新建考试", exact: true }).click();
+    await tp.getByLabel("课程", { exact: true }).click();
+    await tp.getByText("浏览器验收课程", { exact: true }).click();
+    await tp.getByLabel("考试标题", { exact: true }).fill("Ant Design 考试验收");
+    const localTime = value => { const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16); };
+    await tp.getByLabel("开始时间", { exact: true }).fill(localTime(Date.now()-60000));
+    await tp.getByLabel("结束时间", { exact: true }).fill(localTime(Date.now()+7200000));
+    await tp.getByLabel("题干", { exact: true }).fill("选择正确答案");
+    await tp.getByLabel("选项（每行一项，至少两项）", { exact: true }).fill("正确选项\n错误选项");
+    await tp.getByLabel("正确选项序号（从 1 开始，多选以英文逗号分隔）", { exact: true }).fill("1");
+    await tp.getByRole("button", { name: "保存草稿", exact: true }).click();
+    await tp.getByRole("button", { name: "确认发布（试卷将锁定）", exact: true }).click();
+    await tp.getByRole("dialog").getByText("考试已发布。", { exact: true }).waitFor();
+    assert.equal(examCreates,1);
+    await sp.goto(`${base}/student/exam/${exam.exam.id}`);
+    assert.equal(await sp.getByRole("radio").count(),0);
+    await sp.getByRole("button", { name: "开始考试", exact: true }).click();
+    await sp.getByRole("radio", { name: "1. 正确选项", exact: true }).check();
+    await sp.getByRole("button", { name: "确认交卷（不可修改）", exact: true }).click();
+    await sp.getByText("已交卷", { exact: true }).waitFor();
+    assert.equal(examSubmits,1);
+    await sp.reload();
+    await sp.getByText("已交卷", { exact: true }).waitFor();
+    await tp.locator(".ant-drawer-close:visible").click();
+    await tp.getByRole("button", { name: "查看试卷与成绩", exact: true }).click();
+    await tp.getByRole("cell", { name: "申请学生", exact: true }).waitFor();
+    if(process.env.SMOKE_SCREENSHOT_DIR) {
+      await tp.waitForTimeout(350);
+      await tp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"teacher-exams.png"),fullPage:true});
+      await sp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"student-exam.png"),fullPage:true});
+    }
+    await tp.locator(".ant-drawer-close:visible").click();
+    // Shared Ant Dropdown and Drawer adapters must preserve header account actions.
+    await sp.locator("header").getByRole("button", { name: /申请学生/ }).click();
+    if(process.env.SMOKE_SCREENSHOT_DIR) await sp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"account-menu.png"),fullPage:true});
+    await sp.getByRole("menuitem", { name: /切换.*角色/ }).click();
+    await sp.getByRole("dialog").waitFor();
+    await sp.keyboard.press("Escape");
+    await sp.getByRole("dialog").waitFor({state:"hidden"});
+    for(const [name,page] of [["admin",ap],["teacher",tp],["student",sp]]) {
+      await page.setViewportSize({width:390,height:844});
+      await page.waitForTimeout(400);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`${name} mobile overflow`);
+      if(process.env.SMOKE_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,`${name}-mobile.png`),fullPage:true});
+    }
     assert.deepEqual(errors, []);
-    console.log("PASS: create -> admin review -> student result; role denial; concurrent 409; list failure and retry; zero browser exceptions");
+    console.log("PASS: application create/review/result, role denial, 409/retry; exam create/publish/start/submit/result; three mobile layouts; zero browser exceptions");
   } finally {
     if (browser) await browser.close();
     next.kill();

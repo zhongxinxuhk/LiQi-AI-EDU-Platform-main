@@ -103,7 +103,7 @@
     "archFrontendItem2": "React 19",
     "archFrontendItem3": "Ant Design 6",
     "archFrontendItem4": "Tailwind CSS 4",
-    "archFrontendItem5": "shadcn/ui",
+    "archFrontendItem5": "Ant Design",
     "archInfraTitle": "基础设施",
     "archInfraItem1": "Docker Compose",
     "archInfraItem2": "Nginx 反向代理",
@@ -209,11 +209,11 @@
       "accountPlaceholder": "请输入学号/工号/管理员账号",
       "errAgreement": "请先阅读并同意用户协议和隐私政策。",
       "errMissingAccount": "请输入账号和密码。",
-  "errTotpRequired": "请输入两步验证码。",
-  "twoFactorPlaceholder": "验证码 / 备用码",
-  "twoFactorLabel": "两步验证码",
-  "twoFactorHint": "该账号已开启两步验证：请输入认证器中的 6 位验证码，或用 10 位备用码登录。",
-  "verifyAndLogin": "验证并登录",
+      "errTotpRequired": "请输入两步验证码。",
+      "twoFactorPlaceholder": "验证码 / 备用码",
+      "twoFactorLabel": "两步验证码",
+      "twoFactorHint": "该账号已开启两步验证：请输入认证器中的 6 位验证码，或用 10 位备用码登录。",
+      "verifyAndLogin": "验证并登录",
       "errLoginFailed": "登录失败，请稍后重试。",
       "tabAccount": "账号密码",
       "passwordPlaceholder": "请输入密码",
@@ -762,63 +762,63 @@
       "chapters": "章节数",
       "experiments": "实验数",
       "enterCourse": "进入课程",
-        "loading": "加载中...",
-        "loadFailed": "获取课程列表失败。",
-        "outlineFailed": "获取课程大纲失败。",
-        "teacherWithNames": "授课教师：{names}",
-        "teacherUnassigned": "未分配",
-        "noCourses": "暂无课程，请联系教师或管理员为您的班级授权课程。",
-        "noMatchedCourses": "暂无匹配的课程",
-        "noDescription": "暂无课程描述",
-        "studentCount": "{count} 人",
-        "emptyChapters": "暂无章节内容，教师正在建设中。",
-        "chaptersAndResources": "章节与资源",
-        "resourceCount": "{count} 个资源",
-        "resourceType": {
-          "DOC": "文档",
-          "SLIDES": "课件",
-          "VIDEO": "视频",
-          "DATASET": "数据集",
-          "CODE": "代码模板",
-          "OTHER": "其他"
-        },
+      "loading": "加载中...",
+      "loadFailed": "获取课程列表失败。",
+      "outlineFailed": "获取课程大纲失败。",
+      "teacherWithNames": "授课教师：{names}",
+      "teacherUnassigned": "未分配",
+      "noCourses": "暂无课程，请联系教师或管理员为您的班级授权课程。",
+      "noMatchedCourses": "暂无匹配的课程",
+      "noDescription": "暂无课程描述",
+      "studentCount": "{count} 人",
+      "emptyChapters": "暂无章节内容，教师正在建设中。",
+      "chaptersAndResources": "章节与资源",
+      "resourceCount": "{count} 个资源",
+      "resourceType": {
+        "DOC": "文档",
+        "SLIDES": "课件",
+        "VIDEO": "视频",
+        "DATASET": "数据集",
+        "CODE": "代码模板",
+        "OTHER": "其他"
+      },
       "status": {
         "inProgress": "进行中",
         "completed": "已完成",
         "notStarted": "未开始"
+      },
+      "assignment": {
+        "header": "作业与任务",
+        "type": {
+          "HOMEWORK": "作业",
+          "EXAM": "考试",
+          "PROJECT": "项目"
         },
-        "assignment": {
-          "header": "作业与任务",
-          "type": {
-            "HOMEWORK": "作业",
-            "EXAM": "考试",
-            "PROJECT": "项目"
-          },
-          "submissionStatus": {
-            "SUBMITTED": "已提交",
-            "LATE": "迟交",
-            "GRADED": "已评分"
-          },
-          "deadlineUnlimited": "不限时",
-          "loadFailed": "获取作业列表失败。",
-          "submitFailed": "提交作业失败。",
-          "submitSuccess": "作业已提交。",
-          "loading": "加载中...",
-          "empty": "暂无作业任务。",
-          "notSubmitted": "未提交",
-          "totalScore": "满分 {score}",
-          "deadline": "截止：{time}",
-          "submittedAt": "提交时间：{time}",
-          "noContent": "（无文本内容）",
-          "score": "得分：{score} / {total}",
-          "feedback": "教师评语：{feedback}",
-          "placeholder": "在此填写提交内容（报告、代码说明或实验结果）",
-          "submit": "提交"
+        "submissionStatus": {
+          "SUBMITTED": "已提交",
+          "LATE": "迟交",
+          "GRADED": "已评分"
         },
-        "progressTitle": "我的学习进度",
-        "progressSubmitted": "已提交 {submitted} / {total} 项任务",
-        "progressAverage": "平均分 {score}",
-        "progressCompletion": "完成度 {percent}%"
+        "deadlineUnlimited": "不限时",
+        "loadFailed": "获取作业列表失败。",
+        "submitFailed": "提交作业失败。",
+        "submitSuccess": "作业已提交。",
+        "loading": "加载中...",
+        "empty": "暂无作业任务。",
+        "notSubmitted": "未提交",
+        "totalScore": "满分 {score}",
+        "deadline": "截止：{time}",
+        "submittedAt": "提交时间：{time}",
+        "noContent": "（无文本内容）",
+        "score": "得分：{score} / {total}",
+        "feedback": "教师评语：{feedback}",
+        "placeholder": "在此填写提交内容（报告、代码说明或实验结果）",
+        "submit": "提交"
+      },
+      "progressTitle": "我的学习进度",
+      "progressSubmitted": "已提交 {submitted} / {total} 项任务",
+      "progressAverage": "平均分 {score}",
+      "progressCompletion": "完成度 {percent}%"
     },
     "lab": {
       "title": "在线实验",
@@ -840,52 +840,52 @@
       "envTerminal": "终端",
       "deadline": "截止时间",
       "enterLab": "进入实验",
-        "submitReport": "提交报告",
-        "heroChips": "实验详情 · 实验模块 · 工具门户",
-        "loading": "正在加载实验列表…",
-        "loadFailed": "加载实验列表失败。",
-        "emptyFiltered": "暂无匹配的实验",
+      "submitReport": "提交报告",
+      "heroChips": "实验详情 · 实验模块 · 工具门户",
+      "loading": "正在加载实验列表…",
+      "loadFailed": "加载实验列表失败。",
+      "emptyFiltered": "暂无匹配的实验",
+      "notIntegrated": "未接入",
+      "progress": "完成进度",
+      "viewDetail": "实验详情",
+      "deadlineWithTime": "截止时间：{time}",
+      "detail": {
+        "backToList": "返回实验列表",
+        "loadFailed": "获取实验详情失败。",
+        "loading": "加载实验详情...",
+        "notFound": "实验不存在或未对您开放。",
+        "retry": "重试",
         "notIntegrated": "未接入",
-        "progress": "完成进度",
-        "viewDetail": "实验详情",
-        "deadlineWithTime": "截止时间：{time}",
-        "detail": {
-          "backToList": "返回实验列表",
-          "loadFailed": "获取实验详情失败。",
-          "loading": "加载实验详情...",
-          "notFound": "实验不存在或未对您开放。",
-          "retry": "重试",
-          "notIntegrated": "未接入",
-          "envUnknown": "实验环境状态未知，暂无法启动实验工作区。",
-          "noWorkbenchModule": "实验模块信息暂未接入，暂无法选择启动方式。",
-          "noWorkbenchField": "实验模板暂无「实验模块」字段，无法选择启动方式。",
-          "metricDuration": "预计用时",
-          "metricProgress": "完成进度",
-          "metricEnvironment": "默认环境",
-          "sectionObjectives": "实验目标",
-          "sectionWorkbenches": "选择实验模块",
-          "sectionSteps": "实验步骤",
-          "stepCurrent": "当前",
-          "stepMinutes": "{minutes} 分钟",
-          "sectionLaunch": "启动实验控制台",
-          "currentWorkbench": "当前实验模块",
-          "enterConsole": "进入实验控制台",
-          "reportDisabledHint": "实验报告功能暂未接入",
-          "viewReport": "查看实验报告",
-          "sectionMaterials": "实验资料",
-          "materialBadge": "资料",
-          "notIntegratedNoteTitle": "未接入能力声明（由后端声明，原文呈现）"
-        },
-        "workspace": {
-          "notDeployed": "实验环境未部署（容器平台尚未接入），暂无法启动实验工作区。",
-          "startFailed": "启动实验工作区失败。",
-          "errorTitleNotDeployed": "实验环境未部署",
-          "errorTitleStartFailed": "实验工作区启动失败",
-          "recheck": "重新检查",
-          "retryStart": "重试启动",
-          "platformFallback": "实验平台",
-          "loadingLabInfo": "正在加载实验信息..."
-        }
+        "envUnknown": "实验环境状态未知，暂无法启动实验工作区。",
+        "noWorkbenchModule": "实验模块信息暂未接入，暂无法选择启动方式。",
+        "noWorkbenchField": "实验模板暂无「实验模块」字段，无法选择启动方式。",
+        "metricDuration": "预计用时",
+        "metricProgress": "完成进度",
+        "metricEnvironment": "默认环境",
+        "sectionObjectives": "实验目标",
+        "sectionWorkbenches": "选择实验模块",
+        "sectionSteps": "实验步骤",
+        "stepCurrent": "当前",
+        "stepMinutes": "{minutes} 分钟",
+        "sectionLaunch": "启动实验控制台",
+        "currentWorkbench": "当前实验模块",
+        "enterConsole": "进入实验控制台",
+        "reportDisabledHint": "实验报告功能暂未接入",
+        "viewReport": "查看实验报告",
+        "sectionMaterials": "实验资料",
+        "materialBadge": "资料",
+        "notIntegratedNoteTitle": "未接入能力声明（由后端声明，原文呈现）"
+      },
+      "workspace": {
+        "notDeployed": "实验环境未部署（容器平台尚未接入），暂无法启动实验工作区。",
+        "startFailed": "启动实验工作区失败。",
+        "errorTitleNotDeployed": "实验环境未部署",
+        "errorTitleStartFailed": "实验工作区启动失败",
+        "recheck": "重新检查",
+        "retryStart": "重试启动",
+        "platformFallback": "实验平台",
+        "loadingLabInfo": "正在加载实验信息..."
+      }
     },
     "ai": {
       "title": "AI 实训",
@@ -1076,29 +1076,29 @@
       "completedCourses": "已修课程",
       "learningTrack": "学习轨迹",
       "save": "保存",
-        "cancel": "取消",
-        "courseGrades": "课程成绩",
-        "identityNumber": "学工号",
-        "school": "学校",
-        "mobile": "手机",
-        "notSet": "未设置",
-        "loadFailed": "获取学业档案失败。",
-        "invalidData": "学业档案数据格式异常，请联系管理员。",
-        "loading": "加载中...",
-        "unavailable": "暂时无法获取数据。",
-        "retry": "重试",
-        "emptyGrades": "暂无课程成绩",
-        "noScore": "暂无成绩",
-        "emptyEvents": "暂无学习记录",
-        "courseCountUnit": "门",
-        "timeJustNow": "刚刚",
-        "timeMinutesAgo": "{minutes} 分钟前",
-        "timeHoursAgo": "{hours} 小时前",
-        "timeYesterday": "昨天",
-        "timeDaysAgo": "{days} 天前",
-        "eventFallback": "学习记录",
-        "notIntegrated": "未接入",
-        "notIntegratedTitle": "以上数据位的能力与口径说明"
+      "cancel": "取消",
+      "courseGrades": "课程成绩",
+      "identityNumber": "学工号",
+      "school": "学校",
+      "mobile": "手机",
+      "notSet": "未设置",
+      "loadFailed": "获取学业档案失败。",
+      "invalidData": "学业档案数据格式异常，请联系管理员。",
+      "loading": "加载中...",
+      "unavailable": "暂时无法获取数据。",
+      "retry": "重试",
+      "emptyGrades": "暂无课程成绩",
+      "noScore": "暂无成绩",
+      "emptyEvents": "暂无学习记录",
+      "courseCountUnit": "门",
+      "timeJustNow": "刚刚",
+      "timeMinutesAgo": "{minutes} 分钟前",
+      "timeHoursAgo": "{hours} 小时前",
+      "timeYesterday": "昨天",
+      "timeDaysAgo": "{days} 天前",
+      "eventFallback": "学习记录",
+      "notIntegrated": "未接入",
+      "notIntegratedTitle": "以上数据位的能力与口径说明"
     },
     "notifications": {
       "sidebar": {
@@ -1162,12 +1162,30 @@
         "loading": "正在加载通知偏好…",
         "loadFailed": "通知偏好加载失败。",
         "types": {
-          "course": { "label": "课程通知", "desc": "课程更新、新作业、考试安排" },
-          "experiment": { "label": "实验通知", "desc": "实验环境就绪、截止提醒、评分完成" },
-          "system": { "label": "系统通知", "desc": "平台维护、功能更新、安全提醒" },
-          "approval": { "label": "审批通知", "desc": "资源申请、环境续期等审批结果" },
-          "competition": { "label": "竞赛通知", "desc": "竞赛报名、赛程更新、成绩公布" },
-          "grade": { "label": "成绩通知", "desc": "考试成绩发布、作业评分" }
+          "course": {
+            "label": "课程通知",
+            "desc": "课程更新、新作业、考试安排"
+          },
+          "experiment": {
+            "label": "实验通知",
+            "desc": "实验环境就绪、截止提醒、评分完成"
+          },
+          "system": {
+            "label": "系统通知",
+            "desc": "平台维护、功能更新、安全提醒"
+          },
+          "approval": {
+            "label": "审批通知",
+            "desc": "资源申请、环境续期等审批结果"
+          },
+          "competition": {
+            "label": "竞赛通知",
+            "desc": "竞赛报名、赛程更新、成绩公布"
+          },
+          "grade": {
+            "label": "成绩通知",
+            "desc": "考试成绩发布、作业评分"
+          }
         }
       },
       "receive": {
@@ -1176,10 +1194,22 @@
         "loading": "正在加载渠道偏好…",
         "loadFailed": "渠道偏好加载失败。",
         "channels": {
-          "inapp": { "label": "站内消息", "desc": "通过平台内部消息中心接收" },
-          "email": { "label": "邮件通知", "desc": "将重要消息同步发送到邮箱" },
-          "sms": { "label": "短信通知", "desc": "紧急消息通过短信提醒" },
-          "wecom": { "label": "企业微信", "desc": "同步推送到企业微信" }
+          "inapp": {
+            "label": "站内消息",
+            "desc": "通过平台内部消息中心接收"
+          },
+          "email": {
+            "label": "邮件通知",
+            "desc": "将重要消息同步发送到邮箱"
+          },
+          "sms": {
+            "label": "短信通知",
+            "desc": "紧急消息通过短信提醒"
+          },
+          "wecom": {
+            "label": "企业微信",
+            "desc": "同步推送到企业微信"
+          }
         }
       },
       "voice": {
@@ -1188,9 +1218,18 @@
         "loading": "正在加载语音偏好…",
         "loadFailed": "语音偏好加载失败。",
         "options": {
-          "enabled": { "label": "语音通知", "desc": "接收消息时播放语音提示" },
-          "dnd": { "label": "免打扰时段", "desc": "22:00 - 08:00 不播放语音" },
-          "urgentOnly": { "label": "仅紧急消息", "desc": "只对审批和系统紧急消息语音播报" }
+          "enabled": {
+            "label": "语音通知",
+            "desc": "接收消息时播放语音提示"
+          },
+          "dnd": {
+            "label": "免打扰时段",
+            "desc": "22:00 - 08:00 不播放语音"
+          },
+          "urgentOnly": {
+            "label": "仅紧急消息",
+            "desc": "只对审批和系统紧急消息语音播报"
+          }
         }
       },
       "robot": {
@@ -1201,10 +1240,22 @@
         "configure": "配置",
         "configureTitle": "机器人下发通道尚未接入",
         "bots": {
-          "dingtalk": { "name": "钉钉机器人", "desc": "推送到钉钉群组" },
-          "wecom": { "name": "企业微信机器人", "desc": "推送到企业微信群" },
-          "feishu": { "name": "飞书机器人", "desc": "推送到飞书群组" },
-          "slack": { "name": "Slack Webhook", "desc": "推送到 Slack 频道" }
+          "dingtalk": {
+            "name": "钉钉机器人",
+            "desc": "推送到钉钉群组"
+          },
+          "wecom": {
+            "name": "企业微信机器人",
+            "desc": "推送到企业微信群"
+          },
+          "feishu": {
+            "name": "飞书机器人",
+            "desc": "推送到飞书群组"
+          },
+          "slack": {
+            "name": "Slack Webhook",
+            "desc": "推送到 Slack 频道"
+          }
         }
       }
     },
@@ -1313,14 +1364,14 @@
       "notIntegratedTitle": "以下能力尚未接入，偏好仅记录您的意愿",
       "tabs": {
         "account": "账号与安全",
-    "audit": "审计日志",
+        "audit": "审计日志",
         "notifications": "通知偏好",
         "privacy": "隐私设置"
       },
-  "audit": {
-    "title": "我的审计日志",
-    "description": "仅显示当前学生账号自己的登录与操作记录。"
-  },
+      "audit": {
+        "title": "我的审计日志",
+        "description": "仅显示当前学生账号自己的登录与操作记录。"
+      },
       "account": {
         "title": "账号与安全",
         "desc": "管理您的账号信息和安全设置",
@@ -1329,11 +1380,11 @@
         "newPassword": "新密码",
         "confirmPassword": "确认新密码",
         "passwordChanged": "密码已修改。",
-    "passwordCurrentRequired": "当前密码不能为空。",
-    "passwordNewRequired": "新密码不能为空。",
-    "passwordTooShort": "新密码长度不能少于 6 位。",
-    "passwordMismatch": "两次输入的新密码不一致。",
-    "passwordChangeFailed": "修改密码失败。",
+        "passwordCurrentRequired": "当前密码不能为空。",
+        "passwordNewRequired": "新密码不能为空。",
+        "passwordTooShort": "新密码长度不能少于 6 位。",
+        "passwordMismatch": "两次输入的新密码不一致。",
+        "passwordChangeFailed": "修改密码失败。",
         "save": "保存设置",
         "twoFactor": "两步验证",
         "twoFactorDesc": "登录时需要验证码，提升账号安全性",
@@ -1366,7 +1417,7 @@
       "notifications": {
         "title": "通知偏好",
         "desc": "设置您希望接收的通知类型和方式",
-    "channelsTitle": "通知方式",
+        "channelsTitle": "通知方式",
         "autoSave": "开关即时保存，刷新后仍然生效。",
         "courseNotify": "课程通知",
         "courseNotifyDesc": "课程更新、新作业、考试安排等",
@@ -1410,7 +1461,8 @@
       "aiTools": "AI 工具",
       "brand": "LiQi AI 教师端",
       "expandSidebar": "展开侧栏",
-      "collapseSidebar": "收起侧栏"
+      "collapseSidebar": "收起侧栏",
+      "exams": "考试管理"
     },
     "classes": {
       "title": "我的班级",
@@ -1756,7 +1808,7 @@
       "descriptionLabel": "作业说明",
       "createAssignment": "创建作业",
       "submissionsTitle": "提交列表：{title}",
-      "autoGrade": "自动评分（Mock）",
+      "autoGrade": "自动评分（未接入）",
       "emptySubmissions": "暂无提交。",
       "scoreBadge": "得分 {score}",
       "pendingGrade": "待评分",
@@ -1772,7 +1824,8 @@
       "emptyAssignments": "暂无作业，点击“新建作业”开始布置。",
       "summary": "满分 {score} · 截止 {deadline} · {count} 份提交",
       "viewSubmissions": "查看提交",
-      "publish": "发布"
+      "publish": "发布",
+      "autoGradeUnavailable": "真实评分执行器未接入，请使用人工评分。"
     },
     "monitor": {
       "title": "学生监控",
@@ -1865,132 +1918,140 @@
       "smartGradings": "智能批改次数",
       "coursesDesigned": "课程设计数",
       "examsGenerated": "组卷数",
-        "satisfaction": "满意度",
-        "pageSubtitle": "管理 AI 实训资产：提示词模板、知识库与 Agent 编排流程。",
-        "refresh": "刷新",
-        "loading": "加载中...",
-        "loadingShort": "加载中",
-        "loadFailed": "加载 AI 资源失败。",
-        "auditLoadFailed": "获取调用审计失败。",
-        "auditInvalid": "调用审计数据格式异常，请联系管理员。",
-        "createPromptFailed": "创建提示词模板失败。",
-        "promptCreated": "提示词模板已创建。",
-        "createBaseFailed": "创建知识库失败。",
-        "baseCreated": "知识库已创建。",
-        "createFlowFailed": "创建流程失败。",
-        "flowCreated": "流程已创建（草稿），发布后学生可运行。",
-        "docFailed": "入库文档失败。",
-        "docIngested": "文档已入库，切分为 {count} 个检索片段。",
-        "flowStatusFailed": "更新流程状态失败。",
-        "flowPublished": "流程已发布。",
-        "flowArchived": "流程已归档。",
-        "templateStatusFailed": "更新模板状态失败。",
-        "templateArchived": "模板已归档，学生端不再可见。",
-        "templateActivated": "模板已重新启用。",
-        "unnamedDoc": "未命名文档",
-        "tabLabels": {
-          "prompt": "Prompt 模板库",
-          "rag": "RAG 知识库",
-          "agent": "Agent 流程",
-          "audit": "调用审计"
-        },
-        "tabDescs": {
-          "prompt": "沉淀可复用提示词",
-          "rag": "课程资料向量检索",
-          "agent": "多步编排与工具调用",
-          "audit": "模型调用与用量统计"
-        },
-        "createLabels": {
-          "prompt": "新建模板",
-          "rag": "新建知识库",
-          "flow": "新建流程"
-        },
-        "modelService": "模型服务",
-        "interfaceReserved": "接口预留",
-        "noModels": "暂无已配置模型，请联系管理员在模型服务中添加 OpenAI 兼容或国产模型接口。",
-        "modelChip": "{name}（{provider} · {tokens} tokens）",
-        "close": "关闭",
-        "scopeLabels": {
-          "PUBLIC": "公开",
-          "COURSE": "课程可见",
-          "PERSONAL": "个人私有",
-          "TEAM": "团队可见"
-        },
-        "statusLabels": {
-          "ACTIVE": "启用中",
-          "ARCHIVED": "已归档",
-          "DRAFT": "草稿",
-          "PUBLISHED": "已发布"
-        },
-        "callStatusLabels": {
-          "SUCCEEDED": "成功",
-          "FAILED": "失败"
-        },
-        "templateTitleLabel": "模板名称（必填）",
-        "templateCodeLabel": "模板编码（可空）",
-        "templateContentLabel": "模板内容（必填，变量用 {变量名} 表示）",
-        "templatePlaceholder": "请解释以下代码的作用：{code}",
-        "createTemplate": "创建模板",
-        "baseNameLabel": "知识库名称（必填）",
-        "scopeLabel": "访问范围",
-        "scopePublicOption": "公开（全校可查）",
-        "courseLabel": "所属课程",
-        "selectCourse": "请选择课程",
-        "createBase": "创建知识库",
-        "flowNameLabel": "流程名称（必填）",
-        "flowDescLabel": "流程说明",
-        "nodesLabel": "节点列表（每行一个，依序执行）",
-        "nodesPlaceholder": "检索资料\n分析推理\n生成结论",
-        "flowCourseLabel": "所属课程（可空，绑定后仅该课程学生可运行）",
-        "noCourseOption": "不绑定课程",
-        "createFlow": "创建流程",
-        "docDialogTitle": "向「{name}」添加文档",
-        "docTitleLabel": "文档标题",
-        "docContentLabel": "文档内容（必填，将按 400 字切分入库）",
-        "docContentPlaceholder": "粘贴课程资料内容……",
-        "ingestDoc": "入库文档",
-        "emptyTemplates": "暂无提示词模板。",
-        "archive": "归档",
-        "activate": "启用",
-        "emptyBases": "暂无知识库。",
-        "docCount": "{docs} 个文档 · {chunks} 个检索片段",
-        "boundCourse": "已绑定课程",
-        "addDocument": "添加文档",
-        "emptyFlows": "暂无 Agent 流程。",
-        "noDescription": "暂无说明",
-        "runCount": "已运行 {count} 次",
-        "publish": "发布",
-        "auditTitle": "调用审计",
-        "auditSummary": "共 {total} 次调用 · 输入 {input} tokens · 输出 {output} tokens",
-        "auditScope": "仅展示本人（教师账号）发起的模型调用，最近 {count} 条。",
-        "emptyCalls": "暂无调用记录。学生使用模型对话时也会产生调用审计。",
-        "colTime": "时间",
-        "colUser": "调用者",
-        "colModel": "模型",
-        "colTokens": "Token（入/出）",
-        "colLatency": "耗时",
-        "colStatus": "状态",
-        "colPrompt": "提示词",
-        "providerSuffix": "（{provider}）",
-        "defaultStartNode": "开始",
-        "defaultEndNode": "结束"
+      "satisfaction": "满意度",
+      "pageSubtitle": "管理 AI 实训资产：提示词模板、知识库与 Agent 编排流程。",
+      "refresh": "刷新",
+      "loading": "加载中...",
+      "loadingShort": "加载中",
+      "loadFailed": "加载 AI 资源失败。",
+      "auditLoadFailed": "获取调用审计失败。",
+      "auditInvalid": "调用审计数据格式异常，请联系管理员。",
+      "createPromptFailed": "创建提示词模板失败。",
+      "promptCreated": "提示词模板已创建。",
+      "createBaseFailed": "创建知识库失败。",
+      "baseCreated": "知识库已创建。",
+      "createFlowFailed": "创建流程失败。",
+      "flowCreated": "流程已创建（草稿），发布后学生可运行。",
+      "docFailed": "入库文档失败。",
+      "docIngested": "文档已入库，切分为 {count} 个检索片段。",
+      "flowStatusFailed": "更新流程状态失败。",
+      "flowPublished": "流程已发布。",
+      "flowArchived": "流程已归档。",
+      "templateStatusFailed": "更新模板状态失败。",
+      "templateArchived": "模板已归档，学生端不再可见。",
+      "templateActivated": "模板已重新启用。",
+      "unnamedDoc": "未命名文档",
+      "tabLabels": {
+        "prompt": "Prompt 模板库",
+        "rag": "RAG 知识库",
+        "agent": "Agent 流程",
+        "audit": "调用审计"
       },
-      "settings": {
-        "title": "教师账号设置",
-        "subtitle": "维护账号资料、学工号、学校院系和第三方身份展示信息。",
-        "auditTitle": "我的审计日志",
-        "auditDescription": "仅显示当前教师账号自己的登录与操作记录。"
+      "tabDescs": {
+        "prompt": "沉淀可复用提示词",
+        "rag": "课程资料向量检索",
+        "agent": "多步编排与工具调用",
+        "audit": "模型调用与用量统计"
+      },
+      "createLabels": {
+        "prompt": "新建模板",
+        "rag": "新建知识库",
+        "flow": "新建流程"
+      },
+      "modelService": "模型服务",
+      "interfaceReserved": "接口预留",
+      "noModels": "暂无已配置模型，请联系管理员在模型服务中添加 OpenAI 兼容或国产模型接口。",
+      "modelChip": "{name}（{provider} · {tokens} tokens）",
+      "close": "关闭",
+      "scopeLabels": {
+        "PUBLIC": "公开",
+        "COURSE": "课程可见",
+        "PERSONAL": "个人私有",
+        "TEAM": "团队可见"
+      },
+      "statusLabels": {
+        "ACTIVE": "启用中",
+        "ARCHIVED": "已归档",
+        "DRAFT": "草稿",
+        "PUBLISHED": "已发布"
+      },
+      "callStatusLabels": {
+        "SUCCEEDED": "成功",
+        "FAILED": "失败"
+      },
+      "templateTitleLabel": "模板名称（必填）",
+      "templateCodeLabel": "模板编码（可空）",
+      "templateContentLabel": "模板内容（必填，变量用 {变量名} 表示）",
+      "templatePlaceholder": "请解释以下代码的作用：{code}",
+      "createTemplate": "创建模板",
+      "baseNameLabel": "知识库名称（必填）",
+      "scopeLabel": "访问范围",
+      "scopePublicOption": "公开（全校可查）",
+      "courseLabel": "所属课程",
+      "selectCourse": "请选择课程",
+      "createBase": "创建知识库",
+      "flowNameLabel": "流程名称（必填）",
+      "flowDescLabel": "流程说明",
+      "nodesLabel": "节点列表（每行一个，依序执行）",
+      "nodesPlaceholder": "检索资料\n分析推理\n生成结论",
+      "flowCourseLabel": "所属课程（可空，绑定后仅该课程学生可运行）",
+      "noCourseOption": "不绑定课程",
+      "createFlow": "创建流程",
+      "docDialogTitle": "向「{name}」添加文档",
+      "docTitleLabel": "文档标题",
+      "docContentLabel": "文档内容（必填，将按 400 字切分入库）",
+      "docContentPlaceholder": "粘贴课程资料内容……",
+      "ingestDoc": "入库文档",
+      "emptyTemplates": "暂无提示词模板。",
+      "archive": "归档",
+      "activate": "启用",
+      "emptyBases": "暂无知识库。",
+      "docCount": "{docs} 个文档 · {chunks} 个检索片段",
+      "boundCourse": "已绑定课程",
+      "addDocument": "添加文档",
+      "emptyFlows": "暂无 Agent 流程。",
+      "noDescription": "暂无说明",
+      "runCount": "已运行 {count} 次",
+      "publish": "发布",
+      "auditTitle": "调用审计",
+      "auditSummary": "共 {total} 次调用 · 输入 {input} tokens · 输出 {output} tokens",
+      "auditScope": "仅展示本人（教师账号）发起的模型调用，最近 {count} 条。",
+      "emptyCalls": "暂无调用记录。学生使用模型对话时也会产生调用审计。",
+      "colTime": "时间",
+      "colUser": "调用者",
+      "colModel": "模型",
+      "colTokens": "Token（入/出）",
+      "colLatency": "耗时",
+      "colStatus": "状态",
+      "colPrompt": "提示词",
+      "providerSuffix": "（{provider}）",
+      "defaultStartNode": "开始",
+      "defaultEndNode": "结束"
+    },
+    "settings": {
+      "title": "教师账号设置",
+      "subtitle": "维护账号资料、学工号、学校院系和第三方身份展示信息。",
+      "auditTitle": "我的审计日志",
+      "auditDescription": "仅显示当前教师账号自己的登录与操作记录。"
     }
   },
   "Admin": {
     "applications": {
-      "title": "申请审批", "statusLabel": "申请状态", "refresh": "刷新",
-      "student": "申请人", "decision": "审批结论", "review": "审批", "view": "查看详情",
-      "submitReview": "确认审批", "submitting": "提交中…",
+      "title": "申请审批",
+      "statusLabel": "申请状态",
+      "refresh": "刷新",
+      "student": "申请人",
+      "decision": "审批结论",
+      "review": "审批",
+      "view": "查看详情",
+      "submitReview": "确认审批",
+      "submitting": "提交中…",
       "finalDecision": "单级审批提交后不可修改，请核对申请说明与审批意见。",
       "reviewed": "审批结果已保存。",
       "conflict": "该申请已被审批，列表已刷新，请查看最新结果。",
-      "pagination": "第 {page} 页，共 {total} 条", "previous": "上一页", "next": "下一页"
+      "pagination": "第 {page} 页，共 {total} 条",
+      "previous": "上一页",
+      "next": "下一页"
     },
     "nav": {
       "applications": "申请审批",
@@ -2754,5 +2815,81 @@
       "notIntegratedTitle": "未接入能力说明",
       "notIntegratedBadge": "未接入"
     }
+  },
+  "ExamWorkflow": {
+    "required": "请填写此项。",
+    "invalidOptions": "请填写 2–20 个不重复的非空选项，每行一个。",
+    "invalidReference": "请填写有效选项序号；单选仅填一项，多选用英文逗号分隔且不重复。",
+    "invalidWindow": "结束时间必须晚于开始时间。",
+    "status": "状态",
+    "loadFailed": "考试加载失败。",
+    "saveFailed": "考试操作失败，请重试。",
+    "invalid": "考试数据格式不正确。",
+    "back": "返回考试列表",
+    "retry": "重试",
+    "loading": "正在加载考试…",
+    "summary": "时长 {minutes} 分钟 · 总分 {score} 分",
+    "window": "考试时间窗",
+    "studentRules": "点击开始后按服务端时间计时，刷新不重新计时。请在截止前主动交卷，超时不能提交；当前不自动交卷、不保存未提交答案。交卷后不能修改或重考。填空忽略首尾空格，按顺序精确匹配；多选须完全匹配。编程与主观题暂不评分。",
+    "submitted": "已交卷",
+    "score": "分数",
+    "pending": "待评分",
+    "expired": "作答时间已结束，不能提交或重新开始。",
+    "remaining": "剩余 {seconds} 秒",
+    "start": "开始考试",
+    "outsideWindow": "不在考试时间窗内",
+    "types": {
+      "SINGLE_CHOICE": "单选题",
+      "MULTIPLE_CHOICE": "多选题",
+      "TRUE_FALSE": "判断题",
+      "FILL_BLANK": "填空题",
+      "PROGRAMMING": "编程题（待评分）",
+      "SUBJECTIVE": "主观题（待评分）"
+    },
+    "true": "正确",
+    "false": "错误",
+    "fillHint": "多个空按顺序填写，用 | 分隔",
+    "answer": "作答内容",
+    "saving": "正在提交…",
+    "submit": "确认交卷（不可修改）",
+    "teacherTitle": "考试管理",
+    "cancel": "取消",
+    "create": "新建考试",
+    "teacherRules": "教师为本人课程创建随卷试题并发布。发布后试卷不可修改；单选、多选、判断、填空可自动判分，编程与主观题保留待评分。仅创建人可管理本试卷，学生通过课程班级关系获得考试资格。",
+    "course": "课程",
+    "selectCourse": "请选择课程",
+    "title": "考试标题",
+    "startAt": "开始时间",
+    "endAt": "结束时间",
+    "duration": "考试时长（分钟）",
+    "description": "考试说明",
+    "questionNumber": "第 {number} 题",
+    "type": "题型",
+    "stem": "题干",
+    "optionsHint": "选项（每行一项，至少两项）",
+    "reference": "参考答案",
+    "selectAnswer": "请选择答案",
+    "choiceReferenceHint": "正确选项序号（从 1 开始，多选以英文逗号分隔）",
+    "referenceHint": "参考答案（填空每行一个空；主观与编程可留空）",
+    "removeQuestion": "删除本题",
+    "addQuestion": "添加题目",
+    "saveDraft": "保存草稿",
+    "created": "草稿已创建，请核对试卷后发布。",
+    "published": "考试已发布。",
+    "empty": "暂无考试。",
+    "statuses": {
+      "DRAFT": "草稿",
+      "PUBLISHED": "已发布",
+      "CLOSED": "已关闭"
+    },
+    "points": "分",
+    "view": "查看试卷与成绩",
+    "previous": "上一页",
+    "next": "下一页",
+    "publish": "确认发布（试卷将锁定）",
+    "results": "交卷结果",
+    "noSubmissions": "暂无学生交卷。",
+    "student": "学生",
+    "submittedAt": "交卷时间"
   }
 }

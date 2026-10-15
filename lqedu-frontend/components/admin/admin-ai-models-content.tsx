@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -250,7 +251,7 @@ export function AdminAiModelsContent() {
             <div className="grid gap-3 md:grid-cols-2">
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("providerLabel")}</span>
-                <select
+                <SelectField
                   value={modelForm.providerId}
                   onChange={(event) => setModelForm((f) => ({ ...f, providerId: event.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -259,7 +260,7 @@ export function AdminAiModelsContent() {
                   {providers.map((provider) => (
                     <option key={provider.id} value={provider.id}>{provider.name}</option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <Field label={t("maxTokensLabel")} value={modelForm.maxTokens} onChange={(v) => setModelForm((f) => ({ ...f, maxTokens: v }))} placeholder="8192" />
               <Field label={t("modelCodeLabel")} value={modelForm.code} onChange={(v) => setModelForm((f) => ({ ...f, code: v }))} placeholder="gpt-4o-mini" />

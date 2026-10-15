@@ -2,7 +2,6 @@ package cn.sec.hn.lqedu.grading;
 
 import cn.sec.hn.lqedu.assignment.AssignmentRecord;
 import cn.sec.hn.lqedu.assignment.AssignmentRepository;
-import cn.sec.hn.lqedu.assignment.SubmissionRecord;
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.ApiException;
 import cn.sec.hn.lqedu.learning.LearningEventRepository;
@@ -13,14 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 public class GradingService {
-    /** Mock 评分参考长度：内容达到该长度视为满分。真实评分引擎接入后替换。 */
-    private static final int MOCK_FULL_LENGTH = 500;
 
     private final GradingRepository repository;
     private final AssignmentRepository assignmentRepository;
@@ -50,39 +46,10 @@ public class GradingService {
         return toResponse(record);
     }
 
-    /**
-     * 自动评测（Mock）：对作业下所有未评分提交按确定性规则打分。
-     * 真实环境就绪后此处切换为提交 Kubernetes 评分 Job（评分 Pod + pytest/nbgrader）。
-     */
-    @Transactional
+    /** 真实评分器接入前拒绝自动评分，不能生成模拟成绩或学习轨迹。 */
     public List<GradingResponse> autoGradeAssignment(UUID teacherId, UUID assignmentId) {
-        AssignmentRecord assignment = ensureTeacherOwnsAssignment(teacherId, assignmentId);
-        List<SubmissionRecord> submissions = repository.listUngradedSubmissions(assignmentId);
-        List<GradingResponse> results = new ArrayList<>();
-        for (SubmissionRecord submission : submissions) {
-            BigDecimal score = mockScore(submission.content(), assignment.totalScore());
-            String detail = "Mock 自动评分（评分 Pod 接入前）：按提交内容长度比例计算。";
-            repository.updateSubmissionGrade(submission.id(), score, detail, teacherId);
-            GradingRecord record = repository.recordGrading(submission.id(), "AUTO", score, detail);
-            // 每条被自动评分的提交都产生一条轨迹，与人工评分保持同一口径
-            learningEventRepository.record(submission.studentId(),
-                    LearningEventType.ASSIGNMENT_GRADED, assignmentId);
-            results.add(toResponse(record));
-        }
-        return results;
-    }
-
-    /** Mock 评分规则：内容长度 / 500 按比例给分，保留两位小数。评分引擎任务复用。 */
-    public BigDecimal mockScore(String content, BigDecimal totalScore) {
-        if (totalScore == null || totalScore.signum() <= 0) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        if (content == null || content.isBlank()) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        int length = Math.min(content.trim().length(), MOCK_FULL_LENGTH);
-        double ratio = (double) length / MOCK_FULL_LENGTH;
-        return totalScore.multiply(BigDecimal.valueOf(ratio)).setScale(2, RoundingMode.HALF_UP);
+        ensureTeacherOwnsAssignment(teacherId, assignmentId);
+        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "自动评分服务未接入，请使用人工评分。");
     }
 
     /* ── 校验辅助 ── */

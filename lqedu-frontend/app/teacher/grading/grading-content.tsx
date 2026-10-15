@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -270,30 +271,6 @@ export default function GradingContent() {
     }
   }
 
-  async function autoGrade() {
-    if (!selectedAssignment) return;
-    setActionId("auto");
-    setError("");
-    setSuccess("");
-    try {
-      const response = await fetch(`/api/teacher/assignments/${selectedAssignment.id}/auto-grade`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        throw new Error(body.message ?? t("autoGradeFailed"));
-      }
-      const graded = Array.isArray(body) ? body.length : 0;
-      setSuccess(graded > 0 ? t("autoGradeDone", { count: graded }) : t("autoGradeNone"));
-      await refreshSubmissions();
-      await loadAssignments();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("autoGradeFailed"));
-    } finally {
-      setActionId(null);
-    }
-  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -321,7 +298,7 @@ export default function GradingContent() {
               <Field label={t("titleLabel")} value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} />
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("typeLabel")}</span>
-                <select
+                <SelectField
                   value={form.type}
                   onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -329,11 +306,11 @@ export default function GradingContent() {
                 {Object.entries(TYPE_LABEL_KEYS).map(([value, key]) => (
                   <option key={value} value={value}>{t(key)}</option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
-                <select
+                <SelectField
                   value={form.courseId}
                   onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -342,7 +319,7 @@ export default function GradingContent() {
                   {courses.map((course) => (
                     <option key={course.id} value={course.id}>{course.name}</option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <Field label={t("totalScoreLabel")} type="number" value={form.totalScore} onChange={(v) => setForm((f) => ({ ...f, totalScore: v }))} />
               <Field label={t("deadlineLabel")} type="datetime-local" value={form.deadline} onChange={(v) => setForm((f) => ({ ...f, deadline: v }))} />
@@ -367,8 +344,8 @@ export default function GradingContent() {
                   variant="outline"
                   size="sm"
                   className="gap-1"
-                  disabled={actionId !== null}
-                  onClick={() => void autoGrade()}
+                  disabled
+                  title={t("autoGradeUnavailable")}
                 >
                   <Sparkles className="size-3.5" /> {t("autoGrade")}
                 </Button>

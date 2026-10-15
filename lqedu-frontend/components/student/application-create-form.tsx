@@ -1,38 +1,29 @@
 "use client";
-
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Alert, Button, Form, Input, Select, Space, Typography } from "antd";
 import { APPLICATION_CATEGORIES, applicationJson } from "@/lib/applications";
 import { getTranslations } from "@/lib/static-translations";
-
+const t = getTranslations("Student.applications");
 export function ApplicationCreateForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
-  const t = getTranslations("Student.applications");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
-  return <form className="space-y-4 rounded-xl border bg-card p-5" onSubmit={async event => {
-    event.preventDefault();
-    if (sending.current) return;
-    const data = new FormData(event.currentTarget);
-    sending.current = true;
-    setBusy(true); setError(null);
-    try {
-      await applicationJson(await fetch("/api/student/applications", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: data.get("title"), category: data.get("category"), detail: data.get("detail") }),
-      }));
-      onCreated();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : t("requestFailed")); }
-    finally { sending.current = false; setBusy(false); }
-  }}>
-    <label className="block space-y-2"><span>{t("titleLabel")}</span><Input name="title" required maxLength={200} disabled={busy} /></label>
-    <label className="block space-y-2"><span>{t("categoryLabel")}</span><select name="category" disabled={busy} className="w-full rounded-md border bg-background p-2">
-      {Object.entries(APPLICATION_CATEGORIES).map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
-    </select></label>
-    <label className="block space-y-2"><span>{t("detailLabel")}</span><textarea name="detail" required maxLength={5000} rows={5} disabled={busy} className="w-full rounded-md border bg-background p-3" /></label>
-    <p className="text-sm text-muted-foreground">{t("fulfillmentNote")}</p>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <div className="flex gap-2"><Button type="submit" disabled={busy}>{t(busy ? "submitting" : "submit")}</Button><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{t("cancel")}</Button></div>
-  </form>;
+  return <Form layout="vertical" disabled={busy} initialValues={{ category: Object.keys(APPLICATION_CATEGORIES)[0] }}
+    onFinish={async (values: { title: string; category: string; detail: string }) => {
+      if (sending.current) return;
+      sending.current = true; setBusy(true); setError(null);
+      try {
+        await applicationJson(await fetch("/api/student/applications", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values),
+        })); onCreated();
+      } catch (e) { setError(e instanceof Error ? e.message : t("requestFailed")); }
+      finally { sending.current = false; setBusy(false); }
+    }}>
+    <Form.Item label={t("titleLabel")} name="title" rules={[{ required: true, whitespace: true, max: 200 }]}><Input maxLength={200}/></Form.Item>
+    <Form.Item label={t("categoryLabel")} name="category" rules={[{ required: true }]}><Select options={Object.entries(APPLICATION_CATEGORIES).map(([value,key]) => ({ value, label: t(key) }))}/></Form.Item>
+    <Form.Item label={t("detailLabel")} name="detail" rules={[{ required: true, whitespace: true, max: 5000 }]}><Input.TextArea rows={5} maxLength={5000} showCount /></Form.Item>
+    <Typography.Paragraph type="secondary">{t("fulfillmentNote")}</Typography.Paragraph>
+    {error && <Alert type="error" showIcon title={error} className="mb-4" />}
+    <Space><Button type="primary" htmlType="submit" loading={busy}>{t(busy ? "submitting" : "submit")}</Button><Button disabled={busy} onClick={onCancel}>{t("cancel")}</Button></Space>
+  </Form>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTranslations, type Translator } from "@/lib/static-translations";
@@ -591,7 +592,7 @@ export function AdminUsersContent() {
       <Card>
         <CardContent className="space-y-3 p-4">
           <div className="grid gap-3 lg:grid-cols-[150px_1fr_150px_150px]">
-            <select
+            <SelectField
               value={queryType}
               onChange={(event) => {
                 resetToFirstPage();
@@ -600,7 +601,7 @@ export function AdminUsersContent() {
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
             >
               {QUERY_TYPES.map((item) => <option key={item.value} value={item.value}>{t(item.labelKey)}</option>)}
-            </select>
+            </SelectField>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -613,7 +614,7 @@ export function AdminUsersContent() {
                 className="h-9 pl-9"
               />
             </div>
-            <select
+            <SelectField
               value={roleFilter}
               onChange={(event) => {
                 resetToFirstPage();
@@ -623,8 +624,8 @@ export function AdminUsersContent() {
             >
               <option value="">{t("allRoles")}</option>
               {ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{t(role.labelKey)}</option>)}
-            </select>
-            <select
+            </SelectField>
+            <SelectField
               value={statusFilter}
               onChange={(event) => {
                 resetToFirstPage();
@@ -635,7 +636,7 @@ export function AdminUsersContent() {
               <option value="">{t("allStatuses")}</option>
               <option value="ACTIVE">{t("statusActive")}</option>
               <option value="FROZEN">{t("statusFrozen")}</option>
-            </select>
+            </SelectField>
           </div>
           <div className="grid gap-3 lg:grid-cols-[1fr_1fr_1fr_130px_auto]">
             <Input
@@ -665,7 +666,7 @@ export function AdminUsersContent() {
               placeholder={t("majorPlaceholder")}
               className="h-9"
             />
-            <select
+            <SelectField
               value={pageSize}
               onChange={(event) => {
                 setPage(1);
@@ -674,7 +675,7 @@ export function AdminUsersContent() {
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
             >
               {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{t("pageSizeOption", { size })}</option>)}
-            </select>
+            </SelectField>
             <Button variant="outline" onClick={() => void loadUsers()}>{t("refresh")}</Button>
           </div>
         </CardContent>

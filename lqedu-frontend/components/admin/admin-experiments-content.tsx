@@ -1,4 +1,5 @@
 "use client";
+import { SelectField, TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -211,7 +212,7 @@ export function AdminExperimentsContent() {
       {success && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{success}</p>}
 
       <div className="flex gap-3">
-        <select
+        <SelectField
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
           className="h-9 w-40 rounded-lg border border-input bg-background px-3 text-sm"
@@ -220,7 +221,7 @@ export function AdminExperimentsContent() {
           <option value="DRAFT">{t("statusDraft")}</option>
           <option value="PUBLISHED">{t("statusPublished")}</option>
           <option value="ARCHIVED">{t("statusArchived")}</option>
-        </select>
+        </SelectField>
       </div>
 
       {/* 接口单页上限 100 条：截断必须显式说明，不能让管理员以为这就是全部 */}
@@ -244,7 +245,7 @@ export function AdminExperimentsContent() {
               </label>
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("fieldCourse")}</span>
-                <select
+                <SelectField
                   value={form.courseId}
                   onChange={(e) => setForm((f) => ({ ...f, courseId: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -253,7 +254,7 @@ export function AdminExperimentsContent() {
                   {courses.map((course) => (
                     <option key={course.id} value={course.id}>{course.name}</option>
                   ))}
-                </select>
+                </SelectField>
                 {coursesTotal > courses.length && (
                   <p className="text-xs text-muted-foreground">
                     {t("courseTruncated", { shown: courses.length, totalCourses: coursesTotal })}
@@ -262,7 +263,7 @@ export function AdminExperimentsContent() {
               </label>
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("fieldType")}</span>
-                <select
+                <SelectField
                   value={form.type}
                   onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -270,11 +271,11 @@ export function AdminExperimentsContent() {
                   <option value="JUPYTER">Jupyter Notebook</option>
                   <option value="VSCODE">VS Code</option>
                   <option value="TERMINAL">{t("typeTerminal")}</option>
-                </select>
+                </SelectField>
               </label>
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("fieldImage")}</span>
-                <select
+                <SelectField
                   value={form.imageId}
                   onChange={(e) => setForm((f) => ({ ...f, imageId: e.target.value }))}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -285,7 +286,7 @@ export function AdminExperimentsContent() {
                       {image.name}{image.tag ? `:${image.tag}` : ""}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("fieldCpu")}</span>
@@ -302,7 +303,7 @@ export function AdminExperimentsContent() {
             </div>
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">{t("fieldInstructions")}</span>
-              <textarea
+              <TextareaField
                 value={form.instructions}
                 onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))}
                 className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"

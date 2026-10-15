@@ -53,16 +53,6 @@ class GradingServiceTest {
     private final UUID studentId = UUID.randomUUID();
 
     @Test
-    void mockScore_scalesByContentLength() {
-        BigDecimal total = BigDecimal.valueOf(100);
-        assertThat(service.mockScore(null, total)).isEqualByComparingTo("0.00");
-        assertThat(service.mockScore("", total)).isEqualByComparingTo("0.00");
-        assertThat(service.mockScore("x".repeat(250), total)).isEqualByComparingTo("50.00");
-        assertThat(service.mockScore("x".repeat(500), total)).isEqualByComparingTo("100.00");
-        assertThat(service.mockScore("x".repeat(2000), total)).isEqualByComparingTo("100.00");
-    }
-
-    @Test
     void manualGrade_foreignCourse_throwsForbidden() {
         var context = context();
         when(repository.findSubmissionContext(submissionId)).thenReturn(Optional.of(context));
@@ -110,26 +100,16 @@ class GradingServiceTest {
     }
 
     @Test
-    void autoGradeAssignment_gradesEachUngradedSubmission() {
+    void autoGradeAssignment_unavailableDoesNotWriteAnyGradeOrEvent() {
         AssignmentRecord assignment = new AssignmentRecord(assignmentId, courseId, null, null, "作业",
                 "HOMEWORK", null, BigDecimal.valueOf(100), null, "PUBLISHED", teacherId,
                 OffsetDateTime.now(), OffsetDateTime.now(), 2);
-        SubmissionRecord submission = new SubmissionRecord(submissionId, assignmentId, studentId, "张三",
-                "x".repeat(400), null, "SUBMITTED", OffsetDateTime.now(), null, null, null, null);
         when(assignmentRepository.findAssignmentById(assignmentId)).thenReturn(Optional.of(assignment));
         when(courseRepository.teacherOwnsCourse(courseId, teacherId)).thenReturn(true);
-        when(repository.listUngradedSubmissions(assignmentId)).thenReturn(List.of(submission));
-        when(repository.recordGrading(eq(submissionId), eq("AUTO"), any(), any()))
-                .thenReturn(new GradingRecord(UUID.randomUUID(), submissionId, "AUTO",
-                        new BigDecimal("80.00"), null, "SUCCEEDED",
-                        OffsetDateTime.now(), OffsetDateTime.now()));
-
-        List<GradingResponse> responses = service.autoGradeAssignment(teacherId, assignmentId);
-
-        assertThat(responses).hasSize(1);
-        assertThat(responses.get(0).score()).isEqualByComparingTo("80.00");
-        verify(repository).updateSubmissionGrade(eq(submissionId), eq(new BigDecimal("80.00")), any(), eq(teacherId));
-        verify(learningEventRepository).record(studentId, LearningEventType.ASSIGNMENT_GRADED, assignmentId);
+        assertThatThrownBy(() -> service.autoGradeAssignment(teacherId, assignmentId))
+                .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        org.mockito.Mockito.verifyNoInteractions(repository, learningEventRepository);
     }
 
     private GradingRepository.SubmissionContext context() {

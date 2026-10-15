@@ -1,4 +1,5 @@
 "use client";
+import { Link } from "@/lib/navigation";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -24,11 +25,12 @@ import { cn } from "@/lib/utils";
  *
  * 数据来自 GET /api/student/exams（BFF 用会话身份填充 studentId）：后端按
  * 「课程 ↔ 班级」绑定过滤可见性，并按「时间窗 + 本人提交」推导学生视角状态。
- * 作答 / 判分 / 成绩详情尚未接入（后端 notIntegrated 声明），写入口一律置灰 + title；
+ * 作答 / 客观题判分 / 成绩详情已接入，未实现能力按后端声明展示；
  * 页面不含任何演示考试数据。
  */
 
 /* ── 类型定义 ── */
+const t = getTranslations("Student.exam");
 type ExamStatus = "upcoming" | "inProgress" | "completed" | "grading";
 
 /** 后端学生视角状态（枚举名）→ 页面状态；未知值不进入渲染（契约校验降级掉该行）。 */
@@ -128,7 +130,6 @@ const STATUS_LABEL: Record<ExamStatus, string> = {
 
 /* ── 主组件 ── */
 export function ExamContent() {
-  const t = getTranslations("Student.exam");
   const [exams, setExams] = useState<Exam[]>([]);
   const [notIntegrated, setNotIntegrated] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -160,7 +161,7 @@ export function ExamContent() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     // 延迟到下一轮事件循环，避免在 effect 内同步 setState 触发级联渲染
@@ -381,36 +382,10 @@ function ExamCard({
           </div>
         </div>
 
-        {/* 操作按钮：作答 / 判分 / 成绩详情均未接入，置灰并注明口径 */}
-        {exam.status === "upcoming" && (
-          <Button className="w-full" size="sm" disabled title={t("actionUnavailable")}>
-            {t("action.enter")}
-            <ArrowRight className="ml-1 size-3.5" />
-          </Button>
-        )}
-        {exam.status === "inProgress" && (
-          <Button className="w-full" size="sm" disabled title={t("actionUnavailable")}>
-            {t("action.enter")}
-            <ArrowRight className="ml-1 size-3.5" />
-          </Button>
-        )}
-        {exam.status === "completed" && (
-          <Button
-            variant="outline"
-            className="w-full"
-            size="sm"
-            disabled
-            title={t("actionUnavailable")}
-          >
-            {t("action.viewResult")}
-            <ArrowRight className="ml-1 size-3.5" />
-          </Button>
-        )}
-        {exam.status === "grading" && (
-          <Button disabled className="w-full" size="sm">
-            {t("action.pending")}
-          </Button>
-        )}
+        <Link href={`/student/exam/${encodeURIComponent(exam.id)}`} className="inline-flex h-9 w-full items-center justify-center rounded-md border text-sm font-medium hover:bg-accent">
+          {exam.status === "completed" || exam.status === "grading" ? t("action.viewResult") : t("action.enter")}
+          <ArrowRight className="ml-1 size-3.5" />
+        </Link>
       </CardContent>
     </Card>
   );

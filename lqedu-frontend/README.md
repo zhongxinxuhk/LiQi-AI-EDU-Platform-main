@@ -1,5 +1,13 @@
 # LiQi AI EDU Frontend
 
+## UI 约定（2026-10-15）
+
+三端共用 Ant Design 6：`components/providers/antd-provider.tsx` 管理中文语言包、浅色主题和组件 token，`app/antd-platform.css` 管理布局适配。App Router 的服务端样式使用 `AntdRegistry`。使用系统字体，构建不下载 Google Fonts。
+
+新业务表单/列表优先直接使用 Ant Design `Form`、`Table`、`Drawer`；`components/ui` 是既有页面迁移适配层，底层已替换为 Ant Design，保留原生表单 name/ref 语义。Tailwind 用于布局，Base UI、shadcn 及其 CLI 配置已移除。部分既有业务表格仍保留 HTML 表格结构，并非每个页面均已重写为 `Table`。
+
+浏览器验收脚本 `scripts/application-browser-smoke.mjs` 覆盖申请和考试流程、三端窄屏；使用隔离 HTTP fixture，不连接应用数据库。运行前 `npm run build`，Playwright 可通过 `PLAYWRIGHT_MODULE` 指向外置安装目录，浏览器可通过 `BROWSER_EXECUTABLE` 指定。
+
 ## Backend API URL
 
 前端访问后端的统一入口在 [`lib/backend-api.ts`](./lib/backend-api.ts)，配置文件在：

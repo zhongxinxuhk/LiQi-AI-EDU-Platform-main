@@ -1,0 +1,109 @@
+package cn.sec.hn.lqedu.exam;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.*;
+import static cn.sec.hn.lqedu.exam.ExamWorkflowDto.*;
+
+@Repository
+public class ExamWorkflowRepository {
+    private final JdbcTemplate jdbc;
+    private static final ObjectMapper JSON = new ObjectMapper();
+    public ExamWorkflowRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public OffsetDateTime now() { return jdbc.queryForObject("SELECT clock_timestamp()", OffsetDateTime.class); }
+    public List<Paper> teacherList(UUID teacher, int limit, long offset) {
+        return jdbc.query("SELECT * FROM edu_exam WHERE created_by=? ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
+                this::paper, teacher, limit, offset);
+    }
+    public Optional<Paper> find(UUID id, boolean lock) {
+        return jdbc.query("SELECT * FROM edu_exam WHERE id=?" + (lock ? " FOR UPDATE" : ""), this::paper, id).stream().findFirst();
+    }
+    public boolean visible(UUID exam, UUID student) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM edu_exam e JOIN edu_course_class cc ON cc.course_id=e.course_id
+              JOIN edu_class_student cs ON cs.class_id=cc.class_id
+              WHERE e.id=? AND e.status IN ('PUBLISHED','CLOSED') AND cc.status='ACTIVE'
+              AND cs.student_id=? AND cs.status='ACTIVE')
+            """, Boolean.class, exam, student));
+    }
+    public void create(UUID id, UUID teacher, Create request, java.math.BigDecimal total) {
+        jdbc.update("""
+            INSERT INTO edu_exam(id,course_id,title,description,start_at,end_at,duration_minutes,total_score,created_by)
+            VALUES (?,?,?,?,?,?,?,?,?)
+            """, id, request.courseId(), request.title().strip(), request.description(), request.startAt(),
+                request.endAt(), request.durationMinutes(), total, teacher);
+        int order=0;
+        for (QuestionInput q : request.questions()) {
+            jdbc.update("""
+                INSERT INTO edu_exam_question(id,exam_id,question_type,stem,options,reference_answer,score,sort_order)
+                VALUES (?,?,?,?,?::jsonb,?::jsonb,?,?)
+                """, UUID.randomUUID(), id, q.type(), q.stem().strip(), json(q.options()), json(q.referenceAnswer()), q.score(), order++);
+        }
+    }
+    public void publish(UUID id) {
+        jdbc.update("UPDATE edu_exam SET status='PUBLISHED',updated_at=clock_timestamp() WHERE id=? AND status='DRAFT'", id);
+    }
+    public List<TeacherQuestion> questions(UUID exam) {
+        return jdbc.query("SELECT * FROM edu_exam_question WHERE exam_id=? ORDER BY sort_order,id", (rs,n) ->
+            new TeacherQuestion(rs.getObject("id",UUID.class),rs.getString("question_type"),rs.getString("stem"),
+                array(rs.getString("options")),rs.getBigDecimal("score"),array(rs.getString("reference_answer"))), exam);
+    }
+    public Attempt attempt(UUID exam, UUID student) {
+        return jdbc.query("SELECT started_at,deadline_at FROM edu_exam_attempt WHERE exam_id=? AND student_id=?",
+                (rs,n) -> new Attempt(rs.getObject(1,OffsetDateTime.class),rs.getObject(2,OffsetDateTime.class)), exam,student)
+                .stream().findFirst().orElse(null);
+    }
+    public void start(UUID exam, UUID student, OffsetDateTime now, OffsetDateTime deadline) {
+        jdbc.update("INSERT INTO edu_exam_attempt(exam_id,student_id,started_at,deadline_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+                exam,student,now,deadline);
+    }
+    public Result result(UUID exam, UUID student) {
+        var rows=jdbc.query("SELECT * FROM edu_exam_submission WHERE exam_id=? AND student_id=?", (rs,n) ->
+            new Result(rs.getObject("id",UUID.class),rs.getString("status"),rs.getBigDecimal("score"),
+                    rs.getObject("submitted_at",OffsetDateTime.class),List.of()), exam,student);
+        if(rows.isEmpty()) return null;
+        Result r=rows.get(0);
+        var answers=jdbc.query("""
+            SELECT a.* FROM edu_exam_answer a JOIN edu_exam_question q ON q.id=a.question_id
+            WHERE a.submission_id=? ORDER BY q.sort_order,q.id
+            """, (rs,n) -> new AnswerResult(rs.getObject("question_id",UUID.class),array(rs.getString("answer")),rs.getBigDecimal("score")),r.id());
+        return new Result(r.id(),r.status(),r.score(),r.submittedAt(),answers);
+    }
+    public void submit(UUID id, UUID exam, UUID student, String status, java.math.BigDecimal total,
+                       OffsetDateTime now, List<AnswerResult> answers) {
+        jdbc.update("""
+            INSERT INTO edu_exam_submission(id,exam_id,student_id,status,score,submitted_at,graded_at)
+            VALUES(?,?,?,?,?,?,?)
+            """,id,exam,student,status,total,now,total==null?null:now);
+        for(var a:answers) jdbc.update("""
+            INSERT INTO edu_exam_answer(id,submission_id,question_id,answer,is_correct,score,graded_at)
+            VALUES(?,?,?,?::jsonb,?,?,?)
+            """,UUID.randomUUID(),id,a.questionId(),json(a.answer()),a.score()==null?null:a.score().signum()>0,a.score(),a.score()==null?null:now);
+    }
+    public List<SubmissionSummary> submissions(UUID exam) {
+        return jdbc.query("""
+            SELECT s.*,COALESCE(u.display_name_zh,u.username) AS name FROM edu_exam_submission s JOIN app_user u ON u.id=s.student_id
+            WHERE s.exam_id=? ORDER BY s.submitted_at,s.id
+            """,(rs,n)->new SubmissionSummary(rs.getObject("student_id",UUID.class),rs.getString("name"),
+                rs.getString("status"),rs.getBigDecimal("score"),rs.getObject("submitted_at",OffsetDateTime.class)),exam);
+    }
+    private Paper paper(ResultSet rs,int n) throws SQLException {
+        return new Paper(rs.getObject("id",UUID.class),rs.getObject("course_id",UUID.class),rs.getString("title"),
+            rs.getString("description"),rs.getString("status"),rs.getObject("start_at",OffsetDateTime.class),
+            rs.getObject("end_at",OffsetDateTime.class),rs.getInt("duration_minutes"),rs.getBigDecimal("total_score"),rs.getObject("created_by",UUID.class));
+    }
+    private static String json(Object value) {
+        try { return JSON.writeValueAsString(value==null?List.of():value); }
+        catch(Exception e) { throw new IllegalArgumentException("Invalid exam JSON",e); }
+    }
+    private static List<String> array(String value) {
+        if(value==null || "null".equals(value)) return List.of();
+        try { return JSON.readValue(value,new TypeReference<List<String>>(){}); }
+        catch(Exception e) { throw new IllegalStateException("Invalid stored exam JSON",e); }
+    }
+}

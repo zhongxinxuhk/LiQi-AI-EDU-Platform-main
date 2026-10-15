@@ -1,4 +1,5 @@
 "use client";
+import { SelectField, TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -280,7 +281,7 @@ export function AdminCoursesContent() {
             className="h-9 pl-9"
           />
         </div>
-        <select
+        <SelectField
           value={statusFilter}
           onChange={(event) => {
             setPage(1);
@@ -291,7 +292,7 @@ export function AdminCoursesContent() {
           <option value="">{t("allStatuses")}</option>
           <option value="ACTIVE">{t("statusActive")}</option>
           <option value="ARCHIVED">{t("statusArchived")}</option>
-        </select>
+        </SelectField>
         <Button variant="outline" size="sm" className="gap-1" onClick={() => void loadCourses()}>
           <Filter className="size-3" /> {t("filter")}
         </Button>
@@ -331,7 +332,7 @@ export function AdminCoursesContent() {
             {panelMode === "create" && (
               <label className="space-y-1.5 block">
                 <span className="text-xs font-medium text-muted-foreground">{t("teacherUuidList")}</span>
-                <textarea
+                <TextareaField
                   value={memberText}
                   onChange={(event) => setMemberText(event.target.value)}
                   className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -345,7 +346,7 @@ export function AdminCoursesContent() {
                 <span className="text-xs font-medium text-muted-foreground">
                   {panelMode === "teachers" ? t("teacherUuidList") : t("classUuidList")}
                 </span>
-                <textarea
+                <TextareaField
                   value={memberText}
                   onChange={(event) => setMemberText(event.target.value)}
                   className="min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"

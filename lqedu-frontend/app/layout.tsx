@@ -1,28 +1,12 @@
 import type { Metadata } from "next";
-import { DM_Sans, DM_Serif_Display, Geist_Mono } from "next/font/google";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import "antd/dist/reset.css";
 import "./globals.css";
+import "./antd-platform.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { AntdProvider } from "@/components/providers/antd-provider";
 import { NavigationProgress } from "@/components/navigation/navigation-progress";
 import { getTranslations } from "@/lib/static-translations";
-
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const dmSerif = DM_Serif_Display({
-  variable: "--font-dm-serif",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 const tMetadata = getTranslations("Metadata");
 
@@ -40,13 +24,15 @@ export default function RootLayout({
     <html
       lang="zh-CN"
       suppressHydrationWarning
-      className={`${dmSans.variable} ${dmSerif.variable} ${geistMono.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col">
         <AntdRegistry>
           <ThemeProvider>
-            <NavigationProgress />
-            {children}
+            <AntdProvider>
+              <NavigationProgress />
+              {children}
+            </AntdProvider>
           </ThemeProvider>
         </AntdRegistry>
       </body>

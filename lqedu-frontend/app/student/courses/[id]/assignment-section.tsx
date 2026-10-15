@@ -1,4 +1,5 @@
 "use client";
+import { TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardList, ChevronDown, ChevronRight, Send } from "lucide-react";
@@ -193,7 +194,7 @@ export default function AssignmentSection({ courseId }: { courseId: string }) {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <textarea
+                      <TextareaField
                         value={drafts[assignment.id] ?? ""}
                         onChange={(event) =>
                           setDrafts((current) => ({ ...current, [assignment.id]: event.target.value }))

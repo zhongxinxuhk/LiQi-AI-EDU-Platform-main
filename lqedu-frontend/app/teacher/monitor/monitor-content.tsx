@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations, type Translator } from "@/lib/static-translations";
@@ -230,7 +231,7 @@ export default function MonitorContent() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1.5">
           <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
-          <select
+          <SelectField
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
             className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -239,11 +240,11 @@ export default function MonitorContent() {
             {courses.map((course) => (
               <option key={course.id} value={course.id}>{course.name}</option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <label className="space-y-1.5">
           <span className="text-xs font-medium text-muted-foreground">{t("assignmentLabel")}</span>
-          <select
+          <SelectField
             value={assignmentId}
             onChange={(e) => handleAssignmentChange(e.target.value)}
             className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -252,7 +253,7 @@ export default function MonitorContent() {
             {assignments.map((assignment) => (
               <option key={assignment.id} value={assignment.id}>{assignment.title}</option>
             ))}
-          </select>
+          </SelectField>
           {/* 下拉缺选项会直接阻断选择：截断必须显式说明，不能让教师以为作业不存在 */}
           {assignmentsTotal > assignments.length && (
             <p className="text-xs text-muted-foreground">

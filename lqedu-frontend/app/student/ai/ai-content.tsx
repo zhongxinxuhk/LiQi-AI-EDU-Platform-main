@@ -1,4 +1,5 @@
 "use client";
+import { SelectField, TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -387,7 +388,7 @@ export default function AiContent() {
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("modelLabel")}</span>
-                <select
+                <SelectField
                   value={modelId}
                   onChange={(event) => setModelId(event.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -398,11 +399,11 @@ export default function AiContent() {
                       {model.name}（{model.providerName}）
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </label>
               <label className="space-y-1.5 sm:col-span-2">
                 <span className="text-xs font-medium text-muted-foreground">{t("templateLabel")}</span>
-                <select
+                <SelectField
                   value={templateId}
                   onChange={(event) => handleTemplateChange(event.target.value)}
                   className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -411,7 +412,7 @@ export default function AiContent() {
                   {templates.map((template) => (
                     <option key={template.id} value={template.id}>{template.title}</option>
                   ))}
-                </select>
+                </SelectField>
               </label>
             </div>
 
@@ -476,7 +477,7 @@ export default function AiContent() {
 
             <label className="space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">{t("kbLabel")}</span>
-              <select
+              <SelectField
                 value={baseId}
                 onChange={(event) => setBaseId(event.target.value)}
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -487,7 +488,7 @@ export default function AiContent() {
                     {t("kbOption", { name: base.name, scope: SCOPE_LABEL_KEYS[base.scope] ? t(SCOPE_LABEL_KEYS[base.scope]) : base.scope, count: base.documentCount })}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </label>
 
             {bases.length === 0 && (
@@ -545,7 +546,7 @@ export default function AiContent() {
 
             <label className="space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">{t("flowLabel")}</span>
-              <select
+              <SelectField
                 value={flowId}
                 onChange={(event) => setFlowId(event.target.value)}
                 className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -554,7 +555,7 @@ export default function AiContent() {
                 {flows.map((flow) => (
                   <option key={flow.id} value={flow.id}>{flow.name}</option>
                 ))}
-              </select>
+              </SelectField>
             </label>
 
             {flows.length === 0 && (
@@ -565,7 +566,7 @@ export default function AiContent() {
 
             <label className="space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">{t("agentInputLabel")}</span>
-              <textarea
+              <TextareaField
                 value={agentInput}
                 onChange={(event) => setAgentInput(event.target.value)}
                 placeholder={t("agentInputPlaceholder")}

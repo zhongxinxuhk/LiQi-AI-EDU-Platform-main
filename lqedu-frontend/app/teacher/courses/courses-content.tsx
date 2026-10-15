@@ -1,4 +1,5 @@
 "use client";
+import { TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -300,7 +301,7 @@ export default function TeacherCoursesContent() {
 
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">{t("classUuidLabel")}</span>
-              <textarea
+              <TextareaField
                 value={classText}
                 onChange={(event) => setClassText(event.target.value)}
                 className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"

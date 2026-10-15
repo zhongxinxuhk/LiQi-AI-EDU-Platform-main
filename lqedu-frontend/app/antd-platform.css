@@ -1,0 +1,57 @@
+/* Ant Design 是三端交互与视觉的统一来源；旧布局工具类只负责排版。 */
+:root {
+  --background: #f5f7fa; --foreground: #1f2937;
+  --card: #fff; --card-foreground: #1f2937; --popover: #fff; --popover-foreground: #1f2937;
+  --primary: #1677ff; --primary-foreground: #fff; --secondary: #f0f5ff; --secondary-foreground: #1d39c4;
+  --muted: #f5f5f5; --muted-foreground: #667085; --accent: #e6f4ff; --accent-foreground: #0958d9;
+  --border: #e5e7eb; --input: #d9d9d9; --ring: #4096ff; --destructive: #d4380d;
+  --sidebar: #fff; --sidebar-foreground: #1f2937; --sidebar-primary: #1677ff;
+  --sidebar-accent: #e6f4ff; --sidebar-border: #e5e7eb;
+  --sidebar-accent-foreground: #0958d9; --sidebar-ring: #4096ff;
+  --tsinghua-lilac: #e6f4ff; --tsinghua-lilac-strong: #91caff; --tsinghua-lilac-ink: #0958d9;
+  --font-dm-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-dm-serif: var(--font-dm-sans);
+  --font-geist-mono: "Cascadia Code", Consolas, monospace;
+}
+.platform-app { min-height: 100dvh; color: #1f2937; }
+.platform-app .console-shell { background: #f5f7fa; }
+.platform-app .console-shell::before, .platform-app .console-shell::after,
+.platform-app .console-header::after, .platform-app .console-hero-grid { display: none; }
+.platform-app .console-main, .platform-app .student-main { background: #f5f7fa; padding: 24px; min-width: 0; }
+.platform-app .console-header, .platform-app .student-header { background: #fff; backdrop-filter: none; border-bottom: 1px solid #e5e7eb; box-shadow: none; }
+.platform-app .console-hero, .platform-app .console-panel, .platform-app .console-metric, .platform-app .console-module-card {
+  background: #fff; backdrop-filter: none; border: 1px solid #e5e7eb; box-shadow: none; border-radius: 8px;
+}
+.platform-app .console-icon-tile { background: #e6f4ff; color: #1677ff; border: 0; box-shadow: none; }
+.platform-sidebar { height: 100dvh; border-right: 1px solid #e5e7eb; }
+.platform-sidebar .ant-layout-sider-children { display: flex; flex-direction: column; }
+.platform-brand { height: 64px; display: flex; flex-shrink: 0; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid #f0f0f0; }
+.platform-brand strong { white-space: nowrap; font-size: 16px; }
+.platform-brand small, .platform-profile small { display: block; color: #667085; font-size: 12px; }
+.platform-profile { display: flex; align-items: center; gap: 10px; padding: 20px 16px 8px; overflow: hidden; }
+.platform-profile strong { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.platform-sidebar-navigation { flex: 1; overflow: auto; padding: 12px 0; }
+.platform-sidebar .ant-menu { border-inline-end: none; }
+.platform-collapse { flex-shrink: 0; margin: 8px 0; }
+.platform-page { display: flex; flex-direction: column; gap: 20px; max-width: 1440px; margin: auto; }
+.platform-page .ant-typography { margin-bottom: 8px; }
+.platform-card { min-width: 0; }
+.platform-card > .ant-card-body { height: 100%; }
+.platform-icon-button { aspect-ratio: 1; padding-inline: 8px; }
+.platform-select-field { position: relative; display: inline-block; min-width: 100px; width: 100%; vertical-align: middle; }
+.platform-native-field { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.platform-app .ant-tag { margin-inline-end: 0; }
+.platform-app .ant-avatar { flex-shrink: 0; }
+.platform-app .page-transition-shell { perspective: none; }
+.platform-app .page-transition-shell.is-switching::before,
+.platform-app .page-transition-shell.is-switching::after { display: none; }
+.platform-app .page-transition-frame { animation: platform-page-enter 160ms ease-out both; }
+@keyframes platform-page-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.platform-app button:focus-visible, .platform-app a:focus-visible { outline: 2px solid #4096ff; outline-offset: 3px; }
+.platform-select-field > .ant-select { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.platform-app table:not(.ant-table table) { border-collapse: collapse; }
+.platform-app input[type="checkbox"], .platform-app input[type="radio"] { accent-color: #1677ff; }
+@media (max-width: 767px) {
+  .platform-app .console-main, .platform-app .student-main { padding: 12px; }
+  .platform-page { gap: 12px; }
+}

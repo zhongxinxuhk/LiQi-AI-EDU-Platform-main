@@ -34,8 +34,6 @@ class ScoringEngineServiceTest {
     @Mock
     private GradingRepository gradingRepository;
 
-    @Mock
-    private GradingService gradingService;
 
     @Mock
     private CourseRepository courseRepository;
@@ -68,25 +66,13 @@ class ScoringEngineServiceTest {
     }
 
     @Test
-    void enqueue_runsMockAndFinishes() {
+    void enqueue_unavailableDoesNotCreateSuccessfulJob() {
         when(gradingRepository.findSubmissionContext(submissionId)).thenReturn(Optional.of(context()));
         when(courseRepository.teacherOwnsCourse(courseId, teacherId)).thenReturn(true);
-        when(gradingService.mockScore("x".repeat(400), BigDecimal.valueOf(100)))
-                .thenReturn(new BigDecimal("80.00"));
-        when(repository.create(any(UUID.class), eq(submissionId), eq("RUNNING")))
-                .thenReturn(new ScoringJobRecord(UUID.randomUUID(), submissionId, "RUNNING",
-                        null, null, OffsetDateTime.now(), null, OffsetDateTime.now()));
-        when(repository.updateStatus(any(UUID.class), eq("RUNNING")))
-                .thenReturn(new ScoringJobRecord(UUID.randomUUID(), submissionId, "RUNNING",
-                        null, null, OffsetDateTime.now(), null, OffsetDateTime.now()));
-        when(repository.finish(any(UUID.class), eq("SUCCEEDED"), eq(new BigDecimal("80.00")), any()))
-                .thenReturn(new ScoringJobRecord(UUID.randomUUID(), submissionId, "SUCCEEDED",
-                        new BigDecimal("80.00"), "Mock", OffsetDateTime.now(), OffsetDateTime.now(), OffsetDateTime.now()));
-
-        ScoringJobRecord job = service.enqueue(teacherId, submissionId);
-
-        assertThat(job.status()).isEqualTo("SUCCEEDED");
-        assertThat(job.resultScore()).isEqualByComparingTo("80.00");
+        assertThatThrownBy(() -> service.enqueue(teacherId, submissionId))
+                .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).status())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        org.mockito.Mockito.verifyNoInteractions(repository);
     }
 
     @Test

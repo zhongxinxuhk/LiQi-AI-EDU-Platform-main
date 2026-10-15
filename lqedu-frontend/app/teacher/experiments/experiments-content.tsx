@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -346,7 +347,7 @@ export default function ExperimentsContent() {
                 <Field label={t("expTitleLabel")} value={expForm.title} onChange={(v) => setExpForm((f) => ({ ...f, title: v }))} />
                   <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("expTypeLabel")}</span>
-                    <select
+                    <SelectField
                       value={expForm.type}
                       onChange={(e) => setExpForm((f) => ({ ...f, type: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -354,11 +355,11 @@ export default function ExperimentsContent() {
                     {Object.entries(TYPE_LABEL_KEYS).map(([value, key]) => (
                       <option key={value} value={value}>{t(key)}</option>
                       ))}
-                    </select>
+                    </SelectField>
                   </label>
                   <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("expCourseLabel")}</span>
-                    <select
+                    <SelectField
                       value={expForm.courseId}
                       onChange={(e) => setExpForm((f) => ({ ...f, courseId: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -367,11 +368,11 @@ export default function ExperimentsContent() {
                       {courses.map((course) => (
                         <option key={course.id} value={course.id}>{course.name}</option>
                       ))}
-                    </select>
+                    </SelectField>
                   </label>
                   <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("imageLabel")}</span>
-                    <select
+                    <SelectField
                       value={expForm.imageId}
                       onChange={(e) => setExpForm((f) => ({ ...f, imageId: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -380,11 +381,11 @@ export default function ExperimentsContent() {
                       {images.map((image) => (
                         <option key={image.id} value={image.id}>{image.name}:{image.tag}</option>
                       ))}
-                    </select>
+                    </SelectField>
                   </label>
                   <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("datasetLabel")}</span>
-                    <select
+                    <SelectField
                       value={expForm.datasetId}
                       onChange={(e) => setExpForm((f) => ({ ...f, datasetId: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -393,7 +394,7 @@ export default function ExperimentsContent() {
                       {datasets.map((dataset) => (
                         <option key={dataset.id} value={dataset.id}>{dataset.name}</option>
                       ))}
-                    </select>
+                    </SelectField>
                   </label>
                 <Field label={t("cpuLabel")} type="number" value={expForm.cpuMilli} onChange={(v) => setExpForm((f) => ({ ...f, cpuMilli: v }))} />
                 <Field label={t("memoryLabel")} type="number" value={expForm.memoryMb} onChange={(v) => setExpForm((f) => ({ ...f, memoryMb: v }))} />
@@ -431,7 +432,7 @@ export default function ExperimentsContent() {
                 <Field label={t("datasetNameLabel")} value={datasetForm.name} onChange={(v) => setDatasetForm((f) => ({ ...f, name: v }))} />
                   <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("scopeLabel")}</span>
-                    <select
+                    <SelectField
                       value={datasetForm.scope}
                       onChange={(e) => setDatasetForm((f) => ({ ...f, scope: e.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -440,12 +441,12 @@ export default function ExperimentsContent() {
                     <option value="COURSE">{t("scopeLabels.COURSE")}</option>
                     <option value="TEAM">{t("scopeLabels.TEAM")}</option>
                     <option value="PRIVATE">{t("scopeLabels.PRIVATE")}</option>
-                    </select>
+                    </SelectField>
                   </label>
                   {datasetForm.scope === "COURSE" && (
                     <label className="space-y-1.5">
                       <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
-                      <select
+                      <SelectField
                         value={datasetForm.courseId}
                         onChange={(e) => setDatasetForm((f) => ({ ...f, courseId: e.target.value }))}
                         className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -454,7 +455,7 @@ export default function ExperimentsContent() {
                         {courses.map((course) => (
                           <option key={course.id} value={course.id}>{course.name}</option>
                         ))}
-                      </select>
+                      </SelectField>
                     </label>
                   )}
                 </div>

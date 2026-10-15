@@ -1,138 +1,43 @@
-"use client"
+"use client";
+import { Drawer } from "antd";
+import { createContext, useContext, useEffect, useId, type ComponentProps, type ReactNode } from "react";
+const Context = createContext<{ open: boolean; setOpen: (open: boolean) => void; titleId: string }>({ open: false, setOpen: () => {}, titleId: "" });
 
-import * as React from "react"
-import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
+/** antd 的可被 Esc 关闭的浮层根节点（均由同一 Trigger 渲染，关闭瞬间会带上 pointer-events: none）。 */
+const ANTD_POPUP_SELECTOR = [".ant-dropdown", ".ant-select-dropdown", ".ant-cascader-dropdown", ".ant-picker-dropdown", ".ant-mentions-dropdown"].join(",");
 
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
-
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+/** 是否真有内层浮层处于「已打开」状态——离场动画中的旧弹层不算（它以 pointer-events: none 标记）。 */
+function hasOpenAntdPopup() {
+  return [...document.querySelectorAll<HTMLElement>(ANTD_POPUP_SELECTOR)]
+    .some(node => node.getClientRects().length > 0 && getComputedStyle(node).pointerEvents !== "none");
 }
 
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
+export function Sheet({ open, onOpenChange, children }: { open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }) {
+  const titleId = useId();
+  return <Context.Provider value={{ open, setOpen: onOpenChange, titleId }}>{children}</Context.Provider>;
 }
-
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
-}
-
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
-}
-
-function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
-  return (
-    <SheetPrimitive.Backdrop
-      data-slot="sheet-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-black/10 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function SheetContent({
-  className,
-  children,
-  side = "right",
-  showCloseButton = true,
-  ...props
-}: SheetPrimitive.Popup.Props & {
-  side?: "top" | "right" | "bottom" | "left"
-  showCloseButton?: boolean
+export function SheetContent({ children, className, side = "right", showCloseButton = true }: {
+  children: ReactNode; className?: string; side?: "left" | "right" | "top" | "bottom"; showCloseButton?: boolean;
 }) {
-  return (
-    <SheetPortal>
-      <SheetOverlay />
-      <SheetPrimitive.Popup
-        data-slot="sheet-content"
-        data-side={side}
-        className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        {showCloseButton && (
-          <SheetPrimitive.Close
-            data-slot="sheet-close"
-            render={
-              <Button
-                variant="ghost"
-                className="absolute top-3 right-3"
-                size="icon-sm"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">Close</span>
-          </SheetPrimitive.Close>
-        )}
-      </SheetPrimitive.Popup>
-    </SheetPortal>
-  )
+  const ctx = useContext(Context);
+  const { open, setOpen } = ctx;
+  // antd 的 Esc 关闭依赖 @rc-component/portal 的全局栈且只让「栈顶」响应：从下拉菜单点开抽屉时，
+  // 下拉弹层在离场动画期间仍留在栈里，紧随其后的第一次 Esc 会被它吃掉，抽屉不动（实测第一次失效、第二次才关）。
+  // 这里按抽屉契约补一次兜底（document 冒泡早于 window，故先于 antd 自身处理）；
+  // 若确有内层浮层打开，则让内层先关，不越权。
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || hasOpenAntdPopup()) return;
+      setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, setOpen]);
+  return <Drawer open={open} onClose={() => setOpen(false)} placement={side} closable={showCloseButton}
+    size={480} aria-labelledby={ctx.titleId} className={className} styles={{ body: { padding: 0 } }}>{children}</Drawer>;
 }
-
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sheet-header"
-      className={cn("flex flex-col gap-0.5 p-4", className)}
-      {...props}
-    />
-  )
-}
-
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sheet-footer"
-      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
-      {...props}
-    />
-  )
-}
-
-function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
-  return (
-    <SheetPrimitive.Title
-      data-slot="sheet-title"
-      className={cn(
-        "font-heading text-base font-medium text-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function SheetDescription({
-  className,
-  ...props
-}: SheetPrimitive.Description.Props) {
-  return (
-    <SheetPrimitive.Description
-      data-slot="sheet-description"
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-export {
-  Sheet,
-  SheetTrigger,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetFooter,
-  SheetTitle,
-  SheetDescription,
-}
+export function SheetHeader(props: ComponentProps<"div">) { return <div {...props} />; }
+export function SheetFooter(props: ComponentProps<"div">) { return <div {...props} />; }
+export function SheetTitle(props: ComponentProps<"h2">) { const { titleId } = useContext(Context); return <h2 id={titleId} {...props} />; }
+export function SheetDescription(props: ComponentProps<"p">) { return <p {...props} />; }

@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useEffect, useMemo, useState } from "react";
 import { Search, ShieldCheck } from "lucide-react";
@@ -102,7 +103,7 @@ export function AuditLogViewer({
             </CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{resolvedDescription}</p>
           </div>
-          <select
+          <SelectField
             value={type}
             onChange={(event) => changeType(event.target.value as AuditEventType | "")}
             className="h-9 rounded-md border bg-background px-3 text-sm"
@@ -110,7 +111,7 @@ export function AuditLogViewer({
             <option value="">{t("allTypes")}</option>
             <option value="LOGIN">{t("typeLogin")}</option>
             <option value="OPERATION">{t("typeOperation")}</option>
-          </select>
+          </SelectField>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

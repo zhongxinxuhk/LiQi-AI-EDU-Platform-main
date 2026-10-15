@@ -1,4 +1,5 @@
 "use client";
+import { SelectField, TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -493,7 +494,7 @@ export default function AiToolsContent() {
                   <span className="text-xs font-medium text-muted-foreground">
                       {t("templateContentLabel")}
                   </span>
-                  <textarea
+                  <TextareaField
                     value={promptForm.template}
                     onChange={(event) => setPromptForm((f) => ({ ...f, template: event.target.value }))}
                     className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -514,7 +515,7 @@ export default function AiToolsContent() {
                     <Field label={t("baseNameLabel")} value={baseForm.name} onChange={(v) => setBaseForm((f) => ({ ...f, name: v }))} />
                   <label className="space-y-1.5">
                       <span className="text-xs font-medium text-muted-foreground">{t("scopeLabel")}</span>
-                    <select
+                    <SelectField
                       value={baseForm.scope}
                       onChange={(event) => setBaseForm((f) => ({ ...f, scope: event.target.value }))}
                       className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -522,12 +523,12 @@ export default function AiToolsContent() {
                         <option value="PUBLIC">{t("scopePublicOption")}</option>
                         <option value="COURSE">{t("scopeLabels.COURSE")}</option>
                         <option value="PERSONAL">{t("scopeLabels.PERSONAL")}</option>
-                    </select>
+                    </SelectField>
                   </label>
                   {baseForm.scope === "COURSE" && (
                     <label className="space-y-1.5">
                         <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
-                      <select
+                      <SelectField
                         value={baseForm.courseId}
                         onChange={(event) => setBaseForm((f) => ({ ...f, courseId: event.target.value }))}
                         className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -536,7 +537,7 @@ export default function AiToolsContent() {
                         {courses.map((course) => (
                           <option key={course.id} value={course.id}>{course.name}</option>
                         ))}
-                      </select>
+                      </SelectField>
                     </label>
                   )}
                 </div>
@@ -558,7 +559,7 @@ export default function AiToolsContent() {
                   <span className="text-xs font-medium text-muted-foreground">
                       {t("nodesLabel")}
                   </span>
-                  <textarea
+                  <TextareaField
                     value={flowForm.nodes}
                     onChange={(event) => setFlowForm((f) => ({ ...f, nodes: event.target.value }))}
                     className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -567,7 +568,7 @@ export default function AiToolsContent() {
                 </label>
                 <label className="space-y-1.5">
                     <span className="text-xs font-medium text-muted-foreground">{t("flowCourseLabel")}</span>
-                  <select
+                  <SelectField
                     value={flowForm.courseId}
                     onChange={(event) => setFlowForm((f) => ({ ...f, courseId: event.target.value }))}
                     className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
@@ -576,7 +577,7 @@ export default function AiToolsContent() {
                     {courses.map((course) => (
                       <option key={course.id} value={course.id}>{course.name}</option>
                     ))}
-                  </select>
+                  </SelectField>
                 </label>
                 <div className="flex justify-end">
                   <Button onClick={() => void submitFlow()} disabled={actionId !== null || !flowForm.name.trim()}>
@@ -600,7 +601,7 @@ export default function AiToolsContent() {
               <Field label={t("docTitleLabel")} value={docForm.title} onChange={(v) => setDocForm((f) => ({ ...f, title: v }))} />
             <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("docContentLabel")}</span>
-              <textarea
+              <TextareaField
                 value={docForm.content}
                 onChange={(event) => setDocForm((f) => ({ ...f, content: event.target.value }))}
                 className="min-h-32 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"

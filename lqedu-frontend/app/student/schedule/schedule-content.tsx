@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AlertCircle, CalendarDays, Loader2, RefreshCw } from "lucide-react";
@@ -258,7 +259,7 @@ export function ScheduleContent() {
         <label className="text-xs text-muted-foreground" htmlFor="schedule-week">
           {t("weekLabel")}
         </label>
-        <select
+        <SelectField
           id="schedule-week"
           value={week === null ? "all" : String(week)}
           onChange={(event) => handleWeekChange(event.target.value)}
@@ -271,7 +272,7 @@ export function ScheduleContent() {
               {t("weekOption", { week: option })}
             </option>
           ))}
-        </select>
+        </SelectField>
         <Button
           variant="outline"
           size="sm"

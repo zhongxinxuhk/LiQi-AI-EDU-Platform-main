@@ -1,4 +1,5 @@
 "use client";
+import { SelectField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -364,7 +365,7 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
               value={resourceForm.title}
               onChange={(event) => setResourceForm((f) => ({ ...f, title: event.target.value }))}
             />
-            <select
+            <SelectField
               value={resourceForm.type}
               onChange={(event) => setResourceForm((f) => ({ ...f, type: event.target.value }))}
               className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
@@ -372,7 +373,7 @@ export default function CurriculumManager({ courseId }: { courseId: string }) {
                 {Object.entries(TYPE_LABEL_KEYS).map(([value, key]) => (
                   <option key={value} value={value}>{t(key)}</option>
               ))}
-            </select>
+            </SelectField>
             <Input
                 placeholder={t("fileNamePlaceholder")}
               value={resourceForm.fileName}

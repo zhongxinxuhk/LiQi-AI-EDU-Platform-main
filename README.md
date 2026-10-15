@@ -9,8 +9,8 @@
 
 | 目录 | 内容 |
 |---|---|
-| `lqedu-frontend/` | Next.js 16（App Router）+ React 19 + TS + shadcn/ui。浏览器全部请求经 `app/api/**`（BFF）转发后端，不直连 |
-| `lqeduBack/` | Spring Boot 4.1 + JdbcTemplate + Flyway（迁移 `V1`–`V27`），JDK 17 |
+| `lqedu-frontend/` | Next.js 16（App Router）+ React 19 + TS + Ant Design 6；Tailwind 负责布局。浏览器全部请求经 `app/api/**`（BFF）转发后端，不直连 |
+| `lqeduBack/` | Spring Boot 4.1 + JdbcTemplate + Flyway（迁移 `V1`–`V28`），JDK 17 |
 | `docker/` | 本地中间件编排：PostgreSQL / Redis / RabbitMQ |
 | `docs/` | 工程文档（地图见下） |
 
@@ -34,10 +34,11 @@
 | `docs/硬编码数据全量替换方案.md` §5.1 | **开发进度唯一台账**（滚动）；被问「做到哪了」先看它 |
 | `docs/对接规格书.md`、`docs/环境变量总表.md` | 交接口径（滚动） |
 | `docs/BFF全路由冒烟交付与自检报告.md`、`docs/第3期交付与自检报告.md` 等 | 交付自检记录（历史快照） |
-| `docs/三端合并前端架构文档.md`、`docs/前端页面架构设计.md`、`docs/前端项目初始化文档.md` | ⚠️ 历史设计文档：技术栈口径（AntD / pnpm / Next 14）与现行代码（shadcn/ui / npm / Next 16）不符，**以代码为准** |
+| `docs/AntDesign重构与考试闭环交付-20261015.md` | 三端统一组件、考试流程、验收与剩余边界 |
+| `docs/三端合并前端架构文档.md`、`docs/前端页面架构设计.md`、`docs/前端项目初始化文档.md` | 历史设计文档；当前使用 Ant Design 6 / npm / Next 16，**以代码与最新交付报告为准** |
 | `docker/README.md`、`docs/后端中间件Docker启动文档.md` | 中间件运维 |
 
 ## 提交前门禁
 
-- 后端：`cd lqeduBack && mvn test`
+- 后端：`cd lqeduBack && mvn verify`（含嵌入式 PostgreSQL 集成测试）
 - 前端：`cd lqedu-frontend && npm test && npx tsc --noEmit && npm run lint && npm run build`

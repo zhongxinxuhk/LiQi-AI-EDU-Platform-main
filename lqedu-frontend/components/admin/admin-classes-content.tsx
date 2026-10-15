@@ -1,4 +1,5 @@
 "use client";
+import { SelectField, TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -299,7 +300,7 @@ export function AdminClassesContent() {
             className="h-9 pl-9"
           />
         </div>
-        <select
+        <SelectField
           value={statusFilter}
           onChange={(event) => {
             setPage(1);
@@ -310,7 +311,7 @@ export function AdminClassesContent() {
           <option value="">{t("allStatuses")}</option>
           <option value="ACTIVE">{t("statusActive")}</option>
           <option value="ARCHIVED">{t("statusArchived")}</option>
-        </select>
+        </SelectField>
         <Button variant="outline" size="sm" className="gap-1" onClick={() => void loadClasses()}>
           <Filter className="size-3" /> {t("filter")}
         </Button>
@@ -341,37 +342,37 @@ export function AdminClassesContent() {
                 <Field label={t("fieldName")} value={form.name} onChange={(value) => patchForm("name", value)} required />
                 <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("fieldType")}</span>
-                  <select
+                  <SelectField
                     value={form.classType}
                     onChange={(event) => patchForm("classType", event.target.value)}
                     className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
                   >
                     <option value="TEACHING">{t("typeTeaching")}</option>
                     <option value="ADMINISTRATIVE">{t("typeAdministrative")}</option>
-                  </select>
+                  </SelectField>
                 </label>
                 <Field label={t("fieldGrade")} value={form.gradeYear} onChange={(value) => patchForm("gradeYear", value)} type="number" />
                 <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("joinEnabledLabel")}</span>
-                  <select
+                  <SelectField
                     value={form.joinEnabled ? "true" : "false"}
                     onChange={(event) => setForm((current) => ({ ...current, joinEnabled: event.target.value === "true" }))}
                     className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
                   >
                     <option value="true">{t("joinEnabledOn")}</option>
                     <option value="false">{t("joinEnabledOff")}</option>
-                  </select>
+                  </SelectField>
                 </label>
                 <label className="space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("joinModeLabel")}</span>
-                  <select
+                  <SelectField
                     value={form.joinMode}
                     onChange={(event) => patchForm("joinMode", event.target.value)}
                     className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
                   >
                     <option value="TEACHER_APPROVAL">{t("joinModeApproval")}</option>
                     <option value="DIRECT">{t("joinModeDirect")}</option>
-                  </select>
+                  </SelectField>
                 </label>
               </div>
             )}
@@ -379,7 +380,7 @@ export function AdminClassesContent() {
             {(panelMode === "students" || panelMode === "teachers") && (
               <label className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("memberListLabel")}</span>
-                <textarea
+                <TextareaField
                   value={memberText}
                   onChange={(event) => setMemberText(event.target.value)}
                   className="min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"

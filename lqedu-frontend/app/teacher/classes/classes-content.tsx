@@ -1,4 +1,5 @@
 "use client";
+import { SelectField, TextareaField } from "@/components/ui/form-controls";
 
 import { useCallback, useEffect, useState } from "react";
 import { getTranslations } from "@/lib/static-translations";
@@ -319,7 +320,7 @@ export default function TeacherClassesContent() {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <label className="flex-1 space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("classes.inviteHint")}</span>
-                <textarea
+                <TextareaField
                   value={inviteText}
                   onChange={(event) => setInviteText(event.target.value)}
                   className="min-h-16 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -345,7 +346,7 @@ export default function TeacherClassesContent() {
                   className="h-9 pl-9"
                 />
               </div>
-              <select
+              <SelectField
                 value={memberFilter}
                 onChange={(event) => {
                   setPage(1);
@@ -357,7 +358,7 @@ export default function TeacherClassesContent() {
                   <option value="ACTIVE">{t("classes.membershipStatus.ACTIVE")}</option>
                   <option value="INVITED_PENDING_STUDENT">{t("classes.membershipStatus.INVITED_PENDING_STUDENT")}</option>
                   <option value="JOIN_PENDING_TEACHER">{t("classes.membershipStatus.JOIN_PENDING_TEACHER")}</option>
-              </select>
+              </SelectField>
             </div>
 
             {/* 学生表格 */}
