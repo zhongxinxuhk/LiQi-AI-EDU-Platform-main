@@ -21,6 +21,14 @@ public class ExamWorkflowController {
     public TeacherView teacherDetail(@ActorUserId UUID teacher,@PathVariable UUID examId) { return service.teacherDetail(teacher,examId); }
     @PostMapping("/teacher-exams/{examId}/publish") @RequireAnyRole("teacher")
     public TeacherView publish(@ActorUserId UUID teacher,@PathVariable UUID examId) { return service.publish(teacher,examId); }
+    @GetMapping("/teacher-exams/{examId}/submissions/{studentId}") @RequireAnyRole("teacher")
+    public ReviewView reviewDetail(@ActorUserId UUID teacher,@PathVariable UUID examId,@PathVariable UUID studentId) {
+        return service.reviewDetail(teacher,examId,studentId);
+    }
+    @PostMapping("/teacher-exams/{examId}/submissions/{studentId}/review") @RequireAnyRole("teacher")
+    public ReviewView review(@ActorUserId UUID teacher,@PathVariable UUID examId,@PathVariable UUID studentId,@RequestBody Review body) {
+        return service.review(teacher,examId,studentId,body);
+    }
     @GetMapping("/students/{studentId}/exams/{examId}") @RequireSelfOrAdmin("studentId")
     public StudentView detail(@PathVariable UUID studentId,@PathVariable UUID examId) { return service.studentDetail(studentId,examId); }
     @PostMapping("/students/{studentId}/exams/{examId}/start") @RequireSelfOrAdmin("studentId")

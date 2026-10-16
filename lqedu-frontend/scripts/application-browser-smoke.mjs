@@ -50,14 +50,21 @@ const fixture = http.createServer(async (req, res) => {
   }
   if (exam && url.pathname === `/api/admin/teacher-exams/${exam.exam.id}/publish`) { exam.exam.status="PUBLISHED";return send(exam); }
   if (exam && url.pathname === `/api/admin/teacher-exams/${exam.exam.id}`) return send(exam);
+  if (exam && url.pathname === `/api/admin/teacher-exams/${exam.exam.id}/submissions/${studentId}/review`) {
+    assert.deepEqual(body,{scores:[{questionId:exam.questions[1].id,score:6.25}]});
+    result.status="GRADED";result.score=16.25;result.answers[1].score=6.25;
+    exam.submissions[0].status="GRADED";exam.submissions[0].score=16.25;
+    return send({exam:exam.exam,studentId,questions:exam.questions,result});
+  }
+  if (exam && url.pathname === `/api/admin/teacher-exams/${exam.exam.id}/submissions/${studentId}`) return send({exam:exam.exam,studentId,questions:exam.questions,result});
   if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}/start`) {
     attempt ??= { startedAt: new Date().toISOString(), deadlineAt: new Date(Date.now()+3600000).toISOString() }; return send(studentExam());
   }
   if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}/submissions`) {
     examSubmits++;
-    assert.deepEqual(body.answers.map(a=>a.answer),[["0"]]);
-    result={id:crypto.randomUUID(),status:"AUTO_GRADED",score:10,submittedAt:new Date().toISOString(),answers:body.answers.map(a=>({...a,score:10}))};
-    exam.submissions=[{studentId,studentName:"申请学生",status:result.status,score:10,submittedAt:result.submittedAt}];return send(studentExam());
+    assert.deepEqual(body.answers.map(a=>a.answer),[["0"],["人工评阅测试答案"]]);
+    result={id:crypto.randomUUID(),status:"PENDING_REVIEW",score:null,submittedAt:new Date().toISOString(),answers:body.answers.map((a,i)=>({...a,score:i===0?10:null}))};
+    exam.submissions=[{studentId,studentName:"申请学生",status:result.status,score:null,submittedAt:result.submittedAt}];return send(studentExam());
   }
   if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}`) return send(studentExam());
   if (url.pathname === `/api/admin/students/${studentId}/applications`) {
@@ -181,6 +188,10 @@ async function main() {
     await tp.getByLabel("题干", { exact: true }).fill("选择正确答案");
     await tp.getByLabel("选项（每行一项，至少两项）", { exact: true }).fill("正确选项\n错误选项");
     await tp.getByLabel("正确选项序号（从 1 开始，多选以英文逗号分隔）", { exact: true }).fill("1");
+    await tp.getByRole("button", {name:"添加题目",exact:true}).click();
+    await tp.getByLabel("题型", {exact:true}).last().click();
+    await tp.getByText("主观题（待评分）",{exact:true}).last().click();
+    await tp.getByLabel("题干",{exact:true}).last().fill("请解释你的解题思路");
     await tp.getByRole("button", { name: "保存草稿", exact: true }).click();
     await tp.getByRole("button", { name: "确认发布（试卷将锁定）", exact: true }).click();
     await tp.getByRole("dialog").getByText("考试已发布。", { exact: true }).waitFor();
@@ -189,6 +200,7 @@ async function main() {
     assert.equal(await sp.getByRole("radio").count(),0);
     await sp.getByRole("button", { name: "开始考试", exact: true }).click();
     await sp.getByRole("radio", { name: "1. 正确选项", exact: true }).check();
+    await sp.getByLabel("作答内容",{exact:true}).fill("人工评阅测试答案");
     await sp.getByRole("button", { name: "确认交卷（不可修改）", exact: true }).click();
     await sp.getByText("已交卷", { exact: true }).waitFor();
     assert.equal(examSubmits,1);
@@ -197,6 +209,15 @@ async function main() {
     await tp.locator(".ant-drawer-close:visible").click();
     await tp.getByRole("button", { name: "查看试卷与成绩", exact: true }).click();
     await tp.getByRole("cell", { name: "申请学生", exact: true }).waitFor();
+    await tp.getByRole("button",{name:"查看答卷与评阅",exact:true}).click();
+    await tp.getByLabel("人工得分（满分 10）",{exact:true}).fill("6.25");
+    await tp.getByRole("button",{name:"确认评分并发布成绩",exact:true}).click();
+    await tp.getByText("成绩已发布。",{exact:true}).waitFor();
+    await sp.reload();
+    await sp.getByText("分数: 16.25 / 20",{exact:true}).waitFor();
+    if(process.env.SMOKE_SCREENSHOT_DIR) await tp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"teacher-review.png"),fullPage:true});
+    await tp.locator(".ant-drawer-close:visible").last().click();
+    await tp.getByRole("dialog",{name:"查看答卷与评阅",exact:true}).waitFor({state:"hidden"});
     if(process.env.SMOKE_SCREENSHOT_DIR) {
       await tp.waitForTimeout(350);
       await tp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"teacher-exams.png"),fullPage:true});

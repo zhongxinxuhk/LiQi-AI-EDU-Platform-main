@@ -21,6 +21,9 @@ public final class ExamWorkflowDto {
     public record Attempt(OffsetDateTime startedAt, OffsetDateTime deadlineAt) {}
     public record AnswerInput(UUID questionId, List<String> answer) {}
     public record Submit(List<AnswerInput> answers) {}
+    public record ReviewScore(UUID questionId, BigDecimal score) {}
+    public record Review(List<ReviewScore> scores) {}
+    public record ReviewView(Paper exam, UUID studentId, List<TeacherQuestion> questions, Result result) {}
     public record AnswerResult(UUID questionId, List<String> answer, BigDecimal score) {}
     public record Result(UUID id, String status, BigDecimal score, OffsetDateTime submittedAt,
                          List<AnswerResult> answers) {}

@@ -110,6 +110,37 @@ public class ExamWorkflowService {
         repository.submit(UUID.randomUUID(),id,student,pending?"PENDING_REVIEW":"AUTO_GRADED",pending?null:total,now,results);
         return studentDetail(student,id);
     }
+    @Transactional(readOnly=true)
+    public ReviewView reviewDetail(UUID teacher, UUID id, UUID student) {
+        Paper paper=teacherPaper(teacher,id,false);
+        Result result=repository.result(id,student);
+        if(result==null) throw new ApiException(HttpStatus.NOT_FOUND,"学生交卷不存在。");
+        return new ReviewView(paper,student,repository.questions(id),result);
+    }
+    @Transactional
+    public ReviewView review(UUID teacher, UUID id, UUID student, Review request) {
+        teacherPaper(teacher,id,true);
+        Result result=repository.result(id,student);
+        if(result==null) throw new ApiException(HttpStatus.NOT_FOUND,"学生交卷不存在。");
+        if(!"PENDING_REVIEW".equals(result.status())) conflict("试卷已评分，不能重复提交评阅。");
+        if(request==null || request.scores()==null || request.scores().isEmpty() || request.scores().size()>100) bad("请完整填写待评分题的分数。");
+        Map<UUID,TeacherQuestion> manual=new HashMap<>();
+        for(var q:repository.questions(id)) if(Set.of("SUBJECTIVE","PROGRAMMING").contains(q.type())) manual.put(q.id(),q);
+        Set<UUID> seen=new HashSet<>();
+        BigDecimal total=BigDecimal.ZERO;
+        for(var item:request.scores()) {
+            if(item==null || !manual.containsKey(item.questionId()) || !seen.add(item.questionId())) bad("评阅包含未知、客观或重复题目。");
+            if(item.score()==null || item.score().signum()<0 || item.score().scale()>2 || item.score().compareTo(manual.get(item.questionId()).score())>0) bad("分数必须在零与该题满分之间，最多两位小数。");
+            total=total.add(item.score());
+        }
+        if(!seen.equals(manual.keySet())) bad("请完整填写全部待评分题。");
+        for(var answer:result.answers()) if(!manual.containsKey(answer.questionId())) {
+            if(answer.score()==null) conflict("客观题成绩异常，请联系管理员。");
+            total=total.add(answer.score());
+        }
+        repository.review(result.id(),teacher,request.scores(),total);
+        return reviewDetail(teacher,id,student);
+    }
     private Paper teacherPaper(UUID teacher,UUID id,boolean lock) {
         role(teacher,AuthRole.teacher);
         Paper p=find(id,lock);

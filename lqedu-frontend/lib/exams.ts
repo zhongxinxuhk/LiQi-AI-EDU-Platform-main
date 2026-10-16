@@ -32,6 +32,12 @@ export function readTeacherExam(v: unknown): TeacherExam {
       && typeof s.status === "string" && score(s.score) && typeof s.submittedAt === "string")) throw new Error(t("invalid"));
   return v as unknown as TeacherExam;
 }
+export type ExamReview = { exam: ExamPaper; studentId: string; questions: ExamQuestion[]; result: ExamResult };
+export function readExamReview(value: unknown): ExamReview {
+  if (!validView(value) || typeof value.studentId !== "string" || !value.questions.every(q => strings(q.referenceAnswer)) || !value.result) throw new Error(t("invalid"));
+  readStudentExam({ ...value, serverNow: new Date().toISOString(), attempt: null });
+  return value as unknown as ExamReview;
+}
 export async function examRequest(url: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(url, { ...init, cache: "no-store", headers: { "Content-Type": "application/json", ...init?.headers } });
   const body: unknown = await response.json().catch(() => null);

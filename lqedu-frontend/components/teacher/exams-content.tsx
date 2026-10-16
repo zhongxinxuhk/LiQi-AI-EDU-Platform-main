@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Drawer, Empty, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from "antd";
 import { getTranslations } from "@/lib/static-translations";
+import { ExamReviewPanel } from "./exam-review";
 import { examRequest, isExamPaper, readTeacherExam, QUESTION_TYPES, type ExamPaper, type TeacherExam } from "@/lib/exams";
 
 const t = getTranslations("ExamWorkflow");
@@ -51,6 +52,7 @@ export function TeacherExams() {
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState<TeacherExam | null>(null);
+  const [reviewStudent, setReviewStudent] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -148,9 +150,14 @@ export function TeacherExams() {
         </Card>)}
         <Typography.Title level={5}>{t("results")}</Typography.Title>
         <Table rowKey="studentId" dataSource={detail.submissions} scroll={{ x: 480 }} locale={{ emptyText: t("noSubmissions") }} columns={[
+          { title: t("review"), key: "review", render: (_, item) => <Button onClick={() => setReviewStudent(item.studentId)}>{t("review")}</Button> },
           { title: t("student"), dataIndex: "studentName" }, { title: t("score"), dataIndex: "score", render: (score: number | null) => score ?? t("pending") },
           { title: t("submittedAt"), dataIndex: "submittedAt", render: (value: string) => new Date(value).toLocaleString() },
         ]} />
+        <Drawer title={t("review")} open={!!reviewStudent} size={680} onClose={() => setReviewStudent(null)} destroyOnHidden>
+          {reviewStudent && <ExamReviewPanel key={`${detail.exam.id}-${reviewStudent}`} examId={detail.exam.id} studentId={reviewStudent}
+            onReviewed={() => { void examRequest(`/api/teacher/exams/${encodeURIComponent(detail.exam.id)}`).then(data => { const next = readTeacherExam(data); setDetail(current => current?.exam.id === next.exam.id ? next : current); }).catch(() => setError(t("loadFailed"))); }} />}
+        </Drawer>
       </Space>}
     </Drawer>
   </div>;

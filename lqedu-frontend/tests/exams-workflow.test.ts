@@ -7,13 +7,30 @@ import { POST as publish } from "@/app/api/teacher/exams/[id]/publish/route";
 import { GET as detail } from "@/app/api/student/exams/[id]/route";
 import { POST as start } from "@/app/api/student/exams/[id]/start/route";
 import { POST as submit } from "@/app/api/student/exams/[id]/submissions/route";
+import { POST as review } from "@/app/api/teacher/exams/[id]/submissions/[studentId]/review/route";
+import { GET as reviewDetail } from "@/app/api/teacher/exams/[id]/submissions/[studentId]/route";
 import { BackendResponseError } from "@/lib/backend-api";
 import { readStudentExam, readTeacherExam } from "@/lib/exams";
 const ctx = { params: Promise.resolve({ id: "exam-id" }) };
 const request = (body: unknown) => new Request("http://localhost", { method: "POST", body: JSON.stringify(body) });
 const session = (role: string) => getSession.mockResolvedValue({ userId: `${role}-id`, role, roles: [role] });
 describe("考试 BFF 身份和数据契约", () => {
+  const reviewContext = {params:Promise.resolve({id:"exam-id",studentId:"student-id"})};
   beforeEach(() => { vi.clearAllMocks(); session("student"); backendAdminJson.mockResolvedValue({}); });
+  it("学生无法查看教师答卷或发布成绩", async()=>{
+    expect((await reviewDetail(new Request("http://localhost"),reviewContext)).status).toBe(403);
+    expect((await review(request({scores:[]}),reviewContext)).status).toBe(403);
+    expect(backendAdminJson).not.toHaveBeenCalled();
+  });
+  it("人工评阅只转发逐题分数并保留冲突", async()=>{
+    session("teacher");backendAdminJson.mockRejectedValue(new BackendResponseError(409,"已评阅"));
+    expect((await review(request({teacherId:"forged",totalScore:100,scores:[{questionId:"q",score:3,gradedBy:"forged"}]}),reviewContext)).status).toBe(409);
+    expect(backendAdminJson).toHaveBeenCalledWith("/api/admin/teacher-exams/exam-id/submissions/student-id/review",{method:"POST",body:JSON.stringify({scores:[{questionId:"q",score:3}]})});
+  });
+  it("非法评阅体不会访问后端", async()=>{
+    session("teacher");expect((await review(request({scores:[null]}),reviewContext)).status).toBe(400);
+    expect(backendAdminJson).not.toHaveBeenCalled();
+  });
   it("学生不能创建、发布或列出教师试卷", async () => {
     expect((await create(request({}))).status).toBe(403);
     expect((await publish(request({}), ctx)).status).toBe(403);

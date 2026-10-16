@@ -141,6 +141,51 @@ class ExamWorkflowDbIT {
         } finally {jdbc.execute("ALTER TABLE edu_exam_answer DROP CONSTRAINT test_reject_answer");}
         assertThat(service.submit(student,id,body).result().score()).isEqualByComparingTo("10");
     }
+    @Test void manualReviewPublishesRealTotalAndKeepsObjectiveScore() {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true")),q("SUBJECTIVE",List.of()),q("PROGRAMMING",List.of())));
+        var view=service.start(student,id);
+        service.submit(student,id,answers(view,List.of(List.of("true"),List.of("说明"),List.of("print(1)"))));
+        Review body=new Review(List.of(new ReviewScore(view.questions().get(1).id(),new BigDecimal("6.25")),new ReviewScore(view.questions().get(2).id(),BigDecimal.ZERO)));
+        status(()->service.review(user("teacher"),id,student,body),HttpStatus.NOT_FOUND);
+        status(()->service.reviewDetail(student,id,student),HttpStatus.FORBIDDEN);
+        status(()->service.reviewDetail(teacher,id,UUID.randomUUID()),HttpStatus.NOT_FOUND);
+        var graded=service.review(teacher,id,student,body).result();
+        assertThat(graded.status()).isEqualTo("GRADED");assertThat(graded.score()).isEqualByComparingTo("16.25");
+        assertThat(graded.answers().get(0).score()).isEqualByComparingTo("10");
+        assertThat(service.studentDetail(student,id).result().score()).isEqualByComparingTo("16.25");
+        assertThat(jdbc.queryForObject("SELECT graded_by FROM edu_exam_submission WHERE id=?",UUID.class,graded.id())).isEqualTo(teacher);
+        status(()->service.review(teacher,id,student,body),HttpStatus.CONFLICT);
+    }
+    @Test void reviewRejectsForgedMissingDuplicateAndOutOfRangeScores() {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true")),q("SUBJECTIVE",List.of())));
+        var view=service.start(student,id);service.submit(student,id,new Submit(List.of()));
+        UUID manual=view.questions().get(1).id();
+        for(var value:List.of(new BigDecimal("-1"),new BigDecimal("10.01"),new BigDecimal("0.001")))
+            status(()->service.review(teacher,id,student,new Review(List.of(new ReviewScore(manual,value)))),HttpStatus.BAD_REQUEST);
+        status(()->service.review(teacher,id,student,new Review(List.of())),HttpStatus.BAD_REQUEST);
+        status(()->service.review(teacher,id,student,new Review(List.of(new ReviewScore(view.questions().get(0).id(),BigDecimal.ONE)))),HttpStatus.BAD_REQUEST);
+        status(()->service.review(teacher,id,student,new Review(List.of(new ReviewScore(manual,BigDecimal.ONE),new ReviewScore(manual,BigDecimal.ONE)))),HttpStatus.BAD_REQUEST);
+        assertThat(service.studentDetail(student,id).result().score()).isNull();
+    }
+    @Test void failedReviewRollsBackAnswerScores() {
+        UUID id=published(List.of(q("SUBJECTIVE",List.of())));var view=service.start(student,id);
+        var submitted=service.submit(student,id,new Submit(List.of())).result();
+        Review body=new Review(List.of(new ReviewScore(view.questions().get(0).id(),BigDecimal.ONE)));
+        jdbc.execute("ALTER TABLE edu_exam_submission ADD CONSTRAINT test_reject_review CHECK (status <> 'GRADED') NOT VALID");
+        try {
+            assertThatThrownBy(()->service.review(teacher,id,student,body)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThat(jdbc.queryForObject("SELECT score FROM edu_exam_answer WHERE submission_id=?",BigDecimal.class,submitted.id())).isNull();
+            assertThat(service.studentDetail(student,id).result().status()).isEqualTo("PENDING_REVIEW");
+        } finally {jdbc.execute("ALTER TABLE edu_exam_submission DROP CONSTRAINT test_reject_review");}
+    }
+    @Test void concurrentReviewsHaveOneWinner() throws Exception {
+        UUID id=published(List.of(q("SUBJECTIVE",List.of())));var view=service.start(student,id);service.submit(student,id,new Submit(List.of()));
+        Review body=new Review(List.of(new ReviewScore(view.questions().get(0).id(),BigDecimal.ONE)));
+        ExecutorService pool=Executors.newFixedThreadPool(2);CountDownLatch gate=new CountDownLatch(1);
+        Callable<Integer> action=()->{gate.await();try{service.review(teacher,id,student,body);return 200;}catch(ApiException e){return e.status().value();}};
+        try {var a=pool.submit(action);var b=pool.submit(action);gate.countDown();assertThat(List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);}
+        finally {pool.shutdownNow();}
+    }
     @Test void invalidPaperRejectedBeforeWriting() {
         status(()->service.create(teacher,input(List.of(q("TRUE_FALSE",List.of("yes"))))),HttpStatus.BAD_REQUEST);
         status(()->service.create(teacher,input(List.of(q("SINGLE_CHOICE",List.of("3"))))),HttpStatus.BAD_REQUEST);

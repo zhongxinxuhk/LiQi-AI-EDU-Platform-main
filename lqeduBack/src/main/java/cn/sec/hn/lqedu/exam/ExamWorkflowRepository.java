@@ -85,6 +85,16 @@ public class ExamWorkflowRepository {
             VALUES(?,?,?,?::jsonb,?,?,?)
             """,UUID.randomUUID(),id,a.questionId(),json(a.answer()),a.score()==null?null:a.score().signum()>0,a.score(),a.score()==null?null:now);
     }
+    public void review(UUID submission, UUID teacher, List<ReviewScore> scores, java.math.BigDecimal total) {
+        for (var item : scores) {
+            int changed = jdbc.update("UPDATE edu_exam_answer SET score=?,graded_by=?,graded_at=clock_timestamp() WHERE submission_id=? AND question_id=? AND score IS NULL",
+                    item.score(),teacher,submission,item.questionId());
+            if (changed != 1) throw new IllegalStateException("Exam answer changed during review");
+        }
+        int changed = jdbc.update("UPDATE edu_exam_submission SET status='GRADED',score=?,graded_by=?,graded_at=clock_timestamp() WHERE id=? AND status='PENDING_REVIEW'",
+                total,teacher,submission);
+        if (changed != 1) throw new IllegalStateException("Exam submission changed during review");
+    }
     public List<SubmissionSummary> submissions(UUID exam) {
         return jdbc.query("""
             SELECT s.*,COALESCE(u.display_name_zh,u.username) AS name FROM edu_exam_submission s JOIN app_user u ON u.id=s.student_id

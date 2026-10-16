@@ -186,6 +186,8 @@ class RoleMatrixBearerModeTest {
             POST /api/admin/teacher-exams|RequireAnyRole(teacher)
             GET /api/admin/teacher-exams/{examId}|RequireAnyRole(teacher)
             POST /api/admin/teacher-exams/{examId}/publish|RequireAnyRole(teacher)
+            GET /api/admin/teacher-exams/{examId}/submissions/{studentId}|RequireAnyRole(teacher)
+            POST /api/admin/teacher-exams/{examId}/submissions/{studentId}/review|RequireAnyRole(teacher)
             GET /api/admin/students/{studentId}/exams/{examId}|RequireSelfOrAdmin(studentId)
             POST /api/admin/students/{studentId}/exams/{examId}/start|RequireSelfOrAdmin(studentId)
             POST /api/admin/students/{studentId}/exams/{examId}/submissions|RequireSelfOrAdmin(studentId)
