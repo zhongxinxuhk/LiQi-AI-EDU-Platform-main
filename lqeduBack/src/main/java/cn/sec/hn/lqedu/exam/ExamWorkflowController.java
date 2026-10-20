@@ -35,4 +35,8 @@ public class ExamWorkflowController {
     public StudentView start(@PathVariable UUID studentId,@PathVariable UUID examId) { return service.start(studentId,examId); }
     @PostMapping("/students/{studentId}/exams/{examId}/submissions") @RequireSelfOrAdmin("studentId")
     public StudentView submit(@PathVariable UUID studentId,@PathVariable UUID examId,@RequestBody Submit body) { return service.submit(studentId,examId,body); }
+    @PutMapping("/students/{studentId}/exams/{examId}/draft") @RequireSelfOrAdmin("studentId")
+    public Draft saveDraft(@PathVariable UUID studentId,@PathVariable UUID examId,@RequestBody SaveDraft body) {
+        return service.saveDraft(studentId,examId,body);
+    }
 }

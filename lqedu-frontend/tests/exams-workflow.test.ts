@@ -7,10 +7,11 @@ import { POST as publish } from "@/app/api/teacher/exams/[id]/publish/route";
 import { GET as detail } from "@/app/api/student/exams/[id]/route";
 import { POST as start } from "@/app/api/student/exams/[id]/start/route";
 import { POST as submit } from "@/app/api/student/exams/[id]/submissions/route";
+import { PUT as saveDraft } from "@/app/api/student/exams/[id]/draft/route";
 import { POST as review } from "@/app/api/teacher/exams/[id]/submissions/[studentId]/review/route";
 import { GET as reviewDetail } from "@/app/api/teacher/exams/[id]/submissions/[studentId]/route";
 import { BackendResponseError } from "@/lib/backend-api";
-import { readStudentExam, readTeacherExam } from "@/lib/exams";
+import { readStudentExam, readTeacherExam, readExamDraft, sameExamAnswers } from "@/lib/exams";
 const ctx = { params: Promise.resolve({ id: "exam-id" }) };
 const request = (body: unknown) => new Request("http://localhost", { method: "POST", body: JSON.stringify(body) });
 const session = (role: string) => getSession.mockResolvedValue({ userId: `${role}-id`, role, roles: [role] });
@@ -49,10 +50,10 @@ describe("考试 BFF 身份和数据契约", () => {
     expect(backendAdminJson).toHaveBeenLastCalledWith("/api/admin/students/student-id/exams/exam-id/start", { method: "POST" });
   });
   it("交卷剥离伪造成绩、身份和参考答案", async () => {
-    const response = await submit(request({ studentId: "victim", score: 100, answers: [{ questionId: "q", answer: ["0"], score: 100, referenceAnswer: ["0"] }] }), ctx);
+    const response = await submit(request({ revision: 3, studentId: "victim", score: 100, answers: [{ questionId: "q", answer: ["0"], score: 100, referenceAnswer: ["0"] }] }), ctx);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(backendAdminJson).toHaveBeenCalledWith("/api/admin/students/student-id/exams/exam-id/submissions", {
-      method: "POST", body: JSON.stringify({ answers: [{ questionId: "q", answer: ["0"] }] }),
+      method: "POST", body: JSON.stringify({ revision: 3, answers: [{ questionId: "q", answer: ["0"] }] }),
     });
   });
   it.each([404, 409, 503])("后端 %i 按统一 BFF 规则映射", async status => {
@@ -77,5 +78,41 @@ describe("考试 BFF 身份和数据契约", () => {
   it("非法计时或成绩响应不能显示为有效试卷", () => {
     expect(() => readStudentExam({ serverNow: "bad" })).toThrow();
     expect(() => readTeacherExam({ questions: [] })).toThrow();
+  });
+  it("草稿仅转发会话身份、版本与原始答案，剥离自报时间和分数", async () => {
+    const response = await saveDraft(request({ studentId: "victim", revision: 2, savedAt: "forged", answers: [{ questionId: "q", answer: ["  code\n"], score: 99 }] }), ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(backendAdminJson).toHaveBeenCalledWith("/api/admin/students/student-id/exams/exam-id/draft",
+      {method:"PUT",body:JSON.stringify({revision:2,answers:[{questionId:"q",answer:["  code\n"]}]})});
+  });
+  it.each(["teacher", "admin"])("%s 不可通过学生 BFF 保存草稿", async role => {
+    session(role);expect((await saveDraft(request({revision:0,answers:[]}),ctx)).status).toBe(403);
+    expect(backendAdminJson).not.toHaveBeenCalled();
+  });
+  it("匿名不可保存草稿", async () => {
+    getSession.mockResolvedValue(null);
+    expect((await saveDraft(request({revision:0,answers:[]}),ctx)).status).toBe(401);
+    expect(backendAdminJson).not.toHaveBeenCalled();
+  });
+  it.each([{}, {revision:-1,answers:[]}, {revision:0.5,answers:[]}, {revision:0,answers:[null]}, {revision:0,answers:"bad"}])("非法草稿体被拒绝 %j", async body => {
+    expect((await saveDraft(request(body),ctx)).status).toBe(400);
+    expect(backendAdminJson).not.toHaveBeenCalled();
+  });
+  it("草稿版本冲突保留 409", async () => {
+    backendAdminJson.mockRejectedValue(new BackendResponseError(409,"版本冲突"));
+    expect((await saveDraft(request({revision:0,answers:[]}),ctx)).status).toBe(409);
+  });
+  it("草稿响应必须有有效版本、时间与非重复题号", () => {
+    const valid={revision:1,savedAt:"2026-10-20T08:00:00Z",answers:[{questionId:"q",answer:["  code\n"]}]};
+    expect(readExamDraft(valid)).toEqual(valid);
+    for(const invalid of [{...valid,revision:-1},{...valid,savedAt:"bad"},{...valid,answers:[...valid.answers,...valid.answers]},undefined])
+      expect(()=>readExamDraft(invalid)).toThrow();
+  });
+  it("响应丢失确认忽略题目排列但不忽略答案空白或答案次序", () => {
+    const a=[{questionId:"b",answer:["  code\n"]},{questionId:"a",answer:["1","2"]}];
+    expect(sameExamAnswers(a,[a[1],a[0]])).toBe(true);
+    expect(sameExamAnswers(a,[{questionId:"b",answer:["code"]},a[1]])).toBe(false);
+    expect(sameExamAnswers(a,[a[0],{questionId:"a",answer:["2","1"]}])).toBe(false);
   });
 });

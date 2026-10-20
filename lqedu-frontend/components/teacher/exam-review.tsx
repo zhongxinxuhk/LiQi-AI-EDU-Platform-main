@@ -30,6 +30,7 @@ export function ExamReviewPanel({ examId, studentId, onReviewed }: { examId: str
     {!view ? !error && <Spin /> : <>
       <Alert type={view.result.status === "PENDING_REVIEW" ? "info" : "success"} showIcon title={view.result.status === "PENDING_REVIEW" ? t("reviewRules") : t("reviewPublished")} />
       <Typography.Text>{t("score")}: {view.result.score ?? t("pending")} / {view.exam.totalScore}</Typography.Text>
+      <Typography.Text type="secondary">{t(view.result.submissionSource === "TIMEOUT" ? "timeoutSubmitted" : "manualSubmitted")}</Typography.Text>
       <Form layout="vertical" disabled={busy || view.result.status !== "PENDING_REVIEW"} onFinish={submit}>
         {view.questions.map((q, index) => {
           const answer = view.result.answers.find(a => a.questionId === q.id);

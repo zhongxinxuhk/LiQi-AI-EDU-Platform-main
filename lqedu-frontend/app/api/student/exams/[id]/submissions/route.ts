@@ -13,5 +13,5 @@ export const POST = withBff(async (request: Request, context: Context) => {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw BffError.badRequest(t("invalid"));
   const answers = Array.isArray(body.answers) ? body.answers.map((a: Record<string, unknown> | null) => a && ({questionId: a.questionId, answer: a.answer})) : body.answers;
 
-  return NextResponse.json(await backendAdminJson(`/api/admin/students/${session.userId}/exams/${encodeURIComponent(id)}/submissions`, { method: "POST", body: JSON.stringify({ answers }) }));
+  return NextResponse.json(await backendAdminJson(`/api/admin/students/${session.userId}/exams/${encodeURIComponent(id)}/submissions`, { method: "POST", body: JSON.stringify({ revision: body.revision, answers }) }));
 }, t("saveFailed"));

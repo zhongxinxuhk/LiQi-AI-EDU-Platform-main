@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 浏览器不直连后端（一律经 BFF），不存在合法的带凭据跨源场景。
  */
 @SpringBootTest(properties = {
+        "lqedu.exams.auto-submit-enabled=false",
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
         "spring.flyway.enabled=false",

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import cn.sec.hn.lqedu.iam.ApiException;
+import org.springframework.http.HttpStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -54,36 +56,64 @@ public class ExamWorkflowRepository {
                 array(rs.getString("options")),rs.getBigDecimal("score"),array(rs.getString("reference_answer"))), exam);
     }
     public Attempt attempt(UUID exam, UUID student) {
-        return jdbc.query("SELECT started_at,deadline_at FROM edu_exam_attempt WHERE exam_id=? AND student_id=?",
-                (rs,n) -> new Attempt(rs.getObject(1,OffsetDateTime.class),rs.getObject(2,OffsetDateTime.class)), exam,student)
+        return jdbc.query("SELECT started_at,deadline_at,auto_submit_enabled FROM edu_exam_attempt WHERE exam_id=? AND student_id=?",
+                (rs,n) -> new Attempt(rs.getObject(1,OffsetDateTime.class),rs.getObject(2,OffsetDateTime.class),rs.getBoolean(3)), exam,student)
                 .stream().findFirst().orElse(null);
     }
     public void start(UUID exam, UUID student, OffsetDateTime now, OffsetDateTime deadline) {
         jdbc.update("INSERT INTO edu_exam_attempt(exam_id,student_id,started_at,deadline_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
                 exam,student,now,deadline);
     }
+    public Draft draft(UUID exam, UUID student) {
+        return jdbc.query("SELECT draft_revision,draft_saved_at,draft_answers FROM edu_exam_attempt WHERE exam_id=? AND student_id=?",
+                (rs,n) -> new Draft(rs.getLong(1),rs.getObject(2,OffsetDateTime.class),draftAnswers(rs.getString(3))),exam,student)
+                .stream().findFirst().orElse(null);
+    }
+    public void saveDraft(UUID exam, UUID student, long revision, List<AnswerInput> answers) {
+        int changed=jdbc.update("""
+            UPDATE edu_exam_attempt SET draft_answers=?::jsonb,draft_revision=draft_revision+1,draft_saved_at=clock_timestamp(),auto_submit_enabled=TRUE
+            WHERE exam_id=? AND student_id=? AND draft_revision=? AND deadline_at>clock_timestamp()
+            """,json(answers),exam,student,revision);
+        if(changed!=1) throw new ApiException(HttpStatus.CONFLICT,"答案版本已变化或已到截止时间，请读取最新状态。");
+    }
+    public List<DueAttempt> dueAttempts(int limit) {
+        return jdbc.query("""
+            SELECT a.exam_id,a.student_id FROM edu_exam_attempt a
+            WHERE a.completed_at IS NULL AND a.auto_submit_enabled AND a.deadline_at<=statement_timestamp()
+              AND (a.auto_submit_retry_at IS NULL OR a.auto_submit_retry_at<=statement_timestamp())
+              AND NOT EXISTS(SELECT 1 FROM edu_exam_submission s WHERE s.exam_id=a.exam_id AND s.student_id=a.student_id)
+            ORDER BY a.deadline_at,a.exam_id,a.student_id LIMIT ?
+            """,(rs,n)->new DueAttempt(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)),limit);
+    }
+    public void deferAutoSubmit(DueAttempt attempt) {
+        jdbc.update("UPDATE edu_exam_attempt SET auto_submit_retry_at=clock_timestamp()+interval '1 minute' WHERE exam_id=? AND student_id=?",
+                attempt.examId(),attempt.studentId());
+    }
     public Result result(UUID exam, UUID student) {
         var rows=jdbc.query("SELECT * FROM edu_exam_submission WHERE exam_id=? AND student_id=?", (rs,n) ->
             new Result(rs.getObject("id",UUID.class),rs.getString("status"),rs.getBigDecimal("score"),
-                    rs.getObject("submitted_at",OffsetDateTime.class),List.of()), exam,student);
+                    rs.getObject("submitted_at",OffsetDateTime.class),List.of(),rs.getString("submission_source")), exam,student);
         if(rows.isEmpty()) return null;
         Result r=rows.get(0);
         var answers=jdbc.query("""
             SELECT a.* FROM edu_exam_answer a JOIN edu_exam_question q ON q.id=a.question_id
             WHERE a.submission_id=? ORDER BY q.sort_order,q.id
             """, (rs,n) -> new AnswerResult(rs.getObject("question_id",UUID.class),array(rs.getString("answer")),rs.getBigDecimal("score")),r.id());
-        return new Result(r.id(),r.status(),r.score(),r.submittedAt(),answers);
+        return new Result(r.id(),r.status(),r.score(),r.submittedAt(),answers,r.submissionSource());
     }
     public void submit(UUID id, UUID exam, UUID student, String status, java.math.BigDecimal total,
-                       OffsetDateTime now, List<AnswerResult> answers) {
-        jdbc.update("""
-            INSERT INTO edu_exam_submission(id,exam_id,student_id,status,score,submitted_at,graded_at)
-            VALUES(?,?,?,?,?,?,?)
-            """,id,exam,student,status,total,now,total==null?null:now);
+                       OffsetDateTime now, List<AnswerResult> answers, String source) {
+        int inserted=jdbc.update("""
+            INSERT INTO edu_exam_submission(id,exam_id,student_id,status,score,submitted_at,graded_at,submission_source)
+            SELECT ?,?,?,?,?,?,CASE WHEN ? THEN clock_timestamp() ELSE NULL END,?
+            FROM edu_exam_attempt WHERE exam_id=? AND student_id=? AND (?='TIMEOUT' OR deadline_at>clock_timestamp())
+            """,id,exam,student,status,total,now,total!=null,source,exam,student,source);
+        if(inserted!=1) throw new ApiException(HttpStatus.CONFLICT,"作答时间已结束，服务端将按已保存答案收卷。");
         for(var a:answers) jdbc.update("""
             INSERT INTO edu_exam_answer(id,submission_id,question_id,answer,is_correct,score,graded_at)
-            VALUES(?,?,?,?::jsonb,?,?,?)
-            """,UUID.randomUUID(),id,a.questionId(),json(a.answer()),a.score()==null?null:a.score().signum()>0,a.score(),a.score()==null?null:now);
+            VALUES(?,?,?,?::jsonb,?,?,CASE WHEN ? THEN clock_timestamp() ELSE NULL END)
+            """,UUID.randomUUID(),id,a.questionId(),json(a.answer()),a.score()==null?null:a.score().signum()>0,a.score(),a.score()!=null);
+        jdbc.update("UPDATE edu_exam_attempt SET completed_at=clock_timestamp() WHERE exam_id=? AND student_id=?",exam,student);
     }
     public void review(UUID submission, UUID teacher, List<ReviewScore> scores, java.math.BigDecimal total) {
         for (var item : scores) {
@@ -115,5 +145,9 @@ public class ExamWorkflowRepository {
         if(value==null || "null".equals(value)) return List.of();
         try { return JSON.readValue(value,new TypeReference<List<String>>(){}); }
         catch(Exception e) { throw new IllegalStateException("Invalid stored exam JSON",e); }
+    }
+    private static List<AnswerInput> draftAnswers(String value) {
+        try { return JSON.readValue(value,new TypeReference<List<AnswerInput>>(){}); }
+        catch(Exception e) { throw new IllegalStateException("Invalid stored exam draft",e); }
     }
 }

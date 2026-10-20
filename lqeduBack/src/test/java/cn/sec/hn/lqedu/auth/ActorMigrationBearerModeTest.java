@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * （学生令牌压不过 admin/teacher 策略）。
  */
 @SpringBootTest(properties = {
+        "lqedu.exams.auto-submit-enabled=false",
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
         "spring.flyway.enabled=false",

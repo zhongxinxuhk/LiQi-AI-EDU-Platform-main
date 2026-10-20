@@ -57,7 +57,7 @@ public class ExamWorkflowService {
         boolean reveal=result!=null || (a!=null && "PUBLISHED".equals(p.status()) && now.isBefore(a.deadlineAt()));
         List<Question> questions=reveal?repository.questions(id).stream()
                 .map(q->new Question(q.id(),q.type(),q.stem(),q.options(),q.score())).toList():List.of();
-        return new StudentView(p,a,now,questions,result);
+        return new StudentView(p,a,now,questions,result,a==null || result!=null?null:repository.draft(id,student));
     }
     @Transactional
     public StudentView start(UUID student,UUID id) {
@@ -73,23 +73,69 @@ public class ExamWorkflowService {
         return studentDetail(student,id);
     }
     @Transactional
-    public StudentView submit(UUID student,UUID id,Submit request) {
-        // 与开始/发布共用考试行锁，确保并发交卷只能有一个成功且状态变化原子化。
+    public Draft saveDraft(UUID student,UUID id,SaveDraft request) {
         Paper p=studentPaper(student,id,true);
+        activeAttempt(student,id,p);
+        if(request==null) bad("答案格式不正确。");
+        checkRevision(request.revision(),repository.draft(id,student));
+        List<TeacherQuestion> questions=repository.questions(id);
+        Map<UUID,List<String>> answers=validatedAnswers(request.answers(),questions);
+        repository.saveDraft(id,student,request.revision(),questions.stream().filter(q->answers.containsKey(q.id()))
+                .map(q->new AnswerInput(q.id(),answers.get(q.id()))).toList());
+        return repository.draft(id,student);
+    }
+    private Attempt activeAttempt(UUID student,UUID id,Paper p) {
         if(repository.result(id,student)!=null) conflict("已经交卷，请查看结果。");
         OffsetDateTime now=repository.now();
         window(p,now);
         Attempt attempt=repository.attempt(id,student);
         if(attempt==null) conflict("请先开始考试。");
-        if(!now.isBefore(attempt.deadlineAt())) conflict("作答时间已结束，不能提交。");
-        if(request==null || request.answers()==null || request.answers().size()>100) bad("答案格式不正确。");
+        if(!now.isBefore(attempt.deadlineAt())) conflict("作答时间已结束，服务端将按已保存答案收卷。");
+        return attempt;
+    }
+    private static void checkRevision(Long revision,Draft draft) {
+        if(revision==null || revision<0) bad("请提供有效的答案版本。");
+        if(draft==null || revision!=draft.revision()) conflict("答案版本已变化，请重新读取已保存答案，避免覆盖其他页面的作答。");
+    }
+    @Transactional
+    public StudentView submit(UUID student,UUID id,Submit request) {
+        // 与开始/发布共用考试行锁，确保并发交卷只能有一个成功且状态变化原子化。
+        Paper p=studentPaper(student,id,true);
+        activeAttempt(student,id,p);
+        if(request==null) bad("答案格式不正确。");
+        checkRevision(request.revision(),repository.draft(id,student));
         List<TeacherQuestion> questions=repository.questions(id);
+        Map<UUID,List<String>> answers=validatedAnswers(request.answers(),questions);
+        gradeAndSubmit(student,id,questions,answers,repository.now(),"MANUAL");
+        return studentDetail(student,id);
+    }
+    /** 由后台扫描调用，每份答卷独立事务；账号或班级后续变化不应丢弃已开始的考试。 */
+    @Transactional
+    public boolean autoSubmit(UUID id,UUID student) {
+        find(id,true);
+        if(repository.result(id,student)!=null) return false;
+        Attempt attempt=repository.attempt(id,student);
+        if(attempt==null || !attempt.autoSubmitEnabled() || repository.now().isBefore(attempt.deadlineAt())) return false;
+        List<TeacherQuestion> questions=repository.questions(id);
+        var answers=validatedAnswers(repository.draft(id,student).answers(),questions);
+        gradeAndSubmit(student,id,questions,answers,attempt.deadlineAt(),"TIMEOUT");
+        return true;
+    }
+    private static Map<UUID,List<String>> validatedAnswers(List<AnswerInput> input,List<TeacherQuestion> questions) {
+        if(input==null || input.size()>100) bad("答案格式不正确。");
         Set<UUID> questionIds=new HashSet<>(questions.stream().map(TeacherQuestion::id).toList());
         Map<UUID,List<String>> answers=new HashMap<>();
-        for(AnswerInput a:request.answers()) {
+        for(AnswerInput a:input) {
             if(a==null || !questionIds.contains(a.questionId()) || answers.containsKey(a.questionId())) bad("答案包含未知或重复题目。");
-            answers.put(a.questionId(),validateStrings(a.answer(),20,10000));
+            validateStrings(a.answer(),20,10000);
+            // 草稿与人工题保留原始缩进、空格和换行；只在客观判分时规范化。
+            answers.put(a.questionId(),a.answer()==null?List.of():List.copyOf(a.answer()));
         }
+        for(var q:questions) validateAnswer(q.type(),q.options(),answers.getOrDefault(q.id(),List.of()),false);
+        return answers;
+    }
+    private void gradeAndSubmit(UUID student,UUID id,List<TeacherQuestion> questions,Map<UUID,List<String>> answers,
+                                OffsetDateTime submittedAt,String source) {
         BigDecimal total=BigDecimal.ZERO;
         boolean pending=false;
         List<AnswerResult> results=new ArrayList<>();
@@ -100,15 +146,15 @@ public class ExamWorkflowService {
             if(Set.of("PROGRAMMING","SUBJECTIVE").contains(q.type())) { score=null;pending=true; }
             else {
                 List<String> reference=validateStrings(q.referenceAnswer(),20,10000);
+                List<String> normalized=validateStrings(answer,20,10000);
                 boolean correct="MULTIPLE_CHOICE".equals(q.type())
-                        ? new HashSet<>(answer).equals(new HashSet<>(reference)) : answer.equals(reference);
+                        ? new HashSet<>(normalized).equals(new HashSet<>(reference)) : normalized.equals(reference);
                 score=correct?q.score():BigDecimal.ZERO;
                 total=total.add(score);
             }
             results.add(new AnswerResult(q.id(),answer,score));
         }
-        repository.submit(UUID.randomUUID(),id,student,pending?"PENDING_REVIEW":"AUTO_GRADED",pending?null:total,now,results);
-        return studentDetail(student,id);
+        repository.submit(UUID.randomUUID(),id,student,pending?"PENDING_REVIEW":"AUTO_GRADED",pending?null:total,submittedAt,results,source);
     }
     @Transactional(readOnly=true)
     public ReviewView reviewDetail(UUID teacher, UUID id, UUID student) {

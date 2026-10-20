@@ -10,7 +10,7 @@
 | 目录 | 内容 |
 |---|---|
 | `lqedu-frontend/` | Next.js 16（App Router）+ React 19 + TS + Ant Design 6；Tailwind 负责布局。浏览器全部请求经 `app/api/**`（BFF）转发后端，不直连 |
-| `lqeduBack/` | Spring Boot 4.1 + JdbcTemplate + Flyway（迁移 `V1`–`V28`），JDK 17 |
+| `lqeduBack/` | Spring Boot 4.1 + JdbcTemplate + Flyway（迁移 `V1`–`V29`），JDK 17 |
 | `docker/` | 本地中间件编排：PostgreSQL / Redis / RabbitMQ |
 | `docs/` | 工程文档（地图见下） |
 
@@ -36,6 +36,7 @@
 | `docs/BFF全路由冒烟交付与自检报告.md`、`docs/第3期交付与自检报告.md` 等 | 交付自检记录（历史快照） |
 | `docs/AntDesign重构与考试闭环交付-20261015.md` | 三端统一组件、考试流程、验收与剩余边界 |
 | `docs/考试人工评阅与成绩发布-20261016.md` | 混合试卷人工评阅、单次发布、权限与并发校验 |
+| `docs/考试答案保存与超时收卷-20261020.md` | 答案持久化、刷新恢复、多页冲突、后台收卷与历史考试升级保护 |
 | `docs/三端合并前端架构文档.md`、`docs/前端页面架构设计.md`、`docs/前端项目初始化文档.md` | 历史设计文档；当前使用 Ant Design 6 / npm / Next 16，**以代码与最新交付报告为准** |
 | `docker/README.md`、`docs/后端中间件Docker启动文档.md` | 中间件运维 |
 

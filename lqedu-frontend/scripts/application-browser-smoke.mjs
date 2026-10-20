@@ -16,9 +16,11 @@ const studentId = "11111111-1111-4111-8111-111111111111";
 const adminId = "22222222-2222-4222-8222-222222222222";
 const teacherId = "33333333-3333-4333-8333-333333333333";
 const courseId = "44444444-4444-4444-8444-444444444444";
-let exam, attempt, result;
-let examCreates = 0, examSubmits = 0;
+let exam, attempt, result, draft;
+let examCreates = 0, examSubmits = 0, draftSaves = 0;
+let failDraft = false;
 const studentExam = () => ({ exam: exam.exam, serverNow: new Date().toISOString(), attempt: attempt ?? null, result: result ?? null,
+  draft: attempt && !result ? draft : null,
   questions: attempt ? exam.questions.map(q => ({ id:q.id,type:q.type,stem:q.stem,options:q.options,score:q.score })) : [] });
 const secret = crypto.randomBytes(48).toString("hex");
 let application;
@@ -58,12 +60,21 @@ const fixture = http.createServer(async (req, res) => {
   }
   if (exam && url.pathname === `/api/admin/teacher-exams/${exam.exam.id}/submissions/${studentId}`) return send({exam:exam.exam,studentId,questions:exam.questions,result});
   if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}/start`) {
-    attempt ??= { startedAt: new Date().toISOString(), deadlineAt: new Date(Date.now()+3600000).toISOString() }; return send(studentExam());
+    attempt ??= { startedAt: new Date().toISOString(), deadlineAt: new Date(Date.now()+3600000).toISOString(),autoSubmitEnabled:true };
+    draft ??= {revision:0,savedAt:null,answers:[]};return send(studentExam());
+  }
+  if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}/draft`) {
+    assert.equal(req.method,"PUT");
+    if (failDraft) return send({message:"fixture unavailable"},503);
+    if (result || body.revision!==draft.revision || Date.now()>=Date.parse(attempt.deadlineAt)) return send({message:"答案版本已变化或已到时"},409);
+    draftSaves++;attempt.autoSubmitEnabled=true;
+    draft={revision:draft.revision+1,savedAt:new Date().toISOString(),answers:body.answers};return send(draft);
   }
   if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}/submissions`) {
     examSubmits++;
+    if (result || body.revision!==draft.revision || Date.now()>=Date.parse(attempt.deadlineAt)) return send({message:"答案版本已变化或已到时"},409);
     assert.deepEqual(body.answers.map(a=>a.answer),[["0"],["人工评阅测试答案"]]);
-    result={id:crypto.randomUUID(),status:"PENDING_REVIEW",score:null,submittedAt:new Date().toISOString(),answers:body.answers.map((a,i)=>({...a,score:i===0?10:null}))};
+    result={id:crypto.randomUUID(),status:"PENDING_REVIEW",score:null,submissionSource:"MANUAL",submittedAt:new Date().toISOString(),answers:body.answers.map((a,i)=>({...a,score:i===0?10:null}))};
     exam.submissions=[{studentId,studentName:"申请学生",status:result.status,score:null,submittedAt:result.submittedAt}];return send(studentExam());
   }
   if (exam && url.pathname === `/api/admin/students/${studentId}/exams/${exam.exam.id}`) return send(studentExam());
@@ -201,6 +212,70 @@ async function main() {
     await sp.getByRole("button", { name: "开始考试", exact: true }).click();
     await sp.getByRole("radio", { name: "1. 正确选项", exact: true }).check();
     await sp.getByLabel("作答内容",{exact:true}).fill("人工评阅测试答案");
+    await sp.getByText("答案已保存",{exact:true}).waitFor();
+    assert.ok(draftSaves>0);
+    const originalDeadline=attempt.deadlineAt;
+    await sp.reload();
+    await sp.getByText("答案已保存",{exact:true}).waitFor();
+    assert.equal(await sp.getByLabel("作答内容",{exact:true}).inputValue(),"人工评阅测试答案");
+    assert.equal(await sp.getByRole("radio",{name:"1. 正确选项",exact:true}).isChecked(),true);
+    assert.equal(attempt.deadlineAt,originalDeadline);
+    // A save outage retains input; reconnect/retry persists the same text.
+    failDraft=true;
+    await sp.getByLabel("作答内容",{exact:true}).fill("断网期间的新答案");
+    await sp.getByText("答案尚未保存成功，请保持页面打开。恢复连接后会自动重试。",{exact:true}).waitFor();
+    assert.equal(await sp.getByLabel("作答内容",{exact:true}).inputValue(),"断网期间的新答案");
+    assert.equal(draft.answers[1].answer[0],"人工评阅测试答案");
+    failDraft=false;
+    await sp.getByRole("button",{name:"立即重试保存",exact:true}).click();
+    await sp.getByText("答案已保存",{exact:true}).waitFor();
+    assert.equal(draft.answers[1].answer[0],"断网期间的新答案");
+    // Simulate response loss after the BFF has committed, while keeping the actual HTTP write.
+    let loseResponse=true;
+    await sp.route("**/api/student/exams/*/draft",async route=>{
+      const response=await route.fetch();
+      if(loseResponse) {loseResponse=false;await route.abort("failed");}
+      else await route.fulfill({response});
+    });
+    await sp.getByLabel("作答内容",{exact:true}).fill("响应丢失但服务端已保存");
+    await sp.getByText("答案已保存",{exact:true}).waitFor();
+    assert.equal(draft.answers[1].answer[0],"响应丢失但服务端已保存");
+    await sp.unroute("**/api/student/exams/*/draft");
+    // Acknowledging an older in-flight save must not erase edits typed during that request.
+    let releaseSave, receivedSave;
+    const heldSave=new Promise(resolve=>{releaseSave=resolve;});
+    const saveReceived=new Promise(resolve=>{receivedSave=resolve;});
+    let holdOnce=true;
+    await sp.route("**/api/student/exams/*/draft",async route=>{
+      const response=await route.fetch();
+      if(holdOnce) {holdOnce=false;receivedSave();await heldSave;}
+      await route.fulfill({response});
+    });
+    await sp.getByLabel("作答内容",{exact:true}).fill("保存中的旧内容");
+    await saveReceived;
+    await sp.getByLabel("作答内容",{exact:true}).fill("保存期间继续编辑的内容");
+    releaseSave();
+    await sp.getByText("答案已保存",{exact:true}).waitFor();
+    assert.equal(await sp.getByLabel("作答内容",{exact:true}).inputValue(),"保存期间继续编辑的内容");
+    assert.equal(draft.answers[1].answer[0],"保存期间继续编辑的内容");
+    await sp.unroute("**/api/student/exams/*/draft");
+    // Two genuine pages share an account; stale tab cannot overwrite the newer draft.
+    const other=await student.newPage();
+    other.on("pageerror",error=>errors.push(error.message));
+    await other.goto(`${base}/student/exam/${exam.exam.id}`);
+    await other.getByText("答案已保存",{exact:true}).waitFor();
+    await sp.getByLabel("作答内容",{exact:true}).fill("主页面的新答案");
+    await sp.getByText("答案已保存",{exact:true}).waitFor();
+    await other.getByLabel("作答内容",{exact:true}).fill("过期页面的答案");
+    await other.getByRole("button",{name:"读取服务端答案",exact:true}).waitFor();
+    assert.equal(await other.getByRole("button",{name:"确认交卷（不可修改）",exact:true}).isDisabled(),true);
+    assert.equal(draft.answers[1].answer[0],"主页面的新答案");
+    await other.getByRole("button",{name:"读取服务端答案",exact:true}).click();
+    await other.getByText("答案已保存",{exact:true}).waitFor();
+    assert.equal(await other.getByLabel("作答内容",{exact:true}).inputValue(),"主页面的新答案");
+    await other.close();
+    await sp.getByLabel("作答内容",{exact:true}).fill("人工评阅测试答案");
+    await sp.getByText("答案已保存",{exact:true}).waitFor();
     await sp.getByRole("button", { name: "确认交卷（不可修改）", exact: true }).click();
     await sp.getByText("已交卷", { exact: true }).waitFor();
     assert.equal(examSubmits,1);
@@ -237,8 +312,35 @@ async function main() {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`${name} mobile overflow`);
       if(process.env.SMOKE_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,`${name}-mobile.png`),fullPage:true});
     }
+    // Isolated fixture publishes a timeout result asynchronously; browser must stop editing and poll it.
+    // Actual no-browser processing, deadline checks and scoring are covered by ExamWorkflowDbIT.
+    exam={...exam,exam:{...exam.exam,id:crypto.randomUUID()},submissions:[]};result=undefined;
+    attempt={startedAt:new Date().toISOString(),deadlineAt:new Date(Date.now()+6000).toISOString(),autoSubmitEnabled:true};
+    draft={revision:1,savedAt:new Date().toISOString(),answers:exam.questions.map((q,i)=>({questionId:q.id,answer:[i===0?"0":"已保存的到时答案"]}))};
+    failDraft=true;
+    const timeoutResult=setTimeout(()=>{
+      result={id:crypto.randomUUID(),status:"PENDING_REVIEW",score:null,submissionSource:"TIMEOUT",submittedAt:attempt.deadlineAt,
+        answers:draft.answers.map((a,i)=>({...a,score:i===0?10:null}))};
+    },6500);
+    try {
+      await sp.goto(`${base}/student/exam/${exam.exam.id}`);
+      await sp.getByLabel("作答内容",{exact:true}).fill("截止前未保存的修改");
+      await sp.getByText("答案尚未保存成功，请保持页面打开。恢复连接后会自动重试。",{exact:true}).waitFor();
+      await sp.getByText("已由服务端到时自动收卷",{exact:true}).waitFor();
+      assert.equal(await sp.getByLabel("作答内容",{exact:true}).inputValue(),"已保存的到时答案");
+      assert.equal(await sp.getByLabel("作答内容",{exact:true}).isDisabled(),true);
+      assert.equal(examSubmits,1,"browser must not POST late local answers");
+      assert.equal(await sp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"exam status mobile overflow");
+      if(process.env.SMOKE_SCREENSHOT_DIR) await sp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"student-timeout.png"),fullPage:true});
+    } finally {clearTimeout(timeoutResult);failDraft=false;}
+    exam={...exam,exam:{...exam.exam,id:crypto.randomUUID()},submissions:[]};result=undefined;
+    attempt={startedAt:new Date(Date.now()-3600000).toISOString(),deadlineAt:new Date(Date.now()-60000).toISOString(),autoSubmitEnabled:false};
+    draft={revision:0,savedAt:null,answers:[]};
+    await sp.goto(`${base}/student/exam/${exam.exam.id}`);
+    await sp.getByText("本次历史考试已截止，且未启用答案保存与到时收卷。系统不会补交空卷，请联系教师核实。",{exact:true}).waitFor();
+    assert.equal(await sp.getByRole("button",{name:"确认交卷（不可修改）",exact:true}).isDisabled(),true);
     assert.deepEqual(errors, []);
-    console.log("PASS: application create/review/result, role denial, 409/retry; exam create/publish/start/submit/result; three mobile layouts; zero browser exceptions");
+    console.log("PASS: application workflow; exam create/publish/draft/reload/retry/lost-response/in-flight-edits/multi-tab/submit/review/timeout/legacy; three mobile layouts; zero browser exceptions");
   } finally {
     if (browser) await browser.close();
     next.kill();

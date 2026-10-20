@@ -47,6 +47,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 样本值不需要真实存在。
  */
 @SpringBootTest(properties = {
+        "lqedu.exams.auto-submit-enabled=false",
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
         "spring.flyway.enabled=false",

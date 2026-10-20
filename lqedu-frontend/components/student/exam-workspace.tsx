@@ -1,58 +1,28 @@
 "use client";
 import { TextareaField } from "@/components/ui/form-controls";
-import { Radio, Checkbox, Space } from "antd";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Radio, Checkbox, Space } from "antd";
 import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getTranslations } from "@/lib/static-translations";
-import { examRequest, readStudentExam, type StudentExam } from "@/lib/exams";
+import { useExamAttempt } from "./use-exam-attempt";
 const t = getTranslations("ExamWorkflow");
 
 export function ExamWorkspace({ id }: { id: string }) {
-  const [view, setView] = useState<StudentExam | null>(null);
-  const [answers, setAnswers] = useState<Record<string, string[]>>({});
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(0);
-  const submitting = useRef(false);
-  const clock = useRef({ server: 0, local: 0 });
-  const apply = useCallback((data: unknown) => {
-    const next = readStudentExam(data);
-    clock.current = { server: Date.parse(next.serverNow), local: performance.now() };
-    setNow(clock.current.server); setView(next);
-  }, []);
-  const load = useCallback(async () => {
-    setError("");
-    try { apply(await examRequest(`/api/student/exams/${encodeURIComponent(id)}`)); }
-    catch (e) { setError(e instanceof Error ? e.message : t("loadFailed")); }
-  }, [id, apply]);
-  useEffect(() => {
-    const start = setTimeout(() => void load(), 0);
-    const tick = setInterval(() => setNow(clock.current.server + performance.now() - clock.current.local), 1000);
-    return () => { clearTimeout(start); clearInterval(tick); };
-  }, [load]);
-  async function act(action: "start" | "submissions") {
-    if (submitting.current) return;
-    submitting.current = true; setBusy(true); setError("");
-    try {
-      const body = action === "submissions" ? JSON.stringify({ answers: Object.entries(answers).map(([questionId, answer]) => ({ questionId, answer })) }) : undefined;
-      apply(await examRequest(`/api/student/exams/${encodeURIComponent(id)}/${action}`, { method: "POST", body }));
-    } catch (e) {
-      // 响应丢失或另一标签页已交卷时，重新读取服务端结果，不让用户误以为还能重交。
-      try { apply(await examRequest(`/api/student/exams/${encodeURIComponent(id)}`)); } catch { /* 保留原始操作错误供重试 */ }
-      setError(e instanceof Error ? e.message : t("saveFailed"));
-    } finally { submitting.current = false; setBusy(false); }
-  }
+  const { view, answers, error, busy, now, saveState, saveError, load, save, change, act, hasUnsavedChanges } = useExamAttempt(id);
   const deadline = view?.attempt ? Date.parse(view.attempt.deadlineAt) : 0;
   const expired = !!view?.attempt && now >= deadline;
   const inWindow = !!view && view.exam.status === "PUBLISHED" && now >= Date.parse(view.exam.startAt) && now < Date.parse(view.exam.endAt);
-  const locked = busy || !!view?.result || expired;
-  function change(questionId: string, answer: string[]) { setAnswers(old => ({ ...old, [questionId]: answer })); }
+  const locked = busy || !!view?.result || expired || saveState === "conflict";
+  const saveText = { saved: "draftSaved", dirty: "draftDirty", saving: "draftSaving", failed: "draftFailed", conflict: "draftConflict" }[saveState];
   return <div className="mx-auto max-w-4xl space-y-5">
-    <Link href="/student/exam" className="text-sm text-primary">{t("back")}</Link>
-    {error && <div role="alert" className="text-destructive">{error} <Button variant="outline" onClick={() => void load()} disabled={busy}>{t("retry")}</Button></div>}
+    <Link href="/student/exam" className="text-sm text-primary" onClick={event => {
+      if (hasUnsavedChanges() && !window.confirm(t("leaveUnsaved"))) event.preventDefault();
+    }}>{t("back")}</Link>
+    {error && <div role="alert" className="text-destructive">{error} <Button variant="outline" onClick={() => {
+      if (!hasUnsavedChanges() || window.confirm(t("leaveUnsaved"))) void load();
+    }} disabled={busy}>{t("retry")}</Button></div>}
     {!view ? <p>{t("loading")}</p> : <>
       <h1 className="text-2xl font-semibold">{view.exam.title}</h1>
       <p className="whitespace-pre-wrap text-sm text-muted-foreground">{view.exam.description}</p>
@@ -61,11 +31,19 @@ export function ExamWorkspace({ id }: { id: string }) {
       <p className="text-sm text-muted-foreground">{t("studentRules")}</p>
       {view.result ? <Card><CardContent className="space-y-2 py-5" role="status">
         <p className="font-semibold">{t("submitted")}</p>
+        <p>{t(view.result.submissionSource === "TIMEOUT" ? "timeoutSubmitted" : "manualSubmitted")}</p>
         <p>{t("score")}: {view.result.score ?? t("pending")} / {view.exam.totalScore}</p>
         <p className="text-sm">{new Date(view.result.submittedAt).toLocaleString()}</p>
       </CardContent></Card> : view.attempt ? <p role="status" className={expired ? "text-destructive" : "font-semibold"}>
-        {expired ? t("expired") : t("remaining", { seconds: Math.max(0, Math.ceil((deadline - now) / 1000)) })}
+        {expired ? t(view.attempt.autoSubmitEnabled ? "expired" : "legacyExpired") : t("remaining", { seconds: Math.max(0, Math.ceil((deadline - now) / 1000)) })}
       </p> : <Button disabled={busy || !inWindow} onClick={() => void act("start")}>{inWindow ? t("start") : t("outsideWindow")}</Button>}
+      {view.attempt && !view.result && !view.attempt.autoSubmitEnabled && !expired && <Alert type="warning" showIcon title={t("legacyAttempt")} />}
+      {view.attempt && !view.result && <div role="status" aria-live="polite">
+        <Alert showIcon type={saveState === "failed" || saveState === "conflict" ? "warning" : saveState === "saved" ? "success" : "info"}
+          title={t(saveText)} description={saveState === "failed" ? saveError : view.draft?.savedAt ? new Date(view.draft.savedAt).toLocaleTimeString() : undefined}
+          action={saveState === "conflict" ? <Button variant="outline" disabled={busy} onClick={() => void load()}>{t("reloadDraft")}</Button>
+            : saveState === "failed" && !expired ? <Button variant="outline" disabled={busy} onClick={() => void save()}>{t("draftRetry")}</Button> : undefined} />
+      </div>}
       {view.questions.map((q, i) => {
         const result = view.result?.answers.find(a => a.questionId === q.id);
         const value = result?.answer ?? answers[q.id] ?? [];

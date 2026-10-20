@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 旧身份头不是凭据；续期链与机器码在无任何其他凭据时可独立完成。
  */
 @SpringBootTest(properties = {
+        "lqedu.exams.auto-submit-enabled=false",
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
         "spring.flyway.enabled=false",

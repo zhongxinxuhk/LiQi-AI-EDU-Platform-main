@@ -18,17 +18,22 @@ public final class ExamWorkflowDto {
     public record Question(UUID id, String type, String stem, List<String> options, BigDecimal score) {}
     public record TeacherQuestion(UUID id, String type, String stem, List<String> options,
                                   BigDecimal score, List<String> referenceAnswer) {}
-    public record Attempt(OffsetDateTime startedAt, OffsetDateTime deadlineAt) {}
+    public record Attempt(OffsetDateTime startedAt, OffsetDateTime deadlineAt, boolean autoSubmitEnabled) {}
     public record AnswerInput(UUID questionId, List<String> answer) {}
-    public record Submit(List<AnswerInput> answers) {}
+    public record Draft(long revision, OffsetDateTime savedAt, List<AnswerInput> answers) {}
+    public record SaveDraft(Long revision, List<AnswerInput> answers) {}
+    public record Submit(Long revision, List<AnswerInput> answers) {
+        public Submit(List<AnswerInput> answers) { this(0L, answers); }
+    }
+    public record DueAttempt(UUID examId, UUID studentId) {}
     public record ReviewScore(UUID questionId, BigDecimal score) {}
     public record Review(List<ReviewScore> scores) {}
     public record ReviewView(Paper exam, UUID studentId, List<TeacherQuestion> questions, Result result) {}
     public record AnswerResult(UUID questionId, List<String> answer, BigDecimal score) {}
     public record Result(UUID id, String status, BigDecimal score, OffsetDateTime submittedAt,
-                         List<AnswerResult> answers) {}
+                         List<AnswerResult> answers, String submissionSource) {}
     public record StudentView(Paper exam, Attempt attempt, OffsetDateTime serverNow,
-                              List<Question> questions, Result result) {}
+                              List<Question> questions, Result result, Draft draft) {}
     public record SubmissionSummary(UUID studentId, String studentName, String status,
                                     BigDecimal score, OffsetDateTime submittedAt) {}
     public record TeacherView(Paper exam, List<TeacherQuestion> questions,

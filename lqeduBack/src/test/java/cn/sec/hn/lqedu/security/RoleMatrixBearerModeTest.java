@@ -70,6 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 绝不允许这些请求触达开发者本机的真实 PG（既有测试约定）。
  */
 @SpringBootTest(properties = {
+        "lqedu.exams.auto-submit-enabled=false",
         "lqedu.middleware.verify-on-startup=false",
         "lqedu.security.credential-check.enabled=false",
         "spring.flyway.enabled=false",
@@ -191,6 +192,7 @@ class RoleMatrixBearerModeTest {
             GET /api/admin/students/{studentId}/exams/{examId}|RequireSelfOrAdmin(studentId)
             POST /api/admin/students/{studentId}/exams/{examId}/start|RequireSelfOrAdmin(studentId)
             POST /api/admin/students/{studentId}/exams/{examId}/submissions|RequireSelfOrAdmin(studentId)
+            PUT /api/admin/students/{studentId}/exams/{examId}/draft|RequireSelfOrAdmin(studentId)
             GET /api/admin/students/{studentId}/labs/{labId}|RequireSelfOrAdmin(studentId)
             GET /api/admin/students/{studentId}/labs|RequireSelfOrAdmin(studentId)
             GET /api/admin/students/{studentId}/notifications/unread-count|RequireSelfOrAdmin(studentId)

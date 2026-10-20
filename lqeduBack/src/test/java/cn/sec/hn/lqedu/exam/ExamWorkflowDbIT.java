@@ -22,12 +22,23 @@ class ExamWorkflowDbIT {
     static EmbeddedPostgres pg;
     static JdbcTemplate jdbc;
     static ExamWorkflowService service;
+    static UUID legacyExam,legacyStudent,legacySubmitted;
     UUID teacher,student,course;
     @BeforeAll static void database() throws Exception {
         pg=EmbeddedPostgres.builder().setPort(0).setLocaleConfig("locale","C").start();
         var ds=pg.getPostgresDatabase();jdbc=new JdbcTemplate(ds);
-        Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration").target("28").load().migrate();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM edu_exam_attempt",Integer.class)).isZero();
+        // 从真实 V28 数据升级，确保旧逾期尝试不会被自动补交空卷。
+        UUID oldCourse=UUID.randomUUID();legacyExam=UUID.randomUUID();
+        legacyStudent=user("student");legacySubmitted=user("student");
+        jdbc.update("INSERT INTO edu_course(id,code,name,status) VALUES(?,?,?,'ACTIVE')",oldCourse,oldCourse.toString(),"升级前课程");
+        jdbc.update("INSERT INTO edu_exam(id,course_id,title,status,start_at,end_at,duration_minutes,total_score) VALUES(?,?,?,'PUBLISHED',now()-interval '2 hours',now()-interval '1 hour',30,10)",
+                legacyExam,oldCourse,"升级前考试");
+        for(var oldStudent:List.of(legacyStudent,legacySubmitted)) jdbc.update(
+                "INSERT INTO edu_exam_attempt(exam_id,student_id,started_at,deadline_at) VALUES(?,?,now()-interval '2 hours',now()-interval '1 hour')",legacyExam,oldStudent);
+        jdbc.update("INSERT INTO edu_exam_submission(id,exam_id,student_id,status,score) VALUES(?,?,?,'AUTO_GRADED',10)",UUID.randomUUID(),legacyExam,legacySubmitted);
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
         var target=new ExamWorkflowService(new ExamWorkflowRepository(jdbc),new CourseRepository(jdbc),new IamRepository(jdbc));
         var factory=new ProxyFactory(target);
         factory.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(ds),new AnnotationTransactionAttributeSource()));
@@ -191,5 +202,142 @@ class ExamWorkflowDbIT {
         status(()->service.create(teacher,input(List.of(q("SINGLE_CHOICE",List.of("3"))))),HttpStatus.BAD_REQUEST);
         status(()->service.create(teacher,input(List.of())),HttpStatus.BAD_REQUEST);
         assertThat(service.teacherList(teacher,1,20)).isEmpty();
+    }
+    void expire(UUID id) {
+        jdbc.update("UPDATE edu_exam_attempt SET started_at=now()-interval '32 minutes',deadline_at=now()-interval '2 minutes' WHERE exam_id=?",id);
+    }
+    @Test void upgradeDoesNotRetroactivelySubmitLegacyAttemptsOrChangeExistingGrades() {
+        var repository=new ExamWorkflowRepository(jdbc);
+        assertThat(repository.attempt(legacyExam,legacyStudent).autoSubmitEnabled()).isFalse();
+        assertThat(repository.dueAttempts(100)).doesNotContain(new DueAttempt(legacyExam,legacyStudent));
+        assertThat(service.autoSubmit(legacyExam,legacyStudent)).isFalse();
+        assertThat(repository.result(legacyExam,legacyStudent)).isNull();
+        assertThat(repository.result(legacyExam,legacySubmitted).score()).isEqualByComparingTo("10");
+        assertThat(jdbc.queryForObject("SELECT completed_at FROM edu_exam_attempt WHERE exam_id=? AND student_id=?",OffsetDateTime.class,legacyExam,legacySubmitted)).isNotNull();
+    }
+    @Test void legacyActiveAttemptOptsIntoTimeoutCollectionOnlyAfterSuccessfulSave() {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true"))));
+        var view=service.start(student,id);
+        assertThat(view.attempt().autoSubmitEnabled()).isTrue();
+        jdbc.update("UPDATE edu_exam_attempt SET auto_submit_enabled=FALSE WHERE exam_id=?",id);
+        assertThat(service.studentDetail(student,id).attempt().autoSubmitEnabled()).isFalse();
+        service.saveDraft(student,id,new SaveDraft(0L,answers(view,List.of(List.of("true"))).answers()));
+        assertThat(service.studentDetail(student,id).attempt().autoSubmitEnabled()).isTrue();
+        expire(id);assertThat(service.autoSubmit(id,student)).isTrue();
+        assertThat(service.studentDetail(student,id).result().score()).isEqualByComparingTo("10");
+    }
+    @Test void draftSurvivesReloadWithoutResettingTimerOrLosingCodeWhitespace() {
+        UUID id=published(List.of(q("PROGRAMMING",List.of()),q("TRUE_FALSE",List.of("true"))));
+        var view=service.start(student,id);
+        var input=answers(view,List.of(List.of("  def f():\n    return 1\n"),List.of("true"))).answers();
+        var draft=service.saveDraft(student,id,new SaveDraft(0L,input));
+        assertThat(draft.revision()).isEqualTo(1);
+        assertThat(draft.savedAt()).isNotNull();
+        var reloaded=service.studentDetail(student,id);
+        assertThat(reloaded.draft()).isEqualTo(draft);
+        assertThat(reloaded.attempt()).isEqualTo(view.attempt());
+        assertThat(service.start(student,id).draft()).isEqualTo(draft);
+        var result=service.submit(student,id,new Submit(1L,input)).result();
+        assertThat(result.answers().get(0).answer()).containsExactly("  def f():\n    return 1\n");
+        assertThat(result.submissionSource()).isEqualTo("MANUAL");
+        assertThat(service.studentDetail(student,id).draft()).isNull();
+        status(()->service.saveDraft(student,id,new SaveDraft(1L,input)),HttpStatus.CONFLICT);
+    }
+    @Test void draftsEnforceIdentityMembershipAttemptAndVersion() {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true"))));
+        var empty=new SaveDraft(0L,List.of());
+        status(()->service.saveDraft(student,id,empty),HttpStatus.CONFLICT);
+        status(()->service.saveDraft(user("student"),id,empty),HttpStatus.NOT_FOUND);
+        status(()->service.saveDraft(teacher,id,empty),HttpStatus.FORBIDDEN);
+        var view=service.start(student,id);
+        status(()->service.saveDraft(student,id,new SaveDraft(null,List.of())),HttpStatus.BAD_REQUEST);
+        status(()->service.saveDraft(student,id,new SaveDraft(0L,List.of(new AnswerInput(UUID.randomUUID(),List.of())))),HttpStatus.BAD_REQUEST);
+        status(()->service.saveDraft(student,id,new SaveDraft(0L,answers(view,List.of(List.of("invalid"))).answers())),HttpStatus.BAD_REQUEST);
+        assertThat(service.studentDetail(student,id).draft().revision()).isZero();
+        var saved=service.saveDraft(student,id,new SaveDraft(0L,answers(view,List.of(List.of("true"))).answers()));
+        status(()->service.saveDraft(student,id,empty),HttpStatus.CONFLICT);
+        status(()->service.submit(student,id,new Submit(List.of())),HttpStatus.CONFLICT);
+        assertThat(service.studentDetail(student,id).draft()).isEqualTo(saved);
+        expire(id);
+        status(()->service.saveDraft(student,id,new SaveDraft(1L,List.of())),HttpStatus.CONFLICT);
+        assertThat(service.studentDetail(student,id).draft()).isEqualTo(saved);
+    }
+    @Test void concurrentDraftSavesRejectStaleTabInsteadOfOverwriting() throws Exception {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true"))));
+        var view=service.start(student,id);
+        ExecutorService pool=Executors.newFixedThreadPool(2);CountDownLatch gate=new CountDownLatch(1);
+        Callable<Integer> action=()->{gate.await();try{service.saveDraft(student,id,new SaveDraft(0L,answers(view,List.of(List.of("true"))).answers()));return 200;}catch(ApiException e){return e.status().value();}};
+        try {
+            var a=pool.submit(action);var b=pool.submit(action);gate.countDown();
+            assertThat(List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);
+            assertThat(service.studentDetail(student,id).draft().revision()).isEqualTo(1);
+        } finally {pool.shutdownNow();}
+    }
+    @Test void backgroundWorkerSubmitsSavedAnswersWithoutBrowserAndKeepsManualReview() {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true")),q("SUBJECTIVE",List.of())));
+        var view=service.start(student,id);
+        service.saveDraft(student,id,new SaveDraft(0L,answers(view,List.of(List.of("true"),List.of("真实论述"))).answers()));
+        assertThat(service.autoSubmit(id,student)).isFalse();
+        expire(id);
+        var deadline=service.studentDetail(student,id).attempt().deadlineAt();
+        // 新建 worker 模拟进程重启，任务从数据库扫描恢复，不依赖浏览器或内存队列。
+        new ExamAutoSubmitJob(new ExamWorkflowRepository(jdbc),service).runBatch();
+        var result=service.studentDetail(student,id).result();
+        assertThat(result.submissionSource()).isEqualTo("TIMEOUT");
+        assertThat(result.submittedAt()).isEqualTo(deadline);
+        assertThat(result.status()).isEqualTo("PENDING_REVIEW");
+        assertThat(result.score()).isNull();
+        assertThat(result.answers().get(0).score()).isEqualByComparingTo("10");
+        assertThat(result.answers().get(1).answer()).containsExactly("真实论述");
+        var reviewed=service.review(teacher,id,student,new Review(List.of(new ReviewScore(view.questions().get(1).id(),new BigDecimal("8")))));
+        assertThat(reviewed.result().score()).isEqualByComparingTo("18");
+        assertThat(reviewed.result().submissionSource()).isEqualTo("TIMEOUT");
+        assertThat(service.autoSubmit(id,student)).isFalse();
+    }
+    @Test void overdueUnansweredAttemptIsCollectedButUnstartedStudentIsNotSubmitted() {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true"))));
+        assertThat(service.autoSubmit(id,student)).isFalse();
+        assertThat(service.studentDetail(student,id).result()).isNull();
+        service.start(student,id);expire(id);
+        assertThat(service.autoSubmit(id,student)).isTrue();
+        assertThat(service.studentDetail(student,id).result().score()).isEqualByComparingTo("0");
+    }
+    @Test void timeoutAndLateManualSubmissionProduceOnlySavedAnswersOnce() throws Exception {
+        UUID id=published(List.of(q("TRUE_FALSE",List.of("true"))));
+        var view=service.start(student,id);
+        service.saveDraft(student,id,new SaveDraft(0L,answers(view,List.of(List.of("false"))).answers()));
+        expire(id);
+        ExecutorService pool=Executors.newFixedThreadPool(3);CountDownLatch gate=new CountDownLatch(1);
+        try {
+            Callable<Boolean> auto=()->{gate.await();return service.autoSubmit(id,student);};
+            var a=pool.submit(auto);var b=pool.submit(auto);
+            var manual=pool.submit(()->{gate.await();try{service.submit(student,id,new Submit(1L,answers(view,List.of(List.of("true"))).answers()));return 200;}catch(ApiException e){return e.status().value();}});
+            gate.countDown();
+            assertThat(List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);
+            assertThat(manual.get(15,TimeUnit.SECONDS)).isEqualTo(409);
+            var result=service.studentDetail(student,id).result();
+            assertThat(result.score()).isEqualByComparingTo("0");
+            assertThat(result.answers().get(0).answer()).containsExactly("false");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM edu_exam_submission WHERE exam_id=?",Integer.class,id)).isEqualTo(1);
+        } finally {pool.shutdownNow();}
+    }
+    @Test void failedAutoSubmitRollsBackAndDoesNotBlockOtherAttemptsThenRetries() {
+        UUID bad=published(List.of(q("TRUE_FALSE",List.of("true"))));
+        var view=service.start(student,bad);
+        service.saveDraft(student,bad,new SaveDraft(0L,answers(view,List.of(List.of("true"))).answers()));expire(bad);
+        UUID good=published(List.of(q("TRUE_FALSE",List.of("false"))));
+        service.start(student,good);expire(good);
+        var worker=new ExamAutoSubmitJob(new ExamWorkflowRepository(jdbc),service);
+        jdbc.execute("ALTER TABLE edu_exam_answer ADD CONSTRAINT test_reject_auto CHECK (answer <> '[\"true\"]'::jsonb) NOT VALID");
+        try {
+            worker.runBatch();
+            assertThat(service.studentDetail(student,bad).result()).isNull();
+            assertThat(service.studentDetail(student,bad).draft().revision()).isEqualTo(1);
+            assertThat(service.studentDetail(student,good).result()).isNotNull();
+            assertThat(new ExamWorkflowRepository(jdbc).dueAttempts(100)).doesNotContain(new DueAttempt(bad,student));
+        } finally {jdbc.execute("ALTER TABLE edu_exam_answer DROP CONSTRAINT test_reject_auto");}
+        jdbc.update("UPDATE edu_exam_attempt SET auto_submit_retry_at=now()-interval '1 second' WHERE exam_id=?",bad);
+        worker.runBatch();
+        assertThat(service.studentDetail(student,bad).result().score()).isEqualByComparingTo("10");
     }
 }
