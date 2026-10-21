@@ -17,8 +17,8 @@
 ## 快速开始（本地）
 
 1. **中间件**：见 `docker/README.md`（或 `docs/后端中间件Docker启动文档.md`）—— PG `7432` / Redis `8379` / RabbitMQ `7672`（管理台 `17672`）。
-2. **后端**：复制 `lqeduBack/.env.example` → `lqeduBack/.env.local` 填值，然后 `cd lqeduBack && mvn spring-boot:run`（`8080`）。
-3. **前端**：复制 `lqedu-frontend/.env.example` → `lqedu-frontend/.env.local` 填值，然后 `cd lqedu-frontend && npm install && npm run dev`（`3000`）。
+2. **后端**：按 `lqeduBack/.env.example` 将配置注入进程环境（IDE 的 Environment variables / 部署平台 Secret）；仅复制 `.env.local` 不会被 Spring Boot 自动加载。Git Bash 的加载命令见示例文件。然后 `cd lqeduBack && mvn spring-boot:run`（`8080`）。
+3. **前端**：复制 `lqedu-frontend/.env.example` → `lqedu-frontend/.env.local` 填值，然后 `cd lqedu-frontend && npm ci && npm run dev`（`3000`）。
 4. 环境变量含义、生产必填项与「开发能跑、生产会挂」的坑：见 **`docs/环境变量总表.md`**。
 
 ## 交接必读（接手团队先看这三份）
@@ -32,6 +32,8 @@
 | 文档 | 性质 |
 |---|---|
 | `docs/硬编码数据全量替换方案.md` §5.1 | **开发进度唯一台账**（滚动）；被问「做到哪了」先看它 |
+| `CONTRIBUTING.md`、`docs/协作与发布基线.md` | dev 整合规则、工具版本、迁移保护、统一门禁及发布登记 |
+| `docs/多分支项目进度核查与后续计划-20261021.md` | 四个远端分支核查、main 改动取舍与后续顺序（历史快照） |
 | `docs/对接规格书.md`、`docs/环境变量总表.md` | 交接口径（滚动） |
 | `docs/BFF全路由冒烟交付与自检报告.md`、`docs/第3期交付与自检报告.md` 等 | 交付自检记录（历史快照） |
 | `docs/AntDesign重构与考试闭环交付-20261015.md` | 三端统一组件、考试流程、验收与剩余边界 |
@@ -42,5 +44,6 @@
 
 ## 提交前门禁
 
-- 后端：`cd lqeduBack && mvn verify`（含嵌入式 PostgreSQL 集成测试）
-- 前端：`cd lqedu-frontend && npm test && npx tsc --noEmit && npm run lint && npm run build`
+统一入口：仓库根目录 `node scripts/verify-release.mjs`。使用 JDK 17、Maven 3.9.x、Node 24.x；依赖按 npm 锁文件安装。
+
+包含迁移/敏感文件检查、门禁自身测试、后端 `mvn verify`、前端 `npm ci` / 测试 / 类型 / Lint / build、浏览器 fixture 冒烟。浏览器依赖配置和发布验收边界见 [协作与发布基线](docs/协作与发布基线.md)。快速静态检查：`node scripts/check-baseline.mjs`。

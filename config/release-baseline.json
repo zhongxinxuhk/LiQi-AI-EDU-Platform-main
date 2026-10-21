@@ -1,0 +1,42 @@
+{
+  "integrationBranch": "dev",
+  "sourceCommit": "f492e5b29ffe62ba490b55d0603d9560dfb22ec2",
+  "javaMajor": 17,
+  "nodeMajor": 24,
+  "mavenSeries": "3.9",
+  "migrations": {
+    "lastVersion": 29,
+    "normalization": "CRLF to LF before SHA-256",
+    "sha256": {
+      "V10__assignments.sql": "6a2b6536b24f2c4d5652c91007e4ddd1629e1b2bb692c5d9eb3b208f1eb23adf",
+      "V11__grading.sql": "ca9e2ad9a6a42a36b54aabe03b7ca26e4d18ede64df0922fc5ed4688ffa12936",
+      "V12__notifications.sql": "f66047a61c9f10f14af11b9ad89e915f077dd984fc87a47bd73c29f8618c39b5",
+      "V13__ai_training.sql": "d7de0415f9b91e78310be541daeebe7e5396d9d47d96bde985150f39cc01082b",
+      "V14__user_preference_and_schedule.sql": "4aee3e1009cb0861377302c3c70875302fe0d8bebccf53721265bbffc355e600",
+      "V15__learning_event.sql": "527aeb7e3cbbb1be1676868303c47393ad5978ccbe6396e4c2f0681e51cea815",
+      "V16__alerts.sql": "cd0c6457ce6357d0c1ce4e75b1eb7c1bc207c755554f4016ab2518353c0514e5",
+      "V17__course_templates.sql": "a1d2aa92fbdea83ab83d462e22687ed303bc4266b2c43ccc9e377cac8b2b5fef",
+      "V18__compliance_items.sql": "d2364c4c66e4e7215283dfd3f14c44a0d182b61ee71693e6783a8c98e17ad6b4",
+      "V19__platform_settings.sql": "56092f38e4eed8dccddcfd6bc1095fb6ee1ed67087b1d6463c910ba6b3214f54",
+      "V1__iam_auth.sql": "3c66e82e66448f4cfc7310133621c02630379db175eb1d6fdee612f7ce7ee61d",
+      "V20__exams.sql": "c4c96722b2d7c7949251583b2ddb61c9a1ff3134fc86ab41ab91bc9513c412d5",
+      "V21__competitions.sql": "217737136480349250185a5ef3e4201a07b1fed09c891ef15bee3a72bb0f0a61",
+      "V22__applications.sql": "bcfdbd2e33d35c801aaf483f20819cdd55ffcad03088778a4ae354daa89f9640",
+      "V23__infra_resources.sql": "051df849f38c619fda45b27513a085769836813e71b5e0f26abafbefba5822e4",
+      "V24__auth_session_state.sql": "eaa06bae1f35d7491d1e10f10345a4122ef704f4f53b021d565b368c103235e3",
+      "V25__auth_active_login_per_account.sql": "cb20fb9d25b7ad848b30b959d572e78db8215f301cd1b03bf3fd09623bf13484",
+      "V26__user_two_factor.sql": "05dd29a044dfd9bfcf4d5c1d1d1dbda84884b32e05116c26cff14439ede789e1",
+      "V27__user_avatar.sql": "b33726a506b9c68c5a0093a94bfab6d88eadfa58342d76de82c68d32a5c87e8a",
+      "V28__exam_attempts.sql": "1c01ba151b240b918dba96281f447b1ee2161ddb4e6e2747266b562c909dfc4a",
+      "V29__exam_answer_drafts.sql": "5b07d68586bab231864e7e2b9ec8d66b823260c1a60c760e895934d1678d280a",
+      "V2__academic_organization.sql": "01d74d0b57ea941d275b2388d6b11111e5fbc1ab785acac6a22bc08536462d12",
+      "V3__smtp_email_registration.sql": "5b6c58cc850d45994a622cafd24fbad1dfcf2f57166da89d80106132206d210f",
+      "V4__audit_logs.sql": "a12a77f87db3487fbbe9dca75defdd4fb4818ddab3bae7cb79eb61f77b6bfd18",
+      "V5__multi_smtp_imap_config.sql": "856f23ff16a584422d4b2c3f538a9e49d8593b9a616900b26b1328f4271a3a86",
+      "V6__smtp_purposes.sql": "53aacd2d004e06c59e048906a2e647ad70ed87cff42dedea36a172f881e7058d",
+      "V7__courses.sql": "58e00ebeadda665bda87058d0827671a890897febcfc41ad3762526a1094ee7f",
+      "V8__course_curriculum.sql": "2af3419a481a566cc1ca8ef590065cc2cae2a57a2bfa677430f25ee4e04d917b",
+      "V9__lab_templates.sql": "a74452f45c069bb4c382e6809513f70b91df207d659d5fd1dfdc22933b911536"
+    }
+  }
+}

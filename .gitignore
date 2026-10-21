@@ -12,3 +12,10 @@ docker/data/
 docker/.env
 # WorkBuddy / Trae 会话记忆目录（会话记忆永不入库；防外部工具误暂存）
 .workbuddy/
+
+# Local verification evidence and editor/team session artifacts
+.release-evidence/
+.team-reports/
+.idea/
+.env.*
+!.env.example

@@ -4,6 +4,8 @@ PostgreSQL 使用 Docker 命名卷 `lqedu_postgres_data` 保存数据。命名�
 
 ## 新部署
 
+先复制 `.env.example` 为 `.env`，替换所有 `REPLACE_ME` 占位值；数据库、Redis、RabbitMQ 账号须与后端环境变量对应。已有命名卷的实例需要按服务自身方式变更账号，不能仅改 `.env` 并重建容器就视为完成密码轮换。
+
 在本目录执行：
 
 ```sh

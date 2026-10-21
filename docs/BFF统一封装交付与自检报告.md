@@ -267,7 +267,7 @@ node D:/lqedu-test/bff-smoke/fake-backend.mjs            # 监听 127.0.0.1:8082
 
 # 2) 生产服务（密钥需与自签脚本一致）
 cd lqedu-frontend
-SESSION_SECRET='bff-smoke-secret-9f3a71c4d28b46e5b0af' \
+# 先通过进程环境注入一次性测试 SESSION_SECRET（至少 32 字符），不要使用固定密钥。
 BACKEND_API_PUBLIC_URL='http://127.0.0.1:8082' \
 node node_modules/next/dist/bin/next start -p 3100
 
