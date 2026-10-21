@@ -34,9 +34,10 @@ try {
   evidence.maven = version.replace(/\x1b\[[0-9;]*m/g, '');
   if (!/Apache Maven 3\.9\./.test(evidence.maven) || !/Java version: 17[.,]/.test(evidence.maven)) throw new Error('Gate requires Maven 3.9.x running on JDK 17');
   run('baseline-tests', process.execPath, ['--test', 'scripts/check-baseline.test.mjs']);
-  run('backend-verify', 'mvn', ['-B', 'verify'], path.join(root, 'lqeduBack'));
   const frontend = path.join(root, 'lqedu-frontend');
   run('frontend-install', 'npm', ['ci'], frontend);
+  run('dependency-audit', 'npm', ['audit', '--audit-level=high', '--json'], frontend);
+  run('backend-verify', 'mvn', ['-B', 'verify'], path.join(root, 'lqeduBack'));
   run('frontend-test', 'npm', ['test'], frontend);
   run('frontend-types', 'npx', ['--no-install', 'tsc', '--noEmit'], frontend);
   run('frontend-lint', 'npm', ['run', 'lint'], frontend);

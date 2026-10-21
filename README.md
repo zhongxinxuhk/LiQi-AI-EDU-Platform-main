@@ -46,4 +46,4 @@
 
 统一入口：仓库根目录 `node scripts/verify-release.mjs`。使用 JDK 17、Maven 3.9.x、Node 24.x；依赖按 npm 锁文件安装。
 
-包含迁移/敏感文件检查、门禁自身测试、后端 `mvn verify`、前端 `npm ci` / 测试 / 类型 / Lint / build、浏览器 fixture 冒烟。浏览器依赖配置和发布验收边界见 [协作与发布基线](docs/协作与发布基线.md)。快速静态检查：`node scripts/check-baseline.mjs`。
+包含迁移/敏感文件检查、门禁自身测试、`npm ci` 与依赖审计（high/critical 阻断）、后端 `mvn verify`、前端测试 / 类型 / Lint / build、浏览器 fixture 冒烟。浏览器依赖配置和发布验收边界见 [协作与发布基线](docs/协作与发布基线.md)。快速静态检查：`node scripts/check-baseline.mjs`。
