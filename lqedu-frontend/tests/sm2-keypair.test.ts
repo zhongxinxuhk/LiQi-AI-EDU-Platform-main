@@ -8,6 +8,23 @@ const SM2_ORDER = "fffffffeffffffffffffffffffffffff7203df6b21c6052b53bbf40939d54
 const SM2_ORDER_MINUS_ONE = SM2_ORDER.slice(0, -1) + "2";
 
 describe("deriveSm2Keypair（P1-12：SM2 密钥对确定性派生）", () => {
+  it("升级后保留 0.4.x 的部署密钥派生结果，并可解密旧版密文", () => {
+    // 升级前用公开的单测种子生成；不是部署凭据。
+    const pair = deriveSm2Keypair("unit-test-seed-0123456789abcdef");
+    expect(pair.publicKey).toBe("0445f57e5078913f3e70897a2a8ec0fd6804422c54fcca0d6390a91156251b45bb1e75cc87c3325c6031048c286e6994308c27cdbf37c01c6c2217369ef6dae4c9");
+    const legacyCipher = "7eb6ffbfab0a761592ffae4ca6fdb68b2ae116f55f6a3c0b8a496ab572aab4e93c979ef8eb619babf887f3ccca07658a38ca38e07c5faf33e0dcba9562986d8184bc4a4160fd1bc9fbd2b406f52260dc57acd8e0ef309cc2160ed32be23b5023d65efb5315ac96323edac758b61606f6ecd37e63c23f52e18a";
+    expect(sm2.doDecrypt(legacyCipher, pair.privateKey, 1)).toBe("legacy-login-key-material");
+  });
+
+  it("同一明文的加密使用不同临时密钥且均可恢复", () => {
+    const pair = deriveSm2Keypair("unit-test-seed-0123456789abcdef");
+    const first = sm2.doEncrypt("登录加密往返", pair.publicKey, 1);
+    const second = sm2.doEncrypt("登录加密往返", pair.publicKey, 1);
+    expect(first).not.toBe(second);
+    expect(sm2.doDecrypt(first, pair.privateKey, 1)).toBe("登录加密往返");
+    expect(sm2.doDecrypt(second, pair.privateKey, 1)).toBe("登录加密往返");
+  });
+
   it("同一种子恒定派生出同一密钥对（多实例 / 重启一致）", () => {
     expect(deriveSm2Keypair("unit-test-seed-0123456789abcdef"))
       .toEqual(deriveSm2Keypair("unit-test-seed-0123456789abcdef"));

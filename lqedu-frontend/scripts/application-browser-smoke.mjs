@@ -23,6 +23,9 @@ const studentExam = () => ({ exam: exam.exam, serverNow: new Date().toISOString(
   draft: attempt && !result ? draft : null,
   questions: attempt ? exam.questions.map(q => ({ id:q.id,type:q.type,stem:q.stem,options:q.options,score:q.score })) : [] });
 const secret = crypto.randomBytes(48).toString("hex");
+const loginPassword = crypto.randomBytes(24).toString("hex");
+const challenges = new Map();
+let passwordLogins = 0;
 let application;
 let creates = 0;
 let reviews = 0;
@@ -35,6 +38,27 @@ const fixture = http.createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : null;
+  if (url.pathname === "/api/admin/auth/challenges" && req.method === "POST") {
+    challenges.set(body.challengeId, body);
+    return send({}, 201);
+  }
+  const challengeMatch = /^\/api\/admin\/auth\/challenges\/([^/]+)\/consume$/.exec(url.pathname);
+  if (challengeMatch) {
+    const challenge = challenges.get(challengeMatch[1]);
+    if (!challenge) return send({ message: "Challenge expired" }, 404);
+    challenges.delete(challengeMatch[1]);
+    return send({ nonce: challenge.nonce, role: challenge.role });
+  }
+  if (url.pathname === "/api/auth/password-login") {
+    assert.equal(body.username, "smoke-student");
+    assert.equal(body.password, loginPassword);
+    assert.equal(body.purpose, "login");
+    assert.ok(body.deviceId);
+    passwordLogins++;
+    return send({ userId: studentId, username: "smoke-student", roles: ["student"], status: "ACTIVE",
+      authTokens: { accessToken: "smoke-student", refreshToken: "smoke-refresh" } });
+  }
+  if (url.pathname === "/api/admin/auth/session-guard") return send({ ok: true });
   const role = req.headers.authorization === "Bearer smoke-admin" ? "admin" : req.headers.authorization === "Bearer smoke-teacher" ? "teacher" : "student";
   if (url.pathname.startsWith("/api/admin/iam/users/")) return send({
     userId: role === "admin" ? adminId : role === "teacher" ? teacherId : studentId, username: role, roles: [role], status: "ACTIVE",
@@ -140,13 +164,29 @@ async function main() {
     const errors = [];
     async function context(role) {
       const ctx = await browser.newContext();
-      await ctx.addCookies([{ name: "session", value: token(role), url: base, httpOnly: true, sameSite: "Lax" }]);
+      if (role !== "student") await ctx.addCookies([{ name: "session", value: token(role), url: base, httpOnly: true, sameSite: "Lax" }]);
       const page = await ctx.newPage();
       page.on("pageerror", error => errors.push(error.message));
       return { ctx, page };
     }
     const { ctx: student, page: sp } = await context("student");
     const { page: ap } = await context("admin");
+    // Exercise the shipped browser bundle, real SM2/SM4 envelope and Next login BFF.
+    // Only Java identity/challenge persistence is replaced by the fixture above.
+    await sp.goto(`${base}/login`);
+    await sp.getByTitle("账号密码", { exact: true }).click();
+    await sp.locator('input[autocomplete="username"]').fill("smoke-student");
+    await sp.locator('input[autocomplete="current-password"]').fill(loginPassword);
+    await sp.getByRole("checkbox").first().check();
+    const loginResponse = sp.waitForResponse(response => response.url() === `${base}/api/auth/login` && response.request().method() === "POST");
+    await sp.locator('button[type="submit"]').click();
+    const login = await loginResponse;
+    assert.equal(login.status(), 200);
+    assert.equal((await login.json()).success, true);
+    await sp.waitForURL(/\/student(?:\/|$)/);
+    assert.equal(passwordLogins, 1);
+    assert.equal(challenges.size, 0);
+    assert.ok((await student.cookies()).some(cookie => cookie.name === "session" && cookie.httpOnly));
     await sp.goto(`${base}/student/applications`);
     await sp.getByText("暂无相关申请记录", { exact: true }).waitFor();
     await sp.getByRole("button", { name: "新建申请", exact: true }).click();
@@ -340,7 +380,7 @@ async function main() {
     await sp.getByText("本次历史考试已截止，且未启用答案保存与到时收卷。系统不会补交空卷，请联系教师核实。",{exact:true}).waitFor();
     assert.equal(await sp.getByRole("button",{name:"确认交卷（不可修改）",exact:true}).isDisabled(),true);
     assert.deepEqual(errors, []);
-    console.log("PASS: application workflow; exam create/publish/draft/reload/retry/lost-response/in-flight-edits/multi-tab/submit/review/timeout/legacy; three mobile layouts; zero browser exceptions");
+    console.log("PASS: encrypted browser login and session; application workflow; exam create/publish/draft/reload/retry/lost-response/in-flight-edits/multi-tab/submit/review/timeout/legacy; three mobile layouts; zero browser exceptions");
   } finally {
     if (browser) await browser.close();
     next.kill();
