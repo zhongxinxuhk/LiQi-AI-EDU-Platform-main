@@ -17,15 +17,11 @@ ${AnsiColor.DEFAULT}/**
  # Copyright (c) 2025-2026 sec.hn.cn x agisec.ac.cn.
  # All rights reserved. 版权所有 (c) 2025-2026 海口希灵赛斯网络科技有限责任公司 x 通用人工智能安全研究所。
  # Website: https://sec.hn.cn | Email: mail@sec.hn.cn ｜ Author：sec.hn.cn x agisec.ac.cn
- # NOTICE: This software and its documentations are the confidential and
- # proprietary information of sec.hn.cn x agisec.ac.cn.
- # Unauthorized copying, modification, or distribution of this file, via any
- # medium, is strictly prohibited.
- # 注意：本软件及其相关文档属于 海口希灵赛斯网络科技有限责任公司 x 通用人工智能安全研究所 的机密且私有资产。
- # 未经本单位书面授权，严禁通过任何媒介进行非法复制、修改、分发或传播。
- # The intellectual and technical concepts contained herein are protected by
- # trade secret and copyright law.
- # 本文件包含的知识产权与技术方案受国家商业秘密法及著作权法保护。
+ # NOTICE: This software is source-available under the LiQi AI EDU Platform
+ # Non-Commercial License 1.0. Commercial use requires prior written permission.
+ # 注意：本软件依据《砺器 AI 实训平台非商业许可协议 1.0》开放源码，禁止商业用途；
+ # 商业使用须事先取得书面授权。分发或部署须在显著位置保留来源与开发者署名，不得移除。
+ # See LICENSE for full terms. 完整条款见仓库根目录 LICENSE。
  # =================================================================================｜
 
 ${AnsiColor.BRIGHT_YELLOW}
