@@ -1,0 +1,166 @@
+"use client";
+
+import { sm2, sm3, sm4 } from "sm-crypto";
+import type { UserRole } from "@/shared/types/auth";
+
+export type LoginRole = Extract<UserRole, "student" | "teacher" | "admin">;
+
+export interface AuthChallenge {
+  challengeId: string;
+  publicKey: string;
+  nonce: string;
+  expiresAt: string;
+  sessionPolicy: "single-device" | "allow-multiple";
+}
+
+export interface SecureLoginEnvelope {
+  challengeId: string;
+  algorithm: "SM2-SM4";
+  cipherMode: "C1C3C2";
+  encryptedKey: string;
+  encryptedPayload: string;
+  digest: string;
+}
+
+export interface LoginConflict {
+  code: "SESSION_CONFLICT";
+  message: string;
+  deviceLabel?: string;
+  lastSeenAt?: string;
+}
+
+interface CredentialPayload {
+  username: string;
+  password: string;
+  role: LoginRole;
+  deviceId: string;
+  deviceLabel: string;
+  remember: boolean;
+  challengeId: string;
+  nonce: string;
+  issuedAt: string;
+}
+
+function randomHex(bytes: number) {
+  const values = new Uint8Array(bytes);
+  crypto.getRandomValues(values);
+  return Array.from(values, (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+export async function getDeviceId() {
+  const key = "lqedu_device_id";
+  const existing = localStorage.getItem(key);
+  if (existing) return existing;
+
+  const deviceId = randomHex(16);
+  localStorage.setItem(key, deviceId);
+  return deviceId;
+}
+
+export function getDeviceLabel() {
+  const platform = navigator.platform || "Unknown";
+  const browser = navigator.userAgent.includes("Edg")
+    ? "Edge"
+    : navigator.userAgent.includes("Chrome")
+      ? "Chrome"
+      : navigator.userAgent.includes("Safari")
+        ? "Safari"
+        : "Browser";
+
+  return `${browser} / ${platform}`;
+}
+
+export async function fetchAuthChallenge(role: LoginRole): Promise<AuthChallenge> {
+  const response = await fetch(`/api/auth/challenge?role=${role}`, {
+    cache: "no-store",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    throw new Error("认证挑战获取失败，请稍后重试。");
+  }
+
+  return response.json();
+}
+
+export async function createSecureLoginEnvelope({
+  username,
+  password,
+  role,
+  remember,
+  challenge,
+}: {
+  username: string;
+  password: string;
+  role: LoginRole;
+  remember: boolean;
+  challenge: AuthChallenge;
+}): Promise<SecureLoginEnvelope> {
+  if (!sm2.verifyPublicKey(challenge.publicKey)) {
+    throw new Error("认证公钥无效，请刷新页面后重试。");
+  }
+
+  const sm4Key = randomHex(16);
+  const iv = randomHex(16);
+  const payload: CredentialPayload = {
+    username,
+    password,
+    role,
+    remember,
+    challengeId: challenge.challengeId,
+    nonce: challenge.nonce,
+    deviceId: await getDeviceId(),
+    deviceLabel: getDeviceLabel(),
+    issuedAt: new Date().toISOString(),
+  };
+
+  const payloadText = JSON.stringify(payload);
+  const encryptedPayload = sm4.encrypt(payloadText, sm4Key, {
+    mode: "cbc",
+    iv,
+  }) as string;
+
+  return {
+    challengeId: challenge.challengeId,
+    algorithm: "SM2-SM4",
+    cipherMode: "C1C3C2",
+    encryptedKey: sm2.doEncrypt(JSON.stringify({ key: sm4Key, iv }), challenge.publicKey, 1),
+    encryptedPayload,
+    digest: sm3(`${challenge.challengeId}.${challenge.nonce}.${payloadText}`),
+  };
+}
+
+export async function submitSecureLogin({
+  envelope,
+  replaceExisting,
+}: {
+  envelope: SecureLoginEnvelope;
+  replaceExisting: boolean;
+}) {
+  const response = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      envelope,
+      conflictStrategy: replaceExisting ? "replace" : "reject",
+    }),
+  });
+
+  if (response.status === 409) {
+    return {
+      ok: false as const,
+      conflict: (await response.json()) as LoginConflict,
+    };
+  }
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({ message: "登录失败，请检查账号或稍后重试。" }));
+    throw new Error(body.message ?? "登录失败，请检查账号或稍后重试。");
+  }
+
+  return {
+    ok: true as const,
+    data: await response.json(),
+  };
+}

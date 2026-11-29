@@ -1,0 +1,1091 @@
+.page {
+  /* 去AI 味：紫色改为中性近黑，全文件20+ 处 var(--login-accent) 随之生效 */
+  --login-accent: #111111;
+  --login-accent-hover: #1c1c1e;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(360px, 0.95fr) minmax(520px, 1.05fr);
+  height: 100dvh;
+  overflow: hidden;
+  background: #ffffff;
+  color: #111111;
+}
+
+.brandPanel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(28px, 5vw, 64px);
+  border-right: 1px solid oklch(0.88 0.012 290 / 60%);
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--login-accent);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brandPanel h1 {
+  max-width: 520px;
+  margin: 0;
+  font-family: var(--font-dm-serif), Georgia, serif;
+  font-size: clamp(32px, 4vw, 52px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+}
+
+.brandText {
+  max-width: 520px;
+  margin: 18px 0 0;
+  color: oklch(0.44 0.022 285);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.brandFlow {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: center;
+  gap: 0;
+}
+
+.flowSteps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 32px;
+  padding-left: 2px;
+}
+
+.flowStep {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 16px 12px 0;
+  border-radius: 12px;
+  transition: background-color 0.3s ease;
+}
+
+.flowStep:hover {
+  background: oklch(0.91 0.06 300 / 25%);
+}
+
+.flowIcon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: oklch(0.91 0.06 300 / 40%);
+  color: var(--login-accent);
+  transition: all 0.3s ease;
+}
+
+.flowStep:hover .flowIcon {
+  background: var(--login-accent);
+  color: #fff;
+  transform: scale(1.08);
+}
+
+.flowIconSuccess {
+  background: oklch(0.55 0.16 160 / 20%) !important;
+  color: oklch(0.55 0.16 160) !important;
+}
+
+.flowStep:hover .flowIconSuccess {
+  background: oklch(0.55 0.16 160) !important;
+  color: #fff !important;
+}
+
+.flowContent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+
+.flowTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: oklch(0.2 0.015 285);
+}
+
+.flowDesc {
+  font-size: 13px;
+  color: oklch(0.44 0.022 285);
+}
+
+.flowConnector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 20px;
+  height: 20px;
+}
+
+.flowDot {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: oklch(0.88 0.004 285);
+}
+
+.flowDot:nth-child(1) {
+  animation: flow-dot-pulse 1.4s ease-in-out infinite;
+  animation-delay: 0s;
+}
+
+.flowDot:nth-child(2) {
+  animation: flow-dot-pulse 1.4s ease-in-out infinite;
+  animation-delay: 0.3s;
+}
+
+.flowDot:nth-child(3) {
+  animation: flow-dot-pulse 1.4s ease-in-out infinite;
+  animation-delay: 0.6s;
+}
+
+.topActions {
+  position: absolute;
+  top: 28px;
+  left: 32px;
+  z-index: 6;
+  display: flex;
+}
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--login-accent);
+  box-shadow: 0 4px 0 rgba(86, 60, 42, 0.22);
+  padding: 0 18px;
+  color: #fffaf3;
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: all 180ms ease;
+  animation: login-rise-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.homeLink:hover {
+  background: var(--login-accent-hover);
+  color: #fffaf3;
+  transform: translateY(-1px);
+  box-shadow: 0 7px 0 rgba(86, 60, 42, 0.18);
+}
+
+.homeLink:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(86, 60, 42, 0.22);
+}
+
+.brandFlow {
+  margin-top: 40px;
+}
+
+.authFlow {
+  margin-top: 40px;
+}
+
+.flowTitle {
+  margin: 0 0 16px;
+  color: #8a7a85;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.flowSteps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flowStep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  animation: flow-step-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+
+.flowStep:hover {
+  background: rgba(111, 42, 126, 0.04);
+  transform: translateX(4px);
+}
+
+.flowStep:nth-child(1) { animation-delay: 300ms; }
+.flowStep:nth-child(2) { animation-delay: 420ms; }
+.flowStep:nth-child(3) { animation-delay: 540ms; }
+.flowStep:nth-child(4) { animation-delay: 660ms; }
+
+.stepIcon {
+  display: flex;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f4edf7, #eae0f0);
+  color: var(--login-accent);
+  transition: all 260ms ease;
+}
+
+.flowStep:hover .stepIcon {
+  background: linear-gradient(135deg, #6f2a7e, #8b4a9b);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(111, 42, 126, 0.28);
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.stepBody strong {
+  color: #2d211b;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.stepBody span {
+  color: #8a7a85;
+  font-size: 12px;
+}
+
+.stepArrow {
+  flex-shrink: 0;
+  color: #d4c8c0;
+  transition: color 260ms ease, transform 260ms ease;
+}
+
+.flowStep:hover .stepArrow {
+  color: var(--login-accent);
+  transform: translateX(3px);
+}
+
+.stepDone {
+  flex-shrink: 0;
+  color: #22c55e;
+  animation: flow-done-pulse 2200ms ease-in-out infinite;
+}
+
+.securityLine {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid oklch(0.35 0.15 300 / 18%);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 10px 14px;
+  color: oklch(0.38 0.018 285);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.loginStage {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 3vw, 32px);
+}
+
+.card {
+  position: relative;
+  width: min(100%, 520px);
+  height: min(720px, calc(100dvh - 24px));
+  min-height: 620px;
+  overflow: hidden;
+  border: 1px solid oklch(0.88 0.012 290 / 60%);
+  border-radius: 28px;
+  background: rgba(255, 253, 252, 0.97);
+  box-shadow:
+    0 1px 0 oklch(0.88 0.012 290 / 40%),
+    0 24px 80px oklch(0.20 0.015 285 / 8%);
+}
+
+.cardRegisterLink {
+  position: absolute;
+  top: 30px;
+  left: 34px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  border-radius: 8px;
+  color: var(--login-accent);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: color 180ms ease, transform 180ms ease;
+}
+
+.cardRegisterLink:hover {
+  color: var(--login-accent-hover);
+  transform: translateY(-1px);
+}
+
+.cornerSwitch {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  width: 76px;
+  height: 76px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-bottom-left-radius: 28px;
+  background: oklch(0.91 0.06 300 / 60%);
+  color: var(--login-accent);
+  cursor: pointer;
+}
+
+.cornerSwitch::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -22px;
+  width: 28px;
+  height: 28px;
+  border-top-right-radius: 28px;
+  box-shadow: 9px -9px 0 oklch(0.91 0.06 300 / 60%);
+}
+
+.accountPanel,
+.qrPanel,
+.feishuPanel {
+  height: 100%;
+  min-height: 0;
+  padding: 88px 52px 36px;
+}
+
+.accountPanel {
+  display: flex;
+  flex-direction: column;
+}
+
+.tabs {
+  display: flex;
+  gap: 34px;
+  margin-bottom: 44px;
+}
+
+.tabs button {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: oklch(0.36 0.018 285);
+  cursor: pointer;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.tabs button[data-active="true"] {
+  color: oklch(0.2 0.015 285);
+}
+
+.tabs button[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -12px;
+  left: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--login-accent);
+}
+
+.form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+}
+
+.form input,
+.placeholderPanel input {
+  width: 100%;
+  height: 58px;
+  border: 1px solid oklch(0.88 0.004 285);
+  border-radius: 10px;
+  background: #fdfcff;
+  padding: 0 18px;
+  color: oklch(0.2 0.015 285);
+  font-size: 18px;
+  outline: none;
+  font-family: var(--font-dm-sans), sans-serif;
+}
+
+.form input:focus,
+.placeholderPanel input:focus {
+  border-color: var(--login-accent);
+  box-shadow: 0 0 0 3px oklch(0.35 0.15 300 / 12%);
+}
+
+.passwordField {
+  position: relative;
+}
+
+.passwordField input {
+  padding-right: 54px;
+}
+
+.passwordField button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  width: 54px;
+  height: 58px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: oklch(0.44 0.022 285);
+  cursor: pointer;
+}
+
+.rowBetween {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: oklch(0.2 0.015 285);
+  font-size: 16px;
+}
+
+.rowBetween a,
+.consent a,
+.compactConsent a {
+  color: var(--login-accent);
+  text-decoration: none;
+}
+
+.primaryButton {
+  width: 100%;
+  height: 56px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--login-accent);
+  box-shadow: 0 4px 0 oklch(0.20 0.015 285 / 14%);
+  color: #fff;
+  cursor: pointer;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.primaryButton:hover {
+  background: var(--login-accent-hover);
+}
+
+.primaryButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+
+.consent,
+.compactConsent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  color: oklch(0.38 0.018 285);
+  font-size: 17px;
+}
+
+.compactConsent {
+  margin-top: 18px;
+  font-size: 15px;
+}
+
+.consent label,
+.compactConsent label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.consent input,
+.compactConsent input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--login-accent);
+}
+
+.moreMethods {
+  margin-top: 20px;
+  padding-top: 0;
+}
+
+.compactMethods {
+  margin-top: 36px;
+}
+
+.dividerText {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 18px;
+  color: oklch(0.44 0.022 285);
+  font-size: 16px;
+}
+
+.dividerText span {
+  height: 1px;
+  border-top: 1px dashed oklch(0.88 0.004 285);
+}
+
+.dividerText strong {
+  font-weight: 520;
+}
+
+.methodList,
+.scanMethods {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin-top: 24px;
+}
+
+.methodList button,
+.scanMethods button {
+  display: flex;
+  width: 50px;
+  height: 50px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: oklch(0.91 0.06 300 / 30%);
+  cursor: pointer;
+}
+
+.methodList svg,
+.methodList img,
+.scanMethods svg,
+.scanMethods img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.qrPanel,
+.feishuPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.qrPanel h2,
+.feishuPanel h2,
+.placeholderPanel h2 {
+  margin: 0 0 34px;
+  color: oklch(0.2 0.015 285);
+  font-family: var(--font-dm-serif), Georgia, serif;
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.qrCode {
+  display: flex;
+  width: 260px;
+  height: 260px;
+  align-items: center;
+  justify-content: center;
+  background:
+    repeating-linear-gradient(90deg, #111 0 10px, #fff 10px 20px),
+    repeating-linear-gradient(#111 0 10px, #fff 10px 20px);
+  background-blend-mode: difference;
+  image-rendering: pixelated;
+  border-radius: 8px;
+}
+
+.qrCode span {
+  width: 56px;
+  height: 56px;
+  border: 10px solid #fffdfa;
+  background: var(--login-accent);
+}
+
+.realQrCode {
+  display: flex;
+  width: 260px;
+  height: 260px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid oklch(0.88 0.004 285);
+  border-radius: 10px;
+  background: #fff;
+  padding: 12px;
+}
+
+.realQrCode svg {
+  display: block;
+}
+
+.todayCampusPanel {
+  justify-content: flex-start;
+  padding: 36px 52px 24px;
+}
+
+.todayCampusPanel h2 {
+  margin-bottom: 20px;
+}
+
+.todayCampusPanel .bigProviderIcon {
+  width: 92px;
+  height: 92px;
+  flex: 0 0 92px;
+  margin-bottom: 16px;
+}
+
+.todayCampusPanel .realQrCode {
+  width: 248px;
+  height: 248px;
+  flex: 0 0 auto;
+  padding: 8px;
+}
+
+.qrDescription {
+  margin: 14px 0 0;
+  color: oklch(0.44 0.022 285);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.todayCampusPanel .compactMethods {
+  width: 100%;
+  margin-top: 28px;
+}
+
+.todayCampusPanel .compactConsent {
+  margin-top: 18px;
+}
+
+.todayCampusPanel .methodList {
+  margin-top: 18px;
+}
+
+.scanMethods {
+  margin-top: 28px;
+}
+
+.bigProviderIcon {
+  display: flex;
+  width: 112px;
+  height: 112px;
+  flex: 0 0 112px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 42px;
+  border: 2px solid oklch(0.88 0.004 285);
+  border-radius: 50%;
+  background: #fdfcff;
+  overflow: hidden;
+}
+
+.bigProviderIcon svg,
+.bigProviderIcon img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.feishuPanel p,
+.placeholderPanel p {
+  margin: -18px 0 36px;
+  color: oklch(0.44 0.022 285);
+  font-size: 17px;
+}
+
+.placeholderPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding-top: 0;
+}
+
+.placeholderPanel h2 {
+  margin: 0 0 18px;
+  font-family: var(--font-dm-serif), Georgia, serif;
+  font-size: 34px;
+  font-weight: 380;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+}
+
+.placeholderPanel p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: oklch(0.44 0.022 285);
+  line-height: 1.5;
+}
+
+.error {
+  margin: -4px 0 0;
+  color: oklch(0.48 0.16 22);
+  font-size: 13px;
+}
+
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid oklch(0.65 0.18 300 / 30%);
+  border-radius: 10px;
+  background: oklch(0.91 0.06 300 / 12%);
+  padding: 10px 12px;
+  color: oklch(0.32 0.03 285);
+  font-size: 13px;
+}
+
+.conflict button {
+  width: fit-content;
+  border: 0;
+  background: transparent;
+  color: var(--login-accent);
+  cursor: pointer;
+  font-weight: 650;
+  padding: 0;
+}
+
+@media (max-width: 1080px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+
+  .brandPanel {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .loginStage {
+    padding: 0;
+  }
+
+  .card {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .accountPanel,
+  .qrPanel,
+  .feishuPanel {
+    padding: 82px 28px 28px;
+  }
+
+  .todayCampusPanel {
+    padding: 28px 28px 20px;
+  }
+
+  .tabs {
+    gap: 22px;
+  }
+
+  .tabs button {
+    font-size: 19px;
+  }
+}
+
+.brandPanel {
+  position: relative;
+  animation: login-panel-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.brandPanel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.52) 42%, transparent 62%);
+  transform: translateX(-120%);
+  animation: login-sheen 1600ms ease 260ms both;
+}
+
+.securityLine {
+  animation: login-rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.card {
+  animation: login-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.cardReturnFromRegister {
+  animation: login-card-return-from-register 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, oklch(0.35 0.15 300 / 8%), transparent);
+  transform: translateX(-100%);
+}
+
+.card[data-loading="true"]::before {
+  animation: login-loading-sweep 1200ms ease-in-out infinite;
+  opacity: 1;
+}
+
+.cornerSwitch,
+.tabs button,
+.primaryButton,
+.methodList button,
+.scanMethods button {
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+
+.cornerSwitch:hover,
+.tabs button:hover {
+  transform: translateY(-1px);
+}
+
+.cornerSwitch:hover {
+  background: oklch(0.91 0.06 300 / 80%);
+  color: var(--login-accent);
+}
+
+.accountPanel,
+.qrPanel,
+.feishuPanel {
+  animation: login-rise-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tabs button[data-active="true"]::after {
+  animation: login-tab-in 220ms ease both;
+}
+
+.form > * {
+  animation: login-field-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.form > *:nth-child(1) { animation-delay: 60ms; }
+.form > *:nth-child(2) { animation-delay: 110ms; }
+.form > *:nth-child(3) { animation-delay: 160ms; }
+.form > *:nth-child(4) { animation-delay: 210ms; }
+.form > *:nth-child(5) { animation-delay: 260ms; }
+
+.primaryButton {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.primaryButton:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 0 oklch(0.20 0.015 285 / 12%);
+}
+
+.primaryButton:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 oklch(0.20 0.015 285 / 14%);
+}
+
+.primaryButton:disabled {
+  opacity: 0.86;
+}
+
+.primaryButton:disabled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.32) 45%, transparent 70%);
+  animation: login-button-sweep 980ms ease-in-out infinite;
+}
+
+.buttonBusy {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.buttonBusy svg {
+  animation: login-spin 850ms linear infinite;
+}
+
+.methodList button:hover,
+.scanMethods button:hover {
+  transform: translateY(-2px) scale(1.04);
+  background: oklch(0.91 0.06 300 / 50%);
+  box-shadow: 0 10px 24px oklch(0.35 0.15 300 / 10%);
+}
+
+.qrCode {
+  animation: login-qr-pulse 1800ms ease-in-out infinite;
+}
+
+.error {
+  animation: login-error-in 260ms ease both;
+}
+
+.conflict {
+  animation: login-conflict-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes login-panel-in {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes login-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes login-card-return-from-register {
+  from { opacity: 0; transform: translateX(-42vw) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes login-rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes login-field-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes login-sheen {
+  to { transform: translateX(120%); }
+}
+
+@keyframes login-loading-sweep {
+  to { transform: translateX(100%); }
+}
+
+@keyframes login-button-sweep {
+  to { transform: translateX(100%); }
+}
+
+@keyframes login-tab-in {
+  from { opacity: 0; transform: scaleX(0.35); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes login-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes login-qr-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.35 0.15 300 / 10%); }
+  50% { box-shadow: 0 0 0 10px oklch(0.35 0.15 300 / 0%); }
+}
+
+@keyframes login-error-in {
+  0% { opacity: 0; transform: translateX(-6px); }
+  60% { transform: translateX(3px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes login-conflict-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes flow-step-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes flow-done-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.12); }
+}
+
+@keyframes flow-dot-pulse {
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.6); background: var(--login-accent); }
+}
+
+.flowStep {
+  animation: login-field-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.flowStep:nth-child(1) { animation-delay: 280ms; }
+.flowStep:nth-child(3) { animation-delay: 360ms; }
+.flowStep:nth-child(5) { animation-delay: 440ms; }
+.flowStep:nth-child(7) { animation-delay: 520ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .brandPanel,
+  .brandPanel::before,
+  .securityLine,
+  .card,
+  .cardReturnFromRegister,
+  .card::before,
+  .accountPanel,
+  .qrPanel,
+  .feishuPanel,
+  .form > *,
+  .qrCode,
+  .error,
+  .conflict,
+  .flowStep,
+  .flowDot,
+  .primaryButton:disabled::after,
+  .buttonBusy svg,
+  .homeLink,
+  .flowStep,
+  .stepDone {
+    animation: none;
+  }
+
+  .cornerSwitch,
+  .tabs button,
+  .primaryButton,
+  .methodList button,
+  .scanMethods button,
+  .homeLink {
+    transition: none;
+  }
+}

@@ -1,0 +1,362 @@
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    container_name: lqedu-postgres
+    restart: always
+    stop_grace_period: 60s
+    shm_size: 256mb
+    sysctls:
+      net.core.somaxconn: 4096
+      net.ipv4.tcp_tw_reuse: 1
+      net.ipv4.tcp_keepalive_time: 300
+      net.ipv4.tcp_keepalive_intvl: 30
+      net.ipv4.tcp_keepalive_probes: 5
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    command:
+      - postgres
+      # === 内存 ===
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-16MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-128MB}
+      - -c
+      - wal_buffers=${PG_WAL_BUFFERS:-16MB}
+      - -c
+      - hash_mem_multiplier=2.0
+      # === 连接 ===
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-200}
+      - -c
+      - superuser_reserved_connections=10
+      - -c
+      - tcp_keepalives_idle=300
+      - -c
+      - tcp_keepalives_interval=30
+      - -c
+      - tcp_keepalives_count=5
+      # === WAL ===
+      - -c
+      - wal_level=replica
+      - -c
+      - synchronous_commit=on
+      - -c
+      - full_page_writes=on
+      - -c
+      - wal_log_hints=on
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - min_wal_size=1GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - wal_compression=zstd
+      - -c
+      - wal_recycle=on
+      # === 查询规划器 / SSD ===
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - default_statistics_target=200
+      - -c
+      - jit=off
+      - -c
+      - from_collapse_limit=16
+      - -c
+      - join_collapse_limit=16
+      - -c
+      - enable_partition_pruning=on
+      # === 并行 ===
+      - -c
+      - max_worker_processes=8
+      - -c
+      - max_parallel_workers=8
+      - -c
+      - max_parallel_workers_per_gather=4
+      - -c
+      - max_parallel_maintenance_workers=4
+      - -c
+      - parallel_leader_participation=off
+      # === 锁/超时 ===
+      - -c
+      - deadlock_timeout=1s
+      - -c
+      - lock_timeout=0
+      - -c
+      - statement_timeout=30s
+      - -c
+      - idle_in_transaction_session_timeout=5min
+      - -c
+      - idle_session_timeout=0
+      # === autovacuum ===
+      - -c
+      - autovacuum=on
+      - -c
+      - autovacuum_max_workers=4
+      - -c
+      - autovacuum_naptime=30s
+      - -c
+      - autovacuum_vacuum_threshold=50
+      - -c
+      - autovacuum_vacuum_insert_threshold=1000
+      - -c
+      - autovacuum_vacuum_scale_factor=0.05
+      - -c
+      - autovacuum_analyze_scale_factor=0.02
+      - -c
+      - autovacuum_vacuum_cost_limit=2000
+      - -c
+      - autovacuum_vacuum_cost_delay=2ms
+      - -c
+      - autovacuum_freeze_max_age=200000000
+      # === 日志 ===
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_temp_files=0
+      - -c
+      - log_autovacuum_min_duration=0
+      - -c
+      - log_checkpoints=on
+      - -c
+      - log_connections=off
+      - -c
+      - log_disconnections=off
+      - -c
+      - log_duration=off
+      - -c
+      - log_statement=ddl
+    ports:
+      - "127.0.0.1:7432:5432"
+    volumes:
+      # 使用 Docker 命名卷，避免 Linux UID、macOS ACL、Windows 文件共享权限差异。
+      - lqedu_postgres_data:/var/lib/postgresql/data
+      - ./config/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "10"
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 2g
+        reservations:
+          cpus: "1"
+          memory: 512m
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: lqedu-redis
+    restart: always
+    stop_grace_period: 30s
+    sysctls:
+      net.core.somaxconn: 2048
+    command:
+      - redis-server
+      # === 内存 ===
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-2gb}
+      - --maxmemory-policy
+      - volatile-lru
+      - --maxmemory-samples
+      - "10"
+      # === 多线程 IO ===
+      - --io-threads
+      - "${REDIS_IO_THREADS:-4}"
+      - --io-threads-do-reads
+      - "yes"
+      # === 网络 ===
+      - --tcp-backlog
+      - "2048"
+      - --tcp-keepalive
+      - "300"
+      - --maxclients
+      - "${REDIS_MAXCLIENTS:-20000}"
+      - --timeout
+      - "0"
+      # === 认证 ===
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      # === 持久化 ===
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --no-appendfsync-on-rewrite
+      - "yes"
+      - --auto-aof-rewrite-percentage
+      - "100"
+      - --auto-aof-rewrite-min-size
+      - 64mb
+      - --save
+      - "900 1"
+      - --save
+      - "300 10"
+      - --save
+      - "60 10000"
+      - --rdbcompression
+      - "yes"
+      - --rdbchecksum
+      - "yes"
+      # === 惰性删除 ===
+      - --lazyfree-lazy-eviction
+      - "yes"
+      - --lazyfree-lazy-expire
+      - "yes"
+      - --lazyfree-lazy-server-del
+      - "yes"
+      - --replica-lazy-flush
+      - "yes"
+      - --lazyfree-lazy-user-del
+      - "yes"
+      - --lazyfree-lazy-user-flush
+      - "yes"
+      # === 慢日志 / 延迟监控 ===
+      - --slowlog-log-slower-than
+      - "10000"
+      - --slowlog-max-len
+      - "128"
+      - --latency-monitor-threshold
+      - "100"
+      # === 内存碎片整理 ===
+      - --activedefrag
+      - "yes"
+      - --active-defrag-ignore-bytes
+      - 100mb
+      - --active-defrag-threshold-lower
+      - "10"
+      - --active-defrag-threshold-upper
+      - "100"
+      - --active-defrag-cycle-min
+      - "5"
+      - --active-defrag-cycle-max
+      - "75"
+      # === 后台任务频率 ===
+      - --hz
+      - "10"
+      - --dynamic-hz
+      - "yes"
+      # === 客户端输出缓冲 ===
+      - --client-output-buffer-limit
+      - "normal 0 0 0"
+      - --client-output-buffer-limit
+      - "replica 256mb 64mb 60"
+      - --client-output-buffer-limit
+      - "pubsub 128mb 32mb 60"
+      # === 数据结构阈值 ===
+      - --hash-max-listpack-entries
+      - "512"
+      - --hash-max-listpack-value
+      - "64"
+      - --list-max-listpack-size
+      - "-2"
+      - --set-max-intset-entries
+      - "512"
+      - --zset-max-listpack-entries
+      - "128"
+      - --zset-max-listpack-value
+      - "64"
+      - --stream-node-max-bytes
+      - "4096"
+      - --stream-node-max-entries
+      - "100"
+      # === 安全 ===
+      - --protected-mode
+      - "yes"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:8379:6379"
+    volumes:
+      # 使用 Docker 命名卷，避免宿主机目录权限影响 AOF/RDB 持久化。
+      - lqedu_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $${REDIS_PASSWORD} ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "10"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+        reservations:
+          cpus: "0.5"
+          memory: 512m
+
+  rabbitmq:
+    image: rabbitmq:3.13.7-management-alpine
+    container_name: lqedu-rabbitmq
+    restart: always
+    stop_grace_period: 90s
+    hostname: lqedu-rabbitmq
+    sysctls:
+      net.core.somaxconn: 4096
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      RABBITMQ_DEFAULT_VHOST: /
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:7672:5672"
+      - "127.0.0.1:17672:15672"
+    volumes:
+      # 使用 Docker 命名卷，避免 Erlang 磁盘监控受宿主机挂载权限影响。
+      - lqedu_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "10"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1g
+        reservations:
+          cpus: "0.5"
+          memory: 256m
+
+volumes:
+  lqedu_postgres_data:
+    name: lqedu_postgres_data
+  lqedu_redis_data:
+    name: lqedu_redis_data
+  lqedu_rabbitmq_data:
+    name: lqedu_rabbitmq_data
