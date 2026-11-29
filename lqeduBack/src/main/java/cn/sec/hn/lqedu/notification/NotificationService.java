@@ -20,6 +20,12 @@ public class NotificationService {
         this.courseRepository = courseRepository;
     }
 
+    /** 由成绩首次发布事务写入，每份答卷对应一条仅发给考生的站内通知。 */
+    public void notifyExamResult(UUID submissionId, UUID studentId, UUID examId, String examTitle) {
+        repository.insert(submissionId, studentId, null, "GRADE", "考试成绩已发布",
+                "《" + examTitle + "》的成绩已发布，进入考试详情可查看本人成绩。", "/student/exam/" + examId);
+    }
+
     /**
      * 发送通知（管理员/教师）。
      * 教师向课程目标发送时校验课程归属；现阶段直写数据库，

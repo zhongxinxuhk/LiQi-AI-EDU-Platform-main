@@ -45,18 +45,22 @@ class ProfileControllerTest {
     void studentProfileSummary_returnsAggregateBody() throws Exception {
         when(service.summary(eq(studentId))).thenReturn(new StudentProfileSummaryResponse(
                 studentId,
-                new ScoreSummaryResponse(new BigDecimal("87.50"), 2, 3, 5, 4, 1),
+                new ScoreSummaryResponse(new BigDecimal("87.50"), 2, 3, 5, 4, 1, 1, BigDecimal.ZERO),
                 List.of(new CourseGradeResponse(UUID.randomUUID(), "AI101", "深度学习",
                         3, 3, new BigDecimal("90.00"))),
                 List.of(new LearningEventResponse(UUID.randomUUID(), "ASSIGNMENT_SUBMITTED", "提交作业",
                         "ASSIGNMENT", UUID.randomUUID(), "第 8 章作业", UUID.randomUUID(), "深度学习", null)),
-                List.of("学业绩点（GPA）：课程学分字段与绩点换算规则均未维护，无法计算，未接入")));
+                List.of("学业绩点（GPA）：课程学分字段与绩点换算规则均未维护，无法计算，未接入"),
+                List.of(new CourseExamGradeResponse(UUID.randomUUID(), "AI102", "机器学习", 1, BigDecimal.ZERO))));
 
         mockMvc.perform(get("/api/admin/students/{studentId}/profile/summary", studentId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.score.averageScore").value(87.5))
                 .andExpect(jsonPath("$.score.gradedCourseCount").value(2))
                 .andExpect(jsonPath("$.score.pendingSubmissionCount").value(1))
+                .andExpect(jsonPath("$.score.examGradedCount").value(1))
+                .andExpect(jsonPath("$.score.examAverageScore").value(0))
+                .andExpect(jsonPath("$.examGrades[0].courseName").value("机器学习"))
                 .andExpect(jsonPath("$.grades[0].courseName").value("深度学习"))
                 .andExpect(jsonPath("$.events[0].label").value("提交作业"))
                 .andExpect(jsonPath("$.notIntegrated[0]")

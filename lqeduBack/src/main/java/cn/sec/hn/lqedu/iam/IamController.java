@@ -50,7 +50,7 @@ public class IamController {
     }
 
     @PostMapping("/auth/password-login")
-    public Object passwordLogin(@RequestBody PasswordLoginRequest request, HttpServletRequest httpRequest) {
+    public AuthTokenAugmentor.Response passwordLogin(@RequestBody PasswordLoginRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = iamService.passwordLogin(request);
             auditLogService.recordLogin(identity, "密码登录", true, null, request.username(), httpRequest);
@@ -63,7 +63,7 @@ public class IamController {
     }
 
     @PostMapping("/auth/register")
-    public Object register(@RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
+    public AuthTokenAugmentor.Response register(@RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = iamService.register(request);
             auditLogService.recordLogin(identity, "注册并登录", true, null, request.email(), httpRequest);
@@ -185,7 +185,7 @@ public class IamController {
     }
 
     @PostMapping("/auth/feishu/callback")
-    public Object feishuCallback(@RequestBody FeishuCallbackRequest request, HttpServletRequest httpRequest) {
+    public AuthTokenAugmentor.Response feishuCallback(@RequestBody FeishuCallbackRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = feishuService.loginWithCode(request);
             auditLogService.recordLogin(identity, "飞书登录", true, null, "feishu", httpRequest);
@@ -202,7 +202,7 @@ public class IamController {
     }
 
     @PostMapping("/auth/today-campus/callback")
-    public Object todayCampusCallback(@RequestBody TodayCampusCallbackRequest request, HttpServletRequest httpRequest) {
+    public AuthTokenAugmentor.Response todayCampusCallback(@RequestBody TodayCampusCallbackRequest request, HttpServletRequest httpRequest) {
         try {
             IdentityResponse identity = todayCampusService.loginWithCode(request);
             auditLogService.recordLogin(identity, "今日校园登录", true, null, "today-campus", httpRequest);

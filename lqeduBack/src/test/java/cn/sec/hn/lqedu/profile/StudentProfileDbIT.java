@@ -1,5 +1,11 @@
 package cn.sec.hn.lqedu.profile;
 
+import cn.sec.hn.lqedu.analytics.AnalyticsRepository;
+import cn.sec.hn.lqedu.analytics.GradebookRow;
+import cn.sec.hn.lqedu.assignment.AssignmentRepository;
+import cn.sec.hn.lqedu.assignment.AssignmentService;
+import cn.sec.hn.lqedu.assignment.SubmissionUpsertRequest;
+import cn.sec.hn.lqedu.course.CourseCurriculumRepository;
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.ApiException;
 import cn.sec.hn.lqedu.iam.AuthRole;
@@ -123,6 +129,36 @@ class StudentProfileDbIT {
         if (postgres != null) {
             postgres.close();
         }
+    }
+
+    @Test
+    void gradedAssignmentRejectsResubmissionWithoutAddingLearningEvent() {
+        UUID student = newStudent("it_assignment_resubmission");
+        UUID course = newCourse("IT-RETRY", "重交测试课");
+        UUID group = newClass("IT-RETRY", "重交测试班");
+        linkCourseToClass(course, group);
+        enroll(group, student);
+        UUID assignment = newAssignment(course, "作业", "10");
+        var assignments = new AssignmentService(new AssignmentRepository(jdbc), courseRepository,
+                new CourseCurriculumRepository(jdbc), learningEventRepository);
+        tx.executeWithoutResult(ignored -> assignments.studentSubmit(student, assignment,
+                new SubmissionUpsertRequest("初稿", null)));
+        var revised = tx.execute(ignored -> assignments.studentSubmit(student, assignment,
+                new SubmissionUpsertRequest("定稿", "/work/final.pdf")));
+        jdbc.update("UPDATE edu_submission SET score = 0, status = 'GRADED', feedback = '评语' WHERE id = ?",
+                revised.id());
+        var graded = assignments.studentGetSubmission(student, assignment);
+
+        assertThatThrownBy(() -> tx.executeWithoutResult(ignored -> assignments.studentSubmit(student,
+                assignment, new SubmissionUpsertRequest("被拒的修改", "/work/new.pdf"))))
+                .isInstanceOfSatisfying(ApiException.class,
+                        error -> assertThat(error.status()).isEqualTo(HttpStatus.CONFLICT));
+        assertThat(assignments.studentGetSubmission(student, assignment)).isEqualTo(graded);
+        assertThat(graded.content()).isEqualTo("定稿");
+        assertThat(graded.score()).isEqualByComparingTo("0");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM edu_learning_event WHERE user_id = ? AND event_type = 'ASSIGNMENT_SUBMITTED'",
+                Integer.class, student)).isEqualTo(2);
     }
 
     /* ══════════════════════════════════════════════════════════════════
@@ -614,6 +650,80 @@ class StudentProfileDbIT {
                        (id, assignment_id, student_id, status, score, graded_at)
                 VALUES (?, ?, ?, 'GRADED', ?, clock_timestamp())
                 """, UUID.randomUUID(), assignmentId, studentId, new BigDecimal(score));
+    }
+
+    @Test
+    void releasedExamGradesAreWeightedOnceAndKeptSeparateFromAssignments() {
+        UUID student = newStudent("released-exam-student");
+        UUID remaining = newStudent("released-exam-pending");
+        UUID outsider = newStudent("released-exam-outsider");
+        UUID course = newCourse("EX-PROFILE", "A-Exam");
+        UUID otherCourse = newCourse("EX-ONLY", "B-Exam");
+        UUID unavailableCourse = newCourse("EX-PRIVATE", "C-Exam");
+        UUID firstClass = newClass("EX-CLASS-1", "一班");
+        UUID secondClass = newClass("EX-CLASS-2", "二班");
+        linkCourseToClass(course, firstClass);
+        linkCourseToClass(course, secondClass);
+        linkCourseToClass(otherCourse, firstClass);
+        enroll(firstClass, student);
+        enroll(secondClass, student);
+        enroll(firstClass, remaining);
+        gradeSubmission(newAssignment(course, "普通作业", "50"), student, "25");
+        submit(newAssignment(course, "待批作业", "80"), student);
+
+        UUID objective = newExam(course, "PUBLISHED", 20);
+        // 历史客观成绩可以没有 attempt、graded_at 和逐题记录。
+        examSubmission(objective, student, "AUTO_GRADED", 0);
+        examSubmission(objective, remaining, "PENDING_REVIEW", null);
+        examSubmission(objective, outsider, "AUTO_GRADED", 20);
+        examSubmission(newExam(course, "CLOSED", 80), student, "GRADED", 75);
+        examSubmission(newExam(course, "PUBLISHED", 60), student, "PENDING_REVIEW", 25);
+        examSubmission(newExam(course, "PUBLISHED", 50), student, "SUBMITTED", null);
+        examSubmission(newExam(course, "PUBLISHED", 90), student, "GRADED", null);
+        examSubmission(newExam(course, "DRAFT", 40), student, "AUTO_GRADED", 40);
+        examSubmission(newExam(otherCourse, "PUBLISHED", 25), student, "AUTO_GRADED", 0);
+        examSubmission(newExam(unavailableCourse, "PUBLISHED", 70), student, "GRADED", 70);
+
+        var summary = service.summary(student);
+        assertThat(summary.score().averageScore()).isEqualByComparingTo("50");
+        assertThat(summary.score().examGradedCount()).isEqualTo(3);
+        assertThat(summary.score().examAverageScore()).isEqualByComparingTo("60.00");
+        assertThat(summary.grades()).extracting(CourseGradeResponse::courseId).containsExactly(course);
+        assertThat(summary.examGrades()).extracting(CourseExamGradeResponse::courseId)
+                .containsExactly(course, otherCourse);
+        var courseGrade = summary.examGrades().get(0);
+        assertThat(courseGrade.gradedCount()).isEqualTo(2);
+        assertThat(courseGrade.averageScore()).isEqualByComparingTo("75.00");
+        assertThat(summary.examGrades().get(1).averageScore()).isEqualByComparingTo("0.00");
+        var pending = service.summary(remaining);
+        assertThat(pending.examGrades()).isEmpty();
+        assertThat(pending.score().examGradedCount()).isZero();
+        assertThat(pending.score().examAverageScore()).isNull();
+        assertThat(service.summary(outsider).examGrades()).isEmpty();
+
+        var rows = new AnalyticsRepository(jdbc).listGradebook(course);
+        assertThat(rows).extracting(GradebookRow::studentId).containsExactlyInAnyOrder(student, remaining);
+        var row = rows.stream().filter(item -> item.studentId().equals(student)).findFirst().orElseThrow();
+        assertThat(row.submissionCount()).isEqualTo(2);
+        assertThat(row.gradedCount()).isOne();
+        assertThat(row.averageScore()).isEqualByComparingTo("25");
+        assertThat(row.examGradedCount()).isEqualTo(courseGrade.gradedCount());
+        assertThat(row.examAverageScore()).isEqualByComparingTo(courseGrade.averageScore());
+        var pendingRow = rows.stream().filter(item -> item.studentId().equals(remaining)).findFirst().orElseThrow();
+        assertThat(pendingRow.examGradedCount()).isZero();
+        assertThat(pendingRow.examAverageScore()).isNull();
+    }
+
+    private static UUID newExam(UUID course, String status, int total) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO edu_exam(id,course_id,title,status,duration_minutes,total_score) VALUES(?,?,'考试',?,30,?)",
+                id, course, status, total);
+        return id;
+    }
+
+    private static void examSubmission(UUID exam, UUID student, String status, Integer score) {
+        jdbc.update("INSERT INTO edu_exam_submission(id,exam_id,student_id,status,score) VALUES(?,?,?,?,?)",
+                UUID.randomUUID(), exam, student, status, score);
     }
 
     private static <T> T only(List<T> list) {

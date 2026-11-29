@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { notificationDestination } from "@/lib/student-notifications";
 
 const TYPE_BADGE_STYLE: Record<string, string> = {
   FINANCE: "bg-emerald-500 text-white",
@@ -36,6 +37,7 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
 interface NotificationDetail {
   id: string;
   type: string;
+  senderId?: string | null;
   title: string;
   content?: string | null;
   link?: string | null;
@@ -73,6 +75,7 @@ export function MessageDetailContent() {
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       setLoading(true);
+      setDetail(null);
       setError("");
       try {
         const response = await fetch(`/api/student/notifications/${id}`, {
@@ -105,6 +108,9 @@ export function MessageDetailContent() {
     };
   }, [id, markRead, t]);
 
+  const destination = detail && detail.id === id
+    ? notificationDestination(detail.type, detail.senderId, detail.link)
+    : null;
   return (
     <div className="space-y-6">
       <Link href="/student/notifications">
@@ -154,9 +160,13 @@ export function MessageDetailContent() {
               {detail.content || t("detail.noContent")}
             </div>
 
-            {detail.link && (
+            {destination?.examResult ? (
+              <Link href={destination.href} className="mt-4 inline-block text-sm text-primary underline-offset-4 hover:underline focus-visible:underline">
+                {t("detail.viewExamResult")}
+              </Link>
+            ) : destination && (
               <a
-                href={detail.link}
+                href={destination.href}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-4 inline-block text-sm text-primary hover:underline"

@@ -34,26 +34,39 @@ public class AnalyticsRepository {
         return total == null ? 0 : total;
     }
 
-    /** 课程成绩单：授权班级的正式成员 + 对该课程作业的提交/评分聚合。 */
+    /** 先按课程分别聚合作业和已发布考试，再关联去重的正式成员名册。 */
     public List<GradebookRow> listGradebook(UUID courseId) {
         return jdbcTemplate.query("""
+                WITH roster AS (
+                    SELECT DISTINCT st.student_id
+                      FROM edu_course_class cc
+                      JOIN edu_class cl ON cl.id = cc.class_id AND cl.status = 'ACTIVE'
+                      JOIN edu_class_student st ON st.class_id = cl.id AND st.status = 'ACTIVE'
+                     WHERE cc.course_id = ? AND cc.status = 'ACTIVE'
+                ), assignments AS (
+                    SELECT s.student_id, COUNT(*) AS submission_count, COUNT(s.score) AS graded_count,
+                           AVG(s.score) AS average_score
+                      FROM edu_assignment a JOIN edu_submission s ON s.assignment_id = a.id
+                     WHERE a.course_id = ? AND a.status = 'PUBLISHED'
+                     GROUP BY s.student_id
+                ), exams AS (
+                    SELECT s.student_id, COUNT(*) AS graded_count,
+                           SUM(s.score) * 100 / NULLIF(SUM(e.total_score), 0) AS average_score
+                      FROM edu_exam e JOIN edu_exam_submission s ON s.exam_id = e.id
+                     WHERE e.course_id = ? AND e.status IN ('PUBLISHED', 'CLOSED')
+                       AND s.status IN ('AUTO_GRADED', 'GRADED') AND s.score IS NOT NULL
+                     GROUP BY s.student_id
+                )
                 SELECT u.id AS student_id,
                        COALESCE(u.display_name_zh, u.display_name_en, u.username) AS student_name,
                        u.username,
-                       COUNT(sub.id) AS submission_count,
-                       COUNT(sub.score) AS graded_count,
-                       AVG(sub.score) AS average_score
-                  FROM edu_course_class cc
-                  JOIN edu_class cl ON cl.id = cc.class_id AND cl.status = 'ACTIVE'
-                  JOIN edu_class_student st ON st.class_id = cl.id AND st.status = 'ACTIVE'
-                  JOIN app_user u ON u.id = st.student_id
-                  LEFT JOIN edu_assignment a
-                         ON a.course_id = cc.course_id AND a.status = 'PUBLISHED'
-                  LEFT JOIN edu_submission sub ON sub.student_id = u.id AND sub.assignment_id = a.id
-                 WHERE cc.course_id = ?
-                   AND cc.status = 'ACTIVE'
-                 GROUP BY u.id, u.display_name_zh, u.display_name_en, u.username
-                 ORDER BY student_name ASC
+                       COALESCE(a.submission_count, 0) AS submission_count,
+                       COALESCE(a.graded_count, 0) AS graded_count, a.average_score,
+                       COALESCE(e.graded_count, 0) AS exam_graded_count, e.average_score AS exam_average_score
+                  FROM roster r JOIN app_user u ON u.id = r.student_id
+                  LEFT JOIN assignments a ON a.student_id = r.student_id
+                  LEFT JOIN exams e ON e.student_id = r.student_id
+                 ORDER BY student_name, u.id
                 """, (rs, rowNum) -> new GradebookRow(
                 rs.getObject("student_id", UUID.class),
                 rs.getString("student_name"),
@@ -61,8 +74,10 @@ public class AnalyticsRepository {
                 rs.getLong("submission_count"),
                 rs.getLong("graded_count"),
                 0,
-                scale(rs.getBigDecimal("average_score"))
-        ), courseId);
+                scale(rs.getBigDecimal("average_score")),
+                rs.getLong("exam_graded_count"),
+                scale(rs.getBigDecimal("exam_average_score"))
+        ), courseId, courseId, courseId);
     }
 
     public AssignmentStatsRow assignmentStats(UUID assignmentId) {

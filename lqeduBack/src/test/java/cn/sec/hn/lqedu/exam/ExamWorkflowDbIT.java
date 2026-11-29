@@ -2,6 +2,8 @@ package cn.sec.hn.lqedu.exam;
 
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.*;
+import cn.sec.hn.lqedu.notification.NotificationRepository;
+import cn.sec.hn.lqedu.notification.NotificationService;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
@@ -22,6 +24,7 @@ class ExamWorkflowDbIT {
     static EmbeddedPostgres pg;
     static JdbcTemplate jdbc;
     static ExamWorkflowService service;
+    static NotificationService notifications;
     static UUID legacyExam,legacyStudent,legacySubmitted;
     UUID teacher,student,course;
     @BeforeAll static void database() throws Exception {
@@ -39,7 +42,9 @@ class ExamWorkflowDbIT {
                 "INSERT INTO edu_exam_attempt(exam_id,student_id,started_at,deadline_at) VALUES(?,?,now()-interval '2 hours',now()-interval '1 hour')",legacyExam,oldStudent);
         jdbc.update("INSERT INTO edu_exam_submission(id,exam_id,student_id,status,score) VALUES(?,?,?,'AUTO_GRADED',10)",UUID.randomUUID(),legacyExam,legacySubmitted);
         Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
-        var target=new ExamWorkflowService(new ExamWorkflowRepository(jdbc),new CourseRepository(jdbc),new IamRepository(jdbc));
+        var courses=new CourseRepository(jdbc);
+        notifications=new NotificationService(new NotificationRepository(jdbc),courses);
+        var target=new ExamWorkflowService(new ExamWorkflowRepository(jdbc),courses,new IamRepository(jdbc),notifications);
         var factory=new ProxyFactory(target);
         factory.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(ds),new AnnotationTransactionAttributeSource()));
         service=(ExamWorkflowService)factory.getProxy();
@@ -92,6 +97,17 @@ class ExamWorkflowDbIT {
         assertThat(service.teacherList(teacher,Integer.MAX_VALUE,100)).isEmpty();
         status(()->service.submit(student,id,new Submit(List.of())),HttpStatus.CONFLICT);
         status(()->service.publish(teacher,id),HttpStatus.CONFLICT);
+        assertThat(notifications.listForStudent(student,1,10).items()).singleElement().satisfies(message -> {
+            assertThat(message.recipientId()).isEqualTo(student);
+            assertThat(message.type()).isEqualTo("GRADE");
+            assertThat(message.senderId()).isNull();
+            assertThat(message.link()).isEqualTo("/student/exam/" + id);
+            assertThat(message.content()).contains(result.exam().title());
+            assertThat(message.unread()).isTrue();
+            UUID otherStudent=user("student");
+            status(()->notifications.getForStudent(otherStudent,message.id()),HttpStatus.FORBIDDEN);
+            status(()->notifications.markRead(otherStudent,message.id()),HttpStatus.FORBIDDEN);
+        });
     }
     @Test void programmingAndSubjectiveRemainPendingWithoutFabricatedTotal() {
         UUID id=published(List.of(q("TRUE_FALSE",List.of("true")),q("PROGRAMMING",List.of()),q("SUBJECTIVE",List.of())));
@@ -160,12 +176,14 @@ class ExamWorkflowDbIT {
         status(()->service.review(user("teacher"),id,student,body),HttpStatus.NOT_FOUND);
         status(()->service.reviewDetail(student,id,student),HttpStatus.FORBIDDEN);
         status(()->service.reviewDetail(teacher,id,UUID.randomUUID()),HttpStatus.NOT_FOUND);
+        assertThat(notifications.unreadCount(student)).isZero();
         var graded=service.review(teacher,id,student,body).result();
         assertThat(graded.status()).isEqualTo("GRADED");assertThat(graded.score()).isEqualByComparingTo("16.25");
         assertThat(graded.answers().get(0).score()).isEqualByComparingTo("10");
         assertThat(service.studentDetail(student,id).result().score()).isEqualByComparingTo("16.25");
         assertThat(jdbc.queryForObject("SELECT graded_by FROM edu_exam_submission WHERE id=?",UUID.class,graded.id())).isEqualTo(teacher);
         status(()->service.review(teacher,id,student,body),HttpStatus.CONFLICT);
+        assertThat(notifications.unreadCount(student)).isEqualTo(1);
     }
     @Test void reviewRejectsForgedMissingDuplicateAndOutOfRangeScores() {
         UUID id=published(List.of(q("TRUE_FALSE",List.of("true")),q("SUBJECTIVE",List.of())));
@@ -196,6 +214,31 @@ class ExamWorkflowDbIT {
         Callable<Integer> action=()->{gate.await();try{service.review(teacher,id,student,body);return 200;}catch(ApiException e){return e.status().value();}};
         try {var a=pool.submit(action);var b=pool.submit(action);gate.countDown();assertThat(List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);}
         finally {pool.shutdownNow();}
+        assertThat(notifications.unreadCount(student)).isEqualTo(1);
+    }
+    @Test void notificationFailureRollsBackGradeAndRetryNotifiesOnce() {
+        UUID auto=published(List.of(q("TRUE_FALSE",List.of("true"))));
+        service.start(student,auto);
+        UUID manual=published(List.of(q("SUBJECTIVE",List.of())));
+        var view=service.start(student,manual);
+        service.submit(student,manual,new Submit(List.of()));
+        var review=new Review(List.of(new ReviewScore(view.questions().get(0).id(),BigDecimal.ONE)));
+        jdbc.execute("ALTER TABLE edu_notification ADD CONSTRAINT test_reject_grade_notice CHECK (type <> 'GRADE') NOT VALID");
+        try {
+            assertThatThrownBy(()->service.submit(student,auto,new Submit(List.of()))).isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThat(service.studentDetail(student,auto).result()).isNull();
+            assertThatThrownBy(()->service.review(teacher,manual,student,review)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+            var pending=service.studentDetail(student,manual).result();
+            assertThat(pending.status()).isEqualTo("PENDING_REVIEW");
+            assertThat(pending.score()).isNull();
+            assertThat(pending.answers().get(0).score()).isNull();
+            assertThat(notifications.unreadCount(student)).isZero();
+        } finally {
+            jdbc.execute("ALTER TABLE edu_notification DROP CONSTRAINT test_reject_grade_notice");
+        }
+        service.submit(student,auto,new Submit(List.of()));
+        service.review(teacher,manual,student,review);
+        assertThat(notifications.unreadCount(student)).isEqualTo(2);
     }
     @Test void invalidPaperRejectedBeforeWriting() {
         status(()->service.create(teacher,input(List.of(q("TRUE_FALSE",List.of("yes"))))),HttpStatus.BAD_REQUEST);
@@ -289,10 +332,12 @@ class ExamWorkflowDbIT {
         assertThat(result.score()).isNull();
         assertThat(result.answers().get(0).score()).isEqualByComparingTo("10");
         assertThat(result.answers().get(1).answer()).containsExactly("真实论述");
+        assertThat(notifications.unreadCount(student)).isZero();
         var reviewed=service.review(teacher,id,student,new Review(List.of(new ReviewScore(view.questions().get(1).id(),new BigDecimal("8")))));
         assertThat(reviewed.result().score()).isEqualByComparingTo("18");
         assertThat(reviewed.result().submissionSource()).isEqualTo("TIMEOUT");
         assertThat(service.autoSubmit(id,student)).isFalse();
+        assertThat(notifications.unreadCount(student)).isEqualTo(1);
     }
     @Test void overdueUnansweredAttemptIsCollectedButUnstartedStudentIsNotSubmitted() {
         UUID id=published(List.of(q("TRUE_FALSE",List.of("true"))));
@@ -301,6 +346,8 @@ class ExamWorkflowDbIT {
         service.start(student,id);expire(id);
         assertThat(service.autoSubmit(id,student)).isTrue();
         assertThat(service.studentDetail(student,id).result().score()).isEqualByComparingTo("0");
+        assertThat(service.autoSubmit(id,student)).isFalse();
+        assertThat(notifications.unreadCount(student)).isEqualTo(1);
     }
     @Test void timeoutAndLateManualSubmissionProduceOnlySavedAnswersOnce() throws Exception {
         UUID id=published(List.of(q("TRUE_FALSE",List.of("true"))));

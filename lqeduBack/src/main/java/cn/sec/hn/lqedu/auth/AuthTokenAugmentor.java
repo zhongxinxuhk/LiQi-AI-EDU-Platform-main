@@ -1,8 +1,7 @@
 package cn.sec.hn.lqedu.auth;
 
 import cn.sec.hn.lqedu.iam.IdentityResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,21 +14,22 @@ import org.springframework.stereotype.Component;
 public class AuthTokenAugmentor {
 
     private final AuthTokenService tokenService;
-    private final ObjectMapper objectMapper;
 
-    public AuthTokenAugmentor(AuthTokenService tokenService, ObjectMapper objectMapper) {
+    public AuthTokenAugmentor(AuthTokenService tokenService) {
         this.tokenService = tokenService;
-        this.objectMapper = objectMapper;
     }
 
-    public Object withAuthTokens(IdentityResponse identity, String deviceId) {
-        ObjectNode node = objectMapper.valueToTree(identity);
-        node.set("authTokens", objectMapper.valueToTree(tokenService.issuePair(
+    /** 交给 MVC 的 JSON 转换器序列化，避免把 Jackson 2 的树节点交给 Jackson 3。 */
+    public record Response(@JsonUnwrapped IdentityResponse identity, AuthTokenPair authTokens) {
+    }
+
+    public Response withAuthTokens(IdentityResponse identity, String deviceId) {
+        AuthTokenPair tokens = tokenService.issuePair(
                 identity.userId(),
                 identity.username(),
                 identity.roles().stream().map(Enum::name).toList(),
-                clean(deviceId))));
-        return node;
+                clean(deviceId));
+        return new Response(identity, tokens);
     }
 
     private static String clean(String value) {

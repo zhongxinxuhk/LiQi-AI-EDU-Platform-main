@@ -1078,6 +1078,11 @@
       "save": "保存",
       "cancel": "取消",
       "courseGrades": "课程成绩",
+      "assignmentGrades": "作业成绩",
+      "examGrades": "考试成绩",
+      "emptyExamGrades": "暂无已发布的考试成绩",
+      "publishedExamCount": "已发布 {count} 场考试成绩",
+      "examAverage": "考试加权均分 {score}（百分制）",
       "identityNumber": "学工号",
       "school": "学校",
       "mobile": "手机",
@@ -1154,6 +1159,7 @@
         "sender": "平台通知",
         "noContent": "（无正文内容）",
         "viewLink": "查看详情 →",
+        "viewExamResult": "查看本次考试成绩",
         "fallbackType": "系统消息"
       },
       "basic": {
@@ -1857,10 +1863,10 @@
       "csvHeaders": {
         "studentName": "学生姓名",
         "username": "用户名",
-        "submissionCount": "提交数",
-        "gradedCount": "已评分",
-        "missingCount": "缺交",
-        "averageScore": "平均分"
+        "submissionCount": "作业提交数",
+        "gradedCount": "已评分作业数",
+        "missingCount": "缺交作业数",
+        "averageScore": "作业平均分"
       },
       "csvFileName": "成绩单-{name}.csv",
       "stats": {
@@ -1885,10 +1891,12 @@
         "columns": {
           "student": "学生",
           "username": "用户名",
-          "submissions": "提交",
-          "graded": "已评分",
-          "missing": "缺交",
-          "average": "平均分"
+          "submissions": "已交作业",
+          "graded": "已评作业",
+          "missing": "缺交作业",
+          "average": "作业平均分",
+          "examCount": "已出分考试数",
+          "examAverage": "考试加权均分（百分制）"
         },
         "empty": "该课程暂无学生。",
         "loading": "加载中..."

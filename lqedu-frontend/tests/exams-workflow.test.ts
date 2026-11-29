@@ -10,6 +10,9 @@ import { POST as submit } from "@/app/api/student/exams/[id]/submissions/route";
 import { PUT as saveDraft } from "@/app/api/student/exams/[id]/draft/route";
 import { POST as review } from "@/app/api/teacher/exams/[id]/submissions/[studentId]/review/route";
 import { GET as reviewDetail } from "@/app/api/teacher/exams/[id]/submissions/[studentId]/route";
+import { GET as gradebook } from "@/app/api/teacher/courses/[id]/gradebook/route";
+import { GET as profile } from "@/app/api/student/profile/route";
+import { GET as notification } from "@/app/api/student/notifications/[id]/route";
 import { BackendResponseError } from "@/lib/backend-api";
 import { readStudentExam, readTeacherExam, readExamDraft, sameExamAnswers } from "@/lib/exams";
 const ctx = { params: Promise.resolve({ id: "exam-id" }) };
@@ -18,6 +21,31 @@ const session = (role: string) => getSession.mockResolvedValue({ userId: `${role
 describe("考试 BFF 身份和数据契约", () => {
   const reviewContext = {params:Promise.resolve({id:"exam-id",studentId:"student-id"})};
   beforeEach(() => { vi.clearAllMocks(); session("student"); backendAdminJson.mockResolvedValue({}); });
+  it("成绩册按教师会话转发，学生不可访问", async () => {
+    const req = new Request("http://localhost?teacherId=other");
+    const course = { params: Promise.resolve({ id: "course-id" }) };
+    expect((await gradebook(req, course)).status).toBe(403);
+    session("teacher");
+    const rows = [{ studentId: "learner", averageScore: 70, examGradedCount: 1, examAverageScore: 0 }];
+    backendAdminJson.mockResolvedValue({ rows });
+    expect(await (await gradebook(req, course)).json()).toEqual({ rows });
+    expect(backendAdminJson).toHaveBeenCalledOnce();
+    expect(backendAdminJson).toHaveBeenCalledWith("/api/admin/teachers/teacher-id/courses/course-id/gradebook");
+  });
+  it("档案、成绩通知和查分均使用当前学生身份", async () => {
+    const req = new Request("http://localhost?studentId=other");
+    const examGrades = [{ courseId: "course-id", gradedCount: 1, averageScore: 0 }];
+    const payload = { score: { examGradedCount: 1, examAverageScore: 0 }, grades: [], examGrades };
+    backendAdminJson.mockResolvedValueOnce(payload);
+    expect(await (await profile(req)).json()).toEqual(payload);
+    await notification(req, { params: Promise.resolve({ id: "notice-id" }) });
+    await detail(req, ctx);
+    expect(backendAdminJson.mock.calls.map(([path]) => path)).toEqual([
+      "/api/admin/students/student-id/profile/summary",
+      "/api/admin/students/student-id/notifications/notice-id",
+      "/api/admin/students/student-id/exams/exam-id",
+    ]);
+  });
   it("学生无法查看教师答卷或发布成绩", async()=>{
     expect((await reviewDetail(new Request("http://localhost"),reviewContext)).status).toBe(403);
     expect((await review(request({scores:[]}),reviewContext)).status).toBe(403);

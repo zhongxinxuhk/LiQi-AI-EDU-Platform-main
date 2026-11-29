@@ -15,6 +15,8 @@ import java.math.BigDecimal;
  * @param submissionCount       已提交作业次数
  * @param gradedSubmissionCount 已评分作业次数
  * @param pendingSubmissionCount 待批改作业次数（submissionCount - gradedSubmissionCount）
+ * @param examGradedCount       当前可见课程中本人已发布的考试成绩数
+ * @param examAverageScore      已发布考试的百分制加权均分，无可计算的成绩时为 null
  */
 public record ScoreSummaryResponse(
         BigDecimal averageScore,
@@ -22,6 +24,8 @@ public record ScoreSummaryResponse(
         int enrolledCourseCount,
         int submissionCount,
         int gradedSubmissionCount,
-        int pendingSubmissionCount
+        int pendingSubmissionCount,
+        int examGradedCount,
+        BigDecimal examAverageScore
 ) {
 }

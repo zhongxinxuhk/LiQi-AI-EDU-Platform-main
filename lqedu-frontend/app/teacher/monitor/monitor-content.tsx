@@ -27,6 +27,8 @@ interface GradebookRow {
   gradedCount: number;
   missingCount: number;
   averageScore: number | string | null;
+  examGradedCount?: number;
+  examAverageScore?: number | null;
 }
 
 interface GradebookData {
@@ -71,16 +73,20 @@ function exportCsv(gradebook: GradebookData, t: Translator) {
     t("csvHeaders.gradedCount"),
     t("csvHeaders.missingCount"),
     t("csvHeaders.averageScore"),
+    t("gradebook.columns.examCount"),
+    t("gradebook.columns.examAverage"),
   ];
   const lines = [header.join(",")];
   for (const row of gradebook.rows) {
     lines.push([
-      `"${row.studentName}"`,
-      `"${row.username}"`,
+      csvText(row.studentName),
+      csvText(row.username),
       row.submissionCount,
       row.gradedCount,
       row.missingCount,
       row.averageScore ?? "",
+      row.examGradedCount ?? "",
+      row.examAverageScore ?? "",
     ].join(","));
   }
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -90,6 +96,11 @@ function exportCsv(gradebook: GradebookData, t: Translator) {
   anchor.download = t("csvFileName", { name: gradebook.courseName });
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+function csvText(value: string): string {
+  const text = /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
+  return '"' + text.replaceAll('"', '""') + '"';
 }
 
 export default function MonitorContent() {
@@ -105,23 +116,24 @@ export default function MonitorContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const loadGradebook = useCallback(async (id: string) => {
+  const loadGradebook = useCallback(async (id: string, signal: AbortSignal) => {
     setLoading(true);
     setError("");
     try {
       const response = await fetch(`/api/teacher/courses/${id}/gradebook`, {
         cache: "no-store",
         credentials: "include",
+        signal,
       });
       const body = await response.json();
       if (!response.ok) {
         throw new Error(body.message ?? t("loadGradebookFailed"));
       }
-      setGradebook(body);
+      if (!signal.aborted) setGradebook(body);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("loadGradebookFailed"));
+      if (!signal.aborted) setError(err instanceof Error ? err.message : t("loadGradebookFailed"));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [t]);
 
@@ -196,10 +208,14 @@ export default function MonitorContent() {
 
   useEffect(() => {
     if (!courseId) return;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void Promise.all([loadGradebook(courseId), loadAssignments(courseId)]);
+      void Promise.all([loadGradebook(courseId, controller.signal), loadAssignments(courseId)]);
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [courseId, loadGradebook, loadAssignments]);
 
   useEffect(() => {
@@ -233,7 +249,11 @@ export default function MonitorContent() {
           <span className="text-xs font-medium text-muted-foreground">{t("courseLabel")}</span>
           <SelectField
             value={courseId}
-            onChange={(e) => setCourseId(e.target.value)}
+            onChange={(e) => {
+              setGradebook(null);
+              setCourseId(e.target.value);
+              setLoading(Boolean(e.target.value));
+            }}
             className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
           >
             <option value="">{t("selectCourse")}</option>
@@ -355,7 +375,7 @@ export default function MonitorContent() {
             </Button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-max">
               <thead>
                 <tr className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                   <th className="px-4 py-3">{t("gradebook.columns.student")}</th>
@@ -364,6 +384,8 @@ export default function MonitorContent() {
                   <th className="px-4 py-3">{t("gradebook.columns.graded")}</th>
                   <th className="px-4 py-3">{t("gradebook.columns.missing")}</th>
                   <th className="px-4 py-3">{t("gradebook.columns.average")}</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.examCount")}</th>
+                  <th className="px-4 py-3">{t("gradebook.columns.examAverage")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -379,18 +401,20 @@ export default function MonitorContent() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-sm font-medium">{row.averageScore ?? "-"}</td>
+                    <td className="px-4 py-3 text-sm">{row.examGradedCount ?? "—"}</td>
+                    <td className="px-4 py-3 text-sm font-medium">{row.examAverageScore ?? "—"}</td>
                   </tr>
                 ))}
                 {!loading && gradebook && gradebook.rows.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">
                       {t("gradebook.empty")}
                     </td>
                   </tr>
                 )}
                 {loading && !gradebook && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("gradebook.loading")}</td>
+                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("gradebook.loading")}</td>
                   </tr>
                 )}
               </tbody>

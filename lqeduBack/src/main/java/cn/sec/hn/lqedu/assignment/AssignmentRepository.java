@@ -1,6 +1,8 @@
 package cn.sec.hn.lqedu.assignment;
 
+import cn.sec.hn.lqedu.iam.ApiException;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -202,7 +204,7 @@ public class AssignmentRepository {
     /** 新建或更新提交；已评分的提交不允许覆盖。 */
     public SubmissionRecord upsertSubmission(
             UUID assignmentId, UUID studentId, SubmissionUpsertRequest request, String status) {
-        jdbcTemplate.update("""
+        int written = jdbcTemplate.update("""
                 INSERT INTO edu_submission (id, assignment_id, student_id, content, file_url, status, submitted_at)
                 VALUES (?, ?, ?, ?, ?, ?, NOW())
                 ON CONFLICT (assignment_id, student_id) DO UPDATE
@@ -213,6 +215,9 @@ public class AssignmentRepository {
                  WHERE edu_submission.score IS NULL
                 """, UUID.randomUUID(), assignmentId, studentId, blankToNull(request.content()),
                 blankToNull(request.fileUrl()), status);
+        if (written == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "作业已批改，不能重新提交。");
+        }
         return findSubmission(assignmentId, studentId).orElseThrow();
     }
 

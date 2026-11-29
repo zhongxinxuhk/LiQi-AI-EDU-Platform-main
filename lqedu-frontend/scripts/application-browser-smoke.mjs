@@ -16,6 +16,7 @@ const studentId = "11111111-1111-4111-8111-111111111111";
 const adminId = "22222222-2222-4222-8222-222222222222";
 const teacherId = "33333333-3333-4333-8333-333333333333";
 const courseId = "44444444-4444-4444-8444-444444444444";
+const courseName = "浏览器验收课程";
 let exam, attempt, result, draft;
 let examCreates = 0, examSubmits = 0, draftSaves = 0;
 let failDraft = false;
@@ -64,7 +65,28 @@ const fixture = http.createServer(async (req, res) => {
     userId: role === "admin" ? adminId : role === "teacher" ? teacherId : studentId, username: role, roles: [role], status: "ACTIVE",
     profile: { displayNameZh: role === "admin" ? "审批管理员" : "申请学生" },
   });
-  if (url.pathname === `/api/admin/teachers/${teacherId}/courses`) return send([{ id: courseId, name: "浏览器验收课程" }]);
+  if (url.pathname === `/api/admin/teachers/${teacherId}/courses`) return send([{ id: courseId, name: courseName }]);
+  const graded = result?.status === "GRADED";
+  const examAverage = graded ? 100 * result.score / exam.exam.totalScore : null;
+  if (url.pathname === `/api/admin/teachers/${teacherId}/courses/${courseId}/gradebook`) {
+    return send({ courseId, courseName, totalAssignments: 1, rows: [{
+      studentId, studentName: "申请学生", username: "smoke-student", submissionCount: 1, gradedCount: 1,
+      missingCount: 0, averageScore: 72, examGradedCount: graded ? 1 : 0, examAverageScore: examAverage,
+    }] });
+  }
+  if (url.pathname === `/api/admin/students/${studentId}/profile/summary`) {
+    return send({
+      score: { averageScore: 72, gradedCourseCount: 1, enrolledCourseCount: 1, submissionCount: 1,
+        gradedSubmissionCount: 1, pendingSubmissionCount: 0, examGradedCount: graded ? 1 : 0, examAverageScore: examAverage },
+      grades: [{ courseId, courseName, submittedCount: 1, gradedCount: 1, averageScore: 72 }],
+      examGrades: graded ? [{ courseId, courseName, gradedCount: 1, averageScore: examAverage }] : [],
+      events: [], notIntegrated: [],
+    });
+  }
+  if (graded && url.pathname === `/api/admin/students/${studentId}/notifications/${result.id}`) {
+    return send({ id: result.id, type: "GRADE", senderId: null, title: "考试成绩已发布",
+      link: `/student/exam/${exam.exam.id}`, unread: false });
+  }
   if (url.pathname === "/api/admin/teacher-exams") {
     if (req.method === "POST") {
       examCreates++;
@@ -195,7 +217,8 @@ async function main() {
     await sp.getByRole("button", { name: "提交申请", exact: true }).click();
     await sp.getByText("申请已提交，等待管理员审批。", { exact: true }).waitFor();
     assert.equal(creates, 1);
-    assert.equal((await student.request.get(`${base}/api/admin/applications`)).status(), 403);
+    // Send the browser's Secure session cookie on loopback using browser fetch.
+    assert.equal(await sp.evaluate(async () => (await fetch("/api/admin/applications")).status), 403);
     await ap.goto(`${base}/admin/applications`);
     await ap.getByRole("button", { name: "审批", exact: true }).click();
     await ap.getByLabel("审批意见", { exact: true }).fill("同意申请，请联系管理员安排。");
@@ -339,6 +362,20 @@ async function main() {
       await sp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"student-exam.png"),fullPage:true});
     }
     await tp.locator(".ant-drawer-close:visible").click();
+    const courseGradebook = await tp.context().newPage();
+    await courseGradebook.goto(`${base}/teacher/monitor`);
+    const gradeRow = courseGradebook.getByRole("row").filter({ hasText: "smoke-student" });
+    await gradeRow.getByRole("cell", { name: "72", exact: true }).waitFor();
+    await gradeRow.getByRole("cell", { name: "81.25", exact: true }).waitFor();
+    await courseGradebook.close();
+    await sp.goto(`${base}/student/profile`);
+    await sp.getByRole("tabpanel").getByText("72", { exact: true }).waitFor();
+    await sp.getByRole("tab", { name: "考试成绩", exact: true }).click();
+    await sp.getByRole("tabpanel").getByText("81.25", { exact: true }).waitFor();
+    await sp.goto(`${base}/student/notifications/${result.id}`);
+    await sp.getByRole("link", { name: "查看本次考试成绩" }).click();
+    await sp.waitForURL(`${base}/student/exam/${exam.exam.id}`);
+    await sp.getByText("分数: 16.25 / 20", { exact: true }).waitFor();
     // Shared Ant Dropdown and Drawer adapters must preserve header account actions.
     await sp.locator("header").getByRole("button", { name: /申请学生/ }).click();
     if(process.env.SMOKE_SCREENSHOT_DIR) await sp.screenshot({path:path.join(process.env.SMOKE_SCREENSHOT_DIR,"account-menu.png"),fullPage:true});

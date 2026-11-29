@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,7 +21,7 @@ import java.util.UUID;
  *
  * <p>设计原则（沿用第 1 / 2 期）：
  * <ol>
- *   <li><b>只算能算的</b>：成绩均分来自 {@code edu_submission}，是真实数据；
+ *   <li><b>只算能算的</b>：作业均分来自 {@code edu_submission}，已发布考试均分来自 {@code edu_exam_submission}；
  *       学分 / 绩点因为没有课程学分字段而<b>算不出来</b>，走 {@code notIntegrated}，不编。</li>
  *   <li><b>null 与 0 语义分开</b>：尚无成绩是 {@code null}（前端显示「暂无成绩」），
  *       不是 0 分。</li>
@@ -44,8 +45,8 @@ public class StudentProfileService {
     private static final List<String> NOT_INTEGRATED = List.of(
             "学业绩点（GPA）：课程学分字段与绩点换算规则均未维护，无法计算，未接入",
             "学分进度（已修学分 / 总学分）：培养方案与课程学分未维护，未接入",
-            "成绩口径：当前仅统计「作业」这一种考核形式，考试、实验、项目等未纳入聚合",
-            "已修课程口径：当前统计的是「已有批改成绩的课程数」，与培养方案口径的「已修课程」不完全一致",
+            "成绩口径：作业与已发布考试分别统计，实验和项目未纳入聚合",
+            "已修课程口径：当前统计的是「已有作业批改成绩的课程数」，与培养方案口径的「已修课程」不完全一致",
             "学习轨迹覆盖范围：当前仅记录「提交作业」与「作业评分」两类真实事件，其余学习行为尚未写入"
     );
 
@@ -89,6 +90,18 @@ public class StudentProfileService {
             }
         }
 
+        List<CourseExamGradeResponse> examGrades = new ArrayList<>();
+        int examGradedCount = 0;
+        BigDecimal examScoreSum = BigDecimal.ZERO;
+        BigDecimal examTotalSum = BigDecimal.ZERO;
+        for (var exam : repository.listExamGrades(studentId)) {
+            examGradedCount += exam.gradedCount();
+            examScoreSum = examScoreSum.add(exam.scoreSum());
+            examTotalSum = examTotalSum.add(exam.totalSum());
+            examGrades.add(new CourseExamGradeResponse(exam.courseId(), exam.courseCode(), exam.courseName(),
+                    exam.gradedCount(), weightedAverage(exam.scoreSum(), exam.totalSum())));
+        }
+
         ScoreSummaryResponse score = new ScoreSummaryResponse(
                 weightedAverage(scoreSum, totalSum),
                 gradedCourseCount,
@@ -96,7 +109,9 @@ public class StudentProfileService {
                 courseRepository.listCoursesForStudent(studentId).size(),
                 submissionCount,
                 gradedSubmissionCount,
-                submissionCount - gradedSubmissionCount);
+                submissionCount - gradedSubmissionCount,
+                examGradedCount,
+                weightedAverage(examScoreSum, examTotalSum));
 
         List<CourseGradeResponse> grades = gradeRecords.stream()
                 .map(StudentProfileService::toResponse)
@@ -107,7 +122,7 @@ public class StudentProfileService {
                 .map(StudentProfileService::toResponse)
                 .toList();
 
-        return new StudentProfileSummaryResponse(studentId, score, grades, events, NOT_INTEGRATED);
+        return new StudentProfileSummaryResponse(studentId, score, grades, events, NOT_INTEGRATED, examGrades);
     }
 
     /** 百分制加权均分；满分合计为 0 时返回 null（表示「没有可算的成绩」而非 0 分）。 */

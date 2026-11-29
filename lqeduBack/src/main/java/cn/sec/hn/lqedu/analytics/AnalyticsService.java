@@ -36,7 +36,8 @@ public class AnalyticsService {
         for (GradebookRow row : repository.listGradebook(courseId)) {
             long missing = Math.max(totalAssignments - row.submissionCount(), 0);
             rows.add(new GradebookRow(row.studentId(), row.studentName(), row.username(),
-                    row.submissionCount(), row.gradedCount(), missing, row.averageScore()));
+                    row.submissionCount(), row.gradedCount(), missing, row.averageScore(),
+                    row.examGradedCount(), row.examAverageScore()));
         }
         return new GradebookResponse(courseId, course.name(), totalAssignments, rows);
     }

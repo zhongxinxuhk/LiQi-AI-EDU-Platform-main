@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@/lib/navigation";
+import { Tabs } from "antd";
 import {
   User,
   Mail,
@@ -73,6 +74,8 @@ type CourseGrade = {
   averageScore: number | null;
 };
 
+type ExamCourseGrade = Pick<CourseGrade, "courseId" | "courseName" | "gradedCount" | "averageScore">;
+
 type LearningEvent = {
   id: string;
   /** 中文动作名；事件类型已不被后端识别时为 null */
@@ -85,6 +88,8 @@ type LearningEvent = {
 type ProfileSummary = {
   score: ScoreSummary;
   grades: CourseGrade[];
+  examGrades: ExamCourseGrade[] | null;
+  examSummary: { count: number; average: number | null } | null;
   events: LearningEvent[];
   notIntegrated: string[];
 };
@@ -208,7 +213,21 @@ function readSummary(value: unknown): ProfileSummary | null {
   const grades = readGrades(value.grades);
   const events = readEvents(value.events);
   if (score === null || grades === null || events === null) return null;
-  return { score, grades, events, notIntegrated: readStringList(value.notIntegrated) };
+  let examGrades: ExamCourseGrade[] | null = null;
+  if (Array.isArray(value.examGrades)) {
+    examGrades = [];
+    for (const row of value.examGrades) {
+      if (!isRecord(row) || typeof row.courseId !== "string" || typeof row.courseName !== "string" ||
+          typeof row.gradedCount !== "number" || !Number.isInteger(row.gradedCount) || row.gradedCount < 0) continue;
+      const averageScore = nullableNum(row.averageScore);
+      if (averageScore !== undefined) examGrades.push({ courseId: row.courseId, courseName: row.courseName,
+        gradedCount: row.gradedCount, averageScore });
+    }
+  }
+  const count = isRecord(value.score) ? num(value.score.examGradedCount) : null;
+  const average = isRecord(value.score) ? nullableNum(value.score.examAverageScore) : undefined;
+  const examSummary = count !== null && average !== undefined ? { count, average } : null;
+  return { score, grades, examGrades, examSummary, events, notIntegrated: readStringList(value.notIntegrated) };
 }
 
 /* ── 展示辅助 ── */
@@ -225,6 +244,27 @@ function scoreBadgeVariant(score: number): "default" | "secondary" | "outline" {
   if (score >= 90) return "default";
   if (score >= 80) return "secondary";
   return "outline";
+}
+
+function CourseGradeRows({ rows, exams = false }: { rows: ExamCourseGrade[]; exams?: boolean }) {
+  const t = getTranslations("Student.profile");
+  return <ul className="space-y-3">
+    {rows.map(item => (
+      <li key={item.courseId} className="flex items-center justify-between gap-2 rounded-lg p-2.5 transition-colors hover:bg-accent">
+        <div className="min-w-0 text-sm font-medium">
+          {item.courseName}
+          {exams && <p className="text-xs font-normal text-muted-foreground">{t("publishedExamCount", { count: item.gradedCount })}</p>}
+        </div>
+        {item.averageScore === null ? (
+          <Badge variant="outline" className="text-sm font-semibold text-muted-foreground">{t("noScore")}</Badge>
+        ) : (
+          <Badge variant={scoreBadgeVariant(item.averageScore)} className={cn("text-sm font-semibold", scoreColor(item.averageScore))}>
+            {item.averageScore}
+          </Badge>
+        )}
+      </li>
+    ))}
+  </ul>;
 }
 
 /**
@@ -351,6 +391,7 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
 
   const score = summary?.score ?? null;
   const grades = summary?.grades ?? [];
+  const examGrades = summary?.examGrades;
   const events = summary?.events ?? [];
   const notIntegrated = summary?.notIntegrated ?? [];
 
@@ -500,31 +541,21 @@ export function ProfileContent({ identity }: { identity: AuthenticatedIdentity |
               </CardTitle>
             </CardHeader>
             <CardContent>
-                <ListShell stateText={stateText} emptyText={t("emptyGrades")} isEmpty={grades.length === 0}>
-                <div className="space-y-3">
-                  {grades.map((item) => (
-                    <div
-                      key={item.courseId}
-                      className="flex items-center justify-between rounded-lg p-2.5 transition-colors hover:bg-accent"
-                    >
-                      <span className="text-sm font-medium">{item.courseName}</span>
-                      {item.averageScore === null ? (
-                        /* 已提交但尚未批改：与 0 分完全不同，不显示数字 */
-                        <Badge variant="outline" className="text-sm font-semibold text-muted-foreground">
-                            {t("noScore")}
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant={scoreBadgeVariant(item.averageScore)}
-                          className={cn("text-sm font-semibold", scoreColor(item.averageScore))}
-                        >
-                          {item.averageScore}
-                        </Badge>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </ListShell>
+              <Tabs size="small" items={[
+                { key: "assignments", label: t("assignmentGrades"), children:
+                  <ListShell stateText={stateText} emptyText={t("emptyGrades")} isEmpty={grades.length === 0}>
+                    <CourseGradeRows rows={grades} />
+                  </ListShell> },
+                { key: "exams", label: t("examGrades"), children:
+                  <ListShell stateText={stateText ?? (examGrades == null ? t("unavailable") : null)}
+                    emptyText={t("emptyExamGrades")} isEmpty={!examGrades?.length}>
+                    {summary?.examSummary && <p className="mb-2 text-sm text-muted-foreground">
+                      {t("publishedExamCount", { count: summary.examSummary.count })}
+                      {summary.examSummary.average !== null && ` · ${t("examAverage", { score: summary.examSummary.average })}`}
+                    </p>}
+                    <CourseGradeRows rows={examGrades ?? []} exams />
+                  </ListShell> },
+              ]} />
             </CardContent>
           </Card>
         </div>

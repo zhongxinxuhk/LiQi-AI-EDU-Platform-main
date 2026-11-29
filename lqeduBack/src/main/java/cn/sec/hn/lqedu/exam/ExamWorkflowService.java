@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.exam;
 
 import cn.sec.hn.lqedu.course.CourseRepository;
 import cn.sec.hn.lqedu.iam.*;
+import cn.sec.hn.lqedu.notification.NotificationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +16,12 @@ public class ExamWorkflowService {
     private final ExamWorkflowRepository repository;
     private final CourseRepository courses;
     private final IamRepository users;
+    private final NotificationService notifications;
     private static final Set<String> TYPES=Set.of("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","PROGRAMMING","SUBJECTIVE");
-    public ExamWorkflowService(ExamWorkflowRepository repository, CourseRepository courses, IamRepository users) {
+    public ExamWorkflowService(ExamWorkflowRepository repository, CourseRepository courses, IamRepository users,
+                               NotificationService notifications) {
         this.repository=repository; this.courses=courses; this.users=users;
+        this.notifications=notifications;
     }
     public List<Paper> teacherList(UUID teacher,int page,int size) {
         role(teacher,AuthRole.teacher);
@@ -106,19 +110,19 @@ public class ExamWorkflowService {
         checkRevision(request.revision(),repository.draft(id,student));
         List<TeacherQuestion> questions=repository.questions(id);
         Map<UUID,List<String>> answers=validatedAnswers(request.answers(),questions);
-        gradeAndSubmit(student,id,questions,answers,repository.now(),"MANUAL");
+        gradeAndSubmit(student,p,questions,answers,repository.now(),"MANUAL");
         return studentDetail(student,id);
     }
     /** 由后台扫描调用，每份答卷独立事务；账号或班级后续变化不应丢弃已开始的考试。 */
     @Transactional
     public boolean autoSubmit(UUID id,UUID student) {
-        find(id,true);
+        Paper paper=find(id,true);
         if(repository.result(id,student)!=null) return false;
         Attempt attempt=repository.attempt(id,student);
         if(attempt==null || !attempt.autoSubmitEnabled() || repository.now().isBefore(attempt.deadlineAt())) return false;
         List<TeacherQuestion> questions=repository.questions(id);
         var answers=validatedAnswers(repository.draft(id,student).answers(),questions);
-        gradeAndSubmit(student,id,questions,answers,attempt.deadlineAt(),"TIMEOUT");
+        gradeAndSubmit(student,paper,questions,answers,attempt.deadlineAt(),"TIMEOUT");
         return true;
     }
     private static Map<UUID,List<String>> validatedAnswers(List<AnswerInput> input,List<TeacherQuestion> questions) {
@@ -134,7 +138,7 @@ public class ExamWorkflowService {
         for(var q:questions) validateAnswer(q.type(),q.options(),answers.getOrDefault(q.id(),List.of()),false);
         return answers;
     }
-    private void gradeAndSubmit(UUID student,UUID id,List<TeacherQuestion> questions,Map<UUID,List<String>> answers,
+    private void gradeAndSubmit(UUID student,Paper paper,List<TeacherQuestion> questions,Map<UUID,List<String>> answers,
                                 OffsetDateTime submittedAt,String source) {
         BigDecimal total=BigDecimal.ZERO;
         boolean pending=false;
@@ -154,7 +158,9 @@ public class ExamWorkflowService {
             }
             results.add(new AnswerResult(q.id(),answer,score));
         }
-        repository.submit(UUID.randomUUID(),id,student,pending?"PENDING_REVIEW":"AUTO_GRADED",pending?null:total,submittedAt,results,source);
+        UUID submissionId=UUID.randomUUID();
+        repository.submit(submissionId,paper.id(),student,pending?"PENDING_REVIEW":"AUTO_GRADED",pending?null:total,submittedAt,results,source);
+        if (!pending) notifications.notifyExamResult(submissionId,student,paper.id(),paper.title());
     }
     @Transactional(readOnly=true)
     public ReviewView reviewDetail(UUID teacher, UUID id, UUID student) {
@@ -165,7 +171,7 @@ public class ExamWorkflowService {
     }
     @Transactional
     public ReviewView review(UUID teacher, UUID id, UUID student, Review request) {
-        teacherPaper(teacher,id,true);
+        Paper paper=teacherPaper(teacher,id,true);
         Result result=repository.result(id,student);
         if(result==null) throw new ApiException(HttpStatus.NOT_FOUND,"学生交卷不存在。");
         if(!"PENDING_REVIEW".equals(result.status())) conflict("试卷已评分，不能重复提交评阅。");
@@ -185,6 +191,7 @@ public class ExamWorkflowService {
             total=total.add(answer.score());
         }
         repository.review(result.id(),teacher,request.scores(),total);
+        notifications.notifyExamResult(result.id(),student,paper.id(),paper.title());
         return reviewDetail(teacher,id,student);
     }
     private Paper teacherPaper(UUID teacher,UUID id,boolean lock) {

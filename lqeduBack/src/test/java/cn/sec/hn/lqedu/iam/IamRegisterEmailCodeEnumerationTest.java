@@ -74,8 +74,7 @@ class IamRegisterEmailCodeEnumerationTest {
         ObjectMapper objectMapper = new ObjectMapper();
         return new AuthTokenAugmentor(
                 new AuthTokenService("iam-register-enumeration-test-secret-0123456789", 1800, 604800,
-                        objectMapper),
-                objectMapper);
+                        objectMapper));
     }
 
     @Test

@@ -53,13 +53,16 @@ class AnalyticsServiceTest {
         when(courseRepository.teacherOwnsCourse(courseId, teacherId)).thenReturn(true);
         when(repository.countPublishedAssignments(courseId)).thenReturn(3L);
         when(repository.listGradebook(courseId)).thenReturn(List.of(
-                new GradebookRow(studentId, "张三", "stu001", 1, 1, 0, new BigDecimal("88.00"))));
+                new GradebookRow(studentId, "张三", "stu001", 1, 1, 0,
+                        new BigDecimal("88.00"), 2, new BigDecimal("75.00"))));
 
         GradebookResponse response = service.gradebook(teacherId, courseId);
 
         assertThat(response.totalAssignments()).isEqualTo(3);
         assertThat(response.rows()).hasSize(1);
         assertThat(response.rows().get(0).missingCount()).isEqualTo(2);
+        assertThat(response.rows().get(0).examGradedCount()).isEqualTo(2);
+        assertThat(response.rows().get(0).examAverageScore()).isEqualByComparingTo("75.00");
     }
 
     @Test

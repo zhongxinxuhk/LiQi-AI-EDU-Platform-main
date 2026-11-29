@@ -3,6 +3,7 @@ package cn.sec.hn.lqedu.profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -54,6 +55,33 @@ public class StudentProfileRepository {
               GROUP BY c.id, c.code, c.name
               ORDER BY c.name
                 """, this::mapCourseGrade, studentId);
+    }
+
+    public record ExamGradeTotals(UUID courseId, String courseCode, String courseName, int gradedCount,
+                                  BigDecimal scoreSum, BigDecimal totalSum) {
+    }
+
+    /** 已发布的本人成绩；同一学生有多个授权班级时，EXISTS 保证每次考试只计一次。 */
+    public List<ExamGradeTotals> listExamGrades(UUID studentId) {
+        return jdbcTemplate.query("""
+                SELECT c.id, c.code, c.name, COUNT(*) AS graded_count,
+                       SUM(s.score) AS score_sum, SUM(e.total_score) AS total_sum
+                  FROM edu_exam_submission s
+                  JOIN edu_exam e ON e.id = s.exam_id
+                  JOIN edu_course c ON c.id = e.course_id
+                 WHERE s.student_id = ? AND e.status IN ('PUBLISHED', 'CLOSED')
+                   AND s.status IN ('AUTO_GRADED', 'GRADED') AND s.score IS NOT NULL
+                   AND EXISTS (
+                       SELECT 1 FROM edu_course_class cc
+                       JOIN edu_class cl ON cl.id = cc.class_id AND cl.status = 'ACTIVE'
+                       JOIN edu_class_student st ON st.class_id = cc.class_id AND st.status = 'ACTIVE'
+                       WHERE cc.course_id = c.id AND cc.status = 'ACTIVE' AND st.student_id = s.student_id
+                   )
+                 GROUP BY c.id, c.code, c.name
+                 ORDER BY c.name, c.id
+                """, (rs, rowNum) -> new ExamGradeTotals(rs.getObject("id", UUID.class),
+                rs.getString("code"), rs.getString("name"), rs.getInt("graded_count"),
+                rs.getBigDecimal("score_sum"), rs.getBigDecimal("total_sum")), studentId);
     }
 
     private CourseGradeRecord mapCourseGrade(ResultSet rs, int rowNum) throws SQLException {

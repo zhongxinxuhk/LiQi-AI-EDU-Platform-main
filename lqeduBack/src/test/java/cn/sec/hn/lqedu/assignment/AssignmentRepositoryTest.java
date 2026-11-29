@@ -38,6 +38,7 @@ class AssignmentRepositoryTest {
         SubmissionRecord saved = new SubmissionRecord(
                 UUID.randomUUID(), assignmentId, studentId, "张三", "答案",
                 null, "SUBMITTED", OffsetDateTime.now(), null, null, null, null);
+        when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1);
         when(jdbcTemplate.queryForObject(anyString(), any(RowMapper.class), any(), any()))
                 .thenReturn(saved);
 
