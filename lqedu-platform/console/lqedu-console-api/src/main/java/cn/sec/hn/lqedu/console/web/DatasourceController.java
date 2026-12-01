@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.console.web;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
+import cn.sec.hn.lqedu.console.task.TaskService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,10 +36,12 @@ public class DatasourceController {
 
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
+    private final TaskService tasks;
 
-    public DatasourceController(JdbcTemplate jdbc, SecretCodec secrets) {
+    public DatasourceController(JdbcTemplate jdbc, SecretCodec secrets, TaskService tasks) {
         this.jdbc = jdbc;
         this.secrets = secrets;
+        this.tasks = tasks;
     }
 
     @GetMapping
@@ -47,7 +50,7 @@ public class DatasourceController {
                 SELECT id, name, role, engine, state, locked, host, port, database_name,
                        username, (password_cipher IS NOT NULL) AS has_password,
                        default_schema, pool_min, pool_max, last_tested_at, last_test_ok,
-                       created_at, updated_at
+                       last_test_note, created_at, updated_at
                 FROM sys_datasource ORDER BY name
                 """);
     }
@@ -105,6 +108,12 @@ public class DatasourceController {
                 normalized.host(), normalized.port(), normalized.databaseName(), normalized.username(),
                 passwordCipher, normalized.defaultSchema(), normalized.poolMin(), normalized.poolMax(), id);
         return get(id);
+    }
+
+    @PostMapping("/{id}/test")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> test(@PathVariable String id) {
+        return tasks.createDatasourceProbe(id);
     }
 
     @DeleteMapping("/{id}")
