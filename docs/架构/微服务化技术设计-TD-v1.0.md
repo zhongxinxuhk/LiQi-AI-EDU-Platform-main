@@ -331,7 +331,7 @@ public interface Dialect {
 - 密码 / API Token / AccessKey 一律存 `sys_secret`，AES-256-GCM。
 - 密文格式：`v1:<keyVersion>:<base64(nonce|ct|tag)>`，nonce 12B 随机，AAD = `datasourceId + field`。
 - 列表接口返回 `****`，**无**"查看明文"入口。
-- 密钥来源：环境变量 `LQEDU_MASTER_KEY`（32B base64）或 KMS。轮换见 §11.1。
+- 密钥来源：`sys_setting` 的 `console.secret.key`（首启生成，SM4-GCM 封装连接口令）；每个服务独立环境变量文件，不存放数据库/中间件连接信息。轮换见 §11.1。
 - 连接池参数（`pool_min/pool_max/timeout`）存逻辑数据源，由 consuming 服务自行建立连接池——**底座不代理连接**。
 
 #### 5.3.5 主备复制（只配置与观测，不实现协议）
@@ -792,12 +792,13 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-06 | 数据源 | 主备复制 | 复制拓扑图、延迟、脚本生成、切换申请 |
 | UI-07 | 数据源 | 变更工单 | 提交/审批/执行/回滚，双人签署 |
 | UI-08 | 数据源 | 迁移任务 | 进度、暂停、续跑、校验结果 |
-| UI-09 | 基础设施 | Redis/RabbitMQ/OpenStack/PVE/S3 | 注册、测试、启用/禁用 |
+| UI-09 | 基础设施 | 中间件 | 新增/编辑/删除、TCP 探测、启用/禁用 |
 | UI-10 | 计算资源 | 节点 | 注册、AZ/池、加速卡、排空 |
 | UI-11 | 计算资源 | 算力池 | 池策略、预留、借用阈值 |
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |
-| UI-14 | 任务 | 任务中心 | 排队/运行/暂停/禁止；批量操作；SSE 实时进度 |
+| UI-13a | 服务目录 | 服务项 | 注册 IP:端口、HTTP/WS、连通性探测任务 |
+| UI-14 | 任务 | 任务中心 | 底部可拖拽面板、2s 轮询、右侧详情抽屉（ID/名称/内容/进度） |
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
 | UI-16 | 告警 | 规则/事件/SLO | 规则编辑、ACK、静默 |
 | UI-17 | 审计 | 操作日志 | before/after diff |
@@ -861,7 +862,14 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | POST | `/changes/{id}/approve` \| `/reject` \| `/execute` | 审批 / 驳回 / 执行 |
 | GET/POST | `/infra` | 中间件注册 |
 | POST | `/infra/{id}/test` | 连通性测试 |
+| GET/POST | `/middleware` | 中间件列表 / 新增（连接信息存库，不进环境变量） |
+| PUT/DELETE | `/middleware/{id}` | 修改 / 删除 |
+| POST | `/middleware/{id}/probe` | TCP 可达性探测 |
+| GET/POST | `/services` | 服务项列表 / 新增（IP:端口、HTTP/WS） |
+| PUT/DELETE | `/services/{id}` | 修改 / 删除 |
 | GET/POST | `/tasks` | 任务列表 / 创建 |
+| GET | `/tasks/{id}` | 任务详情（进度、载荷、结果） |
+| POST | `/tasks/service-probe/{serviceId}` | 发起服务连通性探测 |
 | POST | `/tasks/{id}/start` \| `/pause` \| `/resume` \| `/block` \| `/cancel` \| `/retry` | 任务动作 |
 | GET | `/tasks/stream` | SSE 进度流 |
 | GET/PUT | `/queues/{code}` | 队列配置（并发、启用、暂停） |

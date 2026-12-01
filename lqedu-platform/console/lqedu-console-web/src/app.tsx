@@ -2,6 +2,7 @@ import { LogoutOutlined } from '@ant-design/icons';
 import type { RunTimeLayoutConfig } from '@umijs/max';
 import { history } from '@umijs/max';
 import { Space } from 'antd';
+import TaskPanel from '@/components/TaskPanel';
 import { clearToken, fetchMe, getToken } from '@/services/auth';
 
 export interface InitialState {
@@ -51,5 +52,11 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
         退出
       </Space>
     ) : null,
+  childrenRender: (children) => (
+    <div style={{ paddingBottom: 250 }}>
+      {children}
+      <TaskPanel />
+    </div>
+  ),
   footerRender: () => null,
 });

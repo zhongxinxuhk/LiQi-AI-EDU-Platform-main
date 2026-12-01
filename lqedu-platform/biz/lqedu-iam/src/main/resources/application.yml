@@ -7,7 +7,6 @@ spring:
   config:
     import:
       - optional:file:./.env[.properties]
-      - optional:file:../../../.env[.properties]
   datasource:
     url: ${LQEDU_DB_URL:jdbc:postgresql://127.0.0.1:7432/lqedu_main}
     username: ${LQEDU_DB_USERNAME:root}
