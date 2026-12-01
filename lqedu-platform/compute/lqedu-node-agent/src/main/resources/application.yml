@@ -1,0 +1,20 @@
+server:
+  port: 9100
+
+spring:
+  application:
+    name: lqedu-node-agent
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "compute"
+    td: "LQEDU-TD-2026-001"

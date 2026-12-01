@@ -1,0 +1,48 @@
+# lqedu-console-api
+
+> 系统底座 · 控制台 API ｜ 端口 `8099` ｜ 依据 TD §5 全章
+
+## 用途
+
+平台的控制面：数据源与中间件注册、连通性测试、主备与复制观测、变更工单、后台任务引擎、服务目录与监控聚合。唯一存储是 SQLite sys.db。
+
+## 职责边界
+
+**负责**
+
+- 数据源 CRUD、主备节点、启用/禁用、锁定与工单
+- Redis/RabbitMQ/OpenStack/PVE/S3 接入与测试
+- 后台任务（排队/开始/暂停/继续/禁止）
+- 服务注册台账、健康矩阵、告警规则
+
+**不负责**
+
+- 承载业务流量
+- 实现数据库复制协议或自动选主
+- 存时序指标与日志正文
+
+## 数据存储
+
+SQLite sys.db（WAL、单写池、Liquibase 管理），备份 VACUUM INTO + Litestream
+
+## 依赖
+
+- lqedu-common
+- 各中间件的管理接口（JDBC / HTTP / S3 API）
+
+## 运行
+
+```bash
+# 在 lqedu-platform 根目录
+./mvnw -pl console/lqedu-console-api spring-boot:run
+```
+
+IDEA：运行配置 `lqedu-console-api`（已随仓库提供，Spring Boot 类型，支持 Debug）。
+
+## 当前状态
+
+可独立启动（SQLite 自动建库）。数据源/任务 API 于 P1 逐步落地。
+
+## 代码来源
+
+lqeduBack 的 infrastructure/middleware（4 个文件）与 controller/MiddlewareHealthController

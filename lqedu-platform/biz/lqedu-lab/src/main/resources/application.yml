@@ -1,0 +1,20 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: lqedu-lab
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "business"
+    td: "LQEDU-TD-2026-001"

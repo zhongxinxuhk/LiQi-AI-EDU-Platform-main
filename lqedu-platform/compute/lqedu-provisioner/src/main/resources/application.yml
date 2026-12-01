@@ -1,0 +1,36 @@
+server:
+  port: 8091
+
+spring:
+  application:
+    name: lqedu-provisioner
+  datasource:
+    url: ${LQEDU_DB_URL:jdbc:postgresql://127.0.0.1:7432/lqedu_main}
+    username: ${LQEDU_DB_USERNAME:root}
+    password: ${LQEDU_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+  flyway:
+    enabled: ${LQEDU_FLYWAY_ENABLED:false}
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "compute"
+    td: "LQEDU-TD-2026-001"
+  workspace:
+    session-ttl: ${LQEDU_WORKSPACE_SESSION_TTL:PT4H}
+  provisioner:
+    enabled: ${LQEDU_PROVISIONER_ENABLED:false}
+    docker-host: ${LQEDU_DOCKER_HOST:unix:///var/run/docker.sock}
+    runtime: ${LQEDU_GVISOR_RUNTIME:runsc}

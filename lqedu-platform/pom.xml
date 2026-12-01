@@ -74,6 +74,65 @@
                 <artifactId>kingbase8</artifactId>
                 <version>${kingbase8.version}</version>
             </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-gateway</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-iam</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-academic</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-lab</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-audit</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-scheduler</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-provisioner</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-node-agent</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-console-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <configuration>
+                        <!-- 保留原始 jar 供模块间依赖，可执行包加 -exec 后缀 -->
+                        <classifier>exec</classifier>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>

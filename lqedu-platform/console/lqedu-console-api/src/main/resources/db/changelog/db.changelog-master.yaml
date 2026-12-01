@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-sys-baseline
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/001-sys-baseline.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
+  - changeSet:
+      id: 002-sys-seed
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/002-sys-seed.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"

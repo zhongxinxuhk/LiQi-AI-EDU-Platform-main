@@ -1,0 +1,35 @@
+server:
+  port: ${LQEDU_CONSOLE_PORT:8099}
+
+spring:
+  application:
+    name: lqedu-console-api
+  datasource:
+    url: jdbc:sqlite:${LQEDU_SYS_DB:./data/sys.db}?journal_mode=WAL&synchronous=NORMAL&busy_timeout=5000&foreign_keys=on
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 1
+      connection-timeout: 5000
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "console"
+    td: "LQEDU-TD-2026-001"
+  console:
+    version: "0.1.0"
+  middleware:
+    # 底座只管理中间件，不依赖其在线；生产用环境变量打开自检
+    verify-on-startup: ${LQEDU_MIDDLEWARE_VERIFY:false}
+    fail-fast: ${LQEDU_MIDDLEWARE_FAIL_FAST:false}
