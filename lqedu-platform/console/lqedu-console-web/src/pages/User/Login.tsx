@@ -47,6 +47,7 @@ export default function Login() {
     >
       <div style={{ width: 420, padding: '8px 12px', background: '#fff', borderRadius: 12 }}>
         <LoginForm
+          logo={<img src="/logo.svg" alt="LiQi" style={{ height: 44 }} />}
           title="LiQi 系统底座"
           subTitle="Core Platform Runtime · 平台核心运行时"
           onFinish={handleFinish}
