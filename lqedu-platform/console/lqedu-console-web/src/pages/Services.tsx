@@ -167,7 +167,7 @@ export default function Services() {
         <ProFormText
           name="endpoint"
           label="服务地址"
-          placeholder="http://127.0.0.1:8000 或 ws://127.0.0.1:9000"
+          placeholder="127.0.0.1:8000（按协议自动补全）"
           rules={[{ required: true, message: '请输入服务地址' }]}
         />
         <ProFormSelect

@@ -102,17 +102,21 @@ public class ServiceController {
         if (request.endpoint() == null || request.endpoint().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "服务地址不能为空");
         }
-        String endpoint = request.endpoint().strip();
-        while (endpoint.endsWith("/")) {
-            endpoint = endpoint.substring(0, endpoint.length() - 1);
-        }
-        if (!endpoint.matches("(?i)^(https?|wss?)://[^\\s]+$")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "服务地址需以 http://、https://、ws:// 或 wss:// 开头");
-        }
         String protocol = request.protocol() == null || request.protocol().isBlank()
                 ? "HTTP" : request.protocol().strip().toUpperCase(Locale.ROOT);
         if (!List.of("HTTP", "HTTPS", "WS", "WSS").contains(protocol)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "仅支持 HTTP/HTTPS/WS/WSS");
+        }
+        String endpoint = request.endpoint().strip();
+        while (endpoint.endsWith("/")) {
+            endpoint = endpoint.substring(0, endpoint.length() - 1);
+        }
+        // 允许直接填 IP:端口，按所选协议自动补全 scheme
+        if (!endpoint.matches("(?i)^[a-z][a-z0-9+.-]*://[^\\s]+$")) {
+            endpoint = protocol.toLowerCase(Locale.ROOT) + "://" + endpoint;
+        }
+        if (!endpoint.matches("(?i)^(https?|wss?)://[^\\s]+$")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "服务地址需为 IP:端口，或 http://、https://、ws://、wss:// 开头");
         }
         String healthPath = request.healthPath() == null || request.healthPath().isBlank()
                 ? "/api/v1/ping" : request.healthPath().strip();
