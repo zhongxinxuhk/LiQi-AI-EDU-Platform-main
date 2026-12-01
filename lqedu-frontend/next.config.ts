@@ -3,9 +3,9 @@ import type { NextConfig } from "next";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-// Next 默认只读本目录的 .env；这里补读仓库根 .env，与后端保持同一份配置
-function loadRootEnv() {
-  const file = resolve(process.cwd(), "..", ".env");
+// 只读取本前端模块的环境变量，服务间不再共享仓库根配置
+function loadLocalEnv() {
+  const file = resolve(process.cwd(), ".env");
   if (!existsSync(file)) return;
   for (const raw of readFileSync(file, "utf8").split("\n")) {
     const line = raw.trim();
@@ -17,7 +17,7 @@ function loadRootEnv() {
     if (process.env[key] === undefined) process.env[key] = value;
   }
 }
-loadRootEnv();
+loadLocalEnv();
 
 
 const SERVER_ENV_NAMES = [

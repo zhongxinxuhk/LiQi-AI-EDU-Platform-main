@@ -7,7 +7,6 @@ spring:
   config:
     import:
       - optional:file:./.env[.properties]
-      - optional:file:../../../.env[.properties]
   datasource:
     url: jdbc:sqlite:${LQEDU_SYS_DB:./data/sys.db}?journal_mode=WAL&synchronous=NORMAL&busy_timeout=5000&foreign_keys=on
     driver-class-name: org.sqlite.JDBC
@@ -17,11 +16,6 @@ spring:
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.yaml
-  rabbitmq:
-    host: ${LQEDU_RABBITMQ_HOST:127.0.0.1}
-    port: ${LQEDU_RABBITMQ_PORT:5672}
-    username: ${LQEDU_RABBITMQ_USER:lqedu}
-    password: ${LQEDU_RABBITMQ_PASSWORD:lqedu}
 
 management:
   endpoints:

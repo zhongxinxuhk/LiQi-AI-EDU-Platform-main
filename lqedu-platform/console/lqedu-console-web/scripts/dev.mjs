@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// 从仓库根读取环境变量，保证前端端口与后端是同一份配置
-const envFile = resolve(process.cwd(), '../../../.env');
+// 只读取本前端模块的环境变量，服务间不再共享仓库根配置
+const envFile = resolve(process.cwd(), '.env');
 if (existsSync(envFile)) {
   for (const raw of readFileSync(envFile, 'utf8').split('\n')) {
     const line = raw.trim();

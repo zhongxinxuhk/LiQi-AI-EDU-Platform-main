@@ -31,6 +31,9 @@ export default defineConfig({
     title: 'LiQi 系统底座',
     locale: false,
   },
+  theme: {
+    token: { colorPrimary: '#1677ff', borderRadius: 8 },
+  },
   routes: [
     { path: '/', redirect: '/welcome' },
     {
@@ -39,8 +42,9 @@ export default defineConfig({
       routes: [{ path: '/user/login', component: './User/Login' }],
     },
     { name: '概览', path: '/welcome', component: './Welcome', icon: 'DashboardOutlined' },
+    { name: '服务项', path: '/services', component: './Services', icon: 'ApiOutlined' },
     { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },
-    { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ApiOutlined' },
+    { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ClusterOutlined' },
     { name: '算力节点', path: '/compute', component: './Compute', icon: 'CloudServerOutlined' },
     { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
     { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
