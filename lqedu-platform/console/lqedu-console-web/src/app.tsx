@@ -26,7 +26,10 @@ export async function getInitialState(): Promise<InitialState> {
 }
 
 export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) => ({
-  logo: 'https://gw.alipayobjects.com/zos/rmsportal/KDpgvguMpGfqaHPjicRK.svg',
+  logo: '/logo.svg',
+  // 关闭 Umi 布局插件默认的右上角头像/用户名，退出入口统一放在侧边栏底部
+  rightContentRender: false,
+  siderWidth: 256,
   menu: { locale: false },
   // 未登录统一跳转登录页；登录页自身不再拦截
   onPageChange: (location) => {
@@ -34,20 +37,23 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
       history.push('/user/login');
     }
   },
-  rightContentRender: () =>
+  menuFooterRender: () =>
     initialState?.name ? (
-      <Button
-        type="text"
-        icon={<LogoutOutlined />}
-        style={{ border: '1px solid #e6ebf2', borderRadius: 8, paddingInline: 12 }}
-        onClick={async () => {
-          clearToken();
-          await setInitialState({});
-          history.push('/user/login');
-        }}
-      >
-        退出登录
-      </Button>
+      <div className="lqedu-sider-footer">
+        <Button
+          type="text"
+          block
+          icon={<LogoutOutlined />}
+          className="lqedu-logout"
+          onClick={async () => {
+            clearToken();
+            await setInitialState({});
+            history.push('/user/login');
+          }}
+        >
+          退出登录
+        </Button>
+      </div>
     ) : null,
   childrenRender: (children) => (
     <div style={{ paddingBottom: 250 }}>

@@ -27,6 +27,7 @@ function percent(task: TaskRow) {
 export default function TaskPanel() {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [height, setHeight] = useState(230);
+  const [panelLeft, setPanelLeft] = useState(256);
   const [collapsed, setCollapsed] = useState(false);
   const [detail, setDetail] = useState<TaskRow>();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -43,6 +44,24 @@ export default function TaskPanel() {
     const timer = window.setInterval(load, 2000);
     return () => window.clearInterval(timer);
   }, [load]);
+
+  useEffect(() => {
+    const update = () => {
+      const sider = document.querySelector<HTMLElement>('.ant-pro-sider');
+      setPanelLeft(sider ? Math.max(0, sider.getBoundingClientRect().width) : 0);
+    };
+    update();
+    const retry = window.setTimeout(update, 300);
+    const sider = document.querySelector<HTMLElement>('.ant-pro-sider');
+    const observer = new ResizeObserver(update);
+    if (sider) observer.observe(sider);
+    window.addEventListener('resize', update);
+    return () => {
+      window.clearTimeout(retry);
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
 
   useEffect(() => {
     if (!detail) return;
@@ -82,16 +101,17 @@ export default function TaskPanel() {
         className="lqedu-task-panel"
         style={{
           position: 'fixed',
+          left: panelLeft,
           right: 0,
           bottom: 0,
           height: panelHeight,
           background: '#fff',
-          borderTop: '1px solid #e6ebf2',
-          boxShadow: '0 -6px 20px rgba(15, 35, 65, 0.08)',
-          zIndex: 1000,
+          borderTop: '1px solid #e8edf3',
+          boxShadow: '0 -2px 8px rgba(15, 35, 65, 0.04)',
+          zIndex: 90,
           display: 'flex',
           flexDirection: 'column',
-          transition: collapsed ? 'height .18s ease' : undefined,
+          transition: collapsed ? 'height .18s ease' : 'left .2s ease',
         }}
       >
         <div
