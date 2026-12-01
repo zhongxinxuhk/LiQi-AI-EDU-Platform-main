@@ -53,6 +53,7 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
           block
           icon={<LogoutOutlined />}
           className="lqedu-logout"
+          title="退出登录"
           onClick={() => {
             Modal.confirm({
               title: '退出登录',

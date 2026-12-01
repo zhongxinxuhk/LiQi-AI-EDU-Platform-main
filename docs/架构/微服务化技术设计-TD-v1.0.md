@@ -78,7 +78,7 @@
 | G5 | 数据源可启用/禁用、切换受控 | 未走工单的切换在 API 层被拒绝（`SYS-1003`） |
 | G6 | ClickHouse 仅作日志库且可选 | 未配置时日志落各服务自身 schema，功能不降级 |
 | G7 | 数据源变更后自动迁移 | 变更单提交后自动生成迁移任务并执行，可暂停/续跑 |
-| G8 | 中间件统一接入 | Redis / RabbitMQ / OpenStack / PVE / S3 五类均在控制台可注册、可测连通 |
+| G8 | 中间件统一接入 | Redis / RabbitMQ / OpenStack / PVE / S3 五类均在控制台可注册、可测连通；按中间件、算力节点、对象存储分页呈现 |
 | G9 | 平台级后台任务 | 任务异步执行，支持 排队/开始/暂停/继续/禁止，重启后可恢复 |
 | G10 | 控制台为 vCenter 式运维台 | 清单树 + 对象摘要 + 底部最近任务，高信息密度 |
 
@@ -256,6 +256,8 @@ lqedu.sqlite.readonly-url=jdbc:sqlite:file:/var/lib/lqedu/sys.db?mode=ro&immutab
 | 底座 `sys.db` | **Liquibase**（`spring-boot-starter-liquibase`） | 官方支持 SQLite；changelog 与方言解耦；避免 Flyway 10+ 对 SQLite 支持的不确定性 |
 | 业务服务 schema | **Flyway**（现状保留） | PG/MySQL 成熟；Kingbase 走 PG 兼容模式需 PoC（§14-R4） |
 | 跨库数据搬迁 | **自研 `lqedu-migrator`**（分页 + checkpoint + checksum） | 数据量小（当前业务表近乎为空），不引 DataX/Debezium |
+
+**启动性能**：`SchemaMigrationRunner` 对 master changelog 与 `db/changelog/sql/*.sql` 计算 SHA-256 指纹，存于 `sys_setting.schema.changelog.sha`；指纹未变且 `DATABASECHANGELOG` 非空时跳过 Liquibase。首次启动或 changelog 变更仍执行完整迁移，回滚窗口不变。
 
 **SQLite DDL 约束**（影响所有后续变更）：
 
@@ -446,7 +448,7 @@ TTL ts + INTERVAL 90 DAY;
 
 ### 5.4 中间件与基础设施接入
 
-统一抽象 `sys_infra`，`kind` 枚举：
+统一抽象 `sys_infra`，`kind` 枚举。控制台按资源域分页：中间件（`REDIS` / `RABBITMQ`）、算力节点（`OPENSTACK` / `PVE`）、对象存储（`S3`），共用同一注册与探测能力：
 
 | kind | 用途 | 关键参数 | 探活方式 |
 |---|---|---|---|
@@ -455,6 +457,8 @@ TTL ts + INTERVAL 90 DAY;
 | `OPENSTACK` | 计算供给（Nova 等） | Keystone endpoint、region、application credential | `GET /v3/auth/tokens` 校验 |
 | `PVE` | 计算供给（Proxmox VE） | `https://host:8006/api2/json`、API Token | `GET /version` |
 | `S3` | 实验模板文件/压缩包、检查点、备份 | endpoint、bucket、region、path-style、AK/SK | `HeadBucket` |
+
+**对象存储独立页面**：S3 的 endpoint、AK/SK、bucket/region 在“对象存储”页维护，不混入中间件列表。
 
 **S3 对象布局**（bucket `lqedu-artifacts`）：
 
@@ -784,7 +788,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 
 | 编号 | 一级 | 页面 | 关键能力 |
 |---|---|---|---|
-| UI-01 | 概览 | 平台总览 | 服务健康、节点容量、队列水位、告警 |
+| UI-01 | 概览 | 平台总览 | 组件健康、服务项/中间件/数据库/算力节点状态、最新 5 条任务状态 |
 | UI-02 | 数据源 | 列表 | 引擎/角色/状态/绑定数；测试连接（生成任务）、启用/禁用 |
 | UI-03 | 数据源 | 新增向导 | 步骤：引擎 → 连接 → 测试 → 主备 → 池参数 → 绑定 → 确认 |
 | UI-04 | 数据源 | 详情-摘要 | 四象限卡片 + 节点表 |
@@ -792,12 +796,13 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-06 | 数据源 | 主备复制 | 复制拓扑图、延迟、脚本生成、切换申请 |
 | UI-07 | 数据源 | 变更工单 | 提交/审批/执行/回滚，双人签署 |
 | UI-08 | 数据源 | 迁移任务 | 进度、暂停、续跑、校验结果 |
-| UI-09 | 基础设施 | 中间件 | 新增/编辑/删除、TCP 探测、启用/禁用 |
-| UI-10 | 计算资源 | 节点 | 注册、AZ/池、加速卡、排空 |
+| UI-09 | 基础设施 | 中间件 | Redis / RabbitMQ 新增/编辑/删除、TCP 探测、启用/禁用 |
+| UI-10 | 计算资源 | 算力节点 | 注册 OpenStack / PVE、编辑、TCP 探测、启用/禁用 |
+| UI-10a | 存储资源 | 对象存储 | 注册 AWS S3、AK/SK 加密存储、探测、启用/禁用 |
 | UI-11 | 计算资源 | 算力池 | 池策略、预留、借用阈值 |
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |
-| UI-13a | 服务目录 | 服务项 | 固定 11 项、预置协议/端口、仅填主机地址、保存即探测、15s 健康监控 |
+| UI-13a | 服务目录 | 服务项 | 固定 11 项、预置协议/端口、仅填主机地址、保存即探测、15s 健康监控；单屏展示不滚动 |
 | UI-14 | 任务 | 任务中心 | 底部可拖拽面板、2s 轮询、右侧详情抽屉（ID/名称/内容/进度） |
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
 | UI-16 | 告警 | 规则/事件/SLO | 规则编辑、ACK、静默 |

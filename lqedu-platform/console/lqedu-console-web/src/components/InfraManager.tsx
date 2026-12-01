@@ -64,11 +64,12 @@ export default function InfraManager({
   const [editing, setEditing] = useState<MiddlewareRow>();
 
   const submit = async (values: MiddlewareInput) => {
+    const payload = { ...values, kind: fixedKind ?? values.kind };
     if (editing) {
-      await updateMiddleware(editing.id, values);
+      await updateMiddleware(editing.id, payload);
       message.success('资源已更新');
     } else {
-      await createMiddleware(values);
+      await createMiddleware(payload);
       message.success('资源已新增');
     }
     setOpen(false);
