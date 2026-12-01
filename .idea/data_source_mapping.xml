@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<project version="4">
-  <component name="DataSourcePerFileMappings">
-    <file url="file://$PROJECT_DIR$/lqedu-platform/console/lqedu-console-api/src/main/resources/db/changelog/sql/004-service-catalog.sql" value="c041b96d-6928-47bf-bfa6-4fb56fd9f964" />
-  </component>
-</project>
