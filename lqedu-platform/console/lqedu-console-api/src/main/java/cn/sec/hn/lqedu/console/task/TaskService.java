@@ -71,7 +71,23 @@ public class TaskService {
         if (services.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
         }
-        Map<String, Object> service = services.get(0);
+        return enqueueServiceProbe(services.get(0));
+    }
+
+    public Map<String, Object> createServiceProbeByCode(String code) {
+        List<Map<String, Object>> services = jdbc.queryForList(
+                "SELECT * FROM sys_service WHERE code = ?", code);
+        if (services.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
+        }
+        Object endpoint = services.get(0).get("endpoint");
+        if (endpoint == null || String.valueOf(endpoint).isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "服务尚未配置主机地址");
+        }
+        return enqueueServiceProbe(services.get(0));
+    }
+
+    private Map<String, Object> enqueueServiceProbe(Map<String, Object> service) {
         String taskId = UUID.randomUUID().toString();
         String title = "服务连通性探测 · " + service.get("name");
         jdbc.update("""
@@ -80,7 +96,7 @@ public class TaskService {
                                      created_by, created_at, updated_at)
                 VALUES (?, 'probe', 'SERVICE_PROBE', ?, 'QUEUED', ?, 0, 100,
                         datetime('now'), 'console', datetime('now'), datetime('now'))
-                """, taskId, title, "{\"serviceId\":\"" + serviceId + "\"}");
+                """, taskId, title, "{\"serviceId\":\"" + service.get("id") + "\"}");
         executor.submit(() -> runProbe(taskId, service));
         return get(taskId);
     }

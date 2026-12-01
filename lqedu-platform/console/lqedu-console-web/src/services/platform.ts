@@ -22,35 +22,42 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
 
 export interface ServiceRow {
   id: string;
+  code: string;
   name: string;
   endpoint: string;
   protocol: string;
+  port: number;
   health_path: string;
   description?: string;
   enabled: number;
   state: string;
+  app_version?: string;
+  host?: string;
+  configured: boolean;
   last_checked_at?: string;
   last_note?: string;
 }
 
-export interface ServiceInput {
-  name: string;
+export interface ServiceTestResult {
+  ok: boolean;
+  statusCode: number;
+  version?: string;
+  latencyMs: number;
+  message: string;
   endpoint: string;
-  protocol: string;
-  healthPath: string;
-  description?: string;
-  enabled: boolean;
 }
 
 export const listServices = () => request<ServiceRow[]>('/api/v1/services');
-export const createService = (body: ServiceInput) =>
-  request<ServiceRow>('/api/v1/services', { method: 'POST', body: JSON.stringify(body) });
-export const updateService = (id: string, body: ServiceInput) =>
-  request<ServiceRow>(`/api/v1/services/${id}`, { method: 'PUT', body: JSON.stringify(body) });
-export const deleteService = (id: string) =>
-  request<void>(`/api/v1/services/${id}`, { method: 'DELETE' });
-export const probeService = (id: string) =>
-  request<{ id: string }>(`/api/v1/tasks/service-probe/${id}`, { method: 'POST' });
+export const updateServiceHost = (code: string, host: string) =>
+  request<ServiceRow>(`/api/v1/services/${code}`, {
+    method: 'PUT',
+    body: JSON.stringify({ host }),
+  });
+export const testServiceHost = (code: string, host: string) =>
+  request<ServiceTestResult>(`/api/v1/services/${code}/test`, {
+    method: 'POST',
+    body: JSON.stringify({ host }),
+  });
 
 export interface DatasourceRow {
   id: string;

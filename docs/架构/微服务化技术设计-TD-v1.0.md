@@ -797,7 +797,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-11 | 计算资源 | 算力池 | 池策略、预留、借用阈值 |
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |
-| UI-13a | 服务目录 | 服务项 | 注册 IP:端口、HTTP/WS、连通性探测任务 |
+| UI-13a | 服务目录 | 服务项 | 固定 11 项、预置协议/端口、仅填主机地址、保存即探测、15s 健康监控 |
 | UI-14 | 任务 | 任务中心 | 底部可拖拽面板、2s 轮询、右侧详情抽屉（ID/名称/内容/进度） |
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
 | UI-16 | 告警 | 规则/事件/SLO | 规则编辑、ACK、静默 |
@@ -865,8 +865,9 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | GET/POST | `/middleware` | 中间件列表 / 新增（连接信息存库，不进环境变量） |
 | PUT/DELETE | `/middleware/{id}` | 修改 / 删除 |
 | POST | `/middleware/{id}/probe` | TCP 可达性探测 |
-| GET/POST | `/services` | 服务项列表 / 新增（IP:端口、HTTP/WS） |
-| PUT/DELETE | `/services/{id}` | 修改 / 删除 |
+| GET | `/services` | 固定 11 项服务目录（含端口/协议/健康状态） |
+| PUT | `/services/{code}` | 配置主机地址（域名/主机名/IPv4），保存后自动发起探测 |
+| POST | `/services/{code}/test` | 同步测试连通性，返回版本与时延 |
 | GET/POST | `/tasks` | 任务列表 / 创建 |
 | GET | `/tasks/{id}` | 任务详情（进度、载荷、结果） |
 | POST | `/tasks/service-probe/{serviceId}` | 发起服务连通性探测 |

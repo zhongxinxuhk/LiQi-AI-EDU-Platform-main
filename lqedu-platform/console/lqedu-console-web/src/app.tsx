@@ -1,7 +1,7 @@
 import { LogoutOutlined } from '@ant-design/icons';
 import type { RunTimeLayoutConfig } from '@umijs/max';
 import { history } from '@umijs/max';
-import { Space } from 'antd';
+import { Button } from 'antd';
 import TaskPanel from '@/components/TaskPanel';
 import { clearToken, fetchMe, getToken } from '@/services/auth';
 
@@ -28,10 +28,6 @@ export async function getInitialState(): Promise<InitialState> {
 export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) => ({
   logo: 'https://gw.alipayobjects.com/zos/rmsportal/KDpgvguMpGfqaHPjicRK.svg',
   menu: { locale: false },
-  avatarProps: {
-    src: 'https://gw.alipayobjects.com/zos/antfincdn/XAosXuNZyF/BiazfanxmamNRoxxVxka.png',
-    title: initialState?.name ?? '未登录',
-  },
   // 未登录统一跳转登录页；登录页自身不再拦截
   onPageChange: (location) => {
     if (!getToken() && location?.pathname !== '/user/login') {
@@ -40,17 +36,18 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   },
   rightContentRender: () =>
     initialState?.name ? (
-      <Space
-        style={{ cursor: 'pointer', color: 'rgba(0,0,0,0.65)' }}
+      <Button
+        type="text"
+        icon={<LogoutOutlined />}
+        style={{ border: '1px solid #e6ebf2', borderRadius: 8, paddingInline: 12 }}
         onClick={async () => {
           clearToken();
           await setInitialState({});
           history.push('/user/login');
         }}
       >
-        <LogoutOutlined />
-        退出
-      </Space>
+        退出登录
+      </Button>
     ) : null,
   childrenRender: (children) => (
     <div style={{ paddingBottom: 250 }}>
