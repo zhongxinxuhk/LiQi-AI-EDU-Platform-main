@@ -47,9 +47,9 @@ export default function Login() {
     >
       <div style={{ width: 420, padding: '8px 12px', background: '#fff', borderRadius: 12 }}>
         <LoginForm
-          logo={<img src="/logo.svg" alt="LiQi" style={{ height: 44 }} />}
-          title="LiQi 系统底座"
-          subTitle="Core Platform Runtime · 平台核心运行时"
+          logo={<img src="/logo.svg" alt="FORGE AI LAB" style={{ height: 44 }} />}
+          title="下一代资源管理与服务调度平台"
+          subTitle="FORGE AI LAB · 资源管理与服务调度"
           onFinish={handleFinish}
           submitter={{ searchConfig: { submitText: '登录控制台' } }}
         >
