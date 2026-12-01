@@ -47,6 +47,7 @@ export default defineConfig({
     { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },
     { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ClusterOutlined' },
     { name: '算力节点', path: '/compute', component: './Compute', icon: 'CloudServerOutlined' },
+    { name: '对象存储', path: '/storage', component: './Storage', icon: 'CloudOutlined' },
     { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
     { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
   ],
