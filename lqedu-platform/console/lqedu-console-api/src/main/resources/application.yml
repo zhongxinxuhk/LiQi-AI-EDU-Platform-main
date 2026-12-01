@@ -17,6 +17,11 @@ spring:
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  rabbitmq:
+    host: ${LQEDU_RABBITMQ_HOST:127.0.0.1}
+    port: ${LQEDU_RABBITMQ_PORT:5672}
+    username: ${LQEDU_RABBITMQ_USER:lqedu}
+    password: ${LQEDU_RABBITMQ_PASSWORD:lqedu}
 
 management:
   endpoints:
@@ -33,6 +38,14 @@ lqedu:
     td: "LQEDU-TD-2026-001"
   console:
     version: "0.1.0"
+    auth:
+      issuer: LiQi-Console
+      admin-username: ${LQEDU_ADMIN_USERNAME:admin}
+      admin-password: ${LQEDU_ADMIN_PASSWORD:admin}
+      session-secret: ${LQEDU_SESSION_SECRET:lqedu-console-dev-session-secret}
+      session-ttl: PT8H
+      max-failures: 5
+      lock-minutes: 15
   middleware:
     # 底座只管理中间件，不依赖其在线；生产用环境变量打开自检
     verify-on-startup: ${LQEDU_MIDDLEWARE_VERIFY:false}

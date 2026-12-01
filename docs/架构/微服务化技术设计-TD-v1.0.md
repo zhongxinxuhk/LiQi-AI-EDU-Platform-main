@@ -522,9 +522,9 @@ public interface PlatformTask {
 | 项 | 方案 |
 |---|---|
 | 账号 | `sys_admin`（与业务 `app_user` 完全隔离） |
-| 密码 | Argon2id |
-| 二因子 | TOTP（RFC 6238），强制开启 |
-| 会话 | 短 JWT（15min）+ 刷新令牌（8h，HttpOnly Cookie） |
+| 密码 | SM3-PBKDF2（国密，120k 次迭代，随机盐） |
+| 二因子 | 内网控制台不启用 TOTP；口令经 SM2 加密传输，服务端不落明文 |
+| 会话 | HS256 JWT（8h，Bearer；控制台仅内网可达） |
 | RBAC | `PLATFORM_ADMIN` / `PLATFORM_OPERATOR` / `PLATFORM_APPROVER` / `PLATFORM_VIEWER` |
 | 登录防护 | 5 次失败锁 15min；IP 白名单可选 |
 | 网络 | 控制台仅内网/跳板可达；不暴露公网 |
@@ -801,7 +801,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
 | UI-16 | 告警 | 规则/事件/SLO | 规则编辑、ACK、静默 |
 | UI-17 | 审计 | 操作日志 | before/after diff |
-| UI-18 | 系统 | 账号/角色/密钥轮换/备份恢复 | TOTP 绑定、密钥版本 |
+| UI-18 | 系统 | 账号/角色/密钥轮换/备份恢复 | 口令轮换、密钥版本 |
 
 ### 8.5 交互规范
 
@@ -869,7 +869,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | GET | `/health/matrix` | 健康矩阵 |
 | GET/POST | `/alerts/rules`、`/alerts/events` | 告警 |
 | GET | `/audit` | 操作日志 |
-| POST | `/admin/login`、`/admin/totp/verify` | 登录 |
+| POST | `/admin/login` | 登录 |
 | GET | `/admin/me`、`/admin/permissions` | 当前身份 |
 
 ### 9.3 错误码
@@ -929,7 +929,7 @@ CREATE TABLE sys_admin (
   id            TEXT PRIMARY KEY,
   username      TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,               -- argon2id
-  totp_secret   TEXT,                        -- 加密存储
+  totp_secret   TEXT,                        -- 预留：二因子未启用
   enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
   locked_until  TEXT,
   failed_count  INTEGER NOT NULL DEFAULT 0,
@@ -1234,7 +1234,7 @@ CREATE INDEX ix_oplog_time ON sys_operation_log(created_at);
 | 凭据存储 | AES-256-GCM，AAD 绑定实体，密文格式带 keyVersion |
 | 密钥轮换 | 新增 keyVersion → 后台任务重加密 → 旧版本保留 90 天 → 废弃 |
 | 传输 | 控制台强制 TLS；数据库连接默认 `sslmode=require`（可关，但控制台标红） |
-| 认证 | 独立账号 + Argon2id + TOTP；5 次锁 15min |
+| 认证 | 独立账号 + SM3-PBKDF2；5 次锁 15min |
 | 授权 | RBAC + 资源级（数据源按角色可见） |
 | 审计 | 全部写操作记录 before/after；审计表只追加 |
 | 文件权限 | `sys.db` 0600，目录 0700；备份加密后上传 S3 |

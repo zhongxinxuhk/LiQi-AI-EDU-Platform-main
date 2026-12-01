@@ -33,6 +33,11 @@ export default defineConfig({
   },
   routes: [
     { path: '/', redirect: '/welcome' },
+    {
+      path: '/user',
+      layout: false,
+      routes: [{ path: '/user/login', component: './User/Login' }],
+    },
     { name: '概览', path: '/welcome', component: './Welcome', icon: 'DashboardOutlined' },
     { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },
     { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ApiOutlined' },
