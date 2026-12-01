@@ -1,7 +1,7 @@
 import { LogoutOutlined } from '@ant-design/icons';
 import type { RunTimeLayoutConfig } from '@umijs/max';
 import { history } from '@umijs/max';
-import { Button } from 'antd';
+import { Button, message, Modal } from 'antd';
 import TaskPanel from '@/components/TaskPanel';
 import { clearToken, fetchMe, getToken } from '@/services/auth';
 
@@ -53,10 +53,22 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
           block
           icon={<LogoutOutlined />}
           className="lqedu-logout"
-          onClick={async () => {
-            clearToken();
-            await setInitialState({});
-            history.push('/user/login');
+          onClick={() => {
+            Modal.confirm({
+              title: '退出登录',
+              content: '退出后需要重新登录才能访问控制台，确定退出吗？',
+              okText: '退出登录',
+              cancelText: '取消',
+              okButtonProps: { danger: true },
+              centered: true,
+              onOk: async () => {
+                message.success('已退出登录，正在返回登录页…');
+                clearToken();
+                await setInitialState({});
+                await new Promise((resolve) => setTimeout(resolve, 700));
+                history.push('/user/login');
+              },
+            });
           }}
         >
           退出登录
