@@ -1,4 +1,7 @@
 node_modules/
 dist/
-.vite/
-tsconfig.tsbuildinfo
+src/.umi/
+src/.umi-production/
+src/.umi-test/
+.umi/
+*.log

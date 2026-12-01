@@ -18,7 +18,7 @@ export interface HealthResponse {
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+  // 健康检查在 DOWN 时返回 503，但正文仍是可用 JSON，这里照常解析
   return (await res.json()) as T;
 }
 

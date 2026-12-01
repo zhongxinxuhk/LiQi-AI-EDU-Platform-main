@@ -1,0 +1,49 @@
+import { defineConfig } from '@umijs/max';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// 与后端共用仓库根 .env：端口、代理目标都从环境变量来
+function loadRootEnv() {
+  const file = resolve(process.cwd(), '../../../.env');
+  if (!existsSync(file)) return;
+  for (const raw of readFileSync(file, 'utf8').split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+loadRootEnv();
+
+const apiTarget = process.env.LQEDU_CONSOLE_API_TARGET || 'http://127.0.0.1:8099';
+const port = Number(process.env.LQEDU_CONSOLE_WEB_PORT || 8088);
+
+export default defineConfig({
+  title: 'LiQi 系统底座',
+  antd: {},
+  access: {},
+  model: {},
+  initialState: {},
+  layout: {
+    title: 'LiQi 系统底座',
+    locale: false,
+  },
+  routes: [
+    { path: '/', redirect: '/welcome' },
+    { name: '概览', path: '/welcome', component: './Welcome', icon: 'DashboardOutlined' },
+    { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },
+    { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ApiOutlined' },
+    { name: '算力节点', path: '/compute', component: './Compute', icon: 'CloudServerOutlined' },
+    { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
+    { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
+  ],
+  proxy: {
+    '/api': { target: apiTarget, changeOrigin: true },
+    '/actuator': { target: apiTarget, changeOrigin: true },
+  },
+  npmClient: 'npm',
+  hash: true,
+});
