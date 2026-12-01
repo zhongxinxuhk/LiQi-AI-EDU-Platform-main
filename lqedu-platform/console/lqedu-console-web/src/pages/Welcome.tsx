@@ -1,6 +1,7 @@
 import { PageContainer, ProCard, ProTable, type ProColumns } from '@ant-design/pro-components';
 import { Alert, Progress, Space, Statistic, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
+import { formatLocalTime } from '@/utils/time';
 import { fetchHealth, fetchPing, type HealthResponse, type PingResponse } from '@/services/console';
 import {
   listDatasources,
@@ -123,7 +124,7 @@ export default function Welcome() {
         );
       },
     },
-    { title: '开始时间', dataIndex: 'created_at', width: 170, render: (value) => value ?? '—' },
+    { title: '开始时间', dataIndex: 'created_at', width: 170, render: (value) => formatLocalTime(value as string) },
   ];
 
   return (
