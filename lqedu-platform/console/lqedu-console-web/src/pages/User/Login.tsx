@@ -26,7 +26,8 @@ export default function Login() {
         roles: result.roles,
         token: result.token,
       }));
-      message.success('登录成功');
+      message.success('登录成功，正在进入控制台…');
+      await new Promise((resolve) => setTimeout(resolve, 700));
       history.push('/welcome');
     } catch (error) {
       message.error((error as Error).message);
