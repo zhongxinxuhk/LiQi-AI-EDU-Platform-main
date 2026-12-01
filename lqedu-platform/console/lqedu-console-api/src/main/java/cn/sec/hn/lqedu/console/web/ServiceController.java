@@ -1,126 +1,141 @@
 package cn.sec.hn.lqedu.console.web;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.console.service.ServiceCatalog;
+import cn.sec.hn.lqedu.console.service.ServiceProbeClient;
+import cn.sec.hn.lqedu.console.task.TaskService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/services")
 public class ServiceController {
 
-    public record ServiceRequest(String name, String endpoint, String protocol,
-                                 String healthPath, String description, Boolean enabled) {
+    public record HostRequest(String host) {
     }
 
     private final JdbcTemplate jdbc;
+    private final ServiceProbeClient probes;
+    private final TaskService tasks;
 
-    public ServiceController(JdbcTemplate jdbc) {
+    public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes, TaskService tasks) {
         this.jdbc = jdbc;
+        this.probes = probes;
+        this.tasks = tasks;
     }
 
     @GetMapping
     public List<Map<String, Object>> list() {
-        return jdbc.queryForList("""
-                SELECT id, name, endpoint, protocol, health_path, description, enabled,
-                       state, last_checked_at, last_note, created_at, updated_at
-                FROM sys_service ORDER BY created_at DESC
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT id, code, name, endpoint, protocol, port, health_path, description,
+                       enabled, state, app_version, last_checked_at, last_note,
+                       created_at, updated_at
+                FROM sys_service WHERE code IS NOT NULL
                 """);
+        Map<String, Map<String, Object>> byCode = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            byCode.put(String.valueOf(row.get("code")), row);
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (ServiceCatalog.Entry entry : ServiceCatalog.ENTRIES) {
+            Map<String, Object> row = byCode.get(entry.code());
+            if (row != null) {
+                result.add(view(row));
+            }
+        }
+        return result;
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> create(@RequestBody ServiceRequest request) {
-        String id = UUID.randomUUID().toString();
-        ServiceRequest normalized = normalize(request);
-        jdbc.update("""
-                INSERT INTO sys_service(id, name, endpoint, protocol, health_path, description,
-                                        enabled, state, created_at, updated_at, version)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'UNKNOWN', datetime('now'), datetime('now'), 0)
-                """, id, normalized.name(), normalized.endpoint(), normalized.protocol(),
-                normalized.healthPath(), normalized.description(), normalized.enabled() ? 1 : 0);
-        return get(id);
-    }
-
-    @PutMapping("/{id}")
-    public Map<String, Object> update(@PathVariable String id, @RequestBody ServiceRequest request) {
-        Map<String, Object> existing = get(id);
-        ServiceRequest normalized = normalize(new ServiceRequest(
-                request.name() == null ? String.valueOf(existing.get("name")) : request.name(),
-                request.endpoint() == null ? String.valueOf(existing.get("endpoint")) : request.endpoint(),
-                request.protocol() == null ? String.valueOf(existing.get("protocol")) : request.protocol(),
-                request.healthPath() == null ? String.valueOf(existing.get("health_path")) : request.healthPath(),
-                request.description() == null ? (String) existing.get("description") : request.description(),
-                request.enabled() == null ? ((Number) existing.get("enabled")).intValue() == 1 : request.enabled()));
-        jdbc.update("""
-                UPDATE sys_service SET name = ?, endpoint = ?, protocol = ?, health_path = ?,
-                       description = ?, enabled = ?, updated_at = datetime('now'), version = version + 1
-                WHERE id = ?
-                """, normalized.name(), normalized.endpoint(), normalized.protocol(),
-                normalized.healthPath(), normalized.description(), normalized.enabled() ? 1 : 0, id);
-        return get(id);
-    }
-
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String id) {
-        int rows = jdbc.update("DELETE FROM sys_service WHERE id = ?", id);
-        if (rows == 0) {
+    @PutMapping("/{code}")
+    public Map<String, Object> update(@PathVariable String code, @RequestBody HostRequest request) {
+        ServiceCatalog.Entry entry = requireCatalog(code);
+        String host = normalizeHost(request == null ? null : request.host());
+        String endpoint = probes.baseUrl(entry, host);
+        int updated = jdbc.update("""
+                UPDATE sys_service SET endpoint = ?, enabled = 1, state = 'UNKNOWN',
+                       app_version = NULL, updated_at = datetime('now'), version = version + 1
+                WHERE code = ?
+                """, endpoint, code);
+        if (updated == 0) {
             throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
         }
+        tasks.createServiceProbeByCode(code);
+        return getByCode(code);
     }
 
-    private Map<String, Object> get(String id) {
+    @PostMapping("/{code}/test")
+    public Map<String, Object> test(@PathVariable String code, @RequestBody HostRequest request) {
+        ServiceCatalog.Entry entry = requireCatalog(code);
+        String host = normalizeHost(request == null ? null : request.host());
+        ServiceProbeClient.Result result = probes.probe(entry, host);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", result.ok());
+        body.put("statusCode", result.statusCode());
+        body.put("version", result.version());
+        body.put("latencyMs", result.latencyMs());
+        body.put("message", result.message());
+        body.put("endpoint", result.endpoint());
+        return body;
+    }
+
+    private ServiceCatalog.Entry requireCatalog(String code) {
+        return ServiceCatalog.find(code)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "服务不在平台目录中"));
+    }
+
+    private String normalizeHost(String value) {
+        if (value == null || value.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "请填写主机地址");
+        }
+        String host = value.strip();
+        if (host.matches(".*[\\s/:].*")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "只填写域名、主机名或 IPv4，不要包含协议、路径或端口");
+        }
+        if (!host.matches("(?i)^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "主机地址格式不正确");
+        }
+        return host;
+    }
+
+    private Map<String, Object> getByCode(String code) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, name, endpoint, protocol, health_path, description, enabled,
-                       state, last_checked_at, last_note, created_at, updated_at
-                FROM sys_service WHERE id = ?
-                """, id);
+                SELECT id, code, name, endpoint, protocol, port, health_path, description,
+                       enabled, state, app_version, last_checked_at, last_note,
+                       created_at, updated_at
+                FROM sys_service WHERE code = ?
+                """, code);
         if (rows.isEmpty()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
         }
-        return rows.get(0);
+        return view(rows.get(0));
     }
 
-    private ServiceRequest normalize(ServiceRequest request) {
-        if (request.name() == null || request.name().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "服务名称不能为空");
+    private Map<String, Object> view(Map<String, Object> row) {
+        Map<String, Object> view = new LinkedHashMap<>(row);
+        Object endpoint = row.get("endpoint");
+        String host = null;
+        if (endpoint != null && !String.valueOf(endpoint).isBlank()) {
+            try {
+                host = URI.create(String.valueOf(endpoint)).getHost();
+            } catch (RuntimeException ignored) {
+                host = null;
+            }
         }
-        if (request.endpoint() == null || request.endpoint().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "服务地址不能为空");
-        }
-        String protocol = request.protocol() == null || request.protocol().isBlank()
-                ? "HTTP" : request.protocol().strip().toUpperCase(Locale.ROOT);
-        if (!List.of("HTTP", "HTTPS", "WS", "WSS").contains(protocol)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "仅支持 HTTP/HTTPS/WS/WSS");
-        }
-        String endpoint = request.endpoint().strip();
-        while (endpoint.endsWith("/")) {
-            endpoint = endpoint.substring(0, endpoint.length() - 1);
-        }
-        // 允许直接填 IP:端口，按所选协议自动补全 scheme
-        if (!endpoint.matches("(?i)^[a-z][a-z0-9+.-]*://[^\\s]+$")) {
-            endpoint = protocol.toLowerCase(Locale.ROOT) + "://" + endpoint;
-        }
-        if (!endpoint.matches("(?i)^(https?|wss?)://[^\\s]+$")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "服务地址需为 IP:端口，或 http://、https://、ws://、wss:// 开头");
-        }
-        String healthPath = request.healthPath() == null || request.healthPath().isBlank()
-                ? "/api/v1/ping" : request.healthPath().strip();
-        return new ServiceRequest(request.name().strip(), endpoint, protocol, healthPath,
-                request.description(), request.enabled() == null || request.enabled());
+        view.put("host", host);
+        view.put("configured", host != null && !host.isBlank());
+        return view;
     }
 }

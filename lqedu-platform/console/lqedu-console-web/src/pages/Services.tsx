@@ -1,71 +1,114 @@
-import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { EditOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
-  ModalForm,
   PageContainer,
-  ProFormSelect,
-  ProFormSwitch,
-  ProFormText,
   ProTable,
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Badge, Button, Popconfirm, Tag, message } from 'antd';
-import { useRef, useState } from 'react';
+import { Alert, Badge, Button, Form, Input, Modal, Space, Tag, Typography, message } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import {
-  createService,
-  deleteService,
   listServices,
-  probeService,
-  updateService,
-  type ServiceInput,
+  testServiceHost,
+  updateServiceHost,
   type ServiceRow,
+  type ServiceTestResult,
 } from '@/services/platform';
-
-const protocolColor: Record<string, string> = {
-  HTTP: 'blue',
-  HTTPS: 'geekblue',
-  WS: 'purple',
-  WSS: 'magenta',
-};
 
 export default function Services() {
   const actionRef = useRef<ActionType>();
-  const [open, setOpen] = useState(false);
+  const [form] = Form.useForm<{ host: string }>();
   const [editing, setEditing] = useState<ServiceRow>();
+  const [open, setOpen] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testResult, setTestResult] = useState<ServiceTestResult>();
 
-  const submit = async (values: ServiceInput) => {
-    if (editing) {
-      await updateService(editing.id, values);
-      message.success('服务已更新');
-    } else {
-      await createService(values);
-      message.success('服务已新增');
+  useEffect(() => {
+    if (open) {
+      form.setFieldsValue({ host: editing?.host ?? '' });
+      setTestResult(undefined);
     }
-    setOpen(false);
-    setEditing(undefined);
-    actionRef.current?.reload();
-    return true;
+  }, [open, editing, form]);
+
+  const openEdit = (row: ServiceRow) => {
+    setEditing(row);
+    setOpen(true);
+  };
+
+  const runTest = async () => {
+    if (!editing) return;
+    const { host } = await form.validateFields();
+    setTesting(true);
+    try {
+      setTestResult(await testServiceHost(editing.code, host));
+    } catch (error) {
+      setTestResult({
+        ok: false,
+        statusCode: 0,
+        latencyMs: 0,
+        message: (error as Error).message,
+        endpoint: '',
+      });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const save = async () => {
+    if (!editing) return;
+    const { host } = await form.validateFields();
+    setSaving(true);
+    try {
+      await updateServiceHost(editing.code, host);
+      message.success('已保存，后台探测任务已启动');
+      setOpen(false);
+      actionRef.current?.reload();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const columns: ProColumns<ServiceRow>[] = [
-    { title: '服务名称', dataIndex: 'name' },
     {
-      title: '服务地址',
-      dataIndex: 'endpoint',
-      copyable: true,
-      ellipsis: true,
+      title: '服务',
+      dataIndex: 'name',
+      render: (_, row) => (
+        <Space direction="vertical" size={0}>
+          <Typography.Text strong>{row.name}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {row.code}
+          </Typography.Text>
+        </Space>
+      ),
     },
     {
       title: '协议',
       dataIndex: 'protocol',
       width: 90,
-      render: (_, row) => <Tag color={protocolColor[row.protocol]}>{row.protocol}</Tag>,
+      render: (_, row) => <Tag color="blue">{row.protocol}</Tag>,
     },
-    { title: '健康路径', dataIndex: 'health_path', width: 150 },
+    { title: '端口', dataIndex: 'port', width: 90 },
     {
-      title: '状态',
+      title: '主机地址',
+      width: 220,
+      render: (_, row) =>
+        row.configured ? (
+          <Typography.Text copyable>{row.host}</Typography.Text>
+        ) : (
+          <Tag color="error">缺失</Tag>
+        ),
+    },
+    {
+      title: '版本',
+      dataIndex: 'app_version',
+      width: 130,
+      render: (_, row) => row.app_version || '—',
+    },
+    {
+      title: '健康状态',
       dataIndex: 'state',
-      width: 110,
+      width: 120,
       render: (_, row) => (
         <Badge
           status={row.state === 'UP' ? 'success' : row.state === 'DOWN' ? 'error' : 'default'}
@@ -73,116 +116,95 @@ export default function Services() {
         />
       ),
     },
-    { title: '最近探测', dataIndex: 'last_checked_at', width: 170, render: (v) => v ?? '—' },
+    {
+      title: '最近探测',
+      dataIndex: 'last_checked_at',
+      width: 175,
+      render: (value) => value ?? '—',
+    },
     {
       title: '操作',
       valueType: 'option',
-      width: 190,
+      width: 100,
       render: (_, row) => [
-        <a
-          key="probe"
-          onClick={async () => {
-            await probeService(row.id);
-            message.success('已提交探测任务，见底部任务面板');
-            actionRef.current?.reload();
-          }}
-        >
-          <ThunderboltOutlined /> 探测
+        <a key="edit" onClick={() => openEdit(row)}>
+          <EditOutlined /> 编辑
         </a>,
-        <a
-          key="edit"
-          onClick={() => {
-            setEditing(row);
-            setOpen(true);
-          }}
-        >
-          编辑
-        </a>,
-        <Popconfirm
-          key="delete"
-          title="删除该服务？"
-          onConfirm={async () => {
-            await deleteService(row.id);
-            message.success('已删除');
-            actionRef.current?.reload();
-          }}
-        >
-          <a style={{ color: '#cf1322' }}>删除</a>
-        </Popconfirm>,
       ],
     },
   ];
 
   return (
-    <PageContainer title="服务项" subTitle="注册服务地址与通信协议，点击探测生成真实任务">
+    <PageContainer
+      title="服务项"
+      subTitle="11 个平台服务；协议与端口由底座统一规划，只需填写主机地址"
+    >
       <ProTable<ServiceRow>
-        rowKey="id"
+        rowKey="code"
         actionRef={actionRef}
         search={false}
         options={false}
+        pagination={false}
+        polling={10000}
         request={async () => ({ data: await listServices(), success: true })}
         columns={columns}
-        toolBarRender={() => [
-          <Button
-            key="add"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(undefined);
-              setOpen(true);
-            }}
-          >
-            新增服务
-          </Button>,
-        ]}
       />
 
-      <ModalForm<ServiceInput>
-        title={editing ? '编辑服务' : '新增服务'}
+      <Modal
+        title={editing ? `编辑服务 · ${editing.name}` : '编辑服务'}
         open={open}
-        onOpenChange={(value) => {
-          setOpen(value);
-          if (!value) setEditing(undefined);
-        }}
-        initialValues={
-          editing
-            ? {
-                name: editing.name,
-                endpoint: editing.endpoint,
-                protocol: editing.protocol,
-                healthPath: editing.health_path,
-                description: editing.description,
-                enabled: editing.enabled === 1,
-              }
-            : { protocol: 'HTTP', healthPath: '/api/v1/ping', enabled: true }
+        onCancel={() => setOpen(false)}
+        width={520}
+        footer={
+          <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+            <Button icon={<ThunderboltOutlined />} loading={testing} onClick={runTest}>
+              测试连接
+            </Button>
+            <Space>
+              <Button onClick={() => setOpen(false)}>取消</Button>
+              <Button type="primary" loading={saving} onClick={save}>
+                保存
+              </Button>
+            </Space>
+          </Space>
         }
-        modalProps={{ destroyOnHidden: true }}
-        onFinish={submit}
       >
-        <ProFormText
-          name="name"
-          label="服务名称"
-          rules={[{ required: true, message: '请输入服务名称' }]}
-        />
-        <ProFormText
-          name="endpoint"
-          label="服务地址"
-          placeholder="127.0.0.1:8000（按协议自动补全）"
-          rules={[{ required: true, message: '请输入服务地址' }]}
-        />
-        <ProFormSelect
-          name="protocol"
-          label="通信协议"
-          options={['HTTP', 'HTTPS', 'WS', 'WSS'].map((value) => ({ label: value, value }))}
-        />
-        <ProFormText
-          name="healthPath"
-          label="健康检查路径"
-          placeholder="/api/v1/ping"
-        />
-        <ProFormText name="description" label="说明" />
-        <ProFormSwitch name="enabled" label="启用" />
-      </ModalForm>
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Typography.Text type="secondary">
+            {editing
+              ? `通信方式：${editing.protocol}，固定端口 ${editing.port}，健康路径 ${editing.health_path}`
+              : ''}
+          </Typography.Text>
+          <Form form={form} layout="vertical">
+            <Form.Item
+              name="host"
+              label="主机地址"
+              extra="填写域名、主机名或 IPv4 即可；不要带 http:// 或端口"
+              rules={[
+                { required: true, message: '请填写主机地址' },
+                {
+                  pattern: /^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$|^[A-Za-z0-9]$/,
+                  message: '主机地址格式不正确',
+                },
+              ]}
+            >
+              <Input placeholder="例如 127.0.0.1 或 lqedu-api.internal" allowClear />
+            </Form.Item>
+          </Form>
+          {testResult &&
+            (testResult.ok ? (
+              <Alert
+                type="success"
+                showIcon
+                message={`连接成功 · ${
+                  testResult.version ? `版本 ${testResult.version}` : '版本未知'
+                } · ${testResult.latencyMs}ms`}
+              />
+            ) : (
+              <Alert type="error" showIcon message={testResult.message} />
+            ))}
+        </Space>
+      </Modal>
     </PageContainer>
   );
 }

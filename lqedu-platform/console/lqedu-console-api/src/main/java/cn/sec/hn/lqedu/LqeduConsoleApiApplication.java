@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
  * <p>配置、数据源、任务、注册与监控。唯一存储 SQLite sys.db。TD §5。
  */
 @SpringBootApplication
+@EnableScheduling
 public class LqeduConsoleApiApplication {
 
     public static void main(String[] args) throws Exception {
