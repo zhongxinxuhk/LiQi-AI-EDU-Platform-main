@@ -1,9 +1,13 @@
 server:
-  port: 8090
+  port: ${LQEDU_SCHEDULER_PORT:8090}
 
 spring:
   application:
     name: lqedu-scheduler
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../../.env[.properties]
 
 management:
   endpoints:

@@ -1,9 +1,13 @@
 server:
-  port: 8080
+  port: ${LQEDU_GATEWAY_PORT:8080}
 
 spring:
   application:
     name: lqedu-gateway
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../.env[.properties]
 
 management:
   endpoints:

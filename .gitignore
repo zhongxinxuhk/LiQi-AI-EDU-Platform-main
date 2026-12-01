@@ -1,1 +1,7 @@
 docker/data/
+
+# 环境变量：仓库只保留模板，真实值留在本地
+.env
+.env.local
+.env.*.local
+!.env.example

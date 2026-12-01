@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: lqedu-console-api
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../../.env[.properties]
   datasource:
     url: jdbc:sqlite:${LQEDU_SYS_DB:./data/sys.db}?journal_mode=WAL&synchronous=NORMAL&busy_timeout=5000&foreign_keys=on
     driver-class-name: org.sqlite.JDBC

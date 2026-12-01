@@ -1,9 +1,13 @@
 server:
-  port: 9100
+  port: ${LQEDU_NODE_AGENT_PORT:9100}
 
 spring:
   application:
     name: lqedu-node-agent
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../../.env[.properties]
 
 management:
   endpoints:

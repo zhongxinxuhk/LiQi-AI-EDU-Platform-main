@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<project version="4">
-  <component name="DataSourcePerFileMappings">
-    <file url="file://$PROJECT_DIR$/lqeduBack/src/main/resources/db/migration/V1__iam_auth.sql" value="abfa5324-ad6c-4006-beba-aec176c4ddab" />
-    <file url="file://$PROJECT_DIR$/lqeduBack/src/main/resources/db/migration/V2__academic_organization.sql" value="abfa5324-ad6c-4006-beba-aec176c4ddab" />
-  </component>
-</project>

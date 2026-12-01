@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/lqedu-platform/biz/lqedu-academic/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/biz/lqedu-audit/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/biz/lqedu-iam/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/biz/lqedu-lab/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/compute/lqedu-node-agent/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/compute/lqedu-provisioner/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/compute/lqedu-scheduler/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/console/lqedu-console-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/lqedu-common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/lqedu-gateway/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/lqeduBack/src/main/java" charset="UTF-8" />
   </component>
 </project>

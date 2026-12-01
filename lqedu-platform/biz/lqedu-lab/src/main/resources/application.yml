@@ -1,9 +1,13 @@
 server:
-  port: 8083
+  port: ${LQEDU_LAB_PORT:8083}
 
 spring:
   application:
     name: lqedu-lab
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../../.env[.properties]
 
 management:
   endpoints:
