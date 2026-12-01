@@ -1,0 +1,234 @@
+import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import {
+  ModalForm,
+  PageContainer,
+  ProFormSelect,
+  ProFormSwitch,
+  ProFormText,
+  ProTable,
+  type ActionType,
+  type ProColumns,
+} from '@ant-design/pro-components';
+import { Badge, Button, Popconfirm, Tag, message } from 'antd';
+import { useRef, useState } from 'react';
+import {
+  createMiddleware,
+  deleteMiddleware,
+  listMiddleware,
+  probeMiddleware,
+  updateMiddleware,
+  type MiddlewareInput,
+  type MiddlewareRow,
+} from '@/services/platform';
+
+export const INFRA_KIND_LABELS: Record<string, string> = {
+  REDIS: 'Redis',
+  RABBITMQ: 'RabbitMQ',
+  OPENSTACK: 'OpenStack',
+  PVE: 'PVE',
+  S3: 'AWS S3',
+};
+
+export interface InfraKindOption {
+  value: string;
+  label: string;
+}
+
+interface InfraManagerProps {
+  title: string;
+  subTitle: string;
+  kinds: InfraKindOption[];
+  fixedKind?: string;
+  addText: string;
+  usernameLabel?: string;
+  secretLabel?: string;
+  endpointPlaceholder?: string;
+  paramsLabel?: string;
+  paramsPlaceholder?: string;
+}
+
+export default function InfraManager({
+  title,
+  subTitle,
+  kinds,
+  fixedKind,
+  addText,
+  usernameLabel = '用户名',
+  secretLabel = '口令 / 密钥',
+  endpointPlaceholder = '127.0.0.1:6379 或 https://example.com',
+  paramsLabel = '扩展参数（JSON）',
+  paramsPlaceholder,
+}: InfraManagerProps) {
+  const actionRef = useRef<ActionType>();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<MiddlewareRow>();
+
+  const submit = async (values: MiddlewareInput) => {
+    if (editing) {
+      await updateMiddleware(editing.id, values);
+      message.success('资源已更新');
+    } else {
+      await createMiddleware(values);
+      message.success('资源已新增');
+    }
+    setOpen(false);
+    setEditing(undefined);
+    actionRef.current?.reload();
+    return true;
+  };
+
+  const columns: ProColumns<MiddlewareRow>[] = [
+    {
+      title: '名称',
+      dataIndex: 'name',
+      render: (_, row) => (
+        <span>
+          <strong>{row.name}</strong>
+          <div style={{ color: '#8c96a8', fontSize: 12 }}>{INFRA_KIND_LABELS[row.kind] ?? row.kind}</div>
+        </span>
+      ),
+    },
+    {
+      title: '类型',
+      dataIndex: 'kind',
+      width: 120,
+      render: (_, row) => <Tag>{INFRA_KIND_LABELS[row.kind] ?? row.kind}</Tag>,
+    },
+    { title: '地址', dataIndex: 'endpoint', copyable: true, ellipsis: true },
+    {
+      title: usernameLabel,
+      dataIndex: 'username',
+      width: 150,
+      render: (value) => (value ? String(value) : '—'),
+    },
+    {
+      title: '状态',
+      dataIndex: 'state',
+      width: 100,
+      render: (_, row) => (
+        <Badge
+          status={row.state === 'UP' ? 'success' : row.state === 'DOWN' ? 'error' : 'default'}
+          text={row.state === 'UP' ? '在线' : row.state === 'DOWN' ? '离线' : '未探测'}
+        />
+      ),
+    },
+    { title: '最近探测', dataIndex: 'last_checked_at', width: 170, render: (value) => value ?? '—' },
+    {
+      title: '备注',
+      dataIndex: 'last_note',
+      ellipsis: true,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: '操作',
+      valueType: 'option',
+      width: 180,
+      render: (_, row) => [
+        <a
+          key="probe"
+          onClick={async () => {
+            const result = await probeMiddleware(row.id);
+            message[result.ok ? 'success' : 'error'](result.note);
+            actionRef.current?.reload();
+          }}
+        >
+          <ThunderboltOutlined /> 探测
+        </a>,
+        <a
+          key="edit"
+          onClick={() => {
+            setEditing(row);
+            setOpen(true);
+          }}
+        >
+          编辑
+        </a>,
+        <Popconfirm
+          key="delete"
+          title="删除该资源？"
+          onConfirm={async () => {
+            await deleteMiddleware(row.id);
+            message.success('已删除');
+            actionRef.current?.reload();
+          }}
+        >
+          <a style={{ color: '#cf1322' }}>删除</a>
+        </Popconfirm>,
+      ],
+    },
+  ];
+
+  return (
+    <PageContainer title={title} subTitle={subTitle}>
+      <ProTable<MiddlewareRow>
+        rowKey="id"
+        actionRef={actionRef}
+        search={false}
+        options={false}
+        pagination={false}
+        request={async () => {
+          const data = (await listMiddleware()).filter((row) =>
+            kinds.some((kind) => kind.value === row.kind),
+          );
+          return { data, success: true };
+        }}
+        columns={columns}
+        toolBarRender={() => [
+          <Button
+            key="add"
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              setEditing(undefined);
+              setOpen(true);
+            }}
+          >
+            {addText}
+          </Button>,
+        ]}
+      />
+
+      <ModalForm<MiddlewareInput>
+        title={editing ? `编辑${title}` : addText}
+        open={open}
+        onOpenChange={(value) => {
+          setOpen(value);
+          if (!value) setEditing(undefined);
+        }}
+        initialValues={
+          editing
+            ? {
+                name: editing.name,
+                kind: editing.kind,
+                endpoint: editing.endpoint,
+                username: editing.username,
+                paramsJson: editing.params_json,
+                enabled: editing.enabled === 1,
+              }
+            : { kind: fixedKind ?? kinds[0]?.value, enabled: true }
+        }
+        modalProps={{ destroyOnHidden: true }}
+        onFinish={submit}
+      >
+        <ProFormText name="name" label="名称" rules={[{ required: true }]} />
+        {fixedKind ? null : (
+          <ProFormSelect name="kind" label="类型" options={kinds} rules={[{ required: true }]} />
+        )}
+        <ProFormText
+          name="endpoint"
+          label="地址"
+          placeholder={endpointPlaceholder}
+          rules={[{ required: true }]}
+        />
+        <ProFormText name="username" label={usernameLabel} />
+        <ProFormText.Password
+          name="secret"
+          label={secretLabel}
+          placeholder={editing ? '留空则不修改' : '连接凭据'}
+        />
+        <ProFormText name="paramsJson" label={paramsLabel} placeholder={paramsPlaceholder} />
+        <ProFormSwitch name="enabled" label="启用" />
+      </ModalForm>
+    </PageContainer>
+  );
+}
