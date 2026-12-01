@@ -26,7 +26,12 @@ export async function getInitialState(): Promise<InitialState> {
 }
 
 export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) => ({
-  logo: '/logo.svg',
+  logo: (
+    <span className="lqedu-brand">
+      <img className="lqedu-brand-full" src="/logo.svg" alt="FORGE AI LAB" />
+      <img className="lqedu-brand-mark" src="/favicon.svg" alt="FORGE AI LAB" />
+    </span>
+  ),
   // 标识图已包含 FORGE AI LAB 字样，侧栏文字由样式隐藏，保留平台标题用于标签页
   title: '下一代资源管理与服务调度平台',
   pageTitleRender: () => '下一代资源管理与服务调度平台',
