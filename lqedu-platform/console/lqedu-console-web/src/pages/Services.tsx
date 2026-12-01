@@ -23,6 +23,7 @@ export default function Services() {
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<ServiceTestResult>();
+  const [summary, setSummary] = useState<ServiceRow[]>([]);
 
   useEffect(() => {
     if (open) {
@@ -74,12 +75,12 @@ export default function Services() {
       title: '服务',
       dataIndex: 'name',
       render: (_, row) => (
-        <Space direction="vertical" size={0}>
+        <span>
           <Typography.Text strong>{row.name}</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
             {row.code}
           </Typography.Text>
-        </Space>
+        </span>
       ),
     },
     {
@@ -136,17 +137,39 @@ export default function Services() {
 
   return (
     <PageContainer
+      className="lqedu-services-page"
       title="服务项"
       subTitle="11 个平台服务；协议与端口由底座统一规划，只需填写主机地址"
     >
+      <div className="lqedu-service-summary">
+        <strong>运行概览</strong>
+        <Space size={20} wrap>
+          <Badge status="success" text={`在线 ${summary.filter((row) => row.state === 'UP').length}`} />
+          <Badge status="error" text={`离线 ${summary.filter((row) => row.state === 'DOWN').length}`} />
+          <Badge
+            status="default"
+            text={`未探测 ${summary.filter((row) => row.state !== 'UP' && row.state !== 'DOWN').length}`}
+          />
+          <Typography.Text type="secondary">
+            配置完成 {summary.filter((row) => row.configured).length}/{summary.length || 11}
+          </Typography.Text>
+        </Space>
+      </div>
+
       <ProTable<ServiceRow>
+        className="lqedu-services-table"
         rowKey="code"
+        size="small"
         actionRef={actionRef}
         search={false}
         options={false}
         pagination={false}
         polling={10000}
-        request={async () => ({ data: await listServices(), success: true })}
+        request={async () => {
+          const data = await listServices();
+          setSummary(data);
+          return { data, success: true };
+        }}
         columns={columns}
       />
 
