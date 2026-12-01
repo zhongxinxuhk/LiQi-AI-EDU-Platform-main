@@ -11,6 +11,7 @@ import {
 } from '@ant-design/pro-components';
 import { Badge, Button, Popconfirm, Tag, message } from 'antd';
 import { useRef, useState } from 'react';
+import { formatLocalTime } from '@/utils/time';
 import {
   createMiddleware,
   deleteMiddleware,
@@ -113,7 +114,7 @@ export default function InfraManager({
         />
       ),
     },
-    { title: '最近探测', dataIndex: 'last_checked_at', width: 170, render: (value) => value ?? '—' },
+    { title: '最近探测', dataIndex: 'last_checked_at', width: 170, render: (value) => formatLocalTime(value as string) },
     {
       title: '备注',
       dataIndex: 'last_note',

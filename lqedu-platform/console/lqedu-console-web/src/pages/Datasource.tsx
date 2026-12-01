@@ -11,6 +11,7 @@ import {
 } from '@ant-design/pro-components';
 import { Badge, Button, Popconfirm, Space, Tag, Tooltip, message } from 'antd';
 import { useRef, useState } from 'react';
+import { formatLocalTime } from '@/utils/time';
 import {
   createDatasource,
   deleteDatasource,
@@ -76,7 +77,7 @@ export default function Datasource() {
                 status={row.last_test_ok === 1 ? 'success' : 'error'}
                 text={row.last_test_ok === 1 ? '通过' : '失败'}
               />
-              <span style={{ fontSize: 12 }}>{row.last_tested_at}</span>
+              <span style={{ fontSize: 12 }}>{formatLocalTime(row.last_tested_at)}</span>
             </Space>
           </Tooltip>
         ) : (

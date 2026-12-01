@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import { Button, Descriptions, Drawer, Empty, Progress, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { formatLocalTime } from '@/utils/time';
 import { getTask, listTasks, type TaskRow } from '@/services/platform';
 
 const stateMeta: Record<string, { color: string; text: string; icon: ReactNode }> = {
@@ -205,7 +206,7 @@ export default function TaskPanel() {
                       status={task.state === 'FAILED' ? 'exception' : undefined}
                     />
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {task.started_at || task.created_at}
+                      {formatLocalTime(task.started_at || task.created_at)}
                     </Typography.Text>
                   </div>
                 );
@@ -237,8 +238,8 @@ export default function TaskPanel() {
               <Descriptions.Item label="执行内容">
                 {detail.message || detail.payload_json || '—'}
               </Descriptions.Item>
-              <Descriptions.Item label="开始时间">{detail.started_at || '未开始'}</Descriptions.Item>
-              <Descriptions.Item label="结束时间">{detail.finished_at || '—'}</Descriptions.Item>
+              <Descriptions.Item label="开始时间">{detail.started_at ? formatLocalTime(detail.started_at) : '未开始'}</Descriptions.Item>
+              <Descriptions.Item label="结束时间">{detail.finished_at ? formatLocalTime(detail.finished_at) : '—'}</Descriptions.Item>
               {detail.error_detail && (
                 <Descriptions.Item label="错误">{detail.error_detail}</Descriptions.Item>
               )}

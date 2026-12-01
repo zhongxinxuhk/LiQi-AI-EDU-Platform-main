@@ -7,6 +7,7 @@ import {
 } from '@ant-design/pro-components';
 import { Alert, Badge, Button, Form, Input, Modal, Space, Tag, Typography, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { formatLocalTime } from '@/utils/time';
 import {
   listServices,
   testServiceHost,
@@ -121,7 +122,7 @@ export default function Services() {
       title: '最近探测',
       dataIndex: 'last_checked_at',
       width: 175,
-      render: (value) => value ?? '—',
+      render: (value) => formatLocalTime(value as string),
     },
     {
       title: '操作',
