@@ -31,16 +31,19 @@ vCenter 风格的运维台：左侧清单树、主区对象摘要与表格、底
 ## 运行
 
 ```bash
-# 在 lqedu-platform 根目录
-./mvnw -pl console/lqedu-console-web spring-boot:run
+cd lqedu-platform/console/lqedu-console-web
+npm install
+npm run dev     # http://127.0.0.1:8088，/api 与 /actuator 代理到 console-api:8099
+npm run build   # 产物在 dist/，生产由 nginx 托管并反代 /api
 ```
 
-IDEA：运行配置 `lqedu-console-web`（已随仓库提供，Spring Boot 类型，支持 Debug）。
+IDEA：运行配置 `lqedu-console-web (dev)`（npm 类型，支持 Debug）。
 
 ## 当前状态
 
-脚手架与主题搭建中；与教学前端物理隔离，独立域名 console.example。
+可构建运行的底座控制台骨架：概览页实时读取 `/api/v1/ping` 与 `/actuator/health`，
+其余菜单为占位页；与教学前端物理隔离，独立域名 console.example。
 
 ## 代码来源
 
-无（新增，基于 Ant Design Pro）
+无（新增，Ant Design 5/6 组件 + Pro 风格 BasicLayout 手工实现）

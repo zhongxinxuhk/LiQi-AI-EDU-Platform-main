@@ -1,0 +1,26 @@
+export interface PingResponse {
+  service: string;
+  version: string;
+  storage: string;
+  tables: number;
+  schema: string;
+}
+
+export interface HealthComponent {
+  status: string;
+  details?: Record<string, unknown>;
+}
+
+export interface HealthResponse {
+  status: string;
+  components?: Record<string, HealthComponent>;
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export const fetchPing = () => getJson<PingResponse>('/api/v1/ping');
+export const fetchHealth = () => getJson<HealthResponse>('/actuator/health');
