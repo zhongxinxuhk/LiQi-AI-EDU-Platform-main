@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LiQi 系统底座">
-  <path fill="#0B2239" d="M32 2.5 57.5 17v30L32 61.5 6.5 47V17Z"/>
-  <path fill="#1677FF" d="M20 16h26l-8 10H29v6h14l-7 10H29v17l-9 5V16Z"/>
-  <path fill="#FFFFFF" opacity="0.92" d="M38 16h8l-8 10h-5Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 108" role="img" aria-label="FORGE AI LAB">
+  <title>FORGE AI LAB</title>
+  <path fill="#0E2740" d="M50 2 96 28v52L50 106 4 80V28Z"/>
+  <path fill="#0B7CF5" d="M29 22h49l-15 19H48v11h27l-14 19H48v27l-19 10V22Z"/>
+  <text x="116" y="53" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="52" font-weight="900" letter-spacing="2" fill="#0E2740">FORGE</text>
+  <text x="118" y="103" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="52" font-weight="900" letter-spacing="3" fill="#0B7CF5">AI</text>
+  <text x="198" y="103" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="52" font-weight="900" letter-spacing="3" fill="#0E2740">LAB</text>
 </svg>

@@ -27,6 +27,9 @@ export async function getInitialState(): Promise<InitialState> {
 
 export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) => ({
   logo: '/logo.svg',
+  // 标识图已包含 FORGE AI LAB 字样，侧栏文字由样式隐藏，保留平台标题用于标签页
+  title: '下一代资源管理与服务调度平台',
+  pageTitleRender: () => '下一代资源管理与服务调度平台',
   // 关闭 Umi 布局插件默认的右上角头像/用户名，退出入口统一放在侧边栏底部
   rightContentRender: false,
   siderWidth: 256,
