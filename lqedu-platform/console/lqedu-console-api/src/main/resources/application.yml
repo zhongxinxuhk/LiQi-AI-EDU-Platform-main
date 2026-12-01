@@ -14,8 +14,8 @@ spring:
       maximum-pool-size: 1
       connection-timeout: 5000
   liquibase:
-    enabled: true
-    change-log: classpath:db/changelog/db.changelog-master.yaml
+    # 由 SchemaMigrationRunner 在指纹变化时才执行，避免每次启动固定付出 Liquibase 解析成本
+    enabled: false
 
 management:
   endpoints:
