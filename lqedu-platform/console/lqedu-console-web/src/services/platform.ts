@@ -67,6 +67,8 @@ export interface DatasourceRow {
   pool_min: number;
   pool_max: number;
   last_tested_at?: string;
+  last_test_ok?: number;
+  last_test_note?: string;
 }
 
 export interface DatasourceInput {
@@ -91,6 +93,8 @@ export const updateDatasource = (id: string, body: DatasourceInput) =>
   request<DatasourceRow>(`/api/v1/datasources/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 export const deleteDatasource = (id: string) =>
   request<void>(`/api/v1/datasources/${id}`, { method: 'DELETE' });
+export const testDatasource = (id: string) =>
+  request<{ id: string; state: string }>(`/api/v1/datasources/${id}/test`, { method: 'POST' });
 
 export interface MiddlewareRow {
   id: string;

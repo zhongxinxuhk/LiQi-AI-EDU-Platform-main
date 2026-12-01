@@ -785,7 +785,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | 编号 | 一级 | 页面 | 关键能力 |
 |---|---|---|---|
 | UI-01 | 概览 | 平台总览 | 服务健康、节点容量、队列水位、告警 |
-| UI-02 | 数据源 | 列表 | 引擎/角色/状态/绑定数；启用/禁用 |
+| UI-02 | 数据源 | 列表 | 引擎/角色/状态/绑定数；测试连接（生成任务）、启用/禁用 |
 | UI-03 | 数据源 | 新增向导 | 步骤：引擎 → 连接 → 测试 → 主备 → 池参数 → 绑定 → 确认 |
 | UI-04 | 数据源 | 详情-摘要 | 四象限卡片 + 节点表 |
 | UI-05 | 数据源 | 详情-监控 | 连通性/延迟/QPS 曲线（嵌 Grafana 面板或轻量自绘） |
@@ -850,7 +850,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 |---|---|---|
 | GET/POST | `/datasources` | 列表 / 创建 |
 | GET/PUT/DELETE | `/datasources/{id}` | 详情 / 修改（锁定时拒绝）/ 删除（需无绑定） |
-| POST | `/datasources/{id}/test` | 连通性测试（返回延迟、版本、时区） |
+| POST | `/datasources/{id}/test` | 提交 DATASOURCE_PROBE 任务，真实 JDBC 探测并回写延迟/版本 |
 | POST | `/datasources/{id}/enable` \| `/disable` | 启用/禁用 |
 | POST | `/datasources/{id}/lock` \| `/unlock` | 锁定/解锁（需审批角色） |
 | GET/POST | `/datasources/{id}/nodes` | 物理节点列表 / 新增 |

@@ -9,12 +9,13 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Button, Popconfirm, Tag, message } from 'antd';
+import { Badge, Button, Popconfirm, Space, Tag, Tooltip, message } from 'antd';
 import { useRef, useState } from 'react';
 import {
   createDatasource,
   deleteDatasource,
   listDatasources,
+  testDatasource,
   updateDatasource,
   type DatasourceInput,
   type DatasourceRow,
@@ -65,10 +66,37 @@ export default function Datasource() {
     },
     { title: '连接池', width: 100, render: (_, row) => `${row.pool_min}–${row.pool_max}` },
     {
+      title: '最近探测',
+      width: 190,
+      render: (_, row) =>
+        row.last_tested_at ? (
+          <Tooltip title={row.last_test_note}>
+            <Space size={4}>
+              <Badge
+                status={row.last_test_ok === 1 ? 'success' : 'error'}
+                text={row.last_test_ok === 1 ? '通过' : '失败'}
+              />
+              <span style={{ fontSize: 12 }}>{row.last_tested_at}</span>
+            </Space>
+          </Tooltip>
+        ) : (
+          '—'
+        ),
+    },
+    {
       title: '操作',
       valueType: 'option',
-      width: 140,
+      width: 220,
       render: (_, row) => [
+        <a
+          key="test"
+          onClick={async () => {
+            await testDatasource(row.id);
+            message.success('已提交测试任务，见底部任务面板');
+          }}
+        >
+          测试连接
+        </a>,
         <a
           key="edit"
           onClick={() => {
