@@ -106,6 +106,49 @@ public class IamDatasourceProvisioner {
         return response;
     }
 
+    /**
+     * IAM 启动时恢复控制台已下发的运行期主备路由。
+     * 只建立连接池和切换当前数据源，不重复建表、迁移或写业务数据。
+     */
+    public Map<String, Object> restore(Assignment assignment) {
+        if (assignment == null || assignment.serviceCode() == null
+                || !assignment.serviceCode().matches("[a-z0-9][a-z0-9_-]{0,63}")) {
+            throw new IllegalArgumentException("服务编码不合法");
+        }
+        if (assignment.datasources() == null || assignment.datasources().isEmpty()
+                || assignment.datasources().size() > 2) {
+            throw new IllegalArgumentException("数据源数量必须为 1 到 2 个");
+        }
+        List<Map<String, Object>> successful = new ArrayList<>();
+        List<String> roles = new ArrayList<>();
+        for (Node node : assignment.datasources()) {
+            if (node == null || node.id() == null || node.id().isBlank()) {
+                throw new IllegalArgumentException("数据源 ID 不能为空");
+            }
+            String role = node.role() == null ? "" : node.role().toUpperCase(Locale.ROOT);
+            if (!ROLES.contains(role) || roles.contains(role)) {
+                throw new IllegalArgumentException("主备角色不合法或重复");
+            }
+            String engine = node.engine() == null ? "" : node.engine().toUpperCase(Locale.ROOT);
+            if (!ENGINES.contains(engine)) {
+                throw new IllegalArgumentException("只支持 PostgreSQL 或 KingbaseES");
+            }
+            roles.add(role);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", node.id());
+            item.put("role", role);
+            item.put("ok", true);
+            successful.add(item);
+        }
+        Map<String, Object> runtime = configureRuntime(assignment, successful);
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("ok", runtime.get("ok"));
+        response.put("serviceCode", assignment.serviceCode());
+        response.put("message", runtime.get("message"));
+        response.put("runtime", runtime);
+        return response;
+    }
+
     private Map<String, Object> migrate(Assignment assignment, String schema,
                                         List<Map<String, Object>> nodes) {
         Map<String, Object> result = new LinkedHashMap<>();

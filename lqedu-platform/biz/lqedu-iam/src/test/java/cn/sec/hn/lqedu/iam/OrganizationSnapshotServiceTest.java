@@ -25,7 +25,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.flyway.enabled=false",
         "spring.security.user.name=test-admin",
         "spring.security.user.password=test-password",
-        "lqedu.cors.allowed-origins=http://localhost:3000"
+        "lqedu.cors.allowed-origins=http://localhost:3000",
+        "lqedu.console.restore-on-startup=false"
 })
 class OrganizationSnapshotServiceTest {
 
