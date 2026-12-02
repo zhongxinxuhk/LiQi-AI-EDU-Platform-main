@@ -1,8 +1,10 @@
 package cn.sec.hn.lqedu.console.web;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
 import cn.sec.hn.lqedu.console.task.TaskService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -49,11 +51,14 @@ public class DatasourceController {
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
     private final TaskService tasks;
+    private final AuditService audit;
 
-    public DatasourceController(JdbcTemplate jdbc, SecretCodec secrets, TaskService tasks) {
+    public DatasourceController(JdbcTemplate jdbc, SecretCodec secrets, TaskService tasks,
+                                AuditService audit) {
         this.jdbc = jdbc;
         this.secrets = secrets;
         this.tasks = tasks;
+        this.audit = audit;
     }
 
     @GetMapping
@@ -69,7 +74,7 @@ public class DatasourceController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> create(@RequestBody DatasourceRequest request) {
+    public Map<String, Object> create(@RequestBody DatasourceRequest request, HttpServletRequest http) {
         DatasourceRequest normalized = normalize(request, request.state() == null ? "DRAFT" : request.state());
         String id = UUID.randomUUID().toString();
         jdbc.update("""
@@ -82,12 +87,16 @@ public class DatasourceController {
                 normalized.host(), normalized.port(), normalized.databaseName(), normalized.username(),
                 secrets.encrypt(normalized.password()), normalized.defaultSchema(),
                 normalized.poolMin(), normalized.poolMax());
-        return get(id);
+        Map<String, Object> created = get(id);
+        audit.record(http, "DATASOURCE_CREATE", "DATASOURCE", id, null, safe(created));
+        return created;
     }
 
     @PutMapping("/{id}")
-    public Map<String, Object> update(@PathVariable String id, @RequestBody DatasourceRequest request) {
+    public Map<String, Object> update(@PathVariable String id, @RequestBody DatasourceRequest request,
+                                      HttpServletRequest http) {
         Map<String, Object> existing = get(id);
+        Map<String, Object> before = safe(existing);
         DatasourceRequest normalized = normalize(new DatasourceRequest(
                 request.name() == null ? String.valueOf(existing.get("name")) : request.name(),
                 request.role() == null ? String.valueOf(existing.get("role")) : request.role(),
@@ -119,7 +128,9 @@ public class DatasourceController {
                 """, normalized.name(), normalized.role(), normalized.engine(), normalized.state(),
                 normalized.host(), normalized.port(), normalized.databaseName(), normalized.username(),
                 passwordCipher, normalized.defaultSchema(), normalized.poolMin(), normalized.poolMax(), id);
-        return get(id);
+        Map<String, Object> after = get(id);
+        audit.record(http, "DATASOURCE_UPDATE", "DATASOURCE", id, before, safe(after));
+        return after;
     }
 
     @PostMapping("/test")
@@ -191,7 +202,8 @@ public class DatasourceController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String id) {
+    public void delete(@PathVariable String id, HttpServletRequest http) {
+        Map<String, Object> before = safe(get(id));
         try {
             int rows = jdbc.update("DELETE FROM sys_datasource WHERE id = ?", id);
             if (rows == 0) {
@@ -200,6 +212,13 @@ public class DatasourceController {
         } catch (DataIntegrityViolationException e) {
             throw new ApiException(HttpStatus.CONFLICT, "数据源仍被服务绑定，先解除绑定再删除");
         }
+        audit.record(http, "DATASOURCE_DELETE", "DATASOURCE", id, before, null);
+    }
+
+    private Map<String, Object> safe(Map<String, Object> row) {
+        Map<String, Object> copy = new LinkedHashMap<>(row);
+        copy.remove("password_cipher");
+        return copy;
     }
 
     private Map<String, Object> get(String id) {

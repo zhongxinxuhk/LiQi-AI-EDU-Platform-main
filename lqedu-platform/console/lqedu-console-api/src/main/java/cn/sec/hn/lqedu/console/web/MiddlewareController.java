@@ -1,8 +1,10 @@
 package cn.sec.hn.lqedu.console.web;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
 import cn.sec.hn.lqedu.infrastructure.middleware.MiddlewareHealthService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,12 +36,14 @@ public class MiddlewareController {
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
     private final MiddlewareHealthService healthService;
+    private final AuditService audit;
 
     public MiddlewareController(JdbcTemplate jdbc, SecretCodec secrets,
-                                MiddlewareHealthService healthService) {
+                                MiddlewareHealthService healthService, AuditService audit) {
         this.jdbc = jdbc;
         this.secrets = secrets;
         this.healthService = healthService;
+        this.audit = audit;
     }
 
     @GetMapping
@@ -53,7 +58,7 @@ public class MiddlewareController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> create(@RequestBody MiddlewareRequest request) {
+    public Map<String, Object> create(@RequestBody MiddlewareRequest request, HttpServletRequest http) {
         MiddlewareRequest normalized = normalize(request);
         String id = UUID.randomUUID().toString();
         jdbc.update("""
@@ -63,12 +68,16 @@ public class MiddlewareController {
                 """, id, normalized.kind(), normalized.name(), normalized.endpoint(),
                 normalized.paramsJson(), normalized.username(), secrets.encrypt(normalized.secret()),
                 normalized.enabled() ? 1 : 0);
-        return get(id);
+        Map<String, Object> created = get(id);
+        audit.record(http, "MIDDLEWARE_CREATE", "MIDDLEWARE", id, null, safe(created));
+        return created;
     }
 
     @PutMapping("/{id}")
-    public Map<String, Object> update(@PathVariable String id, @RequestBody MiddlewareRequest request) {
+    public Map<String, Object> update(@PathVariable String id, @RequestBody MiddlewareRequest request,
+                                      HttpServletRequest http) {
         Map<String, Object> existing = get(id);
+        Map<String, Object> before = safe(existing);
         MiddlewareRequest merged = new MiddlewareRequest(
                 request.name() == null ? String.valueOf(existing.get("name")) : request.name(),
                 request.kind() == null ? String.valueOf(existing.get("kind")) : request.kind(),
@@ -94,16 +103,20 @@ public class MiddlewareController {
                 WHERE id = ?
                 """, normalized.name(), normalized.kind(), normalized.endpoint(), normalized.username(),
                 secretCipher, normalized.paramsJson(), normalized.enabled() ? 1 : 0, id);
-        return get(id);
+        Map<String, Object> after = get(id);
+        audit.record(http, "MIDDLEWARE_UPDATE", "MIDDLEWARE", id, before, safe(after));
+        return after;
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String id) {
+    public void delete(@PathVariable String id, HttpServletRequest http) {
+        Map<String, Object> before = safe(get(id));
         int rows = jdbc.update("DELETE FROM sys_infra WHERE id = ?", id);
         if (rows == 0) {
             throw new ApiException(HttpStatus.NOT_FOUND, "中间件不存在");
         }
+        audit.record(http, "MIDDLEWARE_DELETE", "MIDDLEWARE", id, before, null);
     }
 
     @PostMapping("/{id}/probe")
@@ -124,6 +137,12 @@ public class MiddlewareController {
                     """, note, id);
             return Map.of("ok", false, "note", note);
         }
+    }
+
+    private Map<String, Object> safe(Map<String, Object> row) {
+        Map<String, Object> copy = new LinkedHashMap<>(row);
+        copy.remove("secret_cipher");
+        return copy;
     }
 
     private Map<String, Object> get(String id) {

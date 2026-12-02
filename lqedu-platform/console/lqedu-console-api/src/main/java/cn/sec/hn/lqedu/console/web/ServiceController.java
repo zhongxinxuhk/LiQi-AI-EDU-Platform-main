@@ -1,9 +1,11 @@
 package cn.sec.hn.lqedu.console.web;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.service.ServiceCatalog;
 import cn.sec.hn.lqedu.console.service.ServiceProbeClient;
 import cn.sec.hn.lqedu.console.task.TaskService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,11 +32,14 @@ public class ServiceController {
     private final JdbcTemplate jdbc;
     private final ServiceProbeClient probes;
     private final TaskService tasks;
+    private final AuditService audit;
 
-    public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes, TaskService tasks) {
+    public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes, TaskService tasks,
+                             AuditService audit) {
         this.jdbc = jdbc;
         this.probes = probes;
         this.tasks = tasks;
+        this.audit = audit;
     }
 
     @GetMapping
@@ -60,8 +65,10 @@ public class ServiceController {
     }
 
     @PutMapping("/{code}")
-    public Map<String, Object> update(@PathVariable String code, @RequestBody HostRequest request) {
+    public Map<String, Object> update(@PathVariable String code, @RequestBody HostRequest request,
+                                      HttpServletRequest http) {
         ServiceCatalog.Entry entry = requireCatalog(code);
+        Map<String, Object> before = getByCode(code);
         String host = normalizeHost(request == null ? null : request.host());
         String endpoint = probes.baseUrl(entry, host);
         int updated = jdbc.update("""
@@ -73,7 +80,9 @@ public class ServiceController {
             throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
         }
         tasks.createServiceProbeByCode(code);
-        return getByCode(code);
+        Map<String, Object> after = getByCode(code);
+        audit.record(http, "SERVICE_UPDATE", "SERVICE", code, before, after);
+        return after;
     }
 
     @PostMapping("/{code}/test")

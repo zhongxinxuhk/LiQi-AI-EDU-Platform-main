@@ -138,6 +138,10 @@ public class AuthService {
         }
     }
 
+    public String subject(String token) {
+        return String.valueOf(verify(token).get("sub"));
+    }
+
     private void recordFailure(Map<String, Object> admin) {
         int failed = asInt(admin.get("failed_count")) + 1;
         if (failed >= maxFailures) {
