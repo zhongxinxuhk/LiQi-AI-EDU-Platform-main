@@ -12,9 +12,11 @@ import {
   getServiceDatasources,
   listServices,
   saveServiceDatasources,
+  selfCheckServiceDatasources,
   testServiceHost,
   updateServiceHost,
   type ServiceDatasourceResponse,
+  type ServiceDatasourceSelfCheck,
   type ServiceRow,
   type ServiceTestResult,
 } from '@/services/platform';
@@ -33,6 +35,8 @@ export default function Services() {
   const [dsData, setDsData] = useState<ServiceDatasourceResponse>();
   const [dsLoading, setDsLoading] = useState(false);
   const [dsSaving, setDsSaving] = useState(false);
+  const [dsChecking, setDsChecking] = useState(false);
+  const [dsCheck, setDsCheck] = useState<ServiceDatasourceSelfCheck>();
   const [primaryId, setPrimaryId] = useState<string>();
   const [standbyId, setStandbyId] = useState<string>();
 
@@ -86,6 +90,7 @@ export default function Services() {
     setDsOpen(true);
     setDsLoading(true);
     setDsData(undefined);
+    setDsCheck(undefined);
     setPrimaryId(undefined);
     setStandbyId(undefined);
     try {
@@ -122,6 +127,24 @@ export default function Services() {
       message.error((error as Error).message);
     } finally {
       setDsSaving(false);
+    }
+  };
+
+  const runDsSelfCheck = async () => {
+    if (!dsService) return;
+    setDsChecking(true);
+    try {
+      const result = await selfCheckServiceDatasources(dsService.code);
+      setDsCheck(result);
+      if (result.ok) {
+        message.success(`切换自检通过 · 当前 ${result.activeRole ?? 'PRIMARY'}`);
+      } else {
+        message.error(result.message || '切换自检失败');
+      }
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      setDsChecking(false);
     }
   };
 
@@ -326,6 +349,13 @@ export default function Services() {
         footer={
           <Space>
             <Button onClick={() => setDsOpen(false)}>取消</Button>
+            <Button
+              loading={dsChecking}
+              disabled={dsLoading || !dsData || dsData.assignments.length === 0}
+              onClick={runDsSelfCheck}
+            >
+              切换自检
+            </Button>
             <Button type="primary" loading={dsSaving} disabled={dsLoading || !dsData} onClick={saveDatasources}>
               保存并注册
             </Button>
@@ -337,7 +367,7 @@ export default function Services() {
             type="info"
             showIcon
             message="一个服务最多一主一备；仅支持 PostgreSQL / KingbaseES。"
-            description="保存后由 IAM 建 schema/表并做读写自检。当前仅 IAM 已接入注册端点；备库复制与自动切换属于数据库层能力，当前仅完成注册和建表。"
+            description="保存后由 IAM 建 schema/表、迁移旧主库数据并切换登录/用户流量到新主库；主库连接失败时自动切到备库，点击「切换自检」可验证当前生效数据源。"
           />
           {dsLoading ? (
             <Typography.Text type="secondary">正在读取数据源分配…</Typography.Text>
@@ -397,6 +427,22 @@ export default function Services() {
                     </Descriptions.Item>
                   ))}
                 </Descriptions>
+              )}
+              {dsCheck && (
+                <Alert
+                  type={dsCheck.ok ? 'success' : 'error'}
+                  showIcon
+                  message={
+                    dsCheck.ok
+                      ? `运行自检通过 · 当前 ${dsCheck.activeRole ?? 'PRIMARY'} · ${dsCheck.userCount ?? 0} 个用户 · ${dsCheck.latencyMs ?? 0}ms`
+                      : `运行自检失败 · ${dsCheck.message ?? '未知错误'}`
+                  }
+                  description={
+                    dsCheck.status
+                      ? `主库${dsCheck.status.primaryAvailable ? '可用' : '不可用'} / 备库${dsCheck.status.standbyAvailable ? '可用' : '不可用'} · 累计切换 ${dsCheck.status.switches ?? 0} 次${dsCheck.status.lastError ? ` · ${dsCheck.status.lastError}` : ''}`
+                      : undefined
+                  }
+                />
               )}
             </>
           ) : (

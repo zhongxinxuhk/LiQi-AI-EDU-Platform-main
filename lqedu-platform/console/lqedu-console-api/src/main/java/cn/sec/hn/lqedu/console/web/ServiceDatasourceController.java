@@ -4,6 +4,7 @@ import cn.sec.hn.lqedu.console.service.ServiceDatasourceService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +28,16 @@ public class ServiceDatasourceController {
     @GetMapping
     public Map<String, Object> get(@PathVariable String code) {
         return service.get(code);
+    }
+
+    @GetMapping("/runtime")
+    public Map<String, Object> runtime(@PathVariable String code) {
+        return service.runtime(code);
+    }
+
+    @PostMapping("/self-check")
+    public Map<String, Object> selfCheck(@PathVariable String code) {
+        return service.selfCheck(code);
     }
 
     @PutMapping

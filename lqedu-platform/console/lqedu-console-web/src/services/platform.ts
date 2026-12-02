@@ -74,6 +74,41 @@ export const saveServiceDatasources = (code: string, body: ServiceDatasourceInpu
     body: JSON.stringify(body),
   });
 
+export interface ServiceDatasourceRuntime {
+  configured?: boolean;
+  activeRole?: string;
+  switches?: number;
+  switchedAt?: string;
+  lastError?: string;
+  primaryAvailable?: boolean;
+  standbyAvailable?: boolean;
+  primary?: ServiceDatasourceRuntimeTarget;
+  standby?: ServiceDatasourceRuntimeTarget;
+}
+
+export interface ServiceDatasourceRuntimeTarget {
+  id: string;
+  role: string;
+  engine: string;
+  host: string;
+  port: number;
+  database: string;
+}
+
+export interface ServiceDatasourceSelfCheck {
+  ok: boolean;
+  activeRole?: string;
+  userCount?: number;
+  latencyMs?: number;
+  message?: string;
+  status?: ServiceDatasourceRuntime;
+}
+
+export const selfCheckServiceDatasources = (code: string) =>
+  request<ServiceDatasourceSelfCheck>(`/api/v1/services/${code}/datasources/self-check`, {
+    method: 'POST',
+  });
+
 export interface ServiceTestResult {
   ok: boolean;
   statusCode: number;

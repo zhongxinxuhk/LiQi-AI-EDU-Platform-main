@@ -31,7 +31,7 @@ public class ExternalIdentityLoginService {
         this.iamService = iamService;
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public IdentityResponse login(IdpContext idp, AuthenticatedIdentity identity) {
         String subject = requireText(identity.externalSubjectId(), "身份源未返回外部用户标识。");
         UserRecord user = repository.findUserByExternalIdentity(

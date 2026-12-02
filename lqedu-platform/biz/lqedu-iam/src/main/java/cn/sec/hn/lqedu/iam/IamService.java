@@ -57,7 +57,7 @@ public class IamService {
         return toIdentity(user);
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public IdentityResponse register(RegisterRequest request) {
         String email = requireText(request.email(), "邮箱不能为空。");
         String username = clean(request.username());
@@ -167,7 +167,7 @@ public class IamService {
         return new UserPageResponse(items, total, normalizedPage, normalizedPageSize);
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public IdentityResponse createUser(AdminCreateUserRequest request) {
         String username = requireText(request.username(), "账号不能为空。");
         String password = requirePassword(request.password());
@@ -229,7 +229,7 @@ public class IamService {
         return toIdentity(user);
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public IdentityResponse updateUser(UUID id, UpdateUserRequest request) {
         String username = requireText(request.username(), "账号不能为空。");
         try {
@@ -257,7 +257,7 @@ public class IamService {
         }
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public IdentityResponse updateUserRoles(UUID id, UserRolesUpdateRequest request) {
         UserRecord user = repository.findUserById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
@@ -279,7 +279,7 @@ public class IamService {
         return toIdentity(user);
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public IdentityResponse updateUserProfile(UUID id, UserProfileUpdateRequest request) {
         repository.findUserById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
@@ -327,7 +327,7 @@ public class IamService {
         return toIdentity(user);
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public void deleteUser(UUID id, UUID actorUserId) {
         UserRecord user = repository.findUserById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
@@ -335,7 +335,7 @@ public class IamService {
         repository.deleteUser(id);
     }
 
-    @Transactional
+    @Transactional("iamUserTransactionManager")
     public void deleteUsers(BulkDeleteUsersRequest request, UUID actorUserId) {
         if (request.userIds() == null || request.userIds().isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "请选择要删除的用户。");
