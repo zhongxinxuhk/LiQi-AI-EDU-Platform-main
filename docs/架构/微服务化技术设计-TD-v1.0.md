@@ -454,8 +454,8 @@ TTL ts + INTERVAL 90 DAY;
 |---|---|---|---|
 | `REDIS` | 会话、缓存、限流、心跳 | host/port/db/tls/集群模式 | `AUTH`（配置口令时）+ `PING` |
 | `RABBITMQ` | 业务事件、任务通知 | host/port/vhost/stream 开关 | AMQP 0-9-1 SASL 握手（校验用户名/口令/vhost） |
-| `OPENSTACK` | 计算供给（Nova 等） | Keystone endpoint、region、application credential | `GET /v3/auth/tokens` 校验 |
-| `PVE` | 计算供给（Proxmox VE） | `https://host:8006/api2/json`、API Token | `GET /version` |
+| `OPENSTACK` | 计算供给（Nova 等） | Keystone endpoint、region、project/domain、用户名口令或 application credential | `POST /v3/auth/tokens` 校验凭据并检查 `X-Subject-Token` |
+| `PVE` | 计算供给（Proxmox VE） | `https://host:8006`、API Token ID/Secret | `GET /api2/json/version` 校验 PVE API Token |
 | `S3` | 实验模板文件/压缩包、检查点、备份 | endpoint、bucket、region、path-style、AK/SK | `ListBuckets` |
 
 **对象存储独立页面**：S3 的 endpoint、AK/SK、bucket/region 在“对象存储”页维护，不混入中间件列表。
@@ -797,7 +797,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-07 | 数据源 | 变更工单 | 提交/审批/执行/回滚，双人签署 |
 | UI-08 | 数据源 | 迁移任务 | 进度、暂停、续跑、校验结果 |
 | UI-09 | 基础设施 | 中间件 | Redis / RabbitMQ 新增/编辑/删除、协议探测（Redis AUTH+PING、RabbitMQ AMQP 握手）、启用/禁用 |
-| UI-10 | 计算资源 | 算力节点 | 注册 OpenStack / PVE、编辑、TCP 探测、启用/禁用 |
+| UI-10 | 计算资源 | 算力节点 | 注册 OpenStack / PVE、编辑、协议探测（Keystone token / PVE API Token）、启用/禁用 |
 | UI-10a | 存储资源 | 对象存储 | 注册 AWS S3、AK/SK 加密存储、ListBuckets 探测、启用/禁用 |
 | UI-11 | 计算资源 | 算力池 | 池策略、预留、借用阈值 |
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
@@ -869,7 +869,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | POST | `/infra/{id}/test` | 连通性测试 |
 | GET/POST | `/middleware` | 中间件列表 / 新增（连接信息存库，不进环境变量） |
 | PUT/DELETE | `/middleware/{id}` | 修改 / 删除 |
-| POST | `/middleware/{id}/probe` | 协议级探测：Redis AUTH+PING、RabbitMQ AMQP 握手、S3 ListBuckets；OpenStack/PVE 暂为 TCP |
+| POST | `/middleware/{id}/probe` | 协议级探测：Redis AUTH+PING、RabbitMQ AMQP 握手、S3 ListBuckets、OpenStack Keystone token、PVE API Token |
 | GET | `/services` | 固定 11 项服务目录（含端口/协议/健康状态） |
 | PUT | `/services/{code}` | 配置主机地址（域名/主机名/IPv4），保存后自动发起探测 |
 | POST | `/services/{code}/test` | 同步测试连通性，返回版本与时延 |

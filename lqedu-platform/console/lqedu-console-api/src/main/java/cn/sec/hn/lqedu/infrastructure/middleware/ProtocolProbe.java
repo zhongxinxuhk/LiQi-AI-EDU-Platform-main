@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.infrastructure.middleware;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rabbitmq.client.ConnectionFactory;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -17,21 +18,27 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.URLDecoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
 
 /**
- * 基础设施协议级探测：Redis AUTH+PING、RabbitMQ AMQP 握手、S3 ListBuckets。
+ * 基础设施协议级探测：Redis AUTH+PING、RabbitMQ AMQP 握手、S3 ListBuckets、
+ * OpenStack Keystone token、PVE API Token。
  *
  * <p>不能只判断 TCP 端口可达，必须使用登记凭据完成协议握手或一次最小 API 调用。
- * OpenStack/PVE 当前仍保留 TCP 探测，后续接入各自 API 后再替换。
  */
 final class ProtocolProbe {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int CONNECT_TIMEOUT_MS = 3000;
     private static final int READ_TIMEOUT_MS = 5000;
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofMillis(CONNECT_TIMEOUT_MS))
+            .build();
 
     private ProtocolProbe() {
     }
@@ -42,6 +49,8 @@ final class ProtocolProbe {
             case "REDIS" -> probeRedis(endpoint, username, secret);
             case "RABBITMQ" -> probeRabbit(endpoint, username, secret, paramsJson);
             case "S3" -> probeS3(endpoint, username, secret, paramsJson);
+            case "OPENSTACK" -> probeOpenStack(endpoint, username, secret, paramsJson);
+            case "PVE" -> probePve(endpoint, username, secret);
             default -> probeTcp(endpoint, kind);
         };
     }
@@ -124,6 +133,127 @@ final class ProtocolProbe {
         } finally {
             client.close();
         }
+    }
+
+    private static String probeOpenStack(String endpoint, String username, String secret, String paramsJson)
+            throws Exception {
+        if (!notBlank(username) || !notBlank(secret)) {
+            throw new IllegalArgumentException("OpenStack 需要用户名和口令");
+        }
+        String authType = param(paramsJson, "authType", "password");
+        String domain = param(paramsJson, "domain", "Default");
+        String project = param(paramsJson, "project", null);
+        String projectDomain = param(paramsJson, "projectDomain", domain);
+
+        ObjectNode payload = JSON.createObjectNode();
+        ObjectNode auth = payload.putObject("auth");
+        ObjectNode identity = auth.putObject("identity");
+        if ("application_credential".equalsIgnoreCase(authType)) {
+            identity.putArray("methods").add("application_credential");
+            identity.putObject("application_credential")
+                    .put("id", username)
+                    .put("secret", secret);
+        } else {
+            identity.putArray("methods").add("password");
+            identity.putObject("password").putObject("user")
+                    .put("name", username)
+                    .put("password", secret)
+                    .putObject("domain").put("name", domain);
+            if (notBlank(project)) {
+                auth.putObject("scope").putObject("project")
+                        .put("name", project)
+                        .putObject("domain").put("name", projectDomain);
+            }
+        }
+
+        URI uri = URI.create(openStackAuthUrl(endpoint));
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(8))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString(), StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 201) {
+            throw new IllegalStateException("Keystone 返回 HTTP " + response.statusCode()
+                    + responseBody(response.body()));
+        }
+        if (response.headers().firstValue("X-Subject-Token").orElse("").isBlank()) {
+            throw new IllegalStateException("Keystone 未返回 X-Subject-Token");
+        }
+        return "Keystone token 校验正常";
+    }
+
+    private static String probePve(String endpoint, String username, String secret) throws Exception {
+        if (!notBlank(username) || !notBlank(secret)) {
+            throw new IllegalArgumentException("PVE 需要 API Token ID 和 Secret");
+        }
+        URI uri = URI.create(pveVersionUrl(endpoint));
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(8))
+                .header("Accept", "application/json")
+                .header("Authorization", "PVEAPIToken=" + username + "=" + secret)
+                .GET()
+                .build();
+        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new IllegalStateException("PVE 返回 HTTP " + response.statusCode()
+                    + responseBody(response.body()));
+        }
+        JsonNode body = JSON.readTree(response.body());
+        String version = body.path("data").path("version").asText("");
+        if (version.isBlank()) {
+            version = body.path("version").asText("未知");
+        }
+        return "PVE API Token 校验正常 · " + version;
+    }
+
+    private static String openStackAuthUrl(String endpoint) {
+        String base = httpEndpoint(endpoint);
+        if (base.endsWith("/v3/auth/tokens")) {
+            return base;
+        }
+        if (base.endsWith("/v3")) {
+            return base + "/auth/tokens";
+        }
+        return base + "/v3/auth/tokens";
+    }
+
+    private static String pveVersionUrl(String endpoint) {
+        String base = httpEndpoint(endpoint);
+        if (base.endsWith("/api2/json/version")) {
+            return base;
+        }
+        if (base.endsWith("/api2/json")) {
+            return base + "/version";
+        }
+        return base + "/api2/json/version";
+    }
+
+    private static String httpEndpoint(String endpoint) {
+        if (!notBlank(endpoint)) {
+            throw new IllegalArgumentException("接口地址不能为空");
+        }
+        String value = endpoint.strip();
+        if (!value.contains("://")) {
+            value = "https://" + value;
+        }
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        URI uri = URI.create(value);
+        if (uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new IllegalArgumentException("无法解析接口地址：" + endpoint);
+        }
+        return value;
+    }
+
+    private static String responseBody(String body) {
+        if (body == null || body.isBlank()) {
+            return "";
+        }
+        String compact = body.replaceAll("\\s+", " ").strip();
+        return "：" + (compact.length() > 300 ? compact.substring(0, 300) + "…" : compact);
     }
 
     private static String probeTcp(String endpoint, String kind) throws Exception {
@@ -252,6 +382,8 @@ final class ProtocolProbe {
         return switch (kind == null ? "" : kind.toUpperCase(Locale.ROOT)) {
             case "RABBITMQ" -> 5672;
             case "S3" -> 443;
+            case "OPENSTACK" -> 5000;
+            case "PVE" -> 8006;
             default -> 6379;
         };
     }
