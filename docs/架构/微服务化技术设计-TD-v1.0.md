@@ -3,12 +3,12 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | LQEDU-TD-2026-001 |
-| 版本 | v1.1（IAM 组织身份模型修订，待评审） |
+| 版本 | v1.2（IAM 数据源启动恢复补充） |
 | 状态 | **修订稿**；v1.0 已签署基线仍有效，评审通过后冻结 |
 | 适用范围 | `lqedu-platform`（新增微服务工程）、`lqedu-console-web`（新增控制台）、`lqedu-frontend`（改造）、`lqeduBack`（拆分来源） |
 | 依据 | `docs/开发进度评估与分布式演进计划.md`、`docs/砺器专利_混合GPU弹性调度`、2026-12-01 需求确认 |
 | 作者 | SCNet 架构助手（受 XU ZHONGXIN 委托） |
-| 关联分支 | `docs/iam-org-idp-model` |
+| 关联分支 | `docs/td-iam-startup-restore` |
 
 ## 变更记录
 
@@ -19,6 +19,7 @@
 | **v1.0** | 2026-12-01 | 增补四类数据库接入、主备复制、自动迁移、中间件接入、后台任务引擎、vCenter 风格控制台；冻结实施方案与验收编号 |
 | **v1.0-signed** | 2026-12-01 | **签署生效**；D1–D5 决议见 §14.2；P0 进入实施（`feat/platform-bootstrap`） |
 | **v1.1** | 2026-12-02 | IAM 登录模型改为“组织 → 身份源 → 账号”；新增组织/域名/身份源表、优先级与默认登录规则、`external_identity` 组织维度唯一键迁移方案，新增 ACR-35…37 |
+| **v1.2** | 2026-12-03 | 补充 IAM 启动时从控制台恢复主备数据源、内部令牌接口、启动时序与控制台不可用兜底规则 |
 
 ---
 
@@ -736,6 +737,20 @@ IAM 的登录模型分三层：组织是登录租户，身份源是组织下的�
 - IAM 保存运行期快照：`iam_organization`、`iam_organization_domain`、`iam_org_idp`、`iam_org_sync`；登录只读 IAM，不回调控制台。
 - 组织/身份源采用软停用，不级联删除账号和外部身份；有账号引用的组织禁止物理删除，`code` 不复用。
 - 密钥：控制台 SM4-GCM 加密；IAM 使用独立密钥或 KMS 加密后存 `secret_cipher`，禁止明文落库。生产环境推送走 HTTPS/mTLS，禁止在 URL、日志、错误信息中出现明文密钥。
+
+**IAM 数据源启动恢复**
+
+数据源分配沿用“控制台主数据、IAM 运行期快照”的单向模型：控制台 `sys_datasource_binding` 保存 IAM 的 PRIMARY/STANDBY 绑定，IAM 只维护运行期连接池，不反向修改控制台。
+
+- **内部令牌接口**：控制台提供 `GET /api/internal/services/iam/datasources`，只允许 `serviceCode=iam`，返回当前启用的主备绑定、引擎、地址、库名、用户名和密码。`AuthFilter` 对 `/api/internal/**` 不校验用户会话，改用请求头 `X-LQEdu-Internal-Token`；令牌由 `lqedu.console.internal-token` 配置，生产必须用 `LQEDU_CONSOLE_INTERNAL_TOKEN` 覆盖默认值，控制台与 IAM 两端一致。响应含连接凭据，禁止下发前端，生产必须限制在内网或 HTTPS/mTLS 链路，且不得写入日志。
+- **启动时序**：
+  1. IAM 先以 `LQEDU_DB_URL` 建立默认数据源并执行 Flyway；该库只作为控制台不可用时的兜底，不再假设它一定是当前主库。
+  2. Spring 容器启动完成后，`IamDatasourceRestoreRunner` 按 `lqedu.console.base-url` 请求上述接口，携带内部令牌；最多 3 次，间隔 750ms，连接/读取超时分别为 1s/3s。
+  3. 控制台校验令牌并返回 IAM 已启用绑定；IAM 校验角色唯一、最多一主一备，引擎仅允许 `POSTGRESQL`/`KINGBASE`。
+  4. `IamDatasourceProvisioner.restore` 只重建用户链路连接池并安装 `PRIMARY` 为当前数据源，不重复建表、不迁移、不写业务数据；启动恢复不触发控制台注册任务。
+  5. 登录、用户、角色、外部身份等用户数据查询经 `IamUserDataSource` 走恢复后的主库；组织、身份源、SMTP、飞书配置仍走启动默认库，避免整库切换后配置“消失”。
+  6. 主库连接失败时在同一把锁内切备库；备库恢复后不自动回切，下一次控制台分配变更或下一次启动恢复再指向新主库。
+- **控制台不可用兜底**：控制台不可达、返回 401/5xx、超时、尚未分配或响应格式非法时，IAM 记录告警并保留 `LQEDU_DB_URL` 启动库，不因控制台故障而启动失败。连接池初始化不 fail-fast（`initializationFailTimeout=-1`）；主库暂不可达时启动仍完成，首次取连接失败后再切备库；主备都不可用时登录返回明确错误，不能伪装成功。控制台恢复后 IAM 不会自动轮询分配，需控制台重新推送或 IAM 重启时再次拉取。
 
 #### 7.4.3 优先级、默认登录与组织发现
 
