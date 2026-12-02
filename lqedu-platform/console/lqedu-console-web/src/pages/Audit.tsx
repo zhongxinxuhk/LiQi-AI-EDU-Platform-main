@@ -43,6 +43,7 @@ const actionLabels: Record<string, string> = {
   DATASOURCE_UPDATE: '修改数据源',
   DATASOURCE_DELETE: '删除数据源',
   SERVICE_UPDATE: '修改服务地址',
+  SERVICE_DATASOURCE_ASSIGN: '分配服务数据源',
 };
 
 const targetLabels: Record<string, string> = {

@@ -36,7 +36,43 @@ export interface ServiceRow {
   configured: boolean;
   last_checked_at?: string;
   last_note?: string;
+  datasources?: ServiceDatasourceBinding[];
 }
+
+export interface ServiceDatasourceBinding {
+  id: string;
+  datasource_id: string;
+  role: 'PRIMARY' | 'STANDBY' | string;
+  schema_name: string;
+  sync_state: string;
+  sync_note?: string;
+  registered_at?: string;
+  datasource_name: string;
+  engine: string;
+  host?: string;
+  port?: number;
+  database_name?: string;
+  datasource_state: string;
+}
+
+export interface ServiceDatasourceResponse {
+  service_code: string;
+  schema_name: string;
+  assignments: ServiceDatasourceBinding[];
+  available: DatasourceRow[];
+}
+
+export interface ServiceDatasourceInput {
+  datasources: Array<{ datasourceId: string; role: 'PRIMARY' | 'STANDBY' }>;
+}
+
+export const getServiceDatasources = (code: string) =>
+  request<ServiceDatasourceResponse>(`/api/v1/services/${code}/datasources`);
+export const saveServiceDatasources = (code: string, body: ServiceDatasourceInput) =>
+  request<ServiceDatasourceResponse>(`/api/v1/services/${code}/datasources`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
 
 export interface ServiceTestResult {
   ok: boolean;

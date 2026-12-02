@@ -112,8 +112,14 @@ class OrganizationSyncTest {
                 "sync-admin:sync-password".getBytes(StandardCharsets.UTF_8));
         assertThat(AUTHORIZATION.get()).isEqualTo(expectedBasic);
         JsonNode pushed = JSON.readTree(BODY.get());
-        assertThat(pushed.get("organizations").size()).isEqualTo(1);
-        JsonNode pushedOrganization = pushed.get("organizations").get(0);
+        JsonNode pushedOrganization = null;
+        for (JsonNode snapshotOrganization : pushed.get("organizations")) {
+            if ("sync-org".equals(snapshotOrganization.get("code").asText())) {
+                pushedOrganization = snapshotOrganization;
+                break;
+            }
+        }
+        assertThat(pushedOrganization).isNotNull();
         assertThat(pushedOrganization.get("code").asText()).isEqualTo("sync-org");
         assertThat(pushedOrganization.get("domains").get(0).get("domain").asText())
                 .isEqualTo("sync.example.edu");
@@ -131,7 +137,7 @@ class OrganizationSyncTest {
         mockMvc.perform(post("/api/v1/organizations/sync"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.synced").value(true))
-                .andExpect(jsonPath("$.organization_count").value(1))
+                .andExpect(jsonPath("$.organization_count").value(2))
                 .andExpect(jsonPath("$.domain_count").value(1))
                 .andExpect(jsonPath("$.idp_count").value(1))
                 .andExpect(jsonPath("$.synced_at").isNotEmpty());

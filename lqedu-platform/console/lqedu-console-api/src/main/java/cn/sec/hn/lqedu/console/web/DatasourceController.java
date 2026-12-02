@@ -204,6 +204,14 @@ public class DatasourceController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String id, HttpServletRequest http) {
         Map<String, Object> before = safe(get(id));
+        Integer activeBindings = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_datasource_binding WHERE datasource_id = ? AND enabled = 1",
+                Integer.class, id);
+        if (activeBindings != null && activeBindings > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "数据源仍被服务绑定，先解除绑定再删除");
+        }
+        // 已解除绑定的历史行只保留审计价值，不应阻止数据源回收。
+        jdbc.update("DELETE FROM sys_datasource_binding WHERE datasource_id = ? AND enabled = 0", id);
         try {
             int rows = jdbc.update("DELETE FROM sys_datasource WHERE id = ?", id);
             if (rows == 0) {
