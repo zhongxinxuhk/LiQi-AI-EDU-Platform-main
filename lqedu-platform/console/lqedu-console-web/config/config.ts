@@ -52,6 +52,7 @@ export default defineConfig({
     { name: '对象存储', path: '/storage', component: './Storage', icon: 'CloudOutlined' },
     { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
     { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
+    { name: '系统信息', path: '/system-info', component: './SystemInfo', icon: 'InfoCircleOutlined' },
   ],
   proxy: {
     '/api': { target: apiTarget, changeOrigin: true },

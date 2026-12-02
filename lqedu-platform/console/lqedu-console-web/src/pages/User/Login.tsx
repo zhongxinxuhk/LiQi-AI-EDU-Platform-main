@@ -4,7 +4,6 @@ import { history, useModel } from '@umijs/max';
 import { message } from 'antd';
 import { sm2 } from 'sm-crypto';
 import { fetchPublicKey, login, setToken } from '@/services/auth';
-import LicenseAttribution from '@/components/LicenseAttribution';
 
 interface LoginValues {
   username: string;
@@ -76,7 +75,11 @@ export default function Login() {
           </div>
         </div>
       </div>
-      <LicenseAttribution />
+      <div className="lqedu-login-legal">
+        <a href="/system-info" target="_blank" rel="noreferrer">
+          系统信息与开源许可
+        </a>
+      </div>
     </div>
   );
 }

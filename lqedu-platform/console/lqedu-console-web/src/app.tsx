@@ -4,7 +4,7 @@ import { history, useLocation } from '@umijs/max';
 import { Button, message, Modal } from 'antd';
 import type { ReactNode } from 'react';
 import TaskPanel from '@/components/TaskPanel';
-import LicenseAttribution from '@/components/LicenseAttribution';
+import { SYSTEM_INFO } from '@/constants/system';
 import { clearToken, fetchMe, getToken } from '@/services/auth';
 
 export interface InitialState {
@@ -16,10 +16,12 @@ export interface InitialState {
 function ConsoleContent({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const isTaskCenter = pathname === '/tasks' || pathname.startsWith('/tasks/');
+  const isSystemInfo = pathname === '/system-info' || pathname.startsWith('/system-info/');
+  const reserveTaskPanel = !isTaskCenter && !isSystemInfo;
   return (
-    <div className="lqedu-console-content" style={{ paddingBottom: isTaskCenter ? 0 : 250 }}>
+    <div className="lqedu-console-content" style={{ paddingBottom: reserveTaskPanel ? 250 : 0 }}>
       {children}
-      {!isTaskCenter && <TaskPanel />}
+      {reserveTaskPanel && <TaskPanel />}
     </div>
   );
 }
@@ -43,6 +45,9 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
     <span className="lqedu-brand">
       <img className="lqedu-brand-full" src="/logo.svg" alt="FORGE AI LAB" />
       <img className="lqedu-brand-mark" src="/favicon.svg" alt="FORGE AI LAB" />
+      <span className="lqedu-brand-version" title={`控制台 v${SYSTEM_INFO.consoleVersion}`}>
+        v{SYSTEM_INFO.consoleVersion}
+      </span>
     </span>
   ),
   // 标识图已包含 FORGE AI LAB 字样，侧栏文字由样式隐藏，保留平台标题用于标签页
@@ -54,7 +59,8 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   menu: { locale: false },
   // 未登录统一跳转登录页；登录页自身不再拦截
   onPageChange: (location) => {
-    if (!getToken() && location?.pathname !== '/user/login') {
+    const publicPaths = ['/user/login', '/system-info'];
+    if (!getToken() && !publicPaths.includes(location?.pathname ?? '')) {
       history.push('/user/login');
     }
   },
@@ -90,5 +96,4 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
       </div>
     ) : null,
   childrenRender: (children) => <ConsoleContent>{children}</ConsoleContent>,
-  footerRender: () => <LicenseAttribution />,
 });

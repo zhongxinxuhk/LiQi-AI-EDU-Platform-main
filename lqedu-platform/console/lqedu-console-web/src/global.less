@@ -504,14 +504,199 @@ body {
   color: #64748b;
 }
 
-.lqedu-login-page .lqedu-license-attribution {
+.lqedu-login-legal {
   position: fixed;
   right: 0;
-  bottom: 0;
+  bottom: 18px;
   left: 0;
-  z-index: 2147483647;
+  z-index: 10;
+  text-align: center;
 }
 
-.lqedu-login-page {
-  padding-bottom: 72px;
+.lqedu-login-legal a {
+  color: #8c98a8;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.lqedu-login-legal a:hover {
+  color: #1677ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 侧边栏版本号：仅展开状态显示，灰色弱化 */
+.ant-pro-sider-logo .lqedu-brand-version {
+  position: absolute;
+  top: 50%;
+  left: 140px;
+  z-index: 1;
+  color: #98a2b3;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.ant-pro-sider-logo-collapsed .lqedu-brand-version {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* 系统信息页 */
+.lqedu-system-info-page .ant-pro-page-container-warp-page-header {
+  padding-block: 6px 10px;
+}
+
+.lqedu-system-info-page .ant-pro-page-container-children-container {
+  padding: 0 16px 16px;
+}
+
+.lqedu-system-hero .ant-pro-card-body {
+  padding: 24px;
+}
+
+.lqedu-system-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.lqedu-system-hero-logo {
+  width: 180px;
+  height: auto;
+}
+
+.lqedu-system-hero-content {
+  min-width: 260px;
+  flex: 1;
+}
+
+.lqedu-system-title {
+  margin: 0 !important;
+  color: #0e2740 !important;
+}
+
+.lqedu-system-subtitle {
+  margin: 8px 0 0 !important;
+}
+
+.lqedu-system-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.lqedu-system-card {
+  margin-top: 16px;
+}
+
+.lqedu-system-descriptions .ant-descriptions-item-label {
+  width: 150px;
+  color: #667085;
+}
+
+/* 系统信息页中的完整项目标识面板 */
+.lqedu-license-panel {
+  padding: 4px 2px 2px;
+}
+
+.lqedu-license-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.lqedu-license-panel .lqedu-license-brand {
+  color: #0e2740;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.lqedu-license-subtitle {
+  margin-top: 4px;
+  color: #8c98a8;
+  font-size: 12px;
+}
+
+.lqedu-license-panel-tag {
+  flex: none;
+  padding: 3px 8px;
+  color: #0b6bcb;
+  font-size: 11px;
+  line-height: 1.5;
+  background: #eaf4ff;
+  border: 1px solid #b9dcff;
+  border-radius: 999px;
+}
+
+.lqedu-license-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 32px;
+}
+
+.lqedu-license-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lqedu-license-label {
+  color: #8c98a8;
+  font-size: 12px;
+}
+
+.lqedu-license-value,
+.lqedu-license-field a {
+  color: #1f2937;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.lqedu-license-field a {
+  color: #0b6bcb;
+  text-decoration: none;
+}
+
+.lqedu-license-field a:hover {
+  color: #0958a8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lqedu-license-note {
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  color: #5b6b7b;
+  font-size: 12px;
+  line-height: 1.7;
+  background: #f7f9fc;
+  border-left: 3px solid #1677ff;
+  border-radius: 0 6px 6px 0;
+}
+
+@media (max-width: 768px) {
+  .lqedu-system-hero-logo {
+    width: 140px;
+  }
+
+  .lqedu-license-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lqedu-license-panel-head {
+    flex-direction: column;
+  }
 }
