@@ -56,6 +56,16 @@
             <artifactId>kingbase8</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.rabbitmq</groupId>
+            <artifactId>amqp-client</artifactId>
+            <version>5.38.0</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.59.15</version>
+        </dependency>
+        <dependency>
             <groupId>cn.sec.hn.lqedu</groupId>
             <artifactId>lqedu-common</artifactId>
         </dependency>
