@@ -6,5 +6,7 @@
 | --- | --- | --- |
 | [数据预处理](data-preprocessing/) | 识别无效值和重复记录，使用中位数填补缺失值 | 25 分钟 |
 | [KNN 分类与评估](knn-classification/) | 划分训练集与测试集，比较标准化效果，读懂混淆矩阵 | 35 分钟 |
+| [线性回归预测耗电量](linear-regression/) | 拟合一条直线，比较基线与模型的 MAE、RMSE | 30 分钟 |
+| [K-means 聚类](kmeans-clustering/) | 对无标签数据分组，观察簇数与簇内平方距离 | 35 分钟 |
 
 每个案例的 README 提供构建命令、实验步骤和提交要求。要增加案例，可以复制[案例模板](template/)。共享 Dockerfile 的 `CASE` 构建参数对应 `cases/` 下的案例目录名。
