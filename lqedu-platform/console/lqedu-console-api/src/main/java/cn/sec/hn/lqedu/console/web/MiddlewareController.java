@@ -32,10 +32,13 @@ public class MiddlewareController {
 
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
+    private final MiddlewareHealthService healthService;
 
-    public MiddlewareController(JdbcTemplate jdbc, SecretCodec secrets) {
+    public MiddlewareController(JdbcTemplate jdbc, SecretCodec secrets,
+                                MiddlewareHealthService healthService) {
         this.jdbc = jdbc;
         this.secrets = secrets;
+        this.healthService = healthService;
     }
 
     @GetMapping
@@ -106,10 +109,8 @@ public class MiddlewareController {
     @PostMapping("/{id}/probe")
     public Map<String, Object> probe(@PathVariable String id) {
         Map<String, Object> row = getRaw(id);
-        String endpoint = String.valueOf(row.get("endpoint"));
-        String kind = String.valueOf(row.get("kind"));
         try {
-            String note = MiddlewareHealthService.probe(endpoint, kind);
+            String note = healthService.probe(row);
             jdbc.update("""
                     UPDATE sys_infra SET state = 'UP', last_checked_at = datetime('now'),
                            last_note = ?, updated_at = datetime('now') WHERE id = ?
