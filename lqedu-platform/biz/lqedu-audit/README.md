@@ -44,3 +44,28 @@ IDEA：运行配置 `lqedu-audit`（已随仓库提供，Spring Boot 类型，�
 ## 代码来源
 
 lqeduBack 的 audit 包（9 个文件）、Flyway V4
+
+
+## 审计事件链路
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant BIZ as 业务 / 计算服务
+  participant DB as 业务库 outbox
+  participant MQ as RabbitMQ Stream
+  participant AUD as lqedu-audit
+  participant PG as PostgreSQL audit
+  participant CW as 控制台
+
+  BIZ->>DB: 业务事务 + outbox 同库写入
+  DB-->>MQ: relay 投递事件
+  MQ->>AUD: 消费审计事件（幂等）
+  AUD->>PG: 写入审计日志
+  CW->>AUD: 分页查询 / 导出
+  AUD-->>CW: 审计结果
+```
+
+- outbox 与业务同事务，保证“业务落库 ⇒ 事件必发”。
+- 消费端使用 `processed_event` 去重，失败进入重试与补偿任务。
+- 审计库独立 schema；业务服务不得直接读写审计表。

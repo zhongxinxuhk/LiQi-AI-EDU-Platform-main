@@ -45,3 +45,35 @@ IDEA：运行配置 `lqedu-iam`（已随仓库提供，Spring Boot 类型，支�
 ## 代码来源
 
 lqeduBack 的 iam 包（49 个文件）、config/SecurityConfig 与 WebConfig、Flyway V1/V3/V5/V6
+
+
+## 认证流程
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as 用户浏览器
+  participant FE as Next.js 前端
+  participant GW as lqedu-gateway
+  participant IAM as lqedu-iam
+  participant DB as PostgreSQL iam
+  participant AUD as lqedu-audit
+
+  U->>FE: 打开登录页
+  FE->>GW: GET /api/auth/challenge
+  GW->>IAM: 转发挑战请求
+  IAM->>DB: 读取用户与密钥版本
+  IAM-->>FE: challengeId + SM2 公钥
+  U->>FE: 输入账号与口令
+  FE->>FE: SM2 加密口令 + 时间戳
+  FE->>GW: POST /api/auth/login
+  GW->>IAM: 校验挑战 / 解密 / 校验密码
+  IAM->>DB: 校验用户 / 创建会话
+  IAM-->>FE: 会话 Cookie + 角色
+  IAM-->>AUD: 登录审计事件
+  FE-->>U: 跳转角色首页
+```
+
+- 前端只持有 SM2 公钥；服务端校验挑战一次性、时间戳偏移与重放。
+- 会话使用 HttpOnly Cookie；网关只做校验与上下文透传。
+- 登录成功、失败、锁定、身份源绑定全部写审计。

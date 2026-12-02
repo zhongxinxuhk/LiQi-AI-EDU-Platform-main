@@ -46,3 +46,28 @@ IDEA：运行配置 `lqedu-console-api`（已随仓库提供，Spring Boot 类�
 ## 代码来源
 
 lqeduBack 的 infrastructure/middleware（4 个文件）与 controller/MiddlewareHealthController
+
+
+## 数据源探测流程
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant OPS as 运维人员
+  participant CW as console-web
+  participant CAPI as console-api
+  participant DS as 数据源 / 中间件
+  participant SYS as SQLite sys.db
+
+  OPS->>CW: 新增 / 编辑数据源
+  CW->>CAPI: POST /api/console/datasources/test
+  CAPI->>DS: 建立连接 / 执行探针
+  DS-->>CAPI: 延迟 / 版本 / 错误码
+  CAPI->>SYS: 保存配置与探测结果
+  CAPI-->>CW: 探测结果
+  CW-->>OPS: 展示在线 / 离线 / 延迟
+```
+
+- 探针按协议执行，不做“端口通即在线”的误判。
+- 底座只管理中间件，不进入业务数据路径；探测失败不阻塞业务启动。
+- 变更、启停与工单操作全部写审计。

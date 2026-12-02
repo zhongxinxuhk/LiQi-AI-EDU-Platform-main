@@ -45,3 +45,30 @@ IDEA：运行配置 `lqedu-provisioner`（已随仓库提供，Spring Boot 类�
 ## 代码来源
 
 lqeduBack 的 workspace 包
+
+
+## 环境供给流程
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant SCH as lqedu-scheduler
+  participant PROV as lqedu-provisioner
+  participant SPI as Provider SPI
+  participant AG as lqedu-node-agent
+  participant RT as 运行环境
+  participant S3 as S3 / MinIO
+
+  SCH->>PROV: 放置决策 + LaunchSpec
+  PROV->>SPI: 选择 Docker / OpenStack / PVE / Slurm
+  PROV->>AG: gRPC 下发 launch（幂等键 attemptId）
+  AG->>RT: 创建容器 / 虚拟机
+  RT-->>AG: 启动结果 / 日志
+  AG-->>PROV: 状态与心跳
+  PROV->>S3: 产物 / 检查点回传
+  PROV-->>SCH: RUNNING / 失败
+```
+
+- 上层不得出现 `if (provider == OPENSTACK)`；新增算力类型只扩展 SPI。
+- 启动、停止、销毁必须幂等；重复指令不得重复创建资源。
+- 工作区会话默认 TTL `PT4H`，到期回收并回传产物。
