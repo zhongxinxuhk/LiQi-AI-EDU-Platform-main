@@ -1,6 +1,12 @@
 import { CaretDownOutlined, CaretUpOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Button, Empty, Progress, Tag, Typography } from 'antd';
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import TaskDetailDrawer, {
   taskPercent,
   taskStateMeta,
@@ -47,7 +53,7 @@ export default function TaskPanel() {
     };
   }, []);
 
-  const startDrag = (event: MouseEvent<HTMLDivElement>) => {
+  const startDrag = (event: ReactMouseEvent<HTMLDivElement>) => {
     event.preventDefault();
     drag.current = { startY: event.clientY, startHeight: height };
     const move = (e: MouseEvent) => {

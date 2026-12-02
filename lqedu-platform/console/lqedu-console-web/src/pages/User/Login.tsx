@@ -95,12 +95,9 @@ export default function Login() {
         </div>
       </div>
       <div className="lqedu-login-legal">
-        <span className="lqedu-login-legal-item">
-          开源信息：
-          <a href="https://agisec.ac.cn" target="_blank" rel="noreferrer">
-            通用人工智能安全研究院
-          </a>
-        </span>
+        <a href="https://agisec.ac.cn" target="_blank" rel="noreferrer">
+          通用人工智能安全研究院
+        </a>
         <span className="lqedu-login-legal-sep" aria-hidden="true">
           ·
         </span>
@@ -111,13 +108,17 @@ export default function Login() {
           ·
         </span>
         <span className="lqedu-login-legal-version" title="与当前调度系统服务版本一致">
-          版本 v{version}
+          v{version}
         </span>
         <span className="lqedu-login-legal-sep" aria-hidden="true">
           ·
         </span>
-        <a href="/system-info" target="_blank" rel="noreferrer">
-          系统信息与开源许可
+        <a
+          href="https://beian.mps.gov.cn/#/query/webSearch?code=46010002002141"
+          target="_blank"
+          rel="noreferrer"
+        >
+          琼公网安备46010002002141号
         </a>
       </div>
     </div>
