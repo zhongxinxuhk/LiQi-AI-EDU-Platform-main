@@ -9,7 +9,7 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Badge, Button, Popconfirm, Tag, message } from 'antd';
+import { Button, Popconfirm, Tag, message } from 'antd';
 import { useRef, useState } from 'react';
 import { formatLocalTime } from '@/utils/time';
 import {
@@ -28,6 +28,12 @@ export const INFRA_KIND_LABELS: Record<string, string> = {
   OPENSTACK: 'OpenStack',
   PVE: 'PVE',
   S3: 'AWS S3',
+};
+
+const stateMeta: Record<string, { text: string; color: string }> = {
+  UP: { text: '在线', color: 'green' },
+  DOWN: { text: '连接断开', color: 'red' },
+  UNKNOWN: { text: '未探测', color: 'orange' },
 };
 
 export interface InfraKindOption {
@@ -66,15 +72,20 @@ export default function InfraManager({
 
   const submit = async (values: MiddlewareInput) => {
     const payload = { ...values, kind: fixedKind ?? values.kind };
-    if (editing) {
-      await updateMiddleware(editing.id, payload);
-      message.success('资源已更新');
-    } else {
-      await createMiddleware(payload);
-      message.success('资源已新增');
-    }
+    const action = editing ? '更新' : '新增';
+    const saved = editing
+      ? await updateMiddleware(editing.id, payload)
+      : await createMiddleware(payload);
     setOpen(false);
     setEditing(undefined);
+    try {
+      const result = await probeMiddleware(saved.id);
+      message[result.ok ? 'success' : 'warning'](
+        `资源已${action}，${result.ok ? '连接正常' : `连接失败：${result.note}`}`,
+      );
+    } catch (error) {
+      message.warning(`资源已${action}，自动探测失败：${(error as Error).message}`);
+    }
     actionRef.current?.reload();
     return true;
   };
@@ -107,12 +118,10 @@ export default function InfraManager({
       title: '状态',
       dataIndex: 'state',
       width: 100,
-      render: (_, row) => (
-        <Badge
-          status={row.state === 'UP' ? 'success' : row.state === 'DOWN' ? 'error' : 'default'}
-          text={row.state === 'UP' ? '在线' : row.state === 'DOWN' ? '离线' : '未探测'}
-        />
-      ),
+      render: (_, row) => {
+        const meta = stateMeta[row.state] ?? { text: row.state, color: 'default' };
+        return <Tag color={meta.color}>{meta.text}</Tag>;
+      },
     },
     { title: '最近探测', dataIndex: 'last_checked_at', width: 170, render: (value) => formatLocalTime(value as string) },
     {
@@ -209,27 +218,44 @@ export default function InfraManager({
               }
             : { kind: fixedKind ?? kinds[0]?.value, enabled: true }
         }
-        modalProps={{ destroyOnHidden: true }}
+        width={960}
+        modalProps={{ destroyOnHidden: true, className: 'lqedu-resource-modal' }}
         onFinish={submit}
       >
-        <ProFormText name="name" label="名称" rules={[{ required: true }]} />
-        {fixedKind ? null : (
-          <ProFormSelect name="kind" label="类型" options={kinds} rules={[{ required: true }]} />
-        )}
-        <ProFormText
-          name="endpoint"
-          label="地址"
-          placeholder={endpointPlaceholder}
-          rules={[{ required: true }]}
-        />
-        <ProFormText name="username" label={usernameLabel} />
-        <ProFormText.Password
-          name="secret"
-          label={secretLabel}
-          placeholder={editing ? '留空则不修改' : '连接凭据'}
-        />
-        <ProFormText name="paramsJson" label={paramsLabel} placeholder={paramsPlaceholder} />
-        <ProFormSwitch name="enabled" label="启用" />
+        <div className="lqedu-form-grid">
+          <div className="lqedu-field lqedu-field-span-2">
+            <ProFormText name="name" label="名称" rules={[{ required: true }]} />
+          </div>
+          {fixedKind ? null : (
+            <div className="lqedu-field">
+              <ProFormSelect name="kind" label="类型" options={kinds} rules={[{ required: true }]} />
+            </div>
+          )}
+          <div className="lqedu-field">
+            <ProFormSwitch name="enabled" label="启用" />
+          </div>
+          <div className="lqedu-field lqedu-field-span-2">
+            <ProFormText
+              name="endpoint"
+              label="地址"
+              placeholder={endpointPlaceholder}
+              rules={[{ required: true }]}
+            />
+          </div>
+          <div className="lqedu-field">
+            <ProFormText name="username" label={usernameLabel} />
+          </div>
+          <div className="lqedu-field">
+            <ProFormText.Password
+              name="secret"
+              label={secretLabel}
+              placeholder={editing ? '留空则不修改' : '连接凭据'}
+            />
+          </div>
+          <div className="lqedu-field lqedu-field-span-4">
+            <ProFormText name="paramsJson" label={paramsLabel} placeholder={paramsPlaceholder} />
+          </div>
+        </div>
       </ModalForm>
     </PageContainer>
   );

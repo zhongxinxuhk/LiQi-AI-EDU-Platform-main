@@ -16,8 +16,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.DriverManager;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 
 @RestController
@@ -28,6 +34,10 @@ public class DatasourceController {
                                     Integer port, String databaseName, String username,
                                     String password, String defaultSchema, Integer poolMin,
                                     Integer poolMax, String state) {
+    }
+
+    public record DatasourceTestRequest(String id, String engine, String host, Integer port,
+                                        String databaseName, String username, String password) {
     }
 
     private static final List<String> ROLES = List.of("BUSINESS", "LOG", "SCHED", "OBSERVABILITY");
@@ -110,6 +120,66 @@ public class DatasourceController {
         return get(id);
     }
 
+    @PostMapping("/test")
+    public Map<String, Object> testConnection(@RequestBody DatasourceTestRequest request) {
+        String engine = request.engine() == null ? "" : request.engine().toUpperCase(Locale.ROOT);
+        if (!ENGINES.contains(engine)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "数据库类型不合法");
+        }
+        if (request.host() == null || request.host().isBlank()
+                || request.databaseName() == null || request.databaseName().isBlank()
+                || request.username() == null || request.username().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "测试连接缺少主机、库名或用户名");
+        }
+        int port = request.port() == null ? defaultPort(engine) : request.port();
+        String password = request.password();
+        if ((password == null || password.isBlank()) && request.id() != null && !request.id().isBlank()) {
+            List<String> stored = jdbc.queryForList(
+                    "SELECT password_cipher FROM sys_datasource WHERE id = ?", String.class, request.id());
+            if (!stored.isEmpty()) {
+                password = secrets.decrypt(stored.get(0));
+            }
+        }
+
+        String target = request.host().strip() + ":" + port + "/" + request.databaseName().strip();
+        String url = switch (engine) {
+            case "POSTGRESQL" -> "jdbc:postgresql://" + target;
+            case "KINGBASE" -> "jdbc:kingbase8://" + target;
+            case "MYSQL" -> "jdbc:mysql://" + target + "?connectTimeout=5000&socketTimeout=5000";
+            case "CLICKHOUSE" -> "jdbc:clickhouse://" + target + "?connect_timeout=5000";
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "数据库类型不合法");
+        };
+        Properties properties = new Properties();
+        properties.setProperty("user", request.username().strip());
+        properties.setProperty("password", password == null ? "" : password);
+
+        DriverManager.setLoginTimeout(5);
+        long start = System.nanoTime();
+        try (Connection connection = DriverManager.getConnection(url, properties)) {
+            DatabaseMetaData meta = connection.getMetaData();
+            long latency = (System.nanoTime() - start) / 1_000_000;
+            String version = meta.getDatabaseProductName() + " " + meta.getDatabaseProductVersion();
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("ok", true);
+            result.put("message", version + " · " + latency + "ms");
+            result.put("version", version);
+            result.put("latencyMs", latency);
+            return result;
+        } catch (Exception exception) {
+            long latency = (System.nanoTime() - start) / 1_000_000;
+            String note = exception.getMessage() == null
+                    ? exception.getClass().getSimpleName() : exception.getMessage();
+            if (note.length() > 400) {
+                note = note.substring(0, 400);
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("ok", false);
+            result.put("message", note);
+            result.put("latencyMs", latency);
+            return result;
+        }
+    }
+
     @PostMapping("/{id}/test")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> test(@PathVariable String id) {
@@ -177,5 +247,15 @@ public class DatasourceController {
 
     private Integer asInteger(Object value) {
         return value == null ? null : ((Number) value).intValue();
+    }
+
+    private int defaultPort(String engine) {
+        return switch (engine) {
+            case "POSTGRESQL" -> 5432;
+            case "KINGBASE" -> 54321;
+            case "MYSQL" -> 3306;
+            case "CLICKHOUSE" -> 8123;
+            default -> 0;
+        };
     }
 }
