@@ -107,12 +107,6 @@ export default function Login() {
         <span className="lqedu-login-legal-sep" aria-hidden="true">
           ·
         </span>
-        <span className="lqedu-login-legal-version" title="与当前调度系统服务版本一致">
-          v{version}
-        </span>
-        <span className="lqedu-login-legal-sep" aria-hidden="true">
-          ·
-        </span>
         <a
           href="https://beian.mps.gov.cn/#/query/webSearch?code=46010002002141"
           target="_blank"
@@ -120,6 +114,12 @@ export default function Login() {
         >
           琼公网安备46010002002141号
         </a>
+        <span className="lqedu-login-legal-sep" aria-hidden="true">
+          ·
+        </span>
+        <span className="lqedu-login-legal-version" title="与当前调度系统服务版本一致">
+          v{version}
+        </span>
       </div>
     </div>
   );
