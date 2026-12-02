@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 基础设施健康检查：Redis/RabbitMQ/S3 使用登记凭据做协议级探测，OpenStack/PVE 暂做 TCP 可达性探测。
+ * 基础设施健康检查：Redis/RabbitMQ/S3/OpenStack/PVE 均使用登记凭据做协议级探测。
  */
 @Service
 public class MiddlewareHealthService {

@@ -796,7 +796,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-06 | 数据源 | 主备复制 | 复制拓扑图、延迟、脚本生成、切换申请 |
 | UI-07 | 数据源 | 变更工单 | 提交/审批/执行/回滚，双人签署 |
 | UI-08 | 数据源 | 迁移任务 | 进度、暂停、续跑、校验结果 |
-| UI-09 | 基础设施 | 中间件 | Redis / RabbitMQ 新增/编辑/删除、协议探测（Redis AUTH+PING、RabbitMQ AMQP 握手）、启用/禁用 |
+| UI-09 | 基础设施 | 中间件 | Redis / RabbitMQ 新增/编辑/删除、协议探测（Redis AUTH+SELECT+PING、RabbitMQ AMQP 握手）、启用/禁用；Redis 库号、RabbitMQ Vhost 均为普通输入，不要求 JSON |
 | UI-10 | 计算资源 | 算力节点 | 注册 OpenStack / PVE、编辑、协议探测（Keystone token / PVE API Token）、启用/禁用 |
 | UI-10a | 存储资源 | 对象存储 | 注册 AWS S3、AK/SK 加密存储、存储桶名称/区域为普通输入（不要求 JSON）、ListBuckets 探测、启用/禁用 |
 | UI-11 | 计算资源 | 算力池 | 池策略、预留、借用阈值 |
@@ -869,7 +869,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | POST | `/infra/{id}/test` | 连通性测试 |
 | GET/POST | `/middleware` | 中间件列表 / 新增（连接信息存库，不进环境变量） |
 | PUT/DELETE | `/middleware/{id}` | 修改 / 删除 |
-| POST | `/middleware/{id}/probe` | 协议级探测：Redis AUTH+PING、RabbitMQ AMQP 握手、S3 ListBuckets、OpenStack Keystone token、PVE API Token |
+| POST | `/middleware/{id}/probe` | 协议级探测：Redis AUTH+SELECT+PING、RabbitMQ AMQP 握手、S3 ListBuckets、OpenStack Keystone token、PVE API Token |
 | GET | `/services` | 固定 11 项服务目录（含端口/协议/健康状态） |
 | PUT | `/services/{code}` | 配置主机地址（域名/主机名/IPv4），保存后自动发起探测 |
 | POST | `/services/{code}/test` | 同步测试连通性，返回版本与时延 |
@@ -1069,7 +1069,7 @@ CREATE TABLE sys_infra (
   kind          TEXT NOT NULL CHECK (kind IN ('REDIS','RABBITMQ','OPENSTACK','PVE','S3')),
   name          TEXT NOT NULL UNIQUE,
   endpoint      TEXT NOT NULL,
-  params_json   TEXT,                        -- region/vhost/bucket/path_style 等
+  params_json   TEXT,                        -- Redis db、RabbitMQ vhost、S3 bucket/region、path_style 等
   username      TEXT,
   secret_id     TEXT REFERENCES sys_secret(id),
   verify_tls    INTEGER NOT NULL DEFAULT 1 CHECK (verify_tls IN (0,1)),

@@ -26,7 +26,7 @@ import java.time.Duration;
 import java.util.Locale;
 
 /**
- * 基础设施协议级探测：Redis AUTH+PING、RabbitMQ AMQP 握手、S3 ListBuckets、
+ * 基础设施协议级探测：Redis AUTH+SELECT+PING、RabbitMQ AMQP 握手、S3 ListBuckets、
  * OpenStack Keystone token、PVE API Token。
  *
  * <p>不能只判断 TCP 端口可达，必须使用登记凭据完成协议握手或一次最小 API 调用。
@@ -46,7 +46,7 @@ final class ProtocolProbe {
     static String probe(String kind, String endpoint, String username, String secret, String paramsJson)
             throws Exception {
         return switch (kind == null ? "" : kind.toUpperCase(Locale.ROOT)) {
-            case "REDIS" -> probeRedis(endpoint, username, secret);
+            case "REDIS" -> probeRedis(endpoint, username, secret, paramsJson);
             case "RABBITMQ" -> probeRabbit(endpoint, username, secret, paramsJson);
             case "S3" -> probeS3(endpoint, username, secret, paramsJson);
             case "OPENSTACK" -> probeOpenStack(endpoint, username, secret, paramsJson);
@@ -55,10 +55,20 @@ final class ProtocolProbe {
         };
     }
 
-    private static String probeRedis(String endpoint, String username, String secret) throws Exception {
+    private static String probeRedis(String endpoint, String username, String secret, String paramsJson)
+            throws Exception {
         Endpoint target = parseEndpoint(endpoint, "REDIS", 6379);
         if (notBlank(username) && !notBlank(secret)) {
             throw new IllegalArgumentException("Redis 配置了用户名但缺少口令");
+        }
+        int db;
+        try {
+            db = Integer.parseInt(param(paramsJson, "db", "0"));
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Redis 库号必须是 0-15 的整数", exception);
+        }
+        if (db < 0 || db > 15) {
+            throw new IllegalArgumentException("Redis 库号必须是 0-15 的整数");
         }
         try (Socket socket = open(target)) {
             socket.setSoTimeout(READ_TIMEOUT_MS);
@@ -71,12 +81,15 @@ final class ProtocolProbe {
                 writeCommand(out, auth);
                 expectSimpleReply(in, "AUTH");
             }
+            writeCommand(out, "SELECT", Integer.toString(db));
+            expectSimpleReply(in, "SELECT");
             writeCommand(out, "PING");
             String reply = readReply(in);
             if (!"PONG".equalsIgnoreCase(reply)) {
                 throw new IllegalStateException("Redis PING 返回异常：" + reply);
             }
-            return notBlank(secret) ? "Redis AUTH+PING 正常" : "Redis PING 正常";
+            return (notBlank(secret) ? "Redis AUTH+PING 正常" : "Redis PING 正常")
+                    + " · db " + db;
         }
     }
 

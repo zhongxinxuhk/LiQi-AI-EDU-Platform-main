@@ -2,6 +2,8 @@ import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
   ModalForm,
   PageContainer,
+  ProFormDependency,
+  ProFormDigit,
   ProFormSelect,
   ProFormSwitch,
   ProFormText,
@@ -34,6 +36,24 @@ const stateMeta: Record<string, { text: string; color: string }> = {
   UP: { text: '在线', color: 'green' },
   DOWN: { text: '连接断开', color: 'red' },
   UNKNOWN: { text: '未探测', color: 'orange' },
+};
+
+const readMiddlewareParams = (raw?: string): { redisDb: number; rabbitVhost: string } => {
+  const fallback = { redisDb: 0, rabbitVhost: '/' };
+  if (!raw) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    const db = Number(parsed?.db);
+    return {
+      redisDb: Number.isInteger(db) && db >= 0 ? db : 0,
+      rabbitVhost:
+        typeof parsed?.vhost === 'string' && parsed.vhost.trim() ? parsed.vhost : '/',
+    };
+  } catch {
+    return fallback;
+  }
 };
 
 const readS3Params = (raw?: string): { bucket?: string; region?: string } => {
@@ -69,6 +89,7 @@ interface InfraManagerProps {
   paramsLabel?: string;
   paramsPlaceholder?: string;
   s3Fields?: boolean;
+  middlewareFields?: boolean;
 }
 
 export default function InfraManager({
@@ -83,16 +104,18 @@ export default function InfraManager({
   paramsLabel = '扩展参数（JSON）',
   paramsPlaceholder,
   s3Fields = false,
+  middlewareFields = false,
 }: InfraManagerProps) {
   const actionRef = useRef<ActionType>();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MiddlewareRow>();
 
   const submit = async (values: MiddlewareInput) => {
-    const { bucket, region, ...rest } = values;
+    const { bucket, region, redisDb, rabbitVhost, ...rest } = values;
+    const kind = fixedKind ?? values.kind;
     const payload: MiddlewareInput = {
       ...rest,
-      kind: fixedKind ?? values.kind,
+      kind,
       ...(s3Fields
         ? {
             paramsJson: JSON.stringify({
@@ -100,7 +123,15 @@ export default function InfraManager({
               ...(region?.trim() ? { region: region.trim() } : {}),
             }),
           }
-        : {}),
+        : middlewareFields
+          ? {
+              paramsJson: JSON.stringify(
+                kind === 'RABBITMQ'
+                  ? { vhost: rabbitVhost?.trim() || '/' }
+                  : { db: Number.isInteger(Number(redisDb)) ? Number(redisDb) : 0 },
+              ),
+            }
+          : {}),
     };
     const action = editing ? '更新' : '新增';
     const saved = editing
@@ -246,12 +277,15 @@ export default function InfraManager({
                 enabled: editing.enabled === 1,
                 ...(s3Fields
                   ? readS3Params(editing.params_json)
-                  : { paramsJson: editing.params_json }),
+                  : middlewareFields
+                    ? readMiddlewareParams(editing.params_json)
+                    : { paramsJson: editing.params_json }),
               }
             : {
                 kind: fixedKind ?? kinds[0]?.value,
                 enabled: true,
                 ...(s3Fields ? { region: 'us-east-1' } : {}),
+                ...(middlewareFields ? { redisDb: 0, rabbitVhost: '/' } : {}),
               }
         }
         width={960}
@@ -295,6 +329,65 @@ export default function InfraManager({
               <div className="lqedu-field">
                 <ProFormSwitch name="enabled" label="启用" />
               </div>
+            </>
+          ) : middlewareFields ? (
+            <>
+              {fixedKind ? null : (
+                <div className="lqedu-field">
+                  <ProFormSelect
+                    name="kind"
+                    label="类型"
+                    options={kinds}
+                    rules={[{ required: true }]}
+                  />
+                </div>
+              )}
+              <div className="lqedu-field">
+                <ProFormSwitch name="enabled" label="启用" />
+              </div>
+              <div className="lqedu-field lqedu-field-span-2">
+                <ProFormText
+                  name="endpoint"
+                  label="地址"
+                  placeholder={endpointPlaceholder}
+                  rules={[{ required: true }]}
+                />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText name="username" label={usernameLabel} />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText.Password
+                  name="secret"
+                  label={secretLabel}
+                  placeholder={editing ? '留空则不修改' : '连接凭据'}
+                />
+              </div>
+              <ProFormDependency name={['kind']}>
+                {({ kind }) =>
+                  kind === 'RABBITMQ' ? (
+                    <div className="lqedu-field lqedu-field-span-2">
+                      <ProFormText
+                        name="rabbitVhost"
+                        label="Vhost"
+                        placeholder="/"
+                        tooltip="RabbitMQ 虚拟主机，默认 /"
+                      />
+                    </div>
+                  ) : (
+                    <div className="lqedu-field lqedu-field-span-2">
+                      <ProFormDigit
+                        name="redisDb"
+                        label="库号"
+                        min={0}
+                        max={15}
+                        fieldProps={{ precision: 0 }}
+                        tooltip="Redis 数据库编号，默认 0"
+                      />
+                    </div>
+                  )
+                }
+              </ProFormDependency>
             </>
           ) : (
             <>

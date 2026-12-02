@@ -147,6 +147,8 @@ export interface MiddlewareInput {
   paramsJson?: string;
   bucket?: string;
   region?: string;
+  redisDb?: number;
+  rabbitVhost?: string;
   enabled: boolean;
 }
 
