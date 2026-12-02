@@ -87,7 +87,6 @@ export interface DatasourceInput {
   databaseName?: string;
   username?: string;
   password?: string;
-  defaultSchema?: string;
   poolMin?: number;
   poolMax?: number;
   state: string;

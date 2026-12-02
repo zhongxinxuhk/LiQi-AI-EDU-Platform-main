@@ -256,7 +256,6 @@ export default function Datasource() {
                 port: editing.port,
                 databaseName: editing.database_name,
                 username: editing.username,
-                defaultSchema: editing.default_schema,
                 poolMin: editing.pool_min,
                 poolMax: editing.pool_max,
                 state: editing.state,
@@ -313,12 +312,9 @@ export default function Datasource() {
             <ProFormText name="databaseName" label="数据库" />
           </div>
           <div className="lqedu-field">
-            <ProFormText name="defaultSchema" label="默认 Schema" />
-          </div>
-          <div className="lqedu-field">
             <ProFormText name="username" label="用户名" />
           </div>
-          <div className="lqedu-field lqedu-field-span-2">
+          <div className="lqedu-field">
             <ProFormText.Password
               name="password"
               label="口令"
