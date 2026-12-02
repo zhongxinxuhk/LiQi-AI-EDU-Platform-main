@@ -6,6 +6,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -411,6 +412,45 @@ public class IamRepository {
                 blankToNull(scopes),
                 blankToNull(request.redirectUri()));
         return findFeishuConfig().orElseThrow();
+    }
+
+    public List<FeishuAppRecord> listFeishuApps() {
+        return jdbcTemplate.query("""
+                SELECT channel_id, organization, app_id, app_secret, scopes, redirect_uri, enabled
+                  FROM iam_feishu_app
+                 ORDER BY organization, app_id
+                """, (rs, rowNum) -> new FeishuAppRecord(
+                rs.getString("channel_id"),
+                rs.getString("organization"),
+                rs.getString("app_id"),
+                rs.getString("app_secret"),
+                rs.getString("scopes"),
+                rs.getString("redirect_uri"),
+                rs.getBoolean("enabled")
+        ));
+    }
+
+    public boolean hasFeishuAppSync() {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM iam_feishu_app_sync WHERE id = 1", Integer.class);
+        return count != null && count > 0;
+    }
+
+    @Transactional
+    public void replaceFeishuApps(List<FeishuAppRecord> apps) {
+        jdbcTemplate.update("DELETE FROM iam_feishu_app");
+        for (FeishuAppRecord app : apps) {
+            jdbcTemplate.update("""
+                    INSERT INTO iam_feishu_app (
+                        id, channel_id, organization, app_id, app_secret, scopes, redirect_uri, enabled
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """, UUID.randomUUID(), app.channelId(), app.organization(), app.appId(),
+                    app.appSecret(), app.scopes(), app.redirectUri(), app.enabled());
+        }
+        jdbcTemplate.update("""
+                INSERT INTO iam_feishu_app_sync (id, synced_at) VALUES (1, NOW())
+                ON CONFLICT (id) DO UPDATE SET synced_at = NOW()
+                """);
     }
 
     public Optional<TodayCampusConfigRecord> findTodayCampusConfig() {

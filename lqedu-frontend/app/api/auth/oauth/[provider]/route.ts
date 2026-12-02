@@ -40,6 +40,8 @@ export async function GET(
   const error = searchParams.get("error");
   const state = searchParams.get("state");
   const role = searchParams.get("role") ?? "student";
+  const requestedAppId = searchParams.get("app");
+  const appCookie = provider === "feishu" ? "feishu_oauth_app" : null;
 
   const managedProvider = MANAGED_OAUTH_PROVIDERS[provider as keyof typeof MANAGED_OAUTH_PROVIDERS];
 
@@ -58,16 +60,18 @@ export async function GET(
       }
 
       try {
+        const appId = appCookie ? cookieStore.get(appCookie)?.value : null;
         const identity = await backendJson<AuthenticatedIdentity>(managedProvider.callbackPath, {
           method: "POST",
           headers: auditForwardHeaders(request),
-          body: JSON.stringify({ code, redirectUri }),
+          body: JSON.stringify({ code, redirectUri, ...(appId ? { appId } : {}) }),
         });
         const activeRole = resolveOAuthDefaultRole(provider, identity);
         await createSession(identity.userId, identity.roles, activeRole);
 
         const response = NextResponse.redirect(new URL("/login/roles", request.url));
         response.cookies.delete(managedProvider.stateCookie);
+        if (appCookie) response.cookies.delete(appCookie);
         return response;
       } catch (err) {
         const message = err instanceof Error ? err.message : managedProvider.failureMessage;
@@ -78,11 +82,13 @@ export async function GET(
 
     try {
       const oauthState = crypto.randomUUID();
+      const appId = appCookie ? requestedAppId : null;
       const result = await backendJson<{ authorizationUrl: string }>(managedProvider.authorizationPath, {
         method: "POST",
         body: JSON.stringify({
           redirectUri,
           state: oauthState,
+          ...(appId ? { appId } : {}),
         }),
       });
       const response = NextResponse.redirect(result.authorizationUrl);
@@ -93,6 +99,19 @@ export async function GET(
         maxAge: 10 * 60,
         path: "/",
       });
+      if (appCookie) {
+        if (appId) {
+          response.cookies.set(appCookie, appId, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 10 * 60,
+            path: "/",
+          });
+        } else {
+          response.cookies.delete(appCookie);
+        }
+      }
       return response;
     } catch (err) {
       const message = err instanceof Error ? err.message : managedProvider.unconfiguredMessage;

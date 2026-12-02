@@ -178,7 +178,7 @@
 
 ```text
 gateway        → 任意业务/计算服务（仅 HTTP）
-console-api    → 无业务依赖；只读 Nacos/数据库/中间件管理接口
+console-api    → 无业务数据依赖；只读 Nacos/数据库/中间件管理接口，并向 iam 推送身份渠道配置
 scheduler      → provisioner(gRPC), academic(REST 读课表), iam(REST 校验用户)
 provisioner    → node-agent(gRPC), provider SPI
 iam/academic/lab → 仅 common
@@ -186,6 +186,8 @@ audit          → 消费 MQ（单向）
 ```
 
 禁止：`iam → academic`、`academic → scheduler`、任何 `→ console-api`（业务**不得**在运行期反向依赖底座）。
+
+例外：控制台保存 IAM 渠道时，`console-api → iam` 单向推送飞书应用配置（控制面写入，不是业务运行期调用）；`iam` 持久化后独立完成授权与登录，运行期不回调 `console-api`。
 
 ### 4.3 通信选型
 
@@ -713,6 +715,16 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 - 跨服务：最终一致 + 幂等消费（`processed_event` 表去重）+ 补偿任务。
 - **不引入 Seata**。
 
+### 7.4 飞书多组织应用接入
+
+- 每个合作组织在自己的飞书开放平台创建应用，只向平台提供 **App ID / App Secret**；回调地址统一使用平台登录回调。
+- 控制台 `sys_iam_channel` 保存多个 `FEISHU` 渠道：所属组织、渠道名、App ID、App Secret（SM4-GCM 加密）、启用状态；同一组织可有多个应用。
+- 控制台保存后，将“启用的 LOGIN 飞书应用”整表推送到 IAM 管理接口；推送失败时渠道标记为“同步失败（待重试）”，可手动重试，IAM 保留上一次成功快照。
+- 推送地址由 `lqedu.iam.admin-url`（默认 `http://127.0.0.1:8081`）配置，管理凭据由 `LQEDU_IAM_ADMIN_USERNAME` / `LQEDU_IAM_ADMIN_PASSWORD` 注入，使用 Basic 认证；凭据只存在于服务端环境，不下发前端。
+- IAM 以 `iam_feishu_app` 为运行期唯一应用注册表，按登录请求携带的 `appId` 选择应用换取 token；未携带且仅一个应用时自动选择，多个应用时要求用户先选择组织。
+- IAM 不反向读取控制台；控制台停机不影响 IAM 已有应用的登录。
+- 登录前端从 IAM 读取启用应用列表（不含密钥），用户选择组织后把 `appId` 经授权、回调透传；state 仍由教学前端 cookie 校验。
+
 ---
 
 ## 8. 控制台设计（vCenter 风格）
@@ -803,7 +815,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |
 | UI-13a | 服务目录 | 服务项 | 固定 11 项、预置协议/端口、仅填主机地址、保存即探测、15s 健康监控；单屏展示不滚动 |
-| UI-13b | IAM | IAM 渠道 | 新增/编辑/删除飞书、企业微信、LDAP、OIDC、SAML 渠道；渠道名、类型、应用场景、服务地址、应用 ID/Client ID、密钥均为普通输入；密钥 SM4-GCM 加密，修改留空保留原值 |
+| UI-13b | IAM | IAM 渠道 | 新增/编辑/删除飞书、企业微信、LDAP、OIDC、SAML 渠道；飞书支持按“所属组织”登记多个应用，只需组织名、App ID、App Secret，保存后自动推送到 IAM 并显示同步状态，可手动重试；其他渠道保留服务地址、Client ID、密钥普通输入；密钥 SM4-GCM 加密，修改留空保留原值 |
 | UI-13c | 通知 | 通知管理 | 飞书 WebHook / SMTP 邮件服务新增、编辑、删除；分配服务可多选、应用场景可分；同一服务绑定两个以上邮件账号时自动组成邮件资源池，汇总每日额度与剩余额度，按优先级选用 |
 | UI-14 | 任务 | 任务中心 | 全页任务中心（统计、状态筛选、搜索、最近 100 条）+ 底部可拖拽面板、2s 轮询、右侧详情抽屉（ID/类型/名称/内容/耗时/进度） |
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
@@ -936,6 +948,9 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | `sys_alert_rule` / `sys_alert_event` | 告警 | 万级 | 90 天 |
 | `sys_slo` | SLO 定义 | < 100 | 永久 |
 | `sys_operation_log` | 审计 | 十万级/年 | 180 天 |
+| `sys_iam_channel` | IAM 渠道与飞书组织应用 | < 200 | 永久 |
+| `sys_notify_channel` | 通知渠道 | < 500 | 永久 |
+| `sys_notify_binding` | 通知渠道与服务绑定 | < 500 | 永久 |
 | `sys_setting` | 键值配置 | < 200 | 永久 |
 
 ### 10.2 核心 DDL
@@ -1230,6 +1245,7 @@ CREATE INDEX ix_oplog_time ON sys_operation_log(created_at);
 CREATE TABLE sys_iam_channel (
   id              TEXT PRIMARY KEY,
   name            TEXT NOT NULL UNIQUE,
+  organization    TEXT,
   type            TEXT NOT NULL CHECK (type IN ('FEISHU','WECOM','LDAP','OIDC','SAML')),
   scene           TEXT NOT NULL DEFAULT 'LOGIN',
   endpoint        TEXT,
@@ -1238,6 +1254,10 @@ CREATE TABLE sys_iam_channel (
   enabled         INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
   state           TEXT NOT NULL DEFAULT 'UNKNOWN'
                   CHECK (state IN ('UNKNOWN','READY','DISABLED')),
+  sync_state      TEXT NOT NULL DEFAULT 'PENDING'
+                  CHECK (sync_state IN ('PENDING','SYNCED','FAILED')),
+  sync_note       TEXT,
+  synced_at       TEXT,
   last_note       TEXT,
   last_checked_at TEXT,
   created_at      TEXT NOT NULL,
@@ -1288,11 +1308,33 @@ CREATE INDEX ix_notify_binding_service ON sys_notify_binding(service_id);
 
 | 服务 | schema | 主要表（沿用现有 19 张，按域迁移） |
 |---|---|---|
-| `lqedu-iam` | `iam` | `app_user`、`app_user_role`、`iam_idp_provider_config`、`feishu_identity`、`external_identity`、`app_user_profile`、`iam_smtp_mail_config`、`iam_email_verification_code` |
+| `lqedu-iam` | `iam` | `app_user`、`app_user_role`、`iam_idp_provider_config`、`iam_feishu_app`、`iam_feishu_app_sync`、`feishu_identity`、`external_identity`、`app_user_profile`、`iam_smtp_mail_config`、`iam_email_verification_code` |
 | `lqedu-academic` | `academic` | `edu_school`、`edu_department`、`edu_major`、`edu_class`、`edu_user_org`、`edu_class_student`、`edu_class_teacher` |
 | `lqedu-lab` | `lab` | 新增：`lab_template`、`lab_submission`、`lab_score` |
 | `lqedu-audit` | `audit` | `audit_log` |
 | `lqedu-scheduler` | `sched` | 新增：`job`、`pool`、`lease`、`reservation`、`placement_decision`、`checkpoint`、`feedback` |
+
+飞书多应用注册表（`lqedu-iam`）：
+
+```sql
+CREATE TABLE iam_feishu_app (
+  id          UUID PRIMARY KEY,
+  channel_id  VARCHAR(160) UNIQUE,          -- 控制台 sys_iam_channel.id
+  organization VARCHAR(160) NOT NULL,
+  app_id      VARCHAR(160) NOT NULL UNIQUE,
+  app_secret  TEXT NOT NULL,
+  scopes      TEXT,
+  redirect_uri TEXT,
+  enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE iam_feishu_app_sync (
+  id        SMALLINT PRIMARY KEY CHECK (id = 1),
+  synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
 
 ---
 

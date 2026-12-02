@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useRouter } from "@/lib/navigation";
 import { beginNavigationFeedback } from "@/lib/navigation-feedback";
 import { useSearchParams } from "next/navigation";
@@ -23,6 +23,11 @@ interface UniversityLoginProps {
   title: string;
   subtitle: string;
   accountPlaceholder: string;
+}
+
+interface FeishuApp {
+  appId: string;
+  organization: string;
 }
 
 const METHOD_ICON: Record<LoginMethodKey, React.ElementType> = {
@@ -64,7 +69,50 @@ export function UniversityLogin({
       ? TODAY_CAMPUS_OAUTH_PATH
       : new URL(TODAY_CAMPUS_OAUTH_PATH, window.location.origin).toString()
   );
+  const [feishuApps, setFeishuApps] = useState<FeishuApp[]>([]);
+  const [feishuAppId, setFeishuAppId] = useState("");
+  const [feishuAppsLoading, setFeishuAppsLoading] = useState(true);
+  const [feishuAppsError, setFeishuAppsError] = useState("");
   const returnFromRegister = searchParams.get("from") === "register";
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/oauth/feishu/apps", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) {
+          throw new Error(body.message ?? "获取飞书组织应用失败。");
+        }
+        if (!Array.isArray(body)) {
+          throw new Error("飞书组织应用返回格式异常。");
+        }
+        return body as FeishuApp[];
+      })
+      .then((apps) => {
+        if (cancelled) return;
+        setFeishuApps(apps);
+        setFeishuAppId((current) => current || apps[0]?.appId || "");
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setFeishuAppsError(error instanceof Error ? error.message : "获取飞书组织应用失败。");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFeishuAppsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const feishuOrganizationCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const app of feishuApps) {
+      counts.set(app.organization, (counts.get(app.organization) ?? 0) + 1);
+    }
+    return counts;
+  }, [feishuApps]);
 
   const isQrView = view === "qrcode" || view === "today-campus";
   const cornerIcon = isQrView ? <Monitor size={34} /> : <QrCode size={36} />;
@@ -123,8 +171,18 @@ export function UniversityLogin({
       return;
     }
 
+    let target = `/api/auth/oauth/${method}?role=unified`;
+    if (method === "feishu") {
+      const appId = feishuAppId || feishuApps[0]?.appId;
+      if (!appId) {
+        setError(feishuAppsError || "飞书登录尚未配置，请联系管理员。");
+        return;
+      }
+      target += `&app=${encodeURIComponent(appId)}`;
+    }
+
     beginNavigationFeedback("oauth-login");
-    window.location.href = `/api/auth/oauth/${method}?role=unified`;
+    window.location.href = target;
   }
 
   function selectLoginMethod(method: LoginMethodKey) {
@@ -335,9 +393,48 @@ export function UniversityLogin({
                 <FeishuIcon />
               </div>
               <h2>飞书快捷登录</h2>
-              <p>点击一键登录可快速授权登录统一身份认证平台</p>
+              <p>
+                {feishuAppsLoading
+                  ? "正在读取组织应用…"
+                  : feishuApps.length === 0
+                    ? feishuAppsError
+                      ? "暂时无法读取飞书组织应用"
+                      : "飞书登录尚未配置，请联系管理员。"
+                    : feishuApps.length > 1
+                      ? "请选择所属组织后一键登录"
+                      : "点击一键登录可快速授权登录统一身份认证平台"}
+              </p>
+              {feishuApps.length > 1 && (
+                <label className={styles.feishuSelectWrap}>
+                  <span>所属组织</span>
+                  <select
+                    value={feishuAppId}
+                    onChange={(event) => setFeishuAppId(event.target.value)}
+                    aria-label="选择飞书所属组织"
+                  >
+                    {feishuApps.map((app) => (
+                      <option key={app.appId} value={app.appId}>
+                        {(feishuOrganizationCounts.get(app.organization) ?? 0) > 1
+                          ? `${app.organization} · ${app.appId}`
+                          : app.organization}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {!feishuAppsLoading && feishuApps.length === 1 && (
+                <div className={styles.feishuOrgHint}>所属组织：{feishuApps[0].organization}</div>
+              )}
+              {!feishuAppsLoading && feishuApps.length === 0 && feishuAppsError && (
+                <p className={styles.error} role="alert">{feishuAppsError}</p>
+              )}
               {error && <p className={styles.error} role="alert">{error}</p>}
-              <button className={styles.primaryButton} type="button" onClick={() => startProviderLogin("feishu")}>
+              <button
+                className={styles.primaryButton}
+                type="button"
+                disabled={feishuAppsLoading || feishuApps.length === 0}
+                onClick={() => startProviderLogin("feishu")}
+              >
                 一键登录
               </button>
               <Consent agreed={agreed} remember={remember} onAgreedChange={setAgreed} onRememberChange={setRemember} compact />

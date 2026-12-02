@@ -1,7 +1,9 @@
 package cn.sec.hn.lqedu.config;
 
 import cn.sec.hn.lqedu.audit.AuditOperationInterceptor;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -11,6 +13,11 @@ public class WebConfig implements WebMvcConfigurer {
 
     public WebConfig(AuditOperationInterceptor auditOperationInterceptor) {
         this.auditOperationInterceptor = auditOperationInterceptor;
+    }
+
+    @Bean
+    RestClient.Builder restClientBuilder() {
+        return RestClient.builder();
     }
 
     @Override
