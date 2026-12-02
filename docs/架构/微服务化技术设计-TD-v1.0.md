@@ -3,12 +3,12 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | LQEDU-TD-2026-001 |
-| 版本 | v1.0（首版，待评审冻结） |
-| 状态 | **已签署（v1.0 冻结）** 2026-12-01；本文即开发合同，变更须走 §15.2 |
+| 版本 | v1.1（IAM 组织身份模型修订，待评审） |
+| 状态 | **修订稿**；v1.0 已签署基线仍有效，评审通过后冻结 |
 | 适用范围 | `lqedu-platform`（新增微服务工程）、`lqedu-console-web`（新增控制台）、`lqedu-frontend`（改造）、`lqeduBack`（拆分来源） |
 | 依据 | `docs/开发进度评估与分布式演进计划.md`、`docs/砺器专利_混合GPU弹性调度`、2026-12-01 需求确认 |
 | 作者 | SCNet 架构助手（受 XU ZHONGXIN 委托） |
-| 关联分支 | `docs/microservice-td` |
+| 关联分支 | `docs/iam-org-idp-model` |
 
 ## 变更记录
 
@@ -18,6 +18,7 @@
 | v0.2 | 2026-12-01 | 增补底座注册与监控边界 |
 | **v1.0** | 2026-12-01 | 增补四类数据库接入、主备复制、自动迁移、中间件接入、后台任务引擎、vCenter 风格控制台；冻结实施方案与验收编号 |
 | **v1.0-signed** | 2026-12-01 | **签署生效**；D1–D5 决议见 §14.2；P0 进入实施（`feat/platform-bootstrap`） |
+| **v1.1** | 2026-12-02 | IAM 登录模型改为“组织 → 身份源 → 账号”；新增组织/域名/身份源表、优先级与默认登录规则、`external_identity` 组织维度唯一键迁移方案，新增 ACR-35…37 |
 
 ---
 
@@ -102,7 +103,7 @@
 | C2 | Spring Boot 4.1 + Spring Cloud 2025.1.2 | 版本矩阵已锁定，升级须走 §15.2 |
 | C3 | 底座单实例（SQLite 单写者） | 高可用用"冷备 + 分钟级 RTO"，不做多活 |
 | C4 | 构建需联网或私服（`sqlite-jdbc`、`clickhouse-jdbc`、`kingbase8` 未在内网缓存） | P0 必须先验证依赖可获取，否则全线阻塞 |
-| C5 | 生产凭据不得入库明文 | 全部走 `sys_secret` AES-256-GCM |
+| C5 | 生产凭据不得入库明文 | 全部走 `sys_secret` SM4-GCM |
 | C6 | 不推倒重写 | `lqeduBack` 作为 `lqedu-iam` 的代码来源逐步剥离 |
 
 ---
@@ -164,21 +165,21 @@
 | 服务 | 端口 | 职责 | 独占存储 | 上游 | 拆分阶段 |
 |---|---|---|---|---|---|
 | `lqedu-gateway` | 8080 | 路由、JWT 校验、限流、审计埋点 | 无（Redis 限流桶） | Nginx | P7 |
-| `lqedu-iam` | 8081 | 登录挑战、SM2、会话、角色、飞书/企微、SMTP | 业务库 `iam` | gateway | P7 |
+| `lqedu-iam` | 8081 | 组织身份源、登录挑战、SM2、会话、角色、飞书/企微/CAS/OIDC/SAML/LDAP、SMTP | 业务库 `iam` | gateway | P7 |
 | `lqedu-academic` | 8082 | 学校/院系/专业/班级/成员/审批 | 业务库 `academic` | gateway | P7 |
 | `lqedu-lab` | 8083 | 实验模板、评测用例、成绩 | 业务库 `lab` | gateway | P7 |
 | `lqedu-audit` | 8084 | 审计写入/查询/导出 | 日志库 或 业务库 `audit` | gateway + MQ | P7 |
 | `lqedu-scheduler` | 8090 / 9090 | 作业受理、队列、放置、预约、借用、抢占 | PG `sched` + Redis | gateway + MQ | P6 |
 | `lqedu-provisioner` | 8091 | 环境供给、镜像预热、产物回收 | 无（幂等 + 事件） | scheduler | P6 |
 | `lqedu-node-agent` | 9100 | 节点资源采集、容器/VM 执行、日志流 | 本地文件 | provisioner | P6 |
-| `lqedu-console-api` | 8099 | 配置、数据源、中间件、任务、注册、监控、IAM 渠道、通知、审计 | **SQLite `sys.db`** | console-web | **P1** |
+| `lqedu-console-api` | 8099 | 配置、数据源、中间件、任务、注册、监控、组织与身份源、通知、审计 | **SQLite `sys.db`** | console-web | **P1** |
 | `lqedu-console-web` | 8088(nginx) | 运维控制台 SPA | 无 | — | **P4** |
 
 ### 4.2 依赖规则
 
 ```text
 gateway        → 任意业务/计算服务（仅 HTTP）
-console-api    → 无业务数据依赖；只读 Nacos/数据库/中间件管理接口，并向 iam 推送身份渠道配置
+console-api    → 无业务数据依赖；只读 Nacos/数据库/中间件管理接口，并向 iam 推送组织与身份源快照
 scheduler      → provisioner(gRPC), academic(REST 读课表), iam(REST 校验用户)
 provisioner    → node-agent(gRPC), provider SPI
 iam/academic/lab → 仅 common
@@ -187,7 +188,7 @@ audit          → 消费 MQ（单向）
 
 禁止：`iam → academic`、`academic → scheduler`、任何 `→ console-api`（业务**不得**在运行期反向依赖底座）。
 
-例外：控制台保存 IAM 渠道时，`console-api → iam` 单向推送飞书应用配置（控制面写入，不是业务运行期调用）；`iam` 持久化后独立完成授权与登录，运行期不回调 `console-api`。
+例外：控制台保存组织/身份源时，`console-api → iam` 单向推送组织与身份源快照（控制面写入，不是业务运行期调用）；控制台只读查询 IAM 账号用于展示，不参与业务运行期调用。`iam` 持久化后独立完成授权与登录，运行期不回调 `console-api`。
 
 ### 4.3 通信选型
 
@@ -332,7 +333,7 @@ public interface Dialect {
 
 #### 5.3.4 连接与凭据
 
-- 密码 / API Token / AccessKey 一律存 `sys_secret`，AES-256-GCM。
+- 密码 / API Token / AccessKey 一律存 `sys_secret`，SM4-GCM。
 - 密文格式：`v1:<keyVersion>:<base64(nonce|ct|tag)>`，nonce 12B 随机，AAD = `datasourceId + field`。
 - 列表接口返回 `****`，**无**"查看明文"入口。
 - 密钥来源：`sys_setting` 的 `console.secret.key`（首启生成，SM4-GCM 封装连接口令）；每个服务独立环境变量文件，不存放数据库/中间件连接信息。轮换见 §11.1。
@@ -698,14 +699,15 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 
 | 服务 | 聚合根 | 不包含 |
 |---|---|---|
-| `lqedu-iam` | 用户、角色、身份提供商、会话 | 班级成员关系（属 academic） |
-| `lqedu-academic` | 学校/院系/专业/班级、成员、审批 | 用户密码（属 iam） |
+| `lqedu-iam` | 组织（登录租户）、用户、角色、身份源、会话 | 教学组织（学校/院系/班级，属 academic）、班级成员关系 |
+| `lqedu-academic` | 学校/院系/专业/班级、成员、审批 | 登录组织、账号、外部身份（属 iam） |
 | `lqedu-lab` | 实验模板、评测用例、提交、成绩 | 容器生命周期（属 compute） |
 | `lqedu-audit` | 审计事件 | 业务实体 |
 
 ### 7.2 数据归属
 
 - 每服务独占 schema，**禁止跨 schema JOIN**。
+- `lqedu-iam` 独占登录组织、账号、外部身份、角色与会话；`lqedu-academic` 只存教学组织与成员关系，不得存登录凭据或外部身份。
 - 需要跨域数据时：REST 拉取 + 本地缓存（Caffeine，TTL 60s），或订阅事件维护只读副本。
 - 事件用 **outbox 表**（同库同事务写入），由独立 relay 投递 MQ，保证"业务落库 ⇒ 事件必发"。
 
@@ -715,15 +717,60 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 - 跨服务：最终一致 + 幂等消费（`processed_event` 表去重）+ 补偿任务。
 - **不引入 Seata**。
 
-### 7.4 飞书多组织应用接入
+### 7.4 组织、身份源与账号（组织 → 身份源 → 账号）
 
-- 每个合作组织在自己的飞书开放平台创建应用，只向平台提供 **App ID / App Secret**；回调地址统一使用平台登录回调。
-- 控制台 `sys_iam_channel` 保存多个 `FEISHU` 渠道：所属组织、渠道名、App ID、App Secret（SM4-GCM 加密）、启用状态；同一组织可有多个应用。
-- 控制台保存后，将“启用的 LOGIN 飞书应用”整表推送到 IAM 管理接口；推送失败时渠道标记为“同步失败（待重试）”，可手动重试，IAM 保留上一次成功快照。
+IAM 的登录模型分三层：组织是登录租户，身份源是组织下的一种登录方式，账号是 IAM 独占的落库结果。控制台负责配置，`lqedu-iam` 负责运行期认证与账号写入。
+
+#### 7.4.1 领域模型
+
+- **组织（Organization）**：登录租户/合作组织。稳定标识 `code`（如 `hnu`），保存名称、简称、统一社会信用代码、状态；域名单独存 `organization_domain`，用于邮箱/账号发现。这里的组织是“登录归属”，不是教务的学校/院系/专业/班级；后者仍归 `lqedu-academic`，两者通过稳定 `organization_code`（对应 `edu_school.code`）关联，禁止跨 schema JOIN。
+- **身份源（IdP）**：组织下的一种登录方式，`type` 取 `FEISHU`、`WECOM`、`CAS`、`OIDC`、`SAML`、`LDAP`；同一组织可有多个身份源，同一类型也可有多个（如飞书主应用/备用应用）。每个身份源保存连接参数、密钥密文、优先级、是否默认、启用状态；`config_json` 只放协议参数和属性/角色映射，不放密钥。
+- **账号（Account）**：`lqedu-iam` 独占的业务账号，包括全局用户 `app_user`、组织成员关系 `iam_user_org`、外部身份 `external_identity`、组织角色。控制台不保存业务账号；其他服务只引用 `userId`/`organizationId`。
+- `type` 选择运行期适配器；`mode` 区分 `REDIRECT`（飞书/CAS/OIDC/SAML）和 `FORM`（LDAP），供登录页决定交互方式。CAS 不是 OAuth：CAS 适配器校验 ticket，OIDC/SAML 分别校验 nonce/签名，不能复用同一回调实现。
+
+#### 7.4.2 配置面与运行面
+
+- 控制台是组织与身份源配置的唯一主数据源：`sys_organization`、`sys_organization_domain`、`sys_org_idp`。
+- 控制台保存后，将完整组织/身份源快照推送到 IAM `PUT /api/admin/iam/organizations`；推送失败标记“同步失败（待重试）”，可手动重试，IAM 保留上一次成功快照。
 - 推送地址由 `lqedu.iam.admin-url`（默认 `http://127.0.0.1:8081`）配置，管理凭据由 `LQEDU_IAM_ADMIN_USERNAME` / `LQEDU_IAM_ADMIN_PASSWORD` 注入，使用 Basic 认证；凭据只存在于服务端环境，不下发前端。
-- IAM 以 `iam_feishu_app` 为运行期唯一应用注册表，按登录请求携带的 `appId` 选择应用换取 token；未携带且仅一个应用时自动选择，多个应用时要求用户先选择组织。
-- IAM 不反向读取控制台；控制台停机不影响 IAM 已有应用的登录。
-- 登录前端从 IAM 读取启用应用列表（不含密钥），用户选择组织后把 `appId` 经授权、回调透传；state 仍由教学前端 cookie 校验。
+- IAM 保存运行期快照：`iam_organization`、`iam_organization_domain`、`iam_org_idp`、`iam_org_sync`；登录只读 IAM，不回调控制台。
+- 组织/身份源采用软停用，不级联删除账号和外部身份；有账号引用的组织禁止物理删除，`code` 不复用。
+- 密钥：控制台 SM4-GCM 加密；IAM 使用独立密钥或 KMS 加密后存 `secret_cipher`，禁止明文落库。生产环境推送走 HTTPS/mTLS，禁止在 URL、日志、错误信息中出现明文密钥。
+
+#### 7.4.3 优先级、默认登录与组织发现
+
+- `priority` 越小越靠前；`is_default` 标记组织默认登录方式。
+- 不变量：组织存在启用身份源时，必须有且仅有一个启用中的默认身份源；控制台表单和 IAM 快照校验共同保证。部分唯一索引见 §10.2/§10.3。
+- 禁用默认身份源时必须先指定新的默认；IAM 收到无默认快照时按 `priority, id` 取第一个启用项兜底并记录告警，不静默改变用户已选择的入口。
+- 登录页从 IAM 读取组织与启用身份源（不含密钥），按默认、优先级排序；用户选择组织后进入默认身份源，也可展开“其他登录方式”。
+- 组织发现：邮箱/账号域名精确匹配 `organization_domain`，同一域名只能归属一个组织；未命中时要求用户选择组织，不使用通配符或宽泛后缀匹配。
+- 直接入口可带 `orgCode` + `idpId`，绕过默认推荐；默认只影响推荐，不是认证降级链。认证失败不得自动切换身份源。
+- 登录请求把 `orgCode`、`idpId`、`redirectUri`、`state` 透传到 IAM；state 仍由教学前端 HttpOnly cookie 校验，回调不得只凭 query 参数信任组织/身份源。
+
+#### 7.4.4 登录与账号落库
+
+1. 前端/网关确定 `orgCode`、`idpId`，生成 state 并写 HttpOnly cookie。
+2. IAM 通过 `IdpAuthenticator` 适配器生成授权地址或校验表单凭据；回调按协议校验 state/nonce/PKCE、SAML 签名、CAS ticket 一次性。
+3. 以 `(organization_id, idp_id, external_subject_id)` 查找 `external_identity`；命中则复用用户，未命中创建 `app_user` 并写 `iam_user_org`。
+4. 角色映射按组织和身份源配置执行，返回 `userId + activeOrganizationId + roles`；同一用户多组织时，会话必须带 `activeOrganizationId`，角色按组织隔离。
+5. 审计记录组织、身份源、结果；不记录密钥、断言明文或完整 token。
+
+- 禁止仅凭邮箱自动绑定已有账号；只有身份源返回“已验证邮箱”且域名属于该组织时，才允许自动关联，否则新建账号或转人工绑定。
+- 本地密码账号的 `username` 需按组织命名空间生成（如 `{org.code}_{local}`），或改为 `(organization_id, username)` 唯一；外部身份认证不依赖 `username`。
+
+#### 7.4.5 兼容与迁移
+
+- 现有 `sys_iam_channel`、`iam_feishu_app`、`iam_feishu_app_sync` 作为迁移来源保留一个版本，不再新增功能；新代码只读写 `sys_org_idp` / `iam_org_idp`。
+- `iam_idp_provider_config` 只保留迁移期单应用兜底；`feishu_identity` 迁移到 `external_identity` 后停止写入，禁止双写。
+- `external_identity` 的组织/身份源维度唯一键迁移见 §10.3.1；必须先回填 `organization_id/idp_id`，再建新唯一索引并删除旧唯一约束；迁移期间保留旧列，回滚依赖迁移前备份/旧版本。
+- 迁移顺序：控制台组织/身份源表 → IAM 组织/身份源快照 → `external_identity` 回填 → 登录适配器切到 `idpId` → 旧表只读 → 删除旧表。
+
+#### 7.4.6 接口边界
+
+- 控制台配置 API：`/api/v1/organizations`、`/api/v1/organizations/{id}/domains`（含 `/{domainId}`）、`/api/v1/organizations/{id}/idps`、`/api/v1/organizations/sync`（摘要见 §9.2）。
+- IAM 登录 API：`GET /api/auth/organizations`（组织与启用身份源，不含密钥）、`GET /api/auth/organizations/resolve?email=`（域名发现）、`POST /api/auth/authorize`（`orgCode` + `idpId`）、`POST /api/auth/callback`（协议回调）。
+- IAM 管理 API：`GET/PUT /api/admin/iam/organizations` 接收控制台完整快照；`GET /api/admin/iam/organizations/{id}/accounts` 提供只读账号列表。
+- 兼容期保留旧 `/api/v1/iam/channels` 与 `/api/auth/feishu/*`，但只做转发/只读；新前端不再传 `appId`，统一传 `orgCode` + `idpId`。
 
 ---
 
@@ -815,7 +862,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |
 | UI-13a | 服务目录 | 服务项 | 固定 11 项、预置协议/端口、仅填主机地址、保存即探测、15s 健康监控；单屏展示不滚动 |
-| UI-13b | IAM | IAM 渠道 | 新增/编辑/删除飞书、企业微信、LDAP、OIDC、SAML 渠道；飞书支持按“所属组织”登记多个应用，只需组织名、App ID、App Secret，保存后自动推送到 IAM 并显示同步状态，可手动重试；其他渠道保留服务地址、Client ID、密钥普通输入；密钥 SM4-GCM 加密，修改留空保留原值 |
+| UI-13b | IAM | 组织与身份源 | 组织列表 + 组织详情（基本信息/登录方式/账号只读）：新增/编辑组织（名称、稳定 code、统一社会信用代码、域名、状态）；组织下新增/编辑登录方式（飞书、企微、CAS、OIDC、SAML、LDAP），配置服务地址/Client ID/密钥/协议参数；支持优先级、默认登录方式、启用/停用、同步 IAM 与手动重试；密钥 SM4-GCM 加密，修改留空保留原值；协议参数用普通表单，不要求手写 JSON；业务账号由 IAM 落库，控制台只读展示 |
 | UI-13c | 通知 | 通知管理 | 飞书 WebHook / SMTP 邮件服务新增、编辑、删除；分配服务可多选、应用场景可分；同一服务绑定两个以上邮件账号时自动组成邮件资源池，汇总每日额度与剩余额度，按优先级选用 |
 | UI-14 | 任务 | 任务中心 | 全页任务中心（统计、状态筛选、搜索、最近 100 条）+ 底部可拖拽面板、2s 轮询、右侧详情抽屉（ID/类型/名称/内容/耗时/进度） |
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
@@ -898,6 +945,15 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | GET | `/health/matrix` | 健康矩阵 |
 | GET/POST | `/alerts/rules`、`/alerts/events` | 告警 |
 | GET | `/audit` | 操作日志 |
+| GET/POST | `/organizations` | 登录组织列表 / 新增 |
+| GET/PUT/DELETE | `/organizations/{id}` | 组织详情 / 修改 / 停用（有账号引用时禁止物理删除） |
+| GET/POST | `/organizations/{id}/domains` | 组织域名列表 / 新增 |
+| PUT/DELETE | `/organizations/{id}/domains/{domainId}` | 修改 / 删除域名 |
+| GET/POST | `/organizations/{id}/idps` | 身份源列表 / 新增 |
+| PUT/DELETE | `/organizations/{id}/idps/{idpId}` | 修改 / 删除（软停用） |
+| POST | `/organizations/{id}/idps/{idpId}/default` | 设为默认登录方式 |
+| POST | `/organizations/sync` | 推送组织/身份源快照到 IAM |
+| GET | `/organizations/{id}/accounts` | 组织账号只读列表（IAM 运行期数据，控制台不落库） |
 | POST | `/admin/login` | 登录 |
 | GET | `/admin/me`、`/admin/permissions` | 当前身份 |
 
@@ -948,7 +1004,10 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | `sys_alert_rule` / `sys_alert_event` | 告警 | 万级 | 90 天 |
 | `sys_slo` | SLO 定义 | < 100 | 永久 |
 | `sys_operation_log` | 审计 | 十万级/年 | 180 天 |
-| `sys_iam_channel` | IAM 渠道与飞书组织应用 | < 200 | 永久 |
+| `sys_organization` | 登录组织/租户 | < 200 | 永久 |
+| `sys_organization_domain` | 组织域名（登录发现） | < 500 | 永久 |
+| `sys_org_idp` | 组织身份源/登录方式 | < 500 | 永久 |
+| `sys_iam_channel` | **legacy** IAM 渠道（迁移来源，只读） | < 200 | 迁移完成后删除 |
 | `sys_notify_channel` | 通知渠道 | < 500 | 永久 |
 | `sys_notify_binding` | 通知渠道与服务绑定 | < 500 | 永久 |
 | `sys_setting` | 键值配置 | < 200 | 永久 |
@@ -1242,15 +1301,44 @@ CREATE TABLE sys_operation_log (
 );
 CREATE INDEX ix_oplog_time ON sys_operation_log(created_at);
 
-CREATE TABLE sys_iam_channel (
+-- 组织主数据（控制台配置面）
+CREATE TABLE sys_organization (
+  id                          TEXT PRIMARY KEY,
+  code                        TEXT NOT NULL UNIQUE,
+  name                        TEXT NOT NULL,
+  short_name                  TEXT,
+  unified_social_credit_code  TEXT UNIQUE,
+  status                      TEXT NOT NULL DEFAULT 'ACTIVE'
+                              CHECK (status IN ('ACTIVE','DISABLED','PENDING')),
+  created_at                  TEXT NOT NULL,
+  updated_at                  TEXT NOT NULL,
+  version                     INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE sys_organization_domain (
   id              TEXT PRIMARY KEY,
-  name            TEXT NOT NULL UNIQUE,
-  organization    TEXT,
-  type            TEXT NOT NULL CHECK (type IN ('FEISHU','WECOM','LDAP','OIDC','SAML')),
-  scene           TEXT NOT NULL DEFAULT 'LOGIN',
+  organization_id TEXT NOT NULL REFERENCES sys_organization(id) ON DELETE CASCADE,
+  domain          TEXT NOT NULL UNIQUE,
+  is_primary      INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0,1)),
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX ix_sys_organization_domain_org
+  ON sys_organization_domain(organization_id);
+
+CREATE TABLE sys_org_idp (
+  id              TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES sys_organization(id) ON DELETE CASCADE,
+  name            TEXT NOT NULL,
+  type            TEXT NOT NULL
+                  CHECK (type IN ('FEISHU','WECOM','CAS','OIDC','SAML','LDAP')),
+  mode            TEXT NOT NULL DEFAULT 'REDIRECT'
+                  CHECK (mode IN ('REDIRECT','FORM')),
   endpoint        TEXT,
   client_id       TEXT,
   secret_cipher   TEXT,
+  config_json     TEXT,
+  priority        INTEGER NOT NULL DEFAULT 100 CHECK (priority >= 0),
+  is_default      INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0,1)),
   enabled         INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
   state           TEXT NOT NULL DEFAULT 'UNKNOWN'
                   CHECK (state IN ('UNKNOWN','READY','DISABLED')),
@@ -1262,8 +1350,16 @@ CREATE TABLE sys_iam_channel (
   last_checked_at TEXT,
   created_at      TEXT NOT NULL,
   updated_at      TEXT NOT NULL,
-  version         INTEGER NOT NULL DEFAULT 0
+  version         INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (organization_id, name)
 );
+CREATE INDEX ix_sys_org_idp_org_priority
+  ON sys_org_idp(organization_id, priority, id);
+CREATE UNIQUE INDEX uk_sys_org_idp_default
+  ON sys_org_idp(organization_id)
+  WHERE is_default = 1 AND enabled = 1;
+
+-- legacy：sys_iam_channel 仅作为迁移来源保留一个版本，新代码不再写入
 
 CREATE TABLE sys_notify_channel (
   id                   TEXT PRIMARY KEY,
@@ -1306,35 +1402,162 @@ CREATE INDEX ix_notify_binding_service ON sys_notify_binding(service_id);
 
 ### 10.3 业务库 schema
 
-| 服务 | schema | 主要表（沿用现有 19 张，按域迁移） |
+| 服务 | schema | 主要表（按域迁移；组织/身份源为新增） |
 |---|---|---|
-| `lqedu-iam` | `iam` | `app_user`、`app_user_role`、`iam_idp_provider_config`、`iam_feishu_app`、`iam_feishu_app_sync`、`feishu_identity`、`external_identity`、`app_user_profile`、`iam_smtp_mail_config`、`iam_email_verification_code` |
+| `lqedu-iam` | `iam` | `app_user`、`app_user_role`、`iam_user_org`、`iam_user_org_role`、`iam_organization`、`iam_organization_domain`、`iam_org_idp`、`iam_org_sync`、`external_identity`、`app_user_profile`、`iam_smtp_mail_config`、`iam_email_verification_code`；legacy：`iam_idp_provider_config`、`iam_feishu_app`、`iam_feishu_app_sync`、`feishu_identity` |
 | `lqedu-academic` | `academic` | `edu_school`、`edu_department`、`edu_major`、`edu_class`、`edu_user_org`、`edu_class_student`、`edu_class_teacher` |
 | `lqedu-lab` | `lab` | 新增：`lab_template`、`lab_submission`、`lab_score` |
 | `lqedu-audit` | `audit` | `audit_log` |
 | `lqedu-scheduler` | `sched` | 新增：`job`、`pool`、`lease`、`reservation`、`placement_decision`、`checkpoint`、`feedback` |
 
-飞书多应用注册表（`lqedu-iam`）：
+> `edu_user_org` 是教学组织成员关系，不是 IAM 登录组织成员；登录归属以 `iam_user_org` 为准。
+
+组织与身份源快照（`lqedu-iam`）：
 
 ```sql
-CREATE TABLE iam_feishu_app (
-  id          UUID PRIMARY KEY,
-  channel_id  VARCHAR(160) UNIQUE,          -- 控制台 sys_iam_channel.id
-  organization VARCHAR(160) NOT NULL,
-  app_id      VARCHAR(160) NOT NULL UNIQUE,
-  app_secret  TEXT NOT NULL,
-  scopes      TEXT,
-  redirect_uri TEXT,
-  enabled     BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE iam_organization (
+  id                         UUID PRIMARY KEY,
+  channel_id                 VARCHAR(160) UNIQUE,   -- 控制台 sys_organization.id
+  code                       VARCHAR(80) NOT NULL UNIQUE,
+  name                       VARCHAR(200) NOT NULL,
+  short_name                 VARCHAR(120),
+  unified_social_credit_code VARCHAR(64) UNIQUE,
+  status                     VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'
+                             CHECK (status IN ('ACTIVE','DISABLED','PENDING')),
+  created_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE iam_feishu_app_sync (
+CREATE TABLE iam_organization_domain (
+  id              UUID PRIMARY KEY,
+  organization_id UUID NOT NULL REFERENCES iam_organization(id) ON DELETE CASCADE,
+  domain          VARCHAR(255) NOT NULL UNIQUE,
+  is_primary      BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX ix_iam_organization_domain_org
+  ON iam_organization_domain(organization_id);
+
+CREATE TABLE iam_org_idp (
+  id              UUID PRIMARY KEY,
+  organization_id UUID NOT NULL REFERENCES iam_organization(id) ON DELETE CASCADE,
+  channel_id      VARCHAR(160) UNIQUE,             -- 控制台 sys_org_idp.id
+  name            VARCHAR(160) NOT NULL,
+  type            VARCHAR(32) NOT NULL
+                  CHECK (type IN ('FEISHU','WECOM','CAS','OIDC','SAML','LDAP')),
+  mode            VARCHAR(16) NOT NULL DEFAULT 'REDIRECT'
+                  CHECK (mode IN ('REDIRECT','FORM')),
+  endpoint        TEXT,
+  client_id       VARCHAR(200),
+  secret_cipher   TEXT,
+  config_json     JSONB,
+  priority        SMALLINT NOT NULL DEFAULT 100 CHECK (priority >= 0),
+  is_default      BOOLEAN NOT NULL DEFAULT FALSE,
+  enabled         BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (organization_id, name)
+);
+
+CREATE INDEX ix_iam_org_idp_org_priority
+  ON iam_org_idp(organization_id, priority, id);
+CREATE UNIQUE INDEX uk_iam_org_idp_default
+  ON iam_org_idp(organization_id)
+  WHERE is_default AND enabled;
+
+CREATE TABLE iam_org_sync (
   id        SMALLINT PRIMARY KEY CHECK (id = 1),
   synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE iam_user_org (
+  user_id         UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+  organization_id UUID NOT NULL REFERENCES iam_organization(id) ON DELETE RESTRICT,
+  member_no       VARCHAR(120),
+  status          VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'
+                  CHECK (status IN ('ACTIVE','DISABLED','PENDING')),
+  joined_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, organization_id)
+);
+
+CREATE TABLE iam_user_org_role (
+  user_id         UUID NOT NULL,
+  organization_id UUID NOT NULL,
+  role            VARCHAR(32) NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, organization_id, role),
+  FOREIGN KEY (user_id, organization_id)
+    REFERENCES iam_user_org(user_id, organization_id) ON DELETE CASCADE
+);
 ```
+
+#### 10.3.1 external_identity 唯一键迁移
+
+**现状**
+
+- `external_identity` 的唯一约束是 `(provider, external_subject_id)`；另有 `(provider, provider_user_id)`、`(provider, open_id)`、`(provider, union_id)` 三个部分唯一索引。`provider` 只有接入类型，没有组织和身份源实例维度。
+- `feishu_identity` 以 `user_id`、`open_id` 唯一，是飞书专用旧表。
+- `iam_feishu_app` 以 `channel_id` 对应旧控制台 `sys_iam_channel.id`，`organization` 仍是文本。
+
+**目标**
+
+- `external_identity.organization_id`、`external_identity.idp_id` 非空。
+- 唯一键改为 `(organization_id, idp_id, external_subject_id)`；`provider_user_id`/`open_id`/`union_id` 若仍需唯一，唯一键也必须带 `organization_id`、`idp_id`。
+- `provider` 仍保留接入类型（`feishu`/`cas`/`oidc`/…），仅用于适配器路由和审计。
+
+**迁移步骤**
+
+1. 从 `iam_feishu_app.organization` 去重生成 `iam_organization`；名称规范化为小写 `code`，冲突时人工确认，不自动合并；按 `channel_id`/`app_id` 生成 `iam_org_idp(type=FEISHU)`。
+2. 回填 `feishu_identity`：按 `open_id`/`tenant_key` 找到飞书 IdP，写 `external_identity(provider='feishu', idp_id, organization_id, external_subject_id=open_id)`，保留原 `user_id`。
+3. 回填现有 `external_identity`：`provider='feishu'` 按应用/open_id 映射；`today-campus`、CAS 等按配置或租户映射到组织；无法确认的记录写 NULL 并进入“待确认组织”清单，不删除；未清零前不收紧非空。
+4. 由回填结果生成 `iam_user_org`：按 `(user_id, organization_id)` 去重；无组织的历史账号进入 `PENDING` 清单。
+5. 校验：`organization_id`/`idp_id` 无非空缺口；`(organization_id, idp_id, external_subject_id)` 无重复；若重复，保留最早绑定并输出冲突清单，禁止静默删除；每个用户至少一个组织，或明确标记为平台账号。
+6. 建新唯一索引 `uk_external_identity_org_idp_subject` 及新的按组织/身份源部分唯一索引，再删除旧唯一约束和 `uk_external_identity_provider_user_id`、`uk_external_identity_provider_open_id`、`uk_external_identity_provider_union_id`（名称以实际库为准）；旧列保留一个版本用于回滚。
+7. 切换读写：新登录只写 `external_identity`；`feishu_identity` 只读；迁移验收后删除。
+
+```sql
+ALTER TABLE external_identity ADD COLUMN organization_id UUID;
+ALTER TABLE external_identity ADD COLUMN idp_id UUID;
+
+-- 回填、校验完成后再收紧非空并建新索引；旧唯一约束最后删除
+ALTER TABLE external_identity ALTER COLUMN organization_id SET NOT NULL;
+ALTER TABLE external_identity ALTER COLUMN idp_id SET NOT NULL;
+CREATE UNIQUE INDEX uk_external_identity_org_idp_subject
+  ON external_identity (organization_id, idp_id, external_subject_id);
+
+-- 如旧代码依赖 open_id/union_id/provider_user_id 唯一，按新维度重建；否则可省略
+CREATE UNIQUE INDEX uk_external_identity_org_idp_provider_user_id
+  ON external_identity (organization_id, idp_id, provider_user_id)
+  WHERE provider_user_id IS NOT NULL;
+CREATE UNIQUE INDEX uk_external_identity_org_idp_open_id
+  ON external_identity (organization_id, idp_id, open_id)
+  WHERE open_id IS NOT NULL;
+CREATE UNIQUE INDEX uk_external_identity_org_idp_union_id
+  ON external_identity (organization_id, idp_id, union_id)
+  WHERE union_id IS NOT NULL;
+
+-- 旧索引在新索引与数据校验通过后删除
+DROP INDEX IF EXISTS uk_external_identity_provider_user_id;
+DROP INDEX IF EXISTS uk_external_identity_provider_open_id;
+DROP INDEX IF EXISTS uk_external_identity_provider_union_id;
+ALTER TABLE external_identity
+  DROP CONSTRAINT IF EXISTS external_identity_provider_external_subject_id_key;
+```
+
+**回滚与旧配置**
+
+- 迁移前保留旧唯一约束和旧列；回填脚本幂等；新索引独立命名；回填失败或校验不通过时不切换读写，IAM 继续使用旧快照。切换后旧唯一约束及三个旧部分唯一索引删除，旧列保留一个版本；回滚依赖迁移前备份/旧版本。
+- `iam_idp_provider_config` 只映射到一个默认组织/默认身份源，迁移完成后停止读取。
+- `iam_feishu_app` / `iam_feishu_app_sync` 迁移到 `iam_org_idp` / `iam_org_sync` 后只读，确认无调用后删除。
+- 本地密码账号的 `username` 目前全局唯一；多组织迁移时需改写为 `{org.code}_{local}`，或改为 `(organization_id, username)` 唯一。外部身份认证不依赖 `username`。
+
+#### 10.3.2 控制台旧渠道迁移
+
+1. `sys_iam_channel` 每行转为一个 `sys_org_idp`：保留 `type`、`endpoint`、`client_id`、`secret_cipher`、`enabled`、`state`；`organization` 文本按规范化 `code` 归并到 `sys_organization`，同组织多行生成多身份源，空值归入待确认组织。
+2. `priority` 按原 `id`/`created_at` 排序赋值；默认身份源取原启用渠道中排序最前的一个，同优先级或类型混合时进入人工确认，不自动猜测。
+3. 组织域名从既有账号邮箱/组织资料回填，统一小写；无域名不阻塞建组织，但登录发现只能手选组织。
+4. 旧表保持只读一个版本；控制台新页面只写 `sys_organization`/`sys_org_idp`；先推送 IAM 并完成登录验证，再停用旧渠道接口。
 
 ---
 
@@ -1344,7 +1567,7 @@ CREATE TABLE iam_feishu_app_sync (
 
 | 项 | 措施 |
 |---|---|
-| 凭据存储 | AES-256-GCM，AAD 绑定实体，密文格式带 keyVersion |
+| 凭据存储 | SM4-GCM，AAD 绑定实体，密文格式带 keyVersion |
 | 密钥轮换 | 新增 keyVersion → 后台任务重加密 → 旧版本保留 90 天 → 废弃 |
 | 传输 | 控制台强制 TLS；数据库连接默认 `sslmode=require`（可关，但控制台标红） |
 | 认证 | 独立账号 + SM3-PBKDF2；5 次锁 15min |
@@ -1456,7 +1679,7 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 | **P4** | 控制台 vCenter 风格：脚手架、Token、清单树、摘要、ProTable、最近任务、18 个页面 | 12 | P1–P3 | ACR-17…21 |
 | **P5** | 注册与监控：三级注册、健康双通道、服务目录、告警规则、SLO | 8 | P1 | ACR-22…24 |
 | **P6** | 计算面：scheduler + provisioner + node-agent + Docker provider | 15 | P1、P3 | ACR-25…28 |
-| **P7** | 业务域拆分 + 网关 + Nacos + 链路追踪 | 15 | P1、P4 | ACR-29…31 |
+| **P7** | 业务域拆分 + 网关 + Nacos + 链路追踪 | 15 | P1、P4 | ACR-29…31、35…37 |
 | **P8** | OpenStack + PVE provider、算力当量/借用/预约/抢占 | 12 | P6 | ACR-32…34 |
 
 **合计 93 人日**。单人串行约 19 周；双人并行（底座线 / 计算线）约 11–12 周。
@@ -1499,6 +1722,9 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 | ACR-32 | 注册 OpenStack AZ → 资源视图出现 GPU 当量 → 作业落到该 AZ | P8 |
 | ACR-33 | 借用租约到期自动归还；归还前产物已同步 S3 | P8 |
 | ACR-34 | 注册 PVE 节点 → 可创建 VM 模板实例 → 可销毁 | P8 |
+| ACR-35 | 组织下多身份源按优先级展示，默认唯一；停用默认必须重选；同步失败可重试 | P7 |
+| ACR-36 | 同一外部用户在不同组织登录时，外部身份与角色按组织隔离、不串号；会话带 `activeOrganizationId` | P7 |
+| ACR-37 | `external_identity` 旧数据全部回填或进入待确认清单；新唯一索引生效，旧列保留可回滚 | P7 |
 
 ### 13.3 里程碑判定
 
@@ -1509,7 +1735,7 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 | M3 运维台可用 | ACR-12…21 全绿 |
 | M4 平台可治理 | ACR-22…24 全绿 |
 | M5 计算面可用 | ACR-25…28 全绿 |
-| M6 完成拆分 | ACR-29…31 全绿 |
+| M6 完成拆分 | ACR-29…31、35…37 全绿 |
 | M7 异构算力 | ACR-32…34 全绿 |
 
 ---
@@ -1548,7 +1774,7 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 
 ### 15.1 文档即合同
 
-1. 本文签署后冻结为 v1.0；任何实现与文档冲突，**以实现为准之前必须先改文档**。
+1. 本文评审通过并签署后冻结为 v1.1；v1.0 基线继续有效。任何实现与文档冲突，**以实现为准之前必须先改文档**。
 2. 每个提交的 message 必须带章节锚点，例如：
    `feat(console-api): 数据源连通性测试 [TD-5.3.4]`
 3. 每个 PR 描述必须列出"覆盖的 ACR 编号"与"未覆盖项及原因"。
