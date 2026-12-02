@@ -68,6 +68,18 @@ public class ServiceDatasourceService {
         return result;
     }
 
+    /**
+     * 供 IAM 启动时恢复运行期路由使用的只读快照。包含连接凭据，只能由内部接口返回。
+     */
+    public Map<String, Object> runtimeAssignment(String serviceCode) {
+        requireIam(serviceCode);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("serviceCode", serviceCode);
+        result.put("schemaName", schemaName(serviceCode));
+        result.put("datasources", nodes(serviceCode));
+        return result;
+    }
+
     public Map<String, Object> selfCheck(String serviceCode) {
         requireIam(serviceCode);
         return client.selfCheck();

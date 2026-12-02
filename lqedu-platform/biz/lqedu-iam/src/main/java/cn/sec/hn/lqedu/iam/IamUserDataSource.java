@@ -265,7 +265,8 @@ public class IamUserDataSource implements DataSource {
         config.setConnectionTimeout(3_000);
         config.setValidationTimeout(1_000);
         config.setConnectionTestQuery("SELECT 1");
-        config.setInitializationFailTimeout(3_000);
+        // 启动恢复时主库可能暂时不可达；先建立连接池，首次取连接失败后再切备库。
+        config.setInitializationFailTimeout(-1);
         return new HikariDataSource(config);
     }
 

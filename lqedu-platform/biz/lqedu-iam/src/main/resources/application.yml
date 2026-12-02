@@ -38,5 +38,10 @@ lqedu:
   backend:
     public-url: ${LQEDU_PUBLIC_URL:https://eduspi.sec.hn.cn}
     internal-url: ${LQEDU_INTERNAL_URL:http://127.0.0.1:8081}
+  console:
+    # 启动时从控制台拉取当前 IAM 主备分配；控制台不可用时保留启动默认库。
+    base-url: ${LQEDU_CONSOLE_BASE_URL:http://127.0.0.1:8099}
+    internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
+    restore-on-startup: ${LQEDU_IAM_RESTORE_DATASOURCES:true}
   cors:
     allowed-origins: ${LQEDU_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,https://edu.sec.hn.cn}
