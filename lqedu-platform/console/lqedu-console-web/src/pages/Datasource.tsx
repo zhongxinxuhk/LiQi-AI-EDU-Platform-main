@@ -170,37 +170,64 @@ export default function Datasource() {
               }
             : { role: 'BUSINESS', engine: 'POSTGRESQL', state: 'DRAFT', poolMin: 2, poolMax: 20 }
         }
-        modalProps={{ destroyOnHidden: true }}
+        width={960}
+        modalProps={{ destroyOnHidden: true, className: 'lqedu-datasource-modal' }}
         onFinish={submit}
       >
-        <ProFormText name="name" label="名称" rules={[{ required: true }]} />
-        <ProFormSelect
-          name="role"
-          label="角色"
-          options={['BUSINESS', 'LOG', 'SCHED', 'OBSERVABILITY'].map((v) => ({ label: v, value: v }))}
-        />
-        <ProFormSelect
-          name="engine"
-          label="引擎"
-          options={['POSTGRESQL', 'KINGBASE', 'MYSQL', 'CLICKHOUSE'].map((v) => ({ label: v, value: v }))}
-        />
-        <ProFormText name="host" label="主机" placeholder="127.0.0.1" />
-        <ProFormDigit name="port" label="端口" min={1} max={65535} />
-        <ProFormText name="databaseName" label="数据库" />
-        <ProFormText name="username" label="用户名" />
-        <ProFormText.Password
-          name="password"
-          label="口令"
-          placeholder={editing ? '留空则不修改' : '连接口令'}
-        />
-        <ProFormText name="defaultSchema" label="默认 Schema" />
-        <ProFormDigit name="poolMin" label="池下限" min={0} />
-        <ProFormDigit name="poolMax" label="池上限" min={1} />
-        <ProFormSelect
-          name="state"
-          label="状态"
-          options={['DRAFT', 'ACTIVE', 'DISABLED', 'MAINTENANCE'].map((v) => ({ label: v, value: v }))}
-        />
+        <div className="lqedu-datasource-form-grid">
+          <div className="lqedu-field lqedu-field-span-2">
+            <ProFormText name="name" label="名称" rules={[{ required: true }]} />
+          </div>
+          <div className="lqedu-field">
+            <ProFormSelect
+              name="role"
+              label="角色"
+              options={['BUSINESS', 'LOG', 'SCHED', 'OBSERVABILITY'].map((v) => ({ label: v, value: v }))}
+            />
+          </div>
+          <div className="lqedu-field">
+            <ProFormSelect
+              name="engine"
+              label="引擎"
+              options={['POSTGRESQL', 'KINGBASE', 'MYSQL', 'CLICKHOUSE'].map((v) => ({ label: v, value: v }))}
+            />
+          </div>
+          <div className="lqedu-field">
+            <ProFormText name="host" label="主机" placeholder="127.0.0.1" />
+          </div>
+          <div className="lqedu-field">
+            <ProFormDigit name="port" label="端口" min={1} max={65535} />
+          </div>
+          <div className="lqedu-field">
+            <ProFormText name="databaseName" label="数据库" />
+          </div>
+          <div className="lqedu-field">
+            <ProFormText name="defaultSchema" label="默认 Schema" />
+          </div>
+          <div className="lqedu-field">
+            <ProFormText name="username" label="用户名" />
+          </div>
+          <div className="lqedu-field lqedu-field-span-2">
+            <ProFormText.Password
+              name="password"
+              label="口令"
+              placeholder={editing ? '留空则不修改' : '连接口令'}
+            />
+          </div>
+          <div className="lqedu-field">
+            <ProFormSelect
+              name="state"
+              label="状态"
+              options={['DRAFT', 'ACTIVE', 'DISABLED', 'MAINTENANCE'].map((v) => ({ label: v, value: v }))}
+            />
+          </div>
+          <div className="lqedu-field">
+            <ProFormDigit name="poolMin" label="池下限" min={0} />
+          </div>
+          <div className="lqedu-field">
+            <ProFormDigit name="poolMax" label="池上限" min={1} />
+          </div>
+        </div>
       </ModalForm>
     </PageContainer>
   );
