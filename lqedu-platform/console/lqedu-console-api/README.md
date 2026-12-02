@@ -39,9 +39,45 @@ SQLite sys.db（WAL、单写池、Liquibase 管理），备份 VACUUM INTO + Lit
 
 IDEA：运行配置 `lqedu-console-api`（已随仓库提供，Spring Boot 类型，支持 Debug）。
 
+## IAM 启动恢复内部接口（TD §7.4.2）
+
+控制台是 IAM 数据源绑定的主数据源：`sys_datasource_binding` 保存 IAM 的 PRIMARY/STANDBY，分配变更后通过 `LQEDU_IAM_ADMIN_URL` 推送到 IAM；IAM 重启时反向从控制台拉取当前绑定，恢复运行期连接池。
+
+### 启动时序
+
+1. IAM 先按 `LQEDU_DB_URL` 建立默认数据源并执行 Flyway；该库只作为控制台不可用时的兜底。
+2. IAM 启动完成后请求控制台 `GET /api/internal/services/iam/datasources`，携带 `X-LQEdu-Internal-Token`；最多 3 次，间隔 750ms，连接/读取超时 1s/3s。
+3. 控制台 `AuthFilter` 对 `/api/internal/**` 只校验内部令牌，不要求用户 Bearer 会话；令牌缺失或不匹配返回 `401`。
+4. 控制台返回当前启用的 IAM 主备绑定、引擎和连接信息；该接口只允许 `serviceCode=iam`。
+5. IAM 校验角色/引擎后重建用户链路连接池并切到 PRIMARY。控制台不在登录数据路径上；IAM 恢复失败时保留启动默认库。
+
+### 令牌与地址对应关系
+
+| 方向 | 发起方 | 配置 | 说明 |
+| --- | --- | --- | --- |
+| 控制台 → IAM | 控制台 | `LQEDU_IAM_ADMIN_URL`、`LQEDU_IAM_ADMIN_USERNAME`、`LQEDU_IAM_ADMIN_PASSWORD` | 分配变更/运行期切换，使用 Basic 认证 |
+| IAM → 控制台 | IAM | `LQEDU_CONSOLE_BASE_URL` | 指向控制台 API，默认 `http://127.0.0.1:8099` |
+| IAM → 控制台 | IAM | `LQEDU_CONSOLE_INTERNAL_TOKEN` | 必须与控制台的同名变量完全一致 |
+| 控制台内部接口 | 控制台 | `LQEDU_CONSOLE_INTERNAL_TOKEN` | 映射 `lqedu.console.internal-token`；生产必须覆盖开发默认值 |
+| IAM 启动恢复开关 | IAM | `LQEDU_IAM_RESTORE_DATASOURCES` | 默认 `true`，设为 `false` 关闭启动拉取 |
+
+控制台示例：
+
+```bash
+# 与 IAM 使用同一个内部令牌；生产环境替换为随机长令牌
+LQEDU_CONSOLE_INTERNAL_TOKEN=replace-with-a-long-random-token
+```
+
+```bash
+curl -H "X-LQEdu-Internal-Token: $LQEDU_CONSOLE_INTERNAL_TOKEN" \
+  http://127.0.0.1:8099/api/internal/services/iam/datasources
+```
+
+> 该接口返回数据源连接凭据，禁止下发前端或写入日志。生产环境应限制内网访问，或通过 HTTPS/mTLS 保护；轮换令牌时需同时更新控制台与 IAM 并重启两端。控制台不可达、返回 401/5xx、超时或尚未分配时，IAM 保留 `LQEDU_DB_URL` 启动库，不影响 IAM 启动。
+
 ## 当前状态
 
-可独立启动（SQLite 自动建库）。数据源/任务 API 于 P1 逐步落地。
+可独立启动（SQLite 自动建库）。已提供 IAM 数据源分配、运行期切换与启动恢复内部接口（TD §7.4.2）。
 
 ## 代码来源
 
