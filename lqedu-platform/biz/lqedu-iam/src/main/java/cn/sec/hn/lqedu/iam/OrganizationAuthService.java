@@ -94,7 +94,8 @@ public class OrganizationAuthService {
     public IdentityResponse callback(IdpCallbackRequest request) {
         IdpContext idp = idpResolver.requireActive(request.orgCode(), request.idpId());
         IdpAuthenticator authenticator = authenticator(idp.type());
-        AuthenticatedIdentity identity = authenticator.authenticate(idp, request.code(), request.redirectUri());
+        AuthenticatedIdentity identity = authenticator.authenticate(
+                idp, request.code(), request.redirectUri(), request.state());
         return loginService.login(idp, identity);
     }
 
