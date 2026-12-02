@@ -4,7 +4,7 @@
 
 ## 用途
 
-统一身份与访问管理：密码登录、注册、SM2 登录挑战、会话签发、角色、飞书/今日校园/CAS/OIDC 身份源、SMTP 发信配置。
+统一身份与访问管理：密码登录、注册、SM2 登录挑战、会话签发、角色、飞书/今日校园/CAS/OIDC/SAML 身份源、SMTP 发信配置。
 
 ## 职责边界
 
@@ -12,7 +12,7 @@
 
 - 用户、角色、身份提供商、会话
 - 登录挑战与密码策略
-- 外部身份绑定（飞书 / 今日校园 / CAS / OIDC）
+- 外部身份绑定（飞书 / 今日校园 / CAS / OIDC / SAML）
 - SMTP 配置与测试发信
 
 **不负责**
@@ -88,12 +88,15 @@ sequenceDiagram
 | `TODAY_CAMPUS` | 今日校园 OAuth |
 | `CAS` | CAS 2.0/3.0，`/login` 跳转、`/serviceValidate` 校验 ticket |
 | `OIDC` | OIDC 授权码 + PKCE；校验 ID Token 签名、issuer、audience、nonce |
+| `SAML` | SAML 2.0 SP 发起；校验响应/断言签名、Audience、时效、InResponseTo |
 
 CAS 默认从身份源 `endpoint` 推导 `/login` 与 `/serviceValidate`，也可在 `config_json` 中用 `loginUrl`、`validateUrl` 覆盖；`roleAttribute` 指定角色属性（默认 `role`），`teacherRoleValues` / `adminRoleValues` 为逗号分隔的匹配值。CAS 的 `state` 会附加到 `service` 回调地址，供前端 cookie 校验。
 
 OIDC 默认从 `endpoint`（issuer）读取 `.well-known/openid-configuration`，也可在 `config_json` 中用 `issuer`、`authorizationUrl`、`tokenUrl`、`jwksUrl`、`userinfoUrl` 覆盖；`tokenAuthMethod` 支持 `client_secret_basic` / `client_secret_post`；`scopes` 默认 `openid profile email`。授权时生成 state/nonce/PKCE(S256)，state 只以 SHA-256 哈希落库并一次性消费；回调校验 ID Token 的签名、issuer、audience、nonce 后换取 token，用户信息只用于补充 claims。
 
-`WECOM`、`SAML`、`LDAP` 尚未实现登录适配器，调用会返回 501。
+SAML 使用 `endpoint` 或 `config_json.ssoUrl` 作为 IdP SSO 地址，`spEntityId`（缺省取 `clientId`）作为 SP Entity ID，`audience` 缺省同 SP Entity ID，`idpEntityId` 用于校验 Issuer，`nameIdFormat` 可覆盖 NameIDPolicy 格式。IdP 公钥用 `certificate`（PEM/DER Base64 证书）或 `publicKey` 配置；不接受响应内 `KeyInfo` 自带的密钥。回调只接受已签名的 Response 或 Assertion，校验签名算法/摘要算法白名单、AudienceRestriction、Conditions 时效、Bearer SubjectConfirmationData 的 `InResponseTo`/`Recipient`/时效，以及响应 Destination 和状态码。`state` 通过 RelayState 透传，AuthnRequest 的 ID 由组织/身份源/state 派生，回调要求断言 `InResponseTo` 与之匹配。属性映射可用 `displayNameAttribute`、`emailAttribute`、`employeeNoAttribute`、`roleAttribute`、`departmentAttribute` 等逗号分隔属性名覆盖。
+
+`WECOM`、`LDAP` 尚未实现登录适配器，调用会返回 501。
 
 ## 第三方组件
 
