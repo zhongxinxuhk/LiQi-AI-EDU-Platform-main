@@ -3,6 +3,7 @@ package cn.sec.hn.lqedu.console.web;
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.service.ServiceCatalog;
+import cn.sec.hn.lqedu.console.service.ServiceDatasourceService;
 import cn.sec.hn.lqedu.console.service.ServiceProbeClient;
 import cn.sec.hn.lqedu.console.task.TaskService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,13 +32,16 @@ public class ServiceController {
 
     private final JdbcTemplate jdbc;
     private final ServiceProbeClient probes;
+    private final ServiceDatasourceService datasources;
     private final TaskService tasks;
     private final AuditService audit;
 
-    public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes, TaskService tasks,
+    public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes,
+                             ServiceDatasourceService datasources, TaskService tasks,
                              AuditService audit) {
         this.jdbc = jdbc;
         this.probes = probes;
+        this.datasources = datasources;
         this.tasks = tasks;
         this.audit = audit;
     }
@@ -145,6 +149,8 @@ public class ServiceController {
         }
         view.put("host", host);
         view.put("configured", host != null && !host.isBlank());
+        Object code = row.get("code");
+        view.put("datasources", code == null ? List.of() : datasources.summary(String.valueOf(code)));
         return view;
     }
 }

@@ -24,6 +24,7 @@ export const TASK_STATE_META: Record<string, { color: string; text: string; icon
 export const TASK_TYPE_LABELS: Record<string, string> = {
   SERVICE_PROBE: '服务探测',
   DATASOURCE_PROBE: '数据源探测',
+  SERVICE_DATASOURCE_PROVISION: '服务数据源注册',
   MIGRATE_DATASOURCE: '数据迁移',
   BACKUP_SYSDB: '底座备份',
   PROBE_NODES: '节点探测',

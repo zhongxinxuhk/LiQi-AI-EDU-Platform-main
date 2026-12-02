@@ -1,17 +1,20 @@
-import { EditOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { DatabaseOutlined, EditOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
   PageContainer,
   ProTable,
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Alert, Badge, Button, Form, Input, Modal, Space, Tag, Typography, message } from 'antd';
+import { Alert, Badge, Button, Descriptions, Empty, Form, Input, Modal, Select, Space, Tag, Typography, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { formatLocalTime } from '@/utils/time';
 import {
+  getServiceDatasources,
   listServices,
+  saveServiceDatasources,
   testServiceHost,
   updateServiceHost,
+  type ServiceDatasourceResponse,
   type ServiceRow,
   type ServiceTestResult,
 } from '@/services/platform';
@@ -25,6 +28,13 @@ export default function Services() {
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<ServiceTestResult>();
   const [summary, setSummary] = useState<ServiceRow[]>([]);
+  const [dsOpen, setDsOpen] = useState(false);
+  const [dsService, setDsService] = useState<ServiceRow>();
+  const [dsData, setDsData] = useState<ServiceDatasourceResponse>();
+  const [dsLoading, setDsLoading] = useState(false);
+  const [dsSaving, setDsSaving] = useState(false);
+  const [primaryId, setPrimaryId] = useState<string>();
+  const [standbyId, setStandbyId] = useState<string>();
 
   useEffect(() => {
     if (open) {
@@ -68,6 +78,50 @@ export default function Services() {
       actionRef.current?.reload();
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openDatasources = async (row: ServiceRow) => {
+    setDsService(row);
+    setDsOpen(true);
+    setDsLoading(true);
+    setDsData(undefined);
+    setPrimaryId(undefined);
+    setStandbyId(undefined);
+    try {
+      const data = await getServiceDatasources(row.code);
+      setDsData(data);
+      const primary = data.assignments.find((item) => item.role === 'PRIMARY');
+      const standby = data.assignments.find((item) => item.role === 'STANDBY');
+      setPrimaryId(primary?.datasource_id);
+      setStandbyId(standby?.datasource_id);
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      setDsLoading(false);
+    }
+  };
+
+  const saveDatasources = async () => {
+    if (!dsService) return;
+    if (!primaryId) {
+      message.warning('请选择主数据源');
+      return;
+    }
+    setDsSaving(true);
+    try {
+      const assignments = [
+        { datasourceId: primaryId, role: 'PRIMARY' as const },
+        ...(standbyId ? [{ datasourceId: standbyId, role: 'STANDBY' as const }] : []),
+      ];
+      await saveServiceDatasources(dsService.code, { datasources: assignments });
+      message.success('数据源分配已保存，注册/建表任务已提交');
+      setDsOpen(false);
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      setDsSaving(false);
     }
   };
 
@@ -125,10 +179,44 @@ export default function Services() {
       render: (value) => formatLocalTime(value as string),
     },
     {
+      title: '数据源',
+      width: 260,
+      render: (_, row) =>
+        row.datasources && row.datasources.length > 0 ? (
+          <Space direction="vertical" size={2}>
+            {row.datasources.map((item) => (
+              <span key={item.id} style={{ fontSize: 12 }}>
+                <Tag color={item.role === 'PRIMARY' ? 'geekblue' : 'purple'}>
+                  {item.role === 'PRIMARY' ? '主' : '备'}
+                </Tag>
+                {item.datasource_name}
+                <Tag
+                  style={{ marginLeft: 4 }}
+                  color={item.sync_state === 'SYNCED' ? 'green' : item.sync_state === 'FAILED' ? 'red' : 'orange'}
+                >
+                  {item.sync_state === 'SYNCED' ? '已注册' : item.sync_state === 'FAILED' ? '失败' : '待注册'}
+                </Tag>
+              </span>
+            ))}
+          </Space>
+        ) : (
+          <Tag>未分配</Tag>
+        ),
+    },
+    {
       title: '操作',
       valueType: 'option',
-      width: 100,
+      width: 160,
       render: (_, row) => [
+        row.code === 'iam' ? (
+          <a key="datasource" onClick={() => void openDatasources(row)}>
+            <DatabaseOutlined /> 数据源
+          </a>
+        ) : (
+          <Typography.Text key="datasource" type="secondary" style={{ fontSize: 12 }}>
+            未接入
+          </Typography.Text>
+        ),
         <a key="edit" onClick={() => openEdit(row)}>
           <EditOutlined /> 编辑
         </a>,
@@ -227,6 +315,93 @@ export default function Services() {
             ) : (
               <Alert type="error" showIcon message={testResult.message} />
             ))}
+        </Space>
+      </Modal>
+
+      <Modal
+        title={dsService ? `分配数据源 · ${dsService.name}` : '分配数据源'}
+        open={dsOpen}
+        onCancel={() => setDsOpen(false)}
+        width={640}
+        footer={
+          <Space>
+            <Button onClick={() => setDsOpen(false)}>取消</Button>
+            <Button type="primary" loading={dsSaving} disabled={dsLoading || !dsData} onClick={saveDatasources}>
+              保存并注册
+            </Button>
+          </Space>
+        }
+      >
+        <Space direction="vertical" size={14} style={{ width: '100%' }}>
+          <Alert
+            type="info"
+            showIcon
+            message="一个服务最多一主一备；仅支持 PostgreSQL / KingbaseES。"
+            description="保存后由 IAM 建 schema/表并做读写自检。当前仅 IAM 已接入注册端点；备库复制与自动切换属于数据库层能力，当前仅完成注册和建表。"
+          />
+          {dsLoading ? (
+            <Typography.Text type="secondary">正在读取数据源分配…</Typography.Text>
+          ) : dsData ? (
+            <>
+              {dsData.available.length === 0 ? (
+                <Empty description="暂无已启用的 PostgreSQL / KingbaseES 数据源，请先在「数据源」页面新增并启用。" />
+              ) : (
+                <Form layout="vertical">
+                  <Form.Item label="主数据源" required>
+                    <Select
+                      placeholder="选择主数据源"
+                      value={primaryId}
+                      onChange={(value) => {
+                        setPrimaryId(value);
+                        if (standbyId === value) setStandbyId(undefined);
+                      }}
+                      options={dsData.available.map((item) => ({
+                        value: item.id,
+                        label: `${item.name} · ${item.engine} · ${item.host ?? '—'}:${item.port ?? '—'}/${item.database_name ?? '—'}`,
+                        disabled: item.id === standbyId,
+                      }))}
+                    />
+                  </Form.Item>
+                  <Form.Item label="备数据源">
+                    <Select
+                      allowClear
+                      placeholder="可不选；选择后登记为备库"
+                      value={standbyId}
+                      onChange={(value) => setStandbyId(value)}
+                      options={dsData.available.map((item) => ({
+                        value: item.id,
+                        label: `${item.name} · ${item.engine} · ${item.host ?? '—'}:${item.port ?? '—'}/${item.database_name ?? '—'}`,
+                        disabled: item.id === primaryId,
+                      }))}
+                    />
+                  </Form.Item>
+                </Form>
+              )}
+              {dsData.assignments.length > 0 && (
+                <Descriptions size="small" column={1} bordered title="当前注册信息">
+                  {dsData.assignments.map((item) => (
+                    <Descriptions.Item
+                      key={item.id}
+                      label={item.role === 'PRIMARY' ? '主库' : '备库'}
+                    >
+                      <Space wrap>
+                        <span>{item.datasource_name}</span>
+                        <Tag color={item.engine === 'KINGBASE' ? 'purple' : 'blue'}>{item.engine}</Tag>
+                        <Tag color={item.sync_state === 'SYNCED' ? 'green' : item.sync_state === 'FAILED' ? 'red' : 'orange'}>
+                          {item.sync_state === 'SYNCED' ? '已注册' : item.sync_state === 'FAILED' ? '失败' : '待注册'}
+                        </Tag>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {item.sync_note || '—'}
+                        </Typography.Text>
+                      </Space>
+                    </Descriptions.Item>
+                  ))}
+                </Descriptions>
+              )}
+            </>
+          ) : (
+            <Typography.Text type="secondary">暂无分配信息</Typography.Text>
+          )}
         </Space>
       </Modal>
     </PageContainer>
