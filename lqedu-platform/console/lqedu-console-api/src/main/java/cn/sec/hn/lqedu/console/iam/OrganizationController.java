@@ -63,11 +63,14 @@ public class OrganizationController {
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
     private final AuditService audit;
+    private final OrganizationSyncService organizationSync;
 
-    public OrganizationController(JdbcTemplate jdbc, SecretCodec secrets, AuditService audit) {
+    public OrganizationController(JdbcTemplate jdbc, SecretCodec secrets, AuditService audit,
+                                  OrganizationSyncService organizationSync) {
         this.jdbc = jdbc;
         this.secrets = secrets;
         this.audit = audit;
+        this.organizationSync = organizationSync;
     }
 
     // ---------------------------------------------------------------- organizations
@@ -91,6 +94,20 @@ public class OrganizationController {
     @GetMapping("/{id}")
     public Map<String, Object> get(@PathVariable String id) {
         return organizationView(id);
+    }
+
+    @PostMapping("/sync")
+    public Map<String, Object> sync(HttpServletRequest http) {
+        OrganizationSyncService.SyncResult result = organizationSync.syncAll();
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("synced", result.synced());
+        response.put("organization_count", result.organizationCount());
+        response.put("domain_count", result.domainCount());
+        response.put("idp_count", result.idpCount());
+        response.put("message", result.message());
+        response.put("synced_at", result.syncedAt());
+        audit.record(http, "ORGANIZATION_SYNC", "ORGANIZATION", "all", null, response);
+        return response;
     }
 
     @PostMapping

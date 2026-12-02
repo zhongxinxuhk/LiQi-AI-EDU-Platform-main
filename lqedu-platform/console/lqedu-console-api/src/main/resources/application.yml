@@ -44,3 +44,8 @@ lqedu:
     # 底座只管理中间件，不依赖其在线；生产用环境变量打开自检
     verify-on-startup: ${LQEDU_MIDDLEWARE_VERIFY:false}
     fail-fast: ${LQEDU_MIDDLEWARE_FAIL_FAST:false}
+  iam:
+    # 组织/身份源快照推送目标；凭据只在服务端环境，不下发前端
+    admin-url: ${LQEDU_IAM_ADMIN_URL:http://127.0.0.1:8081}
+    admin-username: ${LQEDU_IAM_ADMIN_USERNAME:admin}
+    admin-password: ${LQEDU_IAM_ADMIN_PASSWORD:admin}
