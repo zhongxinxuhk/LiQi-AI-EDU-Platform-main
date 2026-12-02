@@ -157,11 +157,11 @@ export function RoleSelection({
           <div className="relative z-10">
             <div className="flex items-center gap-3">
               <div className="role-login-logo-wrap">
-                <Image src="/xseclogo.png" alt="LiQi AI EDU" width={52} height={52} className="h-10 w-10 object-contain" priority />
+                <Image src="/forge-mark.svg" alt="FORGE AI LAB" width={52} height={52} className="h-10 w-10 object-contain" priority unoptimized />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">LiQi AI EDU</p>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Unified Portal</p>
+                <p className="text-sm font-semibold text-foreground">FORGE AI LAB</p>
+                <p className="text-[11px] text-muted-foreground">砺器 · 人工智能实验室</p>
               </div>
             </div>
 

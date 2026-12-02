@@ -15,9 +15,9 @@ import {
   Shield,
   Activity,
   Server,
-  GraduationCap,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface AdminSidebarProps {
@@ -126,13 +126,11 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
       {/* Logo */}
       <div className={cn("flex h-14 items-center px-3", collapsed ? "justify-center" : "justify-start")}>
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="console-icon-tile shrink-0">
-            <GraduationCap className="size-4" />
-          </div>
+          <Image src="/forge-mark.svg" alt="" width={24} height={24} className="size-6 shrink-0" unoptimized />
           {!collapsed && (
             <div className="min-w-0">
-              <span className="block truncate text-sm font-semibold">LiQi AI 管理后台</span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Admin Console</span>
+              <span className="block truncate text-sm font-semibold">FORGE AI LAB</span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">管理控制台</span>
             </div>
           )}
         </div>

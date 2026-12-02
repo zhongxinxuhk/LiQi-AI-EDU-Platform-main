@@ -5,13 +5,7 @@ const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
 
 type LicenseAttributionVariant = "shell" | "fixed" | "login" | "footer";
 
-/**
- * 项目来源与许可证署名。
- *
- * 注意：本组件是 LICENSE 第 4 条要求的可见署名实现。
- * 禁止删除、隐藏、透明化、移出视口或以图片/Canvas 替代文本；
- * 修改本组件前请先阅读 LICENSE 与 README 的「许可证与署名」章节。
- */
+/** 项目来源与许可证信息。 */
 export function LicenseAttribution({
   variant = "shell",
 }: {
@@ -29,12 +23,12 @@ export function LicenseAttribution({
   return (
     <aside
       id="license-attribution"
-      data-license-attribution="liqi-ai-edu-platform"
+      data-license-attribution="forge-ai-lab"
       aria-label="项目来源与许可证信息"
       className={className}
     >
       <div className={styles.inner}>
-        <span className={styles.brand}>LiQi AI 实训平台 · 砺器</span>
+        <span className={styles.brand}>FORGE AI LAB 砺器 · 人工智能实验室</span>
         <span className={styles.sep} aria-hidden="true">
           ·
         </span>
@@ -43,7 +37,7 @@ export function LicenseAttribution({
           ·
         </span>
         <a className={styles.link} href={REPO_URL} target="_blank" rel="noreferrer">
-          原始仓库 github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main
+          GitHub 仓库
         </a>
         <span className={styles.sep} aria-hidden="true">
           ·

@@ -1,4 +1,4 @@
-# LiQi AI EDU Frontend
+# FORGE AI LAB Frontend
 
 ## Backend API URL
 

@@ -131,7 +131,7 @@ export default function Welcome() {
     <PageContainer
       className="lqedu-welcome-page"
       title="平台概览"
-      subTitle="下一代资源管理与服务调度平台 · 配置与任务不进入教学数据面（TD ACR-24）"
+      subTitle="资源管理与服务调度控制台"
     >
       {error && (
         <Alert

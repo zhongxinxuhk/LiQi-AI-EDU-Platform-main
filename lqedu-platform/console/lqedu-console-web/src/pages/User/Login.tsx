@@ -48,7 +48,7 @@ export default function Login() {
             <LoginForm
               className="lqedu-login-form"
               title="登录控制台"
-              subTitle="下一代资源管理与服务调度平台"
+              subTitle="资源管理与服务调度控制台"
             onFinish={handleFinish}
             submitter={{
               searchConfig: { submitText: '登录控制台' },

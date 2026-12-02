@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/assets/brand/forge-ai-lab.png" width="360" alt="FORGE AI LAB · LiQi AI 实训平台" />
+  <img src="docs/assets/brand/forge-ai-lab.png" width="360" alt="FORGE AI LAB 砺器 · 人工智能实验室" />
 </p>
 
-<h1 align="center">砺器 AI 实训平台</h1>
-<p align="center">LiQi AI EDU Platform · 面向高校 AI 教学、实验与算力调度的一体化平台</p>
+<h1 align="center">FORGE AI LAB 砺器 · 人工智能实验室</h1>
+<p align="center">高校人工智能教学、实验与算力调度平台</p>
 
 <p align="center">
   <img alt="Java 21" src="https://img.shields.io/badge/Java-21-0f766e" />
@@ -12,27 +12,21 @@
   <img alt="Source-Available" src="https://img.shields.io/badge/License-Source--Available%201.1-0ea5e9" />
 </p>
 
-> **来源与署名（不得移除）**
+> 项目：FORGE AI LAB 砺器 · 人工智能实验室
 >
-> - 项目：LiQi AI 实训平台（砺器 / LiQi-AI-EDU-Platform）
-> - 原始仓库：<https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main>
-> - 开发者 / 维护者：XU ZHONGXIN
-> - 版权人：海口希灵赛斯网络科技有限责任公司 × 通用人工智能安全研究院
-> - 研发合作：海口希灵赛斯网络科技有限责任公司、通用人工智能安全研究院、海南软件职业技术学院
-> - 联系方式：mail@sec.hn.cn
-> - 许可：[LiQi AI EDU Platform Source-Available License 1.1](./LICENSE)
+> 仓库：[GitHub](https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main) · 开发者：XU ZHONGXIN · 联系：mail@sec.hn.cn
+>
+> 许可：[FORGE AI LAB Source-Available License 1.1](./LICENSE)
 
-> **许可性质**
->
-> 本仓库属于**源码公开（source-available）**，不是 OSI 定义的开源项目。源码用于技术交流、学习参考与成果展示；**允许高校等教育机构在机构内部用于非盈利教学、实验与科研**，但**禁止商业用途、对外服务、再分发与换皮套用**。任何部署都必须在每个前端页面持续、显著地展示原始仓库与作者信息，不得以白色字体、透明色、移出视口、折叠页脚等方式隐藏。完整条款以 [LICENSE](./LICENSE) 为准。
+本项目源码公开，允许高校等教育机构在机构内部用于非盈利教学、实验与科研；商业使用、对外服务与再分发需取得书面授权。
 
 ## 项目简介
 
-砺器 AI 实训平台面向高校人工智能教学与实训场景，提供学生、教师、管理员三端体验，覆盖课程与班级、实验模板与自动评测、在线实验工作区、算力与镜像资源管理、审计合规与平台运维。
+FORGE AI LAB 砺器 · 人工智能实验室面向高校人工智能教学与实验场景，提供学生、教师、管理员三端入口，覆盖课程与班级、实验模板与自动评测、在线实验工作区、算力与镜像资源管理、审计与平台运维。
 
 后端按「业务控制面 / 计算调度面 / 系统底座面」三面分层：业务面负责身份、教务、实验与审计语义；计算面负责作业排队、算力当量、适配放置与环境供给；底座面负责数据源、中间件、任务引擎与服务目录，但**不进入业务数据路径**。
 
-## 核心能力
+## 主要能力
 
 | 端 / 层 | 能力 |
 | --- | --- |
@@ -107,7 +101,7 @@ flowchart TB
   CAPI --> SYS
 ```
 
-**三条红线：**
+**边界约束：**
 
 - **R1 底座不在数据路径**：停 `console-api`，网关路由、业务互调与已运行实验不受影响。
 - **R2 服务不共享库表**：每个服务独占 schema，禁止跨 schema JOIN。
@@ -225,22 +219,22 @@ npm run dev                 # http://127.0.0.1:8088
 
 ## 许可证与署名
 
-本项目采用 **[LiQi AI EDU Platform Source-Available License 1.1](./LICENSE)**。
+本项目采用 **[FORGE AI LAB Source-Available License 1.1](./LICENSE)**。
 
 | 行为 | 是否允许 |
 | --- | --- |
 | 阅读、学习、研究源代码 | ✅ 允许 |
 | 技术交流、文章 / 演讲 / 课堂展示（注明来源） | ✅ 允许 |
-| 高校等教育机构内部非盈利教学 / 实验 / 科研部署 | ✅ 允许（保留署名；不得换皮、对外收费或再分发） |
+| 高校等教育机构内部非盈利教学 / 实验 / 科研部署 | ✅ 允许（保留署名；不得改名后另行发布、对外收费或再分发） |
 | 商业使用（收费 SaaS、商业集成、外包、培训等） | ❌ 禁止 |
 | 其他机构部署、对外服务、跨机构共享 | ❌ 未经书面授权禁止 |
 | 再分发源码、镜像、安装包或衍生作品 | ❌ 未经书面授权禁止 |
 | 获授权部署但移除 / 隐藏项目署名 | ❌ 禁止，且构成实质性违约 |
 
-**前端署名是硬性要求。** 任何部署都必须在每个前端页面持续展示项目名称、原始仓库、开发者、版权人、许可证与联系方式，无需滚动、悬停、点击或登录即可看到；不得使用白色字体、透明色、移出视口、折叠页脚、图片替代文本或构建时删除 DOM 等方式隐藏。参考实现：
+前端保留项目名称、原始仓库、开发者、版权人和许可证信息。公开页面与学生端、教师端、管理端在页面底部展示；运维控制台在“系统信息”页集中展示，侧边栏保留版本号。
 
 - Next.js：`lqedu-frontend/components/legal/license-attribution.tsx`
-- 控制台：`lqedu-platform/console/lqedu-console-web/src/components/LicenseAttribution.tsx`
+- 控制台：`lqedu-platform/console/lqedu-console-web/src/pages/SystemInfo.tsx`
 
 商业授权、对外服务 / 再分发授权与署名豁免咨询：**<mail@sec.hn.cn>**。
 

@@ -17,7 +17,7 @@
     <packaging>pom</packaging>
 
     <name>lqedu-platform</name>
-    <description>砺器 AI 实训平台 · 微服务工程（LQEDU-TD-2026-001 v1.0）</description>
+    <description>FORGE AI LAB 砺器 · 人工智能实验室 · 微服务工程（LQEDU-TD-2026-001 v1.0）</description>
     <url>https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main</url>
 
     <modules>

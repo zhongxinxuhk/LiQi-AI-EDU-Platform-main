@@ -22,14 +22,14 @@ const apiTarget = process.env.LQEDU_CONSOLE_API_TARGET || 'http://127.0.0.1:8099
 const port = Number(process.env.LQEDU_CONSOLE_WEB_PORT || 8088);
 
 export default defineConfig({
-  title: '下一代资源管理与服务调度平台',
+  title: 'FORGE AI LAB 砺器 · 人工智能实验室',
   favicons: ['/favicon.svg'],
   antd: {},
   access: {},
   model: {},
   initialState: {},
   layout: {
-    title: '下一代资源管理与服务调度平台',
+    title: 'FORGE AI LAB 砺器 · 人工智能实验室',
     locale: false,
   },
   theme: {

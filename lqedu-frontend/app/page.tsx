@@ -4,7 +4,6 @@ import { useTranslations } from "@/lib/static-translations";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  GraduationCap,
   BookOpen,
   FlaskConical,
   Brain,
@@ -22,7 +21,7 @@ import {
   Network,
   BadgeCheck,
   Lock,
-  Award,
+  ScrollText,
   UserPlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -37,42 +36,42 @@ const CAPABILITIES = [
   {
     icon: BookOpen,
     title: "教学管理",
-    desc: "课程编排、作业分发、学情追踪、考试评测 — 一站式教学闭环管理",
+    desc: "课程编排、作业分发、学情追踪与考试评测。",
     gradient: "from-violet-500/20 to-purple-600/10",
     iconBg: "bg-violet-500/10 text-violet-500",
   },
   {
     icon: FlaskConical,
     title: "在线实验",
-    desc: "JupyterLab、VSCode、终端 — 云端即开即用的开发环境，按需启动隔离工作空间",
+    desc: "按需启动隔离工作空间，支持 JupyterLab、VSCode 与终端。",
     gradient: "from-fuchsia-500/20 to-pink-600/10",
     iconBg: "bg-fuchsia-500/10 text-fuchsia-500",
   },
   {
     icon: Brain,
     title: "AI 实训",
-    desc: "Prompt 调试、RAG 构建、Agent 编排 — 覆盖从入门到企业级的 AI 工程实践",
+    desc: "Prompt 调试、RAG 构建与 Agent 编排。",
     gradient: "from-indigo-500/20 to-blue-600/10",
     iconBg: "bg-indigo-500/10 text-indigo-500",
   },
   {
     icon: Globe,
     title: "多身份认证",
-    desc: "飞书 · 超星 · 今日校园 — 多 IdP 统一身份认证，SM2/SM4 国密加密保障安全",
+    desc: "支持飞书、超星、今日校园等身份源，登录信息使用 SM2/SM4 加密。",
     gradient: "from-sky-500/20 to-cyan-600/10",
     iconBg: "bg-sky-500/10 text-sky-500",
   },
   {
     icon: Cpu,
     title: "算力调度",
-    desc: "GPU 资源池管理、任务队列调度、镜像分发 — 弹性伸缩的算力基础设施",
+    desc: "GPU 资源池、任务队列与镜像分发。",
     gradient: "from-violet-500/20 to-purple-600/10",
     iconBg: "bg-violet-500/10 text-violet-500",
   },
   {
     icon: ShieldCheck,
     title: "安全合规",
-    desc: "SM2 + SM4 混合加密、单设备会话策略、等保合规审计 — 全方位安全防护",
+    desc: "国密加密、单设备会话与操作审计。",
     gradient: "from-fuchsia-500/20 to-pink-600/10",
     iconBg: "bg-fuchsia-500/10 text-fuchsia-500",
   },
@@ -100,7 +99,7 @@ const COURSES = [
   {
     icon: Sparkles,
     title: "深度学习原理与实践",
-    desc: "从神经网络基础到 CNN/RNN/Transformer，覆盖图像识别、序列建模等核心算法，配套 6 个 GPU 云端实验",
+    desc: "从神经网络基础到 CNN/RNN/Transformer，覆盖图像识别、序列建模等核心算法，配套 6 个 GPU 实验",
     gradient: "from-violet-500/20 to-purple-600/10",
     iconBg: "bg-violet-500/10 text-violet-500",
     chapters: 12,
@@ -118,7 +117,7 @@ const COURSES = [
   {
     icon: Bot,
     title: "大语言模型应用开发",
-    desc: "深入 Prompt Engineering、RAG 检索增强生成、Agent 编排，基于 LangChain 构建企业级 LLM 应用",
+    desc: "Prompt Engineering、RAG 检索增强生成与 Agent 编排，基于 LangChain 构建 LLM 应用",
     gradient: "from-indigo-500/20 to-blue-600/10",
     iconBg: "bg-indigo-500/10 text-indigo-500",
     chapters: 8,
@@ -145,7 +144,7 @@ const COURSES = [
   {
     icon: Network,
     title: "AI Agent 工程实训",
-    desc: "多智能体协作、工具调用、记忆管理 — 从零构建可落地的自主 AI Agent 系统",
+    desc: "多智能体协作、工具调用与记忆管理，构建自主 AI Agent 系统",
     gradient: "from-orange-500/20 to-amber-600/10",
     iconBg: "bg-orange-500/10 text-orange-500",
     chapters: 6,
@@ -176,9 +175,7 @@ function HomeContent() {
         }`}
       >
         <Link href="/" className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-            <GraduationCap className="size-5 text-primary-foreground" />
-          </div>
+          <Image src="/forge-mark.svg" alt="" width={36} height={36} className="h-9 w-9" unoptimized />
           <span className="font-heading text-lg tracking-tight text-foreground">
             {tCommon("appName")}
           </span>
@@ -219,25 +216,24 @@ function HomeContent() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
               </span>
-              面向高校的下一代 AI 教学实训平台
+              高校人工智能教学与实验平台
             </span>
           </div>
 
           <h1
             className={`mt-8 w-full font-heading text-5xl leading-[1.06] tracking-tight transition-all duration-1000 delay-100 sm:text-6xl lg:text-7xl xl:text-8xl ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
-            连接教学与产业，
+            教学、实验与算力调度
             <br />
             <span className="bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 bg-clip-text text-transparent">
-              培养 AI 时代人才
+              在同一套系统里完成
             </span>
           </h1>
 
           <p
             className={`mt-6 max-w-2xl text-base text-muted-foreground leading-relaxed transition-all duration-1000 delay-200 sm:text-lg ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
-            集成课程管理、在线实验、AI 模型实训、算力调度与安全合规的一体化平台。
-            支持多身份提供者统一认证，采用国密混合加密保障数据安全。
+            课程管理、在线实验、模型实训、算力调度与统一认证。
           </p>
 
           <div
@@ -265,10 +261,10 @@ function HomeContent() {
               className={`mb-16 transition-all duration-1000 delay-400 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                平台核心能力
+                主要功能
               </h2>
               <p className="mt-3 max-w-xl text-muted-foreground">
-                LiQi AI 教育平台围绕六大核心能力构建，覆盖 AI 教学全生命周期
+                课程、实验、评测与算力调度等模块。
               </p>
             </div>
 
@@ -315,10 +311,10 @@ function HomeContent() {
               className={`mb-16 transition-all duration-1000 delay-500 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                系统技术架构
+                技术架构
               </h2>
               <p className="mt-3 max-w-xl text-muted-foreground">
-                前后端分离、微服务架构、国产加密标准，构建坚实的技术底座
+                前后端分离、微服务架构，使用国产加密标准。
               </p>
             </div>
 
@@ -363,10 +359,10 @@ function HomeContent() {
               className={`mb-12 text-center transition-all duration-1000 delay-530 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                安全与资质认证
+                安全机制
               </h2>
               <p className="mt-3 text-muted-foreground">
-                国家级安全标准，权威资质认证，为教学数据保驾护航
+                登录、会话与操作留痕的基础安全能力。
               </p>
             </div>
 
@@ -374,21 +370,21 @@ function HomeContent() {
               {[
                 {
                   icon: Lock,
-                  title: "国密算法加密",
-                  subtitle: "SM2/SM4",
-                  desc: "非对称与对称混合加密体系，通过国家密码管理局认证的商用密码算法，保障数据传输与存储安全",
+                  title: "国密算法",
+                  subtitle: "SM2 / SM4",
+                  desc: "登录信息与接口数据使用国密算法加密传输。",
                 },
                 {
                   icon: ShieldCheck,
-                  title: "等保三级",
-                  subtitle: "GB/T 22239",
-                  desc: "信息安全技术网络安全等级保护第三级认证，涵盖物理安全、网络安全、主机安全、应用安全与数据安全",
+                  title: "单设备会话",
+                  subtitle: "会话控制",
+                  desc: "同一账号保留一个活跃会话，异常登录可替换原会话。",
                 },
                 {
-                  icon: Award,
-                  title: "CMMI 三级",
-                  subtitle: "能力成熟度模型集成",
-                  desc: "软件能力与项目管理成熟度三级认证，标准化研发流程与质量管控体系，确保平台持续稳定交付",
+                  icon: ScrollText,
+                  title: "操作审计",
+                  subtitle: "审计日志",
+                  desc: "关键操作写入审计日志，可按用户、时间与类型查询。",
                 },
               ].map((cert, i) => {
                 const Icon = cert.icon;
@@ -432,10 +428,10 @@ function HomeContent() {
               className={`mb-16 text-center transition-all duration-1000 delay-550 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
             >
               <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-                AI 核心课程
+                课程示例
               </h2>
               <p className="mt-3 text-muted-foreground">
-                从机器学习基础到大模型前沿应用，涵盖 AI 全技术栈的体系化课程
+                从机器学习基础到大模型应用的课程与实验。
               </p>
             </div>
 
@@ -493,10 +489,10 @@ function HomeContent() {
             className={`mx-auto max-w-3xl text-center transition-all duration-1000 delay-700 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
             <h2 className="font-heading text-3xl tracking-tight sm:text-4xl">
-              准备好开始了吗？
+              开始使用
             </h2>
             <p className="mt-4 text-muted-foreground">
-              统一身份认证，一次登录即可访问全部功能
+              使用统一账号登录，进入对应的工作台。
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/login">
@@ -572,7 +568,7 @@ function HomeContent() {
 
       <footer className="relative z-10 border-t border-border/30 py-8 text-center">
         <p className="text-xs text-muted-foreground">
-          © 2026 LiQi AI — {tCommon("appName")}
+          © 2026 FORGE AI LAB
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           开发者 XU ZHONGXIN ·{" "}

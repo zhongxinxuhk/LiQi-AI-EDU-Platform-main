@@ -22,8 +22,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LiQi AI 教育平台",
-  description: "面向高校的 AI 教学演示与实训平台",
+  title: "FORGE AI LAB 砺器 · 人工智能实验室",
+  description: "高校人工智能教学、实验与算力调度平台",
 };
 
 export default function RootLayout({

@@ -33,7 +33,7 @@ lqedu:
   console:
     version: "0.1.0"
     auth:
-      issuer: LiQi-Console
+      issuer: forge-console
       admin-username: ${LQEDU_ADMIN_USERNAME:admin}
       admin-password: ${LQEDU_ADMIN_PASSWORD:admin}
       session-secret: ${LQEDU_SESSION_SECRET:lqedu-console-dev-session-secret}

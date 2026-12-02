@@ -1,21 +1,21 @@
 {
   "Metadata": {
-    "title": "LiQi AI 教育平台",
-    "description": "面向高校的 AI 教学演示与实训平台"
+    "title": "FORGE AI LAB 砺器 · 人工智能实验室",
+    "description": "高校人工智能教学、实验与算力调度平台"
   },
   "Common": {
-    "appName": "LiQi AI 教育平台",
+    "appName": "FORGE AI LAB",
     "darkMode": "深色模式",
     "lightMode": "浅色模式",
     "systemMode": "跟随系统"
   },
   "Home": {
-    "badge": "前端 UI 已初始化",
-    "title": "LiQi AI 教育平台",
-    "description": "基于 Next.js App Router + Tailwind CSS v4 + shadcn/ui 构建的中文前端架构。已集成统一登录、三端工作台与深色/浅色主题切换。",
-    "startBtn": "开始开发",
-    "componentsBtn": "查看组件",
-    "docsBtn": "打开文档",
+    "badge": "高校人工智能教学与实验平台",
+    "title": "FORGE AI LAB 砺器 · 人工智能实验室",
+    "description": "高校人工智能教学、实验与算力调度平台。",
+    "startBtn": "统一登录",
+    "componentsBtn": "查看功能",
+    "docsBtn": "使用文档",
     "loginBtn": "统一登录",
     "teacherLoginBtn": "教师登录",
     "framework": "框架",
@@ -33,7 +33,7 @@
     "featureAI": "AI 实训",
     "featureAIDesc": "Prompt、RAG、Agent 编排",
     "featureSecurity": "安全可靠",
-    "featureSecurityDesc": "等保合规、国产化适配"
+    "featureSecurityDesc": "国密加密、单设备会话与操作审计"
   },
   "Login": {
     "welcome": "欢迎登录",
@@ -53,7 +53,7 @@
     "otherMethods": "其他方式登录",
     "socialAccounts": "社交账号",
     "educationAccounts": "教育 / 企业",
-    "enterpriseProtocols": "企业级协议",
+    "enterpriseProtocols": "身份协议",
     "agreement": "登录即代表同意",
     "terms": "《用户服务协议》",
     "and": "和",
@@ -71,17 +71,17 @@
       "oidc": "OIDC",
       "oauth": "OAuth 2.0"
     },
-    "leftTitle": "下一代\n人工智能实训平台",
-    "leftDesc": "面向高校的 AI 教学、实验、科研一体化平台。支持在线编程、大模型实训、智能评测、算力调度。",
+    "leftTitle": "FORGE AI LAB\n砺器 · 人工智能实验室",
+    "leftDesc": "高校人工智能教学、实验与算力调度平台。",
     "featureTeach": "教学管理",
     "featureLab": "在线实验",
     "featureAI": "AI 模型实训",
-    "featureSecurity": "安全合规",
+    "featureSecurity": "安全机制",
     "teacherWelcome": "教师登录",
     "teacherSubtitle": "使用工号 / 手机号 / 邮箱和密码登录教师端",
     "studentLoginLink": "学生登录入口",
     "adminTitle": "管理后台",
-    "adminDesc": "平台管理员专用入口，支持用户管理、资源调度、安全审计等功能。",
+    "adminDesc": "平台管理员入口，管理用户、资源与审计。",
     "adminWelcome": "管理员登录",
     "adminSubtitle": "使用管理员账号和密码登录管理后台"
   },
@@ -488,7 +488,7 @@
       "examGeneration": "智能组卷",
       "examGenerationDesc": "根据课程内容和难度要求自动生成试卷和评分标准",
       "learningAnalytics": "学情分析",
-      "learningAnalyticsDesc": "AI 驱动的学习行为分析，识别学习困难和知识缺口",
+      "learningAnalyticsDesc": "学习行为分析，帮助识别学习困难与知识缺口",
       "teachingAssistant": "教学助手",
       "teachingAssistantDesc": "AI 教学问答助手，辅助解答学生常见问题",
       "knowledgeGraph": "知识图谱",

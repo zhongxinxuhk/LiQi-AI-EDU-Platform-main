@@ -19,6 +19,7 @@ export default function SystemInfo() {
   const [health, setHealth] = useState<HealthResponse>();
   const [error, setError] = useState<string>();
   const [origin, setOrigin] = useState('');
+  const serviceName = ping?.service === 'lqedu-console-api' ? '控制台 API' : ping?.service ?? '控制台 API';
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -43,7 +44,7 @@ export default function SystemInfo() {
     const lines = [
       `${SYSTEM_INFO.platformName}（${SYSTEM_INFO.consoleName}）`,
       `控制台版本：v${SYSTEM_INFO.consoleVersion}`,
-      `底座服务：${ping?.service ?? 'lqedu-console-api'}`,
+      `底座服务：${serviceName}`,
       `底座版本：${ping?.version ?? '未连接'}`,
       `平台后端版本：${SYSTEM_INFO.backendVersion}`,
       `Java：${SYSTEM_INFO.javaVersion}`,
@@ -71,7 +72,7 @@ export default function SystemInfo() {
     <PageContainer
       className="lqedu-system-info-page"
       title="系统信息"
-      subTitle="完整版本、运行状态、开源仓库与许可证信息"
+      subTitle="版本、运行状态、开源仓库与许可证"
       extra={
         <Button icon={<CopyOutlined />} onClick={copySummary}>
           复制信息
@@ -102,7 +103,7 @@ export default function SystemInfo() {
               </Tag>
             </Space>
             <Typography.Paragraph type="secondary" className="lqedu-system-subtitle">
-              {SYSTEM_INFO.consoleName} · 配置与任务不进入教学数据面（TD ACR-24）
+              {SYSTEM_INFO.consoleName}
             </Typography.Paragraph>
             <div className="lqedu-system-tags">
               <Tag icon={<SafetyCertificateOutlined />}>{SYSTEM_INFO.licenseShortName}</Tag>
@@ -132,7 +133,7 @@ export default function SystemInfo() {
         >
           <Descriptions.Item label="平台名称">{SYSTEM_INFO.platformName}</Descriptions.Item>
           <Descriptions.Item label="控制台版本">v{SYSTEM_INFO.consoleVersion}</Descriptions.Item>
-          <Descriptions.Item label="底座服务">{ping?.service ?? 'lqedu-console-api'}</Descriptions.Item>
+          <Descriptions.Item label="底座服务">{serviceName}</Descriptions.Item>
           <Descriptions.Item label="底座版本">{ping?.version ?? '未连接'}</Descriptions.Item>
           <Descriptions.Item label="平台后端版本">{SYSTEM_INFO.backendVersion}</Descriptions.Item>
           <Descriptions.Item label="Java 运行时">{SYSTEM_INFO.javaVersion}</Descriptions.Item>
