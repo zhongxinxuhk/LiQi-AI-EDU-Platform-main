@@ -18,4 +18,11 @@ public interface IdpAuthenticator {
             IdpContext idp, String code, String redirectUri, String state) {
         return authenticate(idp, code, redirectUri);
     }
+
+    /**
+     * FORM 模式可以把用户名/口令放在回调请求中；重定向协议默认忽略这些字段。
+     */
+    default AuthenticatedIdentity authenticate(IdpContext idp, IdpCallbackRequest request) {
+        return authenticate(idp, request.code(), request.redirectUri(), request.state());
+    }
 }
