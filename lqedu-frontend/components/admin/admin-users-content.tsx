@@ -551,7 +551,7 @@ export function AdminUsersContent() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "lqedu-users.csv";
+    anchor.download = "forge-ai-lab-users.csv";
     anchor.click();
     URL.revokeObjectURL(url);
   }

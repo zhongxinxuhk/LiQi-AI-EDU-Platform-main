@@ -1,6 +1,6 @@
 # UI 重设计迁移指南 · 去AI 味 SaaS 化
 
-> 对应设计稿：`LiQi-AI-EDU-Platform SaaS UI 重设计`（Ardot 文件 734678979505767）
+> 对应设计稿：`FORGE AI LAB SaaS UI 重设计`（Ardot 文件 734678979505767）
 > 新增文件：`lqedu-frontend/app/tokens.css`
 > 生成时间：2026-10-09
 

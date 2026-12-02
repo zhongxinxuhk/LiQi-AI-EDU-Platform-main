@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AdminSidebar } from "@/components/layouts/admin-sidebar";
 import { AdminHeader } from "@/components/layouts/admin-header";
 import { PageTransition } from "@/components/navigation/page-transition";
+import { LicenseAttribution } from "@/components/legal/license-attribution";
 import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
 import { deleteSession } from "@/lib/session";
 
@@ -31,6 +32,7 @@ export default async function AdminLayout({ children }: Props) {
         <main className="console-main flex-1 overflow-auto p-5">
           <PageTransition>{children}</PageTransition>
         </main>
+        <LicenseAttribution />
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { QRCode } from "antd";
 import { ArrowLeft, Eye, EyeOff, Home, LoaderCircle, Monitor, QrCode, ShieldCheck, UserRound } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
+import { LicenseAttribution } from "@/components/legal/license-attribution";
 import {
   createSecureLoginEnvelope,
   fetchAuthChallenge,
@@ -217,10 +218,10 @@ export function UniversityLogin({
       </div>
       <section className={styles.brandPanel} aria-label="平台介绍">
         <div className={styles.brandFlow}>
-          <p className={styles.eyebrow}>AI Education Platform</p>
-          <h1>高校 AI 教学实验室</h1>
+          <p className={styles.eyebrow}>FORGE AI LAB</p>
+          <h1>高校人工智能<br />教学与实验平台</h1>
           <p className={styles.brandText}>
-            连接课程、算力与模型，为高校师生打造从理论到实践的一站式 AI 教学协作空间
+            课程管理、在线实验、模型实训与算力调度，统一在同一套账号和权限体系中
           </p>
         </div>
         <div className={styles.securityLine}>
@@ -443,6 +444,7 @@ export function UniversityLogin({
           )}
         </section>
       </main>
+      <LicenseAttribution variant="login" />
     </div>
   );
 }

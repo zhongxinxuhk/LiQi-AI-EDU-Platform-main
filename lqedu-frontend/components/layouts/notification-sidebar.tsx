@@ -7,10 +7,10 @@ import {
   Filter,
   Volume2,
   Bot,
-  GraduationCap,
   ArrowLeft,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface NotificationSidebarProps {
@@ -45,12 +45,10 @@ export function NotificationSidebar({ className }: NotificationSidebarProps) {
     >
       {/* -- Brand -- */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-        <div className="flex size-8 items-center justify-center rounded-lg bg-primary">
-          <GraduationCap className="size-4.5 text-primary-foreground" />
-        </div>
+        <Image src="/forge-mark.svg" alt="" width={32} height={32} className="size-8 shrink-0" unoptimized />
         <div className="flex flex-col">
-          <span className="text-sm font-semibold leading-tight text-foreground">LiQi</span>
-          <span className="text-[10px] leading-tight text-muted-foreground">AI 实训平台</span>
+          <span className="text-sm font-semibold leading-tight text-foreground">FORGE AI LAB</span>
+          <span className="text-[10px] leading-tight text-muted-foreground">砺器 · 人工智能实验室</span>
         </div>
       </div>
 

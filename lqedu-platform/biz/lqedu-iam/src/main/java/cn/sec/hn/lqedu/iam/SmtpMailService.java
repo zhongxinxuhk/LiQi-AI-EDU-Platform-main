@@ -92,7 +92,7 @@ public class SmtpMailService {
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
             helper.setTo(email);
-            helper.setSubject("LiQi AI 实训平台注册验证码");
+            helper.setSubject("FORGE AI LAB 实训平台注册验证码");
             helper.setFrom(fromAddress(config));
             helper.setText(buildText(code, expiresInMinutes), buildHtml(code, expiresInMinutes));
             sender.send(message);
@@ -112,9 +112,9 @@ public class SmtpMailService {
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
             helper.setTo(testEmail);
-            helper.setSubject("LiQi AI 实训平台 - SMTP 测试邮件");
+            helper.setSubject("FORGE AI LAB 实训平台 - SMTP 测试邮件");
             helper.setFrom(fromAddress(config));
-            helper.setText("这是一封来自 LiQi AI 实训平台的测试邮件，如果您能收到此邮件，说明 SMTP 发件服务配置正确。", false);
+            helper.setText("这是一封来自 FORGE AI LAB 实训平台的测试邮件，如果您能收到此邮件，说明 SMTP 发件服务配置正确。", false);
             sender.send(message);
             return toResponse(config);
         } catch (MessagingException | UnsupportedEncodingException exception) {
@@ -166,7 +166,7 @@ public class SmtpMailService {
     }
 
     private InternetAddress fromAddress(SmtpMailConfigRecord config) throws UnsupportedEncodingException {
-        String fromName = firstText(config.fromName(), "LiQi AI 实训平台");
+        String fromName = firstText(config.fromName(), "FORGE AI LAB 实训平台");
         return new InternetAddress(config.fromAddress(), fromName, StandardCharsets.UTF_8.name());
     }
 
@@ -230,7 +230,7 @@ public class SmtpMailService {
 
     private static String buildText(String code, int expiresInMinutes) {
         return """
-                您正在注册 LiQi AI 实训平台账号。
+                您正在注册 FORGE AI LAB 实训平台账号。
 
                 验证码：%s
 
@@ -241,7 +241,7 @@ public class SmtpMailService {
     private static String buildHtml(String code, int expiresInMinutes) {
         return """
                 <div style="font-family:Arial,'Microsoft YaHei',sans-serif;line-height:1.7;color:#111827">
-                  <p>您正在注册 LiQi AI 实训平台账号。</p>
+                  <p>您正在注册 FORGE AI LAB 实训平台账号。</p>
                   <p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:16px 0">%s</p>
                   <p>该验证码 %d 分钟内有效，请勿转发给他人。</p>
                 </div>

@@ -46,3 +46,66 @@ IDEA：运行配置 `lqedu-scheduler`（已随仓库提供，Spring Boot 类型�
 ## 代码来源
 
 无（新增）
+
+
+## 计算架构
+
+```mermaid
+flowchart TB
+  J["作业提交<br/>type / greq / mreq / dest / prio / deadline"] --> Q["调度队列<br/>SUBMITTED → QUEUED"]
+  Q --> KV["算力当量视图 κ<br/>算力 / 显存 / 带宽"]
+  KV --> SCORE["适配得分<br/>U 利用率 · F 碎片 · A 亲和 · R 风险"]
+  POLICY["策略与权重<br/>sys_schedule_param<br/>版本化 / 可回滚"] -.->|"权重"| SCORE
+  SCORE --> RES["资源决策<br/>预约 / 借用 / 抢占"]
+  RES --> PLACE["放置决策<br/>PLACED + 决策明细"]
+  PLACE --> PROV["环境供给<br/>PROVISIONING"]
+  PROV --> NODE["节点代理<br/>心跳 / 余量 / 指令 / 日志"]
+  NODE --> RUN["运行环境<br/>Docker + gVisor / OpenStack / PVE / Slurm"]
+  RUN --> FB["反馈校正<br/>启动时延 / 排队 / 利用率"]
+  FB -.->|"权重回写"| SCORE
+```
+
+算力当量与适配得分：
+
+```text
+κi = α·(Ci/C0) + β·(Mi/M0) + γ·(Bi/B0)      α + β + γ = 1
+Score(t,n) = w1·U + w2·(1−F) + w3·A − w4·R   w1+w2+w3+w4 = 1
+```
+
+## 作业生命周期
+
+```mermaid
+stateDiagram-v2
+  [*] --> SUBMITTED
+  SUBMITTED --> QUEUED
+  QUEUED --> PLACED
+  PLACED --> PROVISIONING
+  PROVISIONING --> RUNNING
+  RUNNING --> PAUSED
+  PAUSED --> RUNNING
+  RUNNING --> FINISHING
+  FINISHING --> SUCCEEDED
+  QUEUED --> CANCELED
+  PLACED --> CANCELED
+  PROVISIONING --> FAILED
+  RUNNING --> FAILED
+  RUNNING --> PREEMPTED
+  PREEMPTED --> QUEUED
+  SUCCEEDED --> [*]
+  FAILED --> [*]
+  CANCELED --> [*]
+```
+
+- 提交只落库 + 发 `job.submitted`，返回 `jobId`，不阻塞等待供给。
+- 调度面重启后从 `sched.job` 恢复队列；`PREEMPTED` 从 `checkpoint` 恢复。
+- 运行态存 PG `sched`，秒级心跳存 Redis，检查点存 S3。
+
+## 第三方组件
+
+本服务通过父 POM 与 `lqedu-common` 共享 [Spring Boot](https://github.com/spring-projects/spring-boot)、[Spring Framework](https://github.com/spring-projects/spring-framework)、[Jackson Databind](https://github.com/FasterXML/jackson) 和 [SLF4J API](https://github.com/qos-ch/slf4j)。下表只列本服务额外直接声明的依赖；版本以 `pom.xml` 为准，传递依赖以实际构建结果为准。各组件的许可条件以对应上游仓库的 `LICENSE` 为准。
+
+| 组件 | 用途 | 上游仓库 |
+| --- | --- | --- |
+| Spring gRPC | 调度服务 gRPC 接口，`spring-boot-starter-grpc-server` | https://github.com/spring-projects/spring-grpc |
+
+以上仅列直接依赖，不展开 Maven 传递依赖。

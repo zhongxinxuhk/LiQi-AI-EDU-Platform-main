@@ -22,19 +22,22 @@ const apiTarget = process.env.LQEDU_CONSOLE_API_TARGET || 'http://127.0.0.1:8099
 const port = Number(process.env.LQEDU_CONSOLE_WEB_PORT || 8088);
 
 export default defineConfig({
-  title: '下一代资源管理与服务调度平台',
+  title: 'FORGE AI LAB 砺器 · 人工智能实验室',
   favicons: ['/favicon.svg'],
   antd: {},
   access: {},
   model: {},
   initialState: {},
   layout: {
-    title: '下一代资源管理与服务调度平台',
+    title: 'FORGE AI LAB 砺器 · 人工智能实验室',
     locale: false,
   },
   theme: {
     token: { colorPrimary: '#1677ff', borderRadius: 8 },
   },
+  // MFSU eager 会把 antd 暴露成绝对路径，而入口仍按 ./antd 加载，导致白屏。
+  // 控制台页面量不大，关闭 MFSU 换取稳定的开发启动。
+  mfsu: false,
   routes: [
     { path: '/', redirect: '/welcome' },
     {
@@ -52,6 +55,7 @@ export default defineConfig({
     { name: '对象存储', path: '/storage', component: './Storage', icon: 'CloudOutlined' },
     { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
     { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
+    { name: '系统信息', path: '/system-info', component: './SystemInfo', icon: 'InfoCircleOutlined' },
   ],
   proxy: {
     '/api': { target: apiTarget, changeOrigin: true },

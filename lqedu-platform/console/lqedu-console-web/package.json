@@ -2,7 +2,7 @@
   "name": "lqedu-console-web",
   "private": true,
   "version": "0.1.0",
-  "description": "LiQi 系统底座控制台，基于 Ant Design Pro（umi max）",
+  "description": "FORGE AI LAB 资源管理与服务调度控制台，基于 Ant Design Pro（umi max）",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "max build",

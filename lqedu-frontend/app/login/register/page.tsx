@@ -222,10 +222,10 @@ export default function RegisterPage() {
 
       <aside className={styles.brandPanel} aria-label="平台介绍">
         <div className={styles.brandFlow}>
-          <p className={styles.eyebrow}>AI Education Platform</p>
-          <h2>高校 AI 教学实验室</h2>
+          <p className={styles.eyebrow}>FORGE AI LAB</p>
+          <h2>高校人工智能<br />教学与实验平台</h2>
           <p className={styles.brandText}>
-            连接课程、算力与模型，为高校师生打造从理论到实践的一站式 AI 教学协作空间。
+            课程管理、在线实验、模型实训与算力调度，统一在同一套账号和权限体系中。
           </p>
           <div className={styles.flowSteps} aria-label="注册流程">
             <Step number="01" title="选择身份" text="选择学生或教师角色" />

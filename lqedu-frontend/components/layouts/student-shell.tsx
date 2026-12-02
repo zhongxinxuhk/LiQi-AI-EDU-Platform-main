@@ -5,6 +5,7 @@ import { StudentSidebar } from "@/components/layouts/student-sidebar";
 import { StudentHeader } from "@/components/layouts/student-header";
 import { NotificationSidebar } from "@/components/layouts/notification-sidebar";
 import { PageTransition } from "@/components/navigation/page-transition";
+import { LicenseAttribution } from "@/components/legal/license-attribution";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 
 export function StudentShell({ children, identity }: { children: React.ReactNode; identity: AuthenticatedIdentity | null }) {
@@ -15,8 +16,11 @@ export function StudentShell({ children, identity }: { children: React.ReactNode
 
   if (isWorkspace) {
     return (
-      <div className="h-dvh overflow-hidden bg-background">
-        <PageTransition className="h-full">{children}</PageTransition>
+      <div className="flex h-dvh flex-col overflow-hidden bg-background">
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <PageTransition className="h-full">{children}</PageTransition>
+        </div>
+        <LicenseAttribution />
       </div>
     );
   }
@@ -29,6 +33,7 @@ export function StudentShell({ children, identity }: { children: React.ReactNode
         <main className="console-main student-main flex-1 overflow-auto p-5">
           <PageTransition>{children}</PageTransition>
         </main>
+        <LicenseAttribution />
       </div>
     </div>
   );

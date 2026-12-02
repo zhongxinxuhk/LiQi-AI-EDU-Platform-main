@@ -57,15 +57,15 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t("platformName")}</label>
-              <Input defaultValue="LiQi AI 实训平台" />
+              <Input defaultValue="FORGE AI LAB 砺器 · 人工智能实验室" />
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t("platformUrl")}</label>
-              <Input defaultValue="https://edu.liqi.ai" />
+              <Input defaultValue="https://forge-ai-lab.example" />
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t("adminEmail")}</label>
-              <Input defaultValue="admin@liqi.ai" />
+              <Input defaultValue="admin@forge-ai-lab.example" />
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t("icpNumber")}</label>

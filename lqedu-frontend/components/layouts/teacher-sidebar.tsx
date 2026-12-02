@@ -12,8 +12,8 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
-  GraduationCap,
 } from "lucide-react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface TeacherSidebarProps {
@@ -50,13 +50,11 @@ export function TeacherSidebar({ className }: TeacherSidebarProps) {
       {/* Logo */}
       <div className={cn("flex h-14 items-center px-3", collapsed ? "justify-center" : "justify-start")}>
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="console-icon-tile shrink-0">
-            <GraduationCap className="size-5" />
-          </div>
+          <Image src="/forge-mark.svg" alt="" width={24} height={24} className="size-6 shrink-0" unoptimized />
           {!collapsed && (
             <div className="min-w-0">
-              <span className="block truncate text-sm font-semibold">LiQi AI 教师端</span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Teacher Console</span>
+              <span className="block truncate text-sm font-semibold">FORGE AI LAB</span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">教师控制台</span>
             </div>
           )}
         </div>

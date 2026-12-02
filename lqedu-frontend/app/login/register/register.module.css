@@ -6,6 +6,7 @@
   display: grid;
   grid-template-columns: minmax(560px, 1.06fr) minmax(360px, 0.94fr);
   height: 100dvh;
+  padding-bottom: 44px;
   overflow: hidden;
   background: #ffffff;
   color: #111111;

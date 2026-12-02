@@ -1,229 +1,254 @@
-# 砺器 AI 实训平台（LiQi AI EDU Platform）
+<p align="center">
+  <img src="docs/assets/brand/forge-ai-lab.png" width="360" alt="FORGE AI LAB 砺器 · 人工智能实验室" />
+</p>
 
-> **来源与署名（不得移除）**
+<h1 align="center">FORGE AI LAB 砺器 · 人工智能实验室</h1>
+<p align="center">高校人工智能教学、实验与算力调度平台</p>
+
+<p align="center">
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-0f766e" />
+  <img alt="Spring Boot 4.2" src="https://img.shields.io/badge/Spring%20Boot-4.2-6db33f" />
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000" />
+  <img alt="Source-Available" src="https://img.shields.io/badge/License-Source--Available%201.1-0ea5e9" />
+</p>
+
+> 项目：FORGE AI LAB 砺器 · 人工智能实验室
 >
-> - 项目：LiQi AI 实训平台（砺器 / LiQi-AI-EDU-Platform）
-> - 原始仓库：<https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main>
-> - 开发者 / 维护者：XU ZHONGXIN
-> - 版权人：海口希灵赛斯网络科技有限责任公司 × 通用人工智能安全研究所
-> - 联系方式：mail@sec.hn.cn
-> - 许可：[LiQi AI EDU Platform Non-Commercial License 1.0](./LICENSE)
+> 仓库：[GitHub](https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main) · 开发者：XU ZHONGXIN · 联系：mail@sec.hn.cn
+>
+> 许可：[FORGE AI LAB Source-Available License 1.1](./LICENSE)
 
-面向人工智能实训教学的一体化平台，覆盖学生、教师、管理员三端，提供课程与实验管理、在线实验工作区、自动评测、算力与资源管理、审计合规等能力。项目由 Next.js 前端、Spring Boot 后端和 Docker 中间件三部分组成。
+本项目源码公开，允许高校等教育机构在机构内部用于非盈利教学、实验与科研；商业使用、对外服务与再分发需取得书面授权。
 
-> **许可性质**：本仓库源码开放，允许非商业使用、修改与分发，**禁止商业用途**。因包含非商业限制，本协议不属于 OSI 定义的开源许可证，属于 source-available（源码开放）许可。商业授权请联系 <mail@sec.hn.cn>。
+## 项目简介
 
-## 目录
+FORGE AI LAB 砺器 · 人工智能实验室面向高校人工智能教学与实验场景，提供学生、教师、管理员三端入口，覆盖课程与班级、实验模板与自动评测、在线实验工作区、算力与镜像资源管理、审计与平台运维。
 
-- [核心能力](#核心能力)
-- [技术栈](#技术栈)
-- [系统结构](#系统结构)
-- [目录说明](#目录说明)
-- [快速开始](#快速开始)
-- [配置说明](#配置说明)
-- [生产部署要点](#生产部署要点)
-- [常用命令](#常用命令)
-- [文档](#文档)
-- [贡献约定](#贡献约定)
-- [许可证与署名](#许可证与署名)
+后端按「业务控制面 / 计算调度面 / 系统底座面」三面分层：业务面负责身份、教务、实验与审计语义；计算面负责作业排队、算力当量、适配放置与环境供给；底座面负责数据源、中间件、任务引擎与服务目录，但**不进入业务数据路径**。
 
-## 核心能力
+## 主要能力
 
-| 端 | 能力 |
+| 端 / 层 | 能力 |
 | --- | --- |
 | 学生端 | 课程学习、课表、实验与在线工作区、考试、竞赛、AI 助手、通知、个人资料 |
-| 教师端 | 课程管理、实验任务、成绩评分、学习监控、AI 教学工具 |
-| 管理端 | 用户与角色、课程/实验模板、镜像/存储/算力资源、监控告警、审计与合规、系统设置 |
-| 后端 | SM2 登录挑战、会话鉴权、IAM、教务组织、实验工作区、审计日志、中间件健康检查、Flyway 数据库迁移 |
-| 基础设施 | PostgreSQL、Redis、RabbitMQ 本地编排；可选的 Docker + gVisor 实验环境供给（默认关闭） |
+| 教师端 | 课程与班级管理、实验任务、成绩评分、学习监控、AI 教学工具 |
+| 管理端 | 用户与角色、课程 / 实验模板、镜像 / 存储 / 算力资源、监控告警、审计与合规、系统设置 |
+| 计算面 | 作业生命周期、κ 算力当量、适配得分、时间窗预约、跨池借用、检查点抢占 |
+| 底座面 | 数据源与中间件接入、连通性探测、后台任务引擎、服务目录、健康矩阵与告警 |
 
 ## 技术栈
 
-**前端（`lqedu-frontend`）**
+| 层 | 技术 |
+| --- | --- |
+| 前端 | Next.js 16（App Router）、React 19、TypeScript 5、Tailwind CSS v4、Ant Design 6、jose、sm-crypto |
+| 后端 | Java 21、Spring Boot 4.2、Spring Cloud Gateway MVC、Spring Security、Spring Data Redis、Spring AMQP、gRPC、Flyway / Liquibase |
+| 计算 | Provider SPI（Docker / OpenStack / Proxmox VE / Slurm）、Docker + gVisor、S3 / MinIO 检查点 |
+| 数据 | PostgreSQL 16（按服务分 schema）、Redis 7、RabbitMQ 3.13、SQLite `sys.db`（底座配置） |
+| 控制台 | Umi Max + Ant Design Pro，独立 SPA，默认端口 `8088` |
 
-- Next.js 16（App Router）、React 19、TypeScript 5
-- Tailwind CSS v4、shadcn/ui、Ant Design 6
-- jose（会话 JWT）、sm-crypto（SM2 登录加密）
-- 中文文案位于 `messages/zh.json`
+## 总体架构
 
-**后端（`lqeduBack`）**
+接入层只做 TLS、WAF 与限流；业务请求经网关进入业务 / 计算服务；控制台只管理配置与观测，不承载业务流量。
 
-- Java 17、Spring Boot 4.1
-- Spring Security、Spring Data Redis、Spring AMQP / RabbitMQ Stream
-- PostgreSQL + Flyway
-- gRPC、WebSocket、Thymeleaf
-- Maven Wrapper（`./mvnw`）
+```mermaid
+flowchart TB
+  U["浏览器<br/>学生 / 教师 / 管理员"] --> NG["Nginx / SLB<br/>TLS · WAF · 限流"]
+  CW["console-web :8088"] --> CAPI["lqedu-console-api :8099<br/>配置 / 任务 / 服务目录 / 监控"]
 
-**中间件（`docker/`）**
+  subgraph Biz["业务控制面"]
+    GW["lqedu-gateway :8080"]
+    IAM["lqedu-iam :8081"]
+    ACA["lqedu-academic :8082"]
+    LAB["lqedu-lab :8083"]
+    AUD["lqedu-audit :8084"]
+  end
 
-- PostgreSQL 16.6、Redis 7.4、RabbitMQ 3.13（management）
-- 端口仅绑定 `127.0.0.1`：`7432` / `8379` / `7672`（RabbitMQ 管理台 `17672`）
+  subgraph Comp["计算调度面"]
+    SCH["lqedu-scheduler :8090<br/>gRPC :9090"]
+    PROV["lqedu-provisioner :8091"]
+    AG["lqedu-node-agent :9100"]
+  end
 
-## 系统结构
+  subgraph Data["数据与基础设施"]
+    PG[("PostgreSQL / Kingbase / MySQL")]
+    RD[("Redis")]
+    MQ[("RabbitMQ")]
+    S3[("S3 / MinIO")]
+    SYS[("SQLite sys.db")]
+  end
 
-```text
-浏览器
-  │
-  ▼
-Next.js 16 前端（:3000）
-  │  /api/* Route Handlers、会话与登录挑战
-  ▼
-Spring Boot 4 后端（:8080）
-  ├── PostgreSQL  :7432  （Flyway 迁移）
-  ├── Redis       :8379  （会话 / 缓存）
-  └── RabbitMQ    :7672  （异步任务 / 消息）
+  RT["Docker + gVisor / OpenStack / PVE / Slurm"]
+
+  NG --> GW
+  GW --> IAM
+  GW --> ACA
+  GW --> LAB
+  GW --> AUD
+  GW --> SCH
+  SCH --> PROV
+  PROV --> AG
+  AG --> RT
+  IAM --> PG
+  ACA --> PG
+  LAB --> PG
+  AUD --> PG
+  SCH --> PG
+  SCH --> RD
+  IAM -.->|"outbox"| MQ
+  LAB -.->|"outbox"| MQ
+  MQ --> AUD
+  PROV --> S3
+  CAPI --> SYS
 ```
 
-前端通过 `lqedu-frontend/lib/backend-api.ts` 统一访问后端；开发环境默认 `http://127.0.0.1:8080`，生产环境默认 `https://eduspi.sec.hn.cn`，可用环境变量覆盖。
+**边界约束：**
 
-## 目录说明
+- **R1 底座不在数据路径**：停 `console-api`，网关路由、业务互调与已运行实验不受影响。
+- **R2 服务不共享库表**：每个服务独占 schema，禁止跨 schema JOIN。
+- **R3 SQLite 只存配置与任务**：`sys_*` 不存时序点、日志正文、作业运行态。
 
-```text
-.
-├── lqedu-frontend/        Next.js 前端（学生 / 教师 / 管理员三端）
-│   ├── app/               路由与页面
-│   ├── components/        业务组件与 UI 组件
-│   ├── lib/               API 封装、鉴权与工具
-│   └── messages/          中文文案
-├── lqeduBack/             Spring Boot 后端
-│   └── src/main/
-│       ├── java/          IAM、教务、实验工作区、审计等模块
-│       └── resources/     配置与 Flyway 迁移脚本
-├── docker/                本地中间件编排与迁移脚本
-├── docs/                  架构、需求、部署与演进文档
-└── backups/               数据库备份
+各服务的职责边界、数据归属、接口与详细设计，见[服务索引](#服务索引)中的服务 README 与 [微服务化技术设计](./docs/架构/微服务化技术设计-TD-v1.0.md)。
+
+## 实验服务主流程
+
+学生提交实验后，`lqedu-lab` 只负责实验语义与评测，`lqedu-scheduler` 负责资源决策，`lqedu-provisioner` 与 `lqedu-node-agent` 负责把决策变成运行环境。
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as 学生端
+  participant LAB as lqedu-lab
+  participant SCH as lqedu-scheduler
+  participant PROV as lqedu-provisioner
+  participant AG as lqedu-node-agent
+  participant RT as 运行环境
+  participant AUD as lqedu-audit
+
+  S->>LAB: 提交实验 / 评测
+  LAB->>SCH: 创建作业（镜像 / 资源 / 时限）
+  SCH->>SCH: 排队 + 当量视图 + 适配得分
+  SCH->>PROV: 放置决策 + 启动指令
+  PROV->>AG: gRPC 下发 launch
+  AG->>RT: 创建容器 / 虚拟机
+  RT-->>AG: 启动结果 + 日志流
+  AG-->>PROV: 状态与心跳
+  PROV-->>SCH: RUNNING / 失败
+  SCH-->>LAB: 作业状态事件
+  LAB->>AUD: 记录实验审计
+  LAB-->>S: 工作区地址 / 评测结果
 ```
+
+- 提交只落库并返回 `jobId`，不阻塞等待环境就绪。
+- 环境供给使用幂等键 `attemptId`，重复下发不会重复创建容器。
+- 工作区会话默认 TTL `PT4H`，到期回收；产物回传 S3 后释放节点。
+- 作业被抢占时从检查点恢复后重新入队，状态机与恢复细节见 [`lqedu-scheduler`](./lqedu-platform/compute/lqedu-scheduler/README.md)。
+
+## 服务索引
+
+| 服务 | 端口 | 职责 | 详细设计 |
+| --- | --- | --- | --- |
+| `lqedu-gateway` | 8080 | 路由、JWT 校验、限流、审计埋点 | [README](./lqedu-platform/lqedu-gateway/README.md) |
+| `lqedu-iam` | 8081 | 登录挑战、SM2、会话、角色、飞书 / 企微、SMTP | [README](./lqedu-platform/biz/lqedu-iam/README.md) |
+| `lqedu-academic` | 8082 | 学校 / 院系 / 专业 / 班级 / 成员 / 审批 | [README](./lqedu-platform/biz/lqedu-academic/README.md) |
+| `lqedu-lab` | 8083 | 实验模板、评测用例、提交与成绩 | [README](./lqedu-platform/biz/lqedu-lab/README.md) |
+| `lqedu-audit` | 8084 | 审计写入、分页查询、合规导出 | [README](./lqedu-platform/biz/lqedu-audit/README.md) |
+| `lqedu-scheduler` | 8090 / 9090 | 作业队列、当量视图、放置、预约、借用、抢占 | [README](./lqedu-platform/compute/lqedu-scheduler/README.md) |
+| `lqedu-provisioner` | 8091 | Provider SPI、环境启停、镜像预热、产物回收 | [README](./lqedu-platform/compute/lqedu-provisioner/README.md) |
+| `lqedu-node-agent` | 9100 | 资源采集、心跳、容器 / VM 执行、日志流 | [README](./lqedu-platform/compute/lqedu-node-agent/README.md) |
+| `lqedu-console-api` | 8099 | 数据源、中间件、任务引擎、服务目录、健康告警 | [README](./lqedu-platform/console/lqedu-console-api/README.md) |
+| `lqedu-console-web` | 8088 | 运维控制台 SPA | [README](./lqedu-platform/console/lqedu-console-web/README.md) |
+| `lqedu-frontend` | 3000 | 学生 / 教师 / 管理端 Web | [README](./lqedu-frontend/README.md) |
 
 ## 快速开始
 
-```bash
-git clone https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main.git
-cd LiQi-AI-EDU-Platform-main
-```
-
-### 环境要求
-
-- Node.js 20.9+ 与 npm
-- JDK 17+（后端使用 Maven Wrapper）
-- Docker 与 Docker Compose v2
-
-### 1. 启动中间件
+**环境要求：** Node.js 20.9+、JDK 21、Docker 与 Docker Compose v2。
 
 ```bash
+# 1. 中间件（PostgreSQL / Redis / RabbitMQ）
 cd docker
-# 首次部署：参照 .env.explame 准备 docker/.env，并填入本地凭据
+cp .env.example .env        # 按需修改本地凭据
 docker compose up -d
-docker compose ps
-```
 
-三个服务应为 `healthy`。数据库默认库名 `lqedu_main`、用户 `root`、端口 `7432`；Redis 端口 `8379`；RabbitMQ 端口 `7672`。
+# 2. 后端
+cd ../lqedu-platform
+./mvnw -DskipTests package
+java -jar lqedu-gateway/target/lqedu-gateway-0.0.1-SNAPSHOT-exec.jar
+java -jar biz/lqedu-iam/target/lqedu-iam-0.0.1-SNAPSHOT-exec.jar
 
-> `docker/.env` 含敏感配置，请勿提交到公开仓库或随分发包外泄。
-
-### 2. 启动后端
-
-```bash
-cd lqeduBack
-./mvnw spring-boot:run
-```
-
-默认监听 `http://127.0.0.1:8080`。启动时会校验 PostgreSQL / Redis / RabbitMQ 连通性并执行 Flyway 迁移；中间件未就绪时会快速失败。
-
-### 3. 启动前端
-
-```bash
-cd lqedu-frontend
+# 3. 前端
+cd ../lqedu-frontend
 npm install
-npm run dev
+npm run dev                 # http://localhost:3000
+
+# 4. 运维控制台
+cd ../lqedu-platform/console/lqedu-console-web
+npm install
+npm run dev                 # http://127.0.0.1:8088
 ```
 
-打开 <http://localhost:3000>。三端登录入口：
-
-- 学生：`/login`
-- 教师：`/login/teacher`
-- 管理员：`/login/admin`
-
-前端后端地址、会话密钥等配置见 [`lqedu-frontend/README.md`](./lqedu-frontend/README.md) 与 `lqedu-frontend/.env.example`。
-
-## 配置说明
-
-后端配置位于 `lqeduBack/src/main/resources/application.properties`，敏感项一律通过环境变量注入（`LQEDU_*`）：
-
-| 变量 | 说明 | 默认值 |
-| --- | --- | --- |
-| `LQEDU_SERVER_PORT` | 后端端口 | `8080` |
-| `LQEDU_DB_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://127.0.0.1:7432/lqedu_main` |
-| `LQEDU_DB_USERNAME` / `LQEDU_DB_PASSWORD` | 数据库账号 | `root` / 空 |
-| `LQEDU_REDIS_HOST` / `LQEDU_REDIS_PORT` / `LQEDU_REDIS_PASSWORD` | Redis | `127.0.0.1` / `8379` / 空 |
-| `LQEDU_RABBITMQ_HOST` / `LQEDU_RABBITMQ_PORT` | RabbitMQ | `127.0.0.1` / `7672` |
-| `LQEDU_CORS_ALLOWED_ORIGINS` | 前端跨域白名单 | 本地与 `https://edu.sec.hn.cn` |
-| `LQEDU_PUBLIC_URL` / `LQEDU_INTERNAL_URL` | 对外 / 内网地址 | 见配置文件 |
-| `LQEDU_PROVISIONER_ENABLED` | 是否启用 Docker 实验环境供给 | `false` |
-
-生产环境还必须为前端配置 `SESSION_SECRET`、`AUTH_SM2_SEED`、`BACKEND_ADMIN_USERNAME`、`BACKEND_ADMIN_PASSWORD`；缺少时前端会拒绝启动，避免弱默认值上线。
-
-## 生产部署要点
-
-1. 使用 `docker compose` 启动中间件，数据库 / Redis / RabbitMQ 端口只绑定 `127.0.0.1`，通过内网或反向代理访问。
-2. 后端构建：`cd lqeduBack && ./mvnw clean package`，以环境变量注入数据库与中间件凭据。
-3. 前端构建：`cd lqedu-frontend && npm run build && npm run start`；如部署到 EdgeOne / Makers，服务端变量需在构建前配置。
-4. Nginx 反向代理需同时转发 `/api/` 与 `/ws/`，并为 Next.js 配置静态资源缓存策略。
-5. 将前端实际域名加入 `LQEDU_CORS_ALLOWED_ORIGINS`。
-6. 首次上线后修改默认管理员密码，并检查审计日志与告警配置。
-
-更完整的反向代理与中间件说明见 [`docs/宝塔Nginx后端API反向代理部署文档.md`](./docs/宝塔Nginx后端API反向代理部署文档.md) 和 [`docker/README.md`](./docker/README.md)。
-
-## 常用命令
-
-```bash
-# 后端测试 / 构建
-cd lqeduBack
-./mvnw test
-./mvnw clean package
-
-# 前端检查 / 构建
-cd lqedu-frontend
-npm run lint
-npm run build
-```
+其余后端服务按同样方式启动，或在 IntelliJ IDEA 中运行各模块的 `*Application`。统一登录入口为 `/login`；生产环境必须修改默认管理员密码，并配置 `SESSION_SECRET`、`AUTH_SM2_SEED`、`BACKEND_ADMIN_USERNAME`、`BACKEND_ADMIN_PASSWORD`。
 
 ## 文档
 
+- [微服务化技术设计 TD v1.0](./docs/架构/微服务化技术设计-TD-v1.0.md)
 - [三端合并前端架构文档](./docs/三端合并前端架构文档.md)
 - [前端页面架构设计](./docs/前端页面架构设计.md)
-- [内测阶段模块开发实施顺序](./docs/内测阶段模块开发实施顺序.md)
 - [后端中间件 Docker 启动文档](./docs/后端中间件Docker启动文档.md)
 - [宝塔 Nginx 后端 API 反向代理部署文档](./docs/宝塔Nginx后端API反向代理部署文档.md)
-- [开发进度评估与分布式演进计划](./docs/开发进度评估与分布式演进计划.md)
+- [混合 GPU 弹性调度专利材料](./docs/砺器专利_混合GPU弹性调度/)
+
+## 研发合作单位
+
+感谢以下单位对本项目的研发合作支持（排名不分先后）：
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/sponsors/xiling-saisi.png" width="230" alt="海口希灵赛斯网络科技有限责任公司" /><br />
+      <strong>海口希灵赛斯网络科技有限责任公司</strong>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/sponsors/agisec-labs.png" width="280" alt="通用人工智能安全研究院" /><br />
+      <strong>通用人工智能安全研究院</strong>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/sponsors/hncst-dark.png" width="250" alt="海南软件职业技术学院" /><br />
+      <strong>海南软件职业技术学院</strong>
+    </td>
+  </tr>
+</table>
+
+## 许可证与署名
+
+本项目采用 **[FORGE AI LAB Source-Available License 1.1](./LICENSE)**。
+
+| 行为 | 是否允许 |
+| --- | --- |
+| 阅读、学习、研究源代码 | ✅ 允许 |
+| 技术交流、文章 / 演讲 / 课堂展示（注明来源） | ✅ 允许 |
+| 高校等教育机构内部非盈利教学 / 实验 / 科研部署 | ✅ 允许（保留署名；不得改名后另行发布、对外收费或再分发） |
+| 商业使用（收费 SaaS、商业集成、外包、培训等） | ❌ 禁止 |
+| 其他机构部署、对外服务、跨机构共享 | ❌ 未经书面授权禁止 |
+| 再分发源码、镜像、安装包或衍生作品 | ❌ 未经书面授权禁止 |
+| 获授权部署但移除 / 隐藏项目署名 | ❌ 禁止，且构成实质性违约 |
+
+前端保留项目名称、原始仓库、开发者、版权人和许可证信息。公开页面与学生端、教师端、管理端在页面底部展示；运维控制台在“系统信息”页集中展示，登录页提供入口，侧边栏保留版本号。
+
+- Next.js：`lqedu-frontend/components/legal/license-attribution.tsx`
+- 控制台：`lqedu-platform/console/lqedu-console-web/src/pages/SystemInfo.tsx`
+
+商业授权、对外服务 / 再分发授权与署名豁免咨询：**<mail@sec.hn.cn>**。
+
+## 第三方组件
+
+各服务按实际构建依赖在各自 README 末尾列出主要开源组件与上游仓库。清单只覆盖直接依赖，版本以 `pom.xml`、`package.json` 和锁文件为准；第三方组件仍受其各自许可证约束，本项目许可证不改变这些条件。
 
 ## 贡献约定
 
 - 一个改动对应一个分支，提交前确保 lint / test / build 通过。
 - 不提交真实凭据、数据库备份或本地环境文件。
-- 提交贡献即表示同意按本项目 LICENSE 授权，并保留来源与开发者署名。
-
-## 许可证与署名
-
-本项目采用 **LiQi AI EDU Platform Non-Commercial License 1.0**：
-
-- ✅ 允许：个人学习、教学、科研、公益等非商业用途下的使用、复制、修改与分发。
-- ✅ 允许：非商业性质的 SaaS / 托管部署，但必须在显著位置保留来源与开发者署名。
-- ❌ 禁止：任何商业用途，包括收费 SaaS、商业产品集成、商业交付 / 外包 / 培训，以及以广告、引流、数据变现等方式获利。
-- 📌 要求：任何分发、公开部署或衍生作品，必须在界面、文档和仓库中显著展示项目名称、原始仓库地址、版权人及开发者信息，且不得移除、遮挡或篡改。
-
-商业授权请联系 **<mail@sec.hn.cn>**。完整条款以 [LICENSE](./LICENSE) 为准。
-
-### 来源与署名（不得移除）
-
-```text
-项目名称：LiQi AI 实训平台（砺器 / LiQi-AI-EDU-Platform）
-原始仓库：https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main
-开发者：XU ZHONGXIN
-版权人：海口希灵赛斯网络科技有限责任公司 × 通用人工智能安全研究所
-联系方式：mail@sec.hn.cn
-许可证：LiQi AI EDU Platform Non-Commercial License 1.0
-```
+- 提交贡献即表示同意按本项目 LICENSE 授权，并保留来源、开发者与研发合作单位署名。
 
 ---
 
-Copyright © 2025-2026 海口希灵赛斯网络科技有限责任公司 × 通用人工智能安全研究所。保留所有权利；除 LICENSE 明确授予的权利外，未经书面许可不得使用。
+Copyright © 2025-2026 海口希灵赛斯网络科技有限责任公司 × 通用人工智能安全研究院。保留所有权利；除 LICENSE 明确授予的权利外，未经书面许可不得使用。
