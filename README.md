@@ -157,6 +157,7 @@ sequenceDiagram
 | `lqedu-node-agent` | 9100 | 资源采集、心跳、容器 / VM 执行、日志流 | [README](./lqedu-platform/compute/lqedu-node-agent/README.md) |
 | `lqedu-console-api` | 8099 | 数据源、中间件、任务引擎、服务目录、健康告警 | [README](./lqedu-platform/console/lqedu-console-api/README.md) |
 | `lqedu-console-web` | 8088 | 运维控制台 SPA | [README](./lqedu-platform/console/lqedu-console-web/README.md) |
+| `lqedu-frontend` | 3000 | 学生 / 教师 / 管理端 Web | [README](./lqedu-frontend/README.md) |
 
 ## 快速开始
 
@@ -231,12 +232,16 @@ npm run dev                 # http://127.0.0.1:8088
 | 再分发源码、镜像、安装包或衍生作品 | ❌ 未经书面授权禁止 |
 | 获授权部署但移除 / 隐藏项目署名 | ❌ 禁止，且构成实质性违约 |
 
-前端保留项目名称、原始仓库、开发者、版权人和许可证信息。公开页面与学生端、教师端、管理端在页面底部展示；运维控制台在“系统信息”页集中展示，侧边栏保留版本号。
+前端保留项目名称、原始仓库、开发者、版权人和许可证信息。公开页面与学生端、教师端、管理端在页面底部展示；运维控制台在“系统信息”页集中展示，登录页提供入口，侧边栏保留版本号。
 
 - Next.js：`lqedu-frontend/components/legal/license-attribution.tsx`
 - 控制台：`lqedu-platform/console/lqedu-console-web/src/pages/SystemInfo.tsx`
 
 商业授权、对外服务 / 再分发授权与署名豁免咨询：**<mail@sec.hn.cn>**。
+
+## 第三方组件
+
+各服务按实际构建依赖在各自 README 末尾列出主要开源组件与上游仓库。清单只覆盖直接依赖，版本以 `pom.xml`、`package.json` 和锁文件为准；第三方组件仍受其各自许可证约束，本项目许可证不改变这些条件。
 
 ## 贡献约定
 

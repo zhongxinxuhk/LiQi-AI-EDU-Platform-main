@@ -51,3 +51,15 @@ IDEA：运行配置 `lqedu-common`（已随仓库提供，Spring Boot 类型，�
 - 只放跨服务共享的 DTO、错误码、事件契约与加解密工具，不依赖 Spring 容器。
 - 不放任何服务私有 DTO、Repository、Controller 或业务状态机。
 - 新增公共类型必须同时考虑序列化兼容与版本演进；破坏性变更需在 TD 中登记。
+
+## 第三方组件
+
+`lqedu-common` 是各 Java 服务共享的库，自身直接依赖如下；版本由父 POM 管理，许可条件以对应上游仓库的 `LICENSE` 为准。
+
+| 组件 | 用途 | 上游仓库 |
+| --- | --- | --- |
+| Jackson Databind | JSON 序列化 | https://github.com/FasterXML/jackson |
+| Spring Web | 共享 Web 类型与工具 | https://github.com/spring-projects/spring-framework |
+| SLF4J API | 日志门面 | https://github.com/qos-ch/slf4j |
+
+以上仅列直接依赖；各服务通过本模块间接使用这些组件。

@@ -67,4 +67,19 @@ IDEA：运行配置 `lqedu-console-web (dev)`（npm 类型，支持 Debug）。
 - 概览：服务健康、告警、资源摘要。
 - 资源：数据源、中间件、算力节点、存储桶；统一支持新增、编辑、探测、启停。
 - 运维：任务中心、服务目录、审计查询与导出。
-- 所有页面共享 Ant Design Pro 布局；登录页与内容区底部固定展示 LICENSE 署名。
+- 所有页面共享 Ant Design Pro 布局；登录页提供“系统信息与开源许可”入口，完整署名在“系统信息”页集中展示，侧边栏保留版本号。
+
+## 第三方组件
+
+控制台前端的直接依赖如下；版本以 `package.json` 和 `package-lock.json` 为准，许可条件以各上游仓库的 `LICENSE` 为准。
+
+| 组件 | 用途 | 上游仓库 |
+| --- | --- | --- |
+| Umi Max | 应用框架与路由 | https://github.com/umijs/umi |
+| Ant Design Pro Components | 页面布局与 ProTable / ProCard | https://github.com/ant-design/pro-components |
+| Ant Design | 基础组件库 | https://github.com/ant-design/ant-design |
+| Ant Design Icons | 图标 | https://github.com/ant-design/ant-design-icons |
+| React / React DOM | UI 运行时 | https://github.com/facebook/react |
+| sm-crypto | 登录口令 SM2 加密 | https://github.com/JuneAndGreen/sm-crypto |
+
+`TypeScript` 与 `@types/*` 仅用于开发和构建，未在上表逐项展开。

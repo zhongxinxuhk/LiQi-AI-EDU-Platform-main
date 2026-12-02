@@ -77,3 +77,18 @@ sequenceDiagram
 - 前端只持有 SM2 公钥；服务端校验挑战一次性、时间戳偏移与重放。
 - 会话使用 HttpOnly Cookie；网关只做校验与上下文透传。
 - 登录成功、失败、锁定、身份源绑定全部写审计。
+
+## 第三方组件
+
+本服务通过父 POM 与 `lqedu-common` 共享 [Spring Boot](https://github.com/spring-projects/spring-boot)、[Spring Framework](https://github.com/spring-projects/spring-framework)、[Jackson Databind](https://github.com/FasterXML/jackson) 和 [SLF4J API](https://github.com/qos-ch/slf4j)。下表只列本服务额外直接声明的依赖；版本以 `pom.xml` 为准，传递依赖以实际构建结果为准。各组件的许可条件以对应上游仓库的 `LICENSE` 为准。
+
+| 组件 | 用途 | 上游仓库 |
+| --- | --- | --- |
+| Spring Security | 会话与访问控制 | https://github.com/spring-projects/spring-security |
+| Spring JDBC | 数据库访问（Spring Framework） | https://github.com/spring-projects/spring-framework |
+| Spring Mail | SMTP 邮件发送（Spring Framework） | https://github.com/spring-projects/spring-framework |
+| Bouncy Castle | SM2 / SM4 国密实现，`bcprov-jdk18on` | https://github.com/bcgit/bc-java |
+| PostgreSQL JDBC Driver | PostgreSQL 驱动 | https://github.com/pgjdbc/pgjdbc |
+| Spring Boot Test | 单元 / 集成测试（test scope） | https://github.com/spring-projects/spring-boot |
+
+以上仅列直接依赖，不展开 Maven 传递依赖。
