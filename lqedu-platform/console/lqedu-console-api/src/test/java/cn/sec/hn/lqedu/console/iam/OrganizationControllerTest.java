@@ -55,7 +55,7 @@ class OrganizationControllerTest {
     void organizationDomainAndIdpLifecycle() throws Exception {
         mockMvc.perform(get("/api/v1/ping"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.schema").value("8"));
+                .andExpect(jsonPath("$.schema").value("9"));
 
         MvcResult created = mockMvc.perform(post("/api/v1/organizations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -248,6 +248,38 @@ class OrganizationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"配置含密钥\",\"type\":\"OIDC\",\"endpoint\":\"https://id.example\","
                                 + "\"clientId\":\"x\",\"config\":{\"clientSecret\":\"oops\"}}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void oauth2ProviderCanBeConfigured() throws Exception {
+        MvcResult organization = mockMvc.perform(post("/api/v1/organizations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"oauth2-org\",\"name\":\"OAuth2 测试组织\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String organizationId = body(organization).get("id").asText();
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/idps", organizationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"通用 OAuth2","type":"OAUTH2",
+                                 "endpoint":"https://idp.example.com/oauth2",
+                                 "clientId":"oauth2-client","secret":"oauth2-credential",
+                                 "config":{"scopes":"openid profile email","roleClaim":"roles"},
+                                 "priority":30}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("OAUTH2"))
+                .andExpect(jsonPath("$.has_secret").value(true))
+                .andExpect(jsonPath("$.config.scopes").value("openid profile email"));
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/idps", organizationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"缺少 Client ID","type":"OAUTH2",
+                                 "endpoint":"https://idp.example.com/oauth2"}
+                                """))
                 .andExpect(status().isBadRequest());
     }
 

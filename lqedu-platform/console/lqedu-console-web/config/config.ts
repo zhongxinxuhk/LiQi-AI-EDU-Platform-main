@@ -20,8 +20,12 @@ loadLocalEnv();
 
 const apiTarget = process.env.LQEDU_CONSOLE_API_TARGET || 'http://127.0.0.1:8099';
 const port = Number(process.env.LQEDU_CONSOLE_WEB_PORT || 8088);
+const loginBaseUrl = process.env.LQEDU_LOGIN_BASE_URL || 'http://127.0.0.1:3000';
 
 export default defineConfig({
+  define: {
+    LQEDU_LOGIN_BASE_URL: loginBaseUrl,
+  },
   title: 'FORGE AI LAB 砺器 · 人工智能实验室',
   favicons: ['/favicon.svg'],
   antd: {},
@@ -47,7 +51,7 @@ export default defineConfig({
     },
     { name: '概览', path: '/welcome', component: './Welcome', icon: 'DashboardOutlined' },
     { name: '服务项', path: '/services', component: './Services', icon: 'ApiOutlined' },
-    { name: 'IAM 渠道', path: '/iam', component: './IamChannels', icon: 'SafetyCertificateOutlined' },
+    { name: '身份供应商', path: '/iam', component: './IdpProviders', icon: 'SafetyCertificateOutlined' },
     { name: '通知管理', path: '/notifications', component: './Notifications', icon: 'BellOutlined' },
     { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },
     { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ClusterOutlined' },

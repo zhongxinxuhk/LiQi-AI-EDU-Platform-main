@@ -22,6 +22,14 @@ import { listAudit, type AuditRow } from '@/services/platform';
 import { formatLocalTime } from '@/utils/time';
 
 const actionLabels: Record<string, string> = {
+  ORGANIZATION_CREATE: '创建组织',
+  ORGANIZATION_UPDATE: '修改组织',
+  ORGANIZATION_DELETE: '删除组织',
+  ORGANIZATION_SYNC: '同步组织到 IAM',
+  ORG_IDP_CREATE: '接入身份供应商',
+  ORG_IDP_UPDATE: '修改身份供应商',
+  ORG_IDP_DELETE: '停用身份供应商',
+  ORG_IDP_SET_DEFAULT: '设置默认身份供应商',
   IAM_CHANNEL_CREATE: '新增 IAM 渠道',
   IAM_CHANNEL_UPDATE: '修改 IAM 渠道',
   IAM_CHANNEL_DELETE: '删除 IAM 渠道',
@@ -38,6 +46,8 @@ const actionLabels: Record<string, string> = {
 };
 
 const targetLabels: Record<string, string> = {
+  ORGANIZATION: '组织',
+  ORG_IDP: '身份供应商',
   IAM_CHANNEL: 'IAM 渠道',
   NOTIFY_CHANNEL: '通知渠道',
   MIDDLEWARE: '中间件',
@@ -115,7 +125,11 @@ export default function Audit() {
     () => ({
       total: rows.length,
       today: rows.filter((row) => formatLocalTime(row.created_at).slice(0, 10) === today).length,
-      iam: rows.filter((row) => row.action.startsWith('IAM_')).length,
+      iam: rows.filter((row) =>
+        row.action.startsWith('IAM_') ||
+        row.action.startsWith('ORG_IDP_') ||
+        row.action.startsWith('ORGANIZATION_'),
+      ).length,
       notify: rows.filter((row) => row.action.startsWith('NOTIFY_')).length,
     }),
     [rows, today],
