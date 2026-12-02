@@ -88,5 +88,28 @@ public class OrganizationSchemaInitializer implements InitializingBean {
                     synced_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
                 )
                 """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS iam_user_org (
+                    user_id UUID NOT NULL,
+                    organization_id UUID NOT NULL REFERENCES iam_organization(id) ON DELETE RESTRICT,
+                    member_no VARCHAR(120),
+                    status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'
+                        CHECK (status IN ('ACTIVE','DISABLED','PENDING')),
+                    joined_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                    PRIMARY KEY (user_id, organization_id)
+                )
+                """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS iam_user_org_role (
+                    user_id UUID NOT NULL,
+                    organization_id UUID NOT NULL,
+                    role VARCHAR(32) NOT NULL,
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                    PRIMARY KEY (user_id, organization_id, role),
+                    FOREIGN KEY (user_id, organization_id)
+                        REFERENCES iam_user_org(user_id, organization_id) ON DELETE CASCADE
+                )
+                """);
     }
 }
