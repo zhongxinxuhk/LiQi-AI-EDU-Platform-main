@@ -798,7 +798,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-08 | 数据源 | 迁移任务 | 进度、暂停、续跑、校验结果 |
 | UI-09 | 基础设施 | 中间件 | Redis / RabbitMQ 新增/编辑/删除、协议探测（Redis AUTH+PING、RabbitMQ AMQP 握手）、启用/禁用 |
 | UI-10 | 计算资源 | 算力节点 | 注册 OpenStack / PVE、编辑、协议探测（Keystone token / PVE API Token）、启用/禁用 |
-| UI-10a | 存储资源 | 对象存储 | 注册 AWS S3、AK/SK 加密存储、ListBuckets 探测、启用/禁用 |
+| UI-10a | 存储资源 | 对象存储 | 注册 AWS S3、AK/SK 加密存储、存储桶名称/区域为普通输入（不要求 JSON）、ListBuckets 探测、启用/禁用 |
 | UI-11 | 计算资源 | 算力池 | 池策略、预留、借用阈值 |
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |

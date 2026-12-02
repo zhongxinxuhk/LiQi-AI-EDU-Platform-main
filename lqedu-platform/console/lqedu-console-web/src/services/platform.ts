@@ -145,6 +145,8 @@ export interface MiddlewareInput {
   username?: string;
   secret?: string;
   paramsJson?: string;
+  bucket?: string;
+  region?: string;
   enabled: boolean;
 }
 
