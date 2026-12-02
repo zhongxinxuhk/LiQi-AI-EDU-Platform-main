@@ -35,6 +35,9 @@ export default defineConfig({
   theme: {
     token: { colorPrimary: '#1677ff', borderRadius: 8 },
   },
+  // MFSU eager 会把 antd 暴露成绝对路径，而入口仍按 ./antd 加载，导致白屏。
+  // 控制台页面量不大，关闭 MFSU 换取稳定的开发启动。
+  mfsu: false,
   routes: [
     { path: '/', redirect: '/welcome' },
     {
