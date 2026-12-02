@@ -75,6 +75,14 @@ curl -H "X-LQEdu-Internal-Token: $LQEDU_CONSOLE_INTERNAL_TOKEN" \
 
 > 该接口返回数据源连接凭据，禁止下发前端或写入日志。生产环境应限制内网访问，或通过 HTTPS/mTLS 保护；轮换令牌时需同时更新控制台与 IAM 并重启两端。控制台不可达、返回 401/5xx、超时或尚未分配时，IAM 保留 `LQEDU_DB_URL` 启动库，不影响 IAM 启动。
 
+## 第三方登录渠道目录（TD §7.4.2）
+
+控制台 `/iam` 页面只维护登录渠道，不维护组织应用凭据：
+
+- 内置 `FEISHU`、`GITHUB`、`GITEE`、`DOUYIN`、`ALIPAY`、`MODELSCOPE`，预置授权/Token/用户信息 URL、扫码登录 URL 和默认 scope。
+- `GET/POST /api/v1/iam/login-channels`、`PUT/DELETE /api/v1/iam/login-channels/{id}` 只接受渠道默认信息；内置渠道不可删除，可停用。
+- 组织机构通过 IAM `POST /api/admin/iam/organizations/register` 注册，再用 IAM 组织身份源接口维护自己的 `client_id`/`client_secret`。
+
 ## 当前状态
 
 可独立启动（SQLite 自动建库）。已提供 IAM 数据源分配、运行期切换与启动恢复内部接口（TD §7.4.2）。
