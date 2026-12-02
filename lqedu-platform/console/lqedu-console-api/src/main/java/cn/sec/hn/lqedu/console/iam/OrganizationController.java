@@ -49,7 +49,8 @@ public class OrganizationController {
                              Integer priority, Boolean isDefault, Boolean enabled) {
     }
 
-    private static final List<String> IDP_TYPES = List.of("FEISHU", "WECOM", "CAS", "OIDC", "SAML", "LDAP");
+    private static final List<String> IDP_TYPES = List.of(
+            "FEISHU", "WECOM", "TODAY_CAMPUS", "CAS", "OIDC", "SAML", "LDAP");
     private static final List<String> ORG_STATUSES = List.of("ACTIVE", "DISABLED", "PENDING");
     private static final Pattern CODE_PATTERN = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
     private static final Pattern DOMAIN_PATTERN = Pattern.compile(
@@ -523,6 +524,9 @@ public class OrganizationController {
         if (endpoint == null && "FEISHU".equals(type)) {
             endpoint = "https://open.feishu.cn";
         }
+        if (endpoint == null && "TODAY_CAMPUS".equals(type)) {
+            endpoint = "https://api.campushoy.com";
+        }
         if (endpoint == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "服务地址不能为空");
         }
@@ -569,7 +573,7 @@ public class OrganizationController {
     }
 
     private boolean requiresClientId(String type) {
-        return List.of("FEISHU", "WECOM", "OIDC", "SAML").contains(type);
+        return List.of("FEISHU", "WECOM", "TODAY_CAMPUS", "OIDC", "SAML").contains(type);
     }
 
     private String state(IdpValues values, boolean enabled) {

@@ -62,3 +62,12 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             endDelimiter: ";"
+  - changeSet:
+      id: 008-console-idp-today-campus
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/008-console-idp-today-campus.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
