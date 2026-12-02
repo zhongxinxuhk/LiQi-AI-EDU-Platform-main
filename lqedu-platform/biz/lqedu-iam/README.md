@@ -4,7 +4,7 @@
 
 ## 用途
 
-统一身份与访问管理：密码登录、注册、SM2 登录挑战、会话签发、角色、飞书/今日校园/CAS/OIDC/SAML/LDAP 身份源、SMTP 发信配置。
+统一身份与访问管理：密码登录、注册、SM2 登录挑战、会话签发、角色、飞书/GitHub/Gitee/抖音/支付宝/魔搭社区/今日校园/CAS/OIDC/SAML/LDAP 身份源、SMTP 发信配置。
 
 ## 职责边界
 
@@ -12,7 +12,7 @@
 
 - 用户、角色、身份提供商、会话
 - 登录挑战与密码策略
-- 外部身份绑定（飞书 / 今日校园 / CAS / OIDC / SAML / LDAP）
+- 外部身份绑定（飞书 / GitHub / Gitee / 抖音 / 支付宝 / 魔搭社区 / 今日校园 / CAS / OIDC / SAML / LDAP）
 - SMTP 配置与测试发信
 
 **不负责**
@@ -123,6 +123,11 @@ sequenceDiagram
 | 类型 | 说明 |
 | --- | --- |
 | `FEISHU` | 飞书 OAuth，按 `orgCode + idpId` 选择组织应用 |
+| `GITHUB` | GitHub OAuth App，`read:user user:email` |
+| `GITEE` | Gitee OAuth 应用，`user_info` |
+| `DOUYIN` | 抖音网站应用，`client_key` + `client_secret`，`user_info` |
+| `ALIPAY` | 支付宝网页授权，App ID + PKCS#8 RSA 私钥，`auth_user` |
+| `MODELSCOPE` | 魔搭社区 OAuth，`openid profile email` |
 | `TODAY_CAMPUS` | 今日校园 OAuth |
 | `CAS` | CAS 2.0/3.0，`/login` 跳转、`/serviceValidate` 校验 ticket |
 | `OIDC` | OIDC 授权码 + PKCE；校验 ID Token 签名、issuer、audience、nonce |
@@ -130,6 +135,12 @@ sequenceDiagram
 | `LDAP` | FORM 模式 simple bind；支持直接 DN 绑定或服务账号检索后绑定 |
 
 CAS 默认从身份源 `endpoint` 推导 `/login` 与 `/serviceValidate`，也可在 `config_json` 中用 `loginUrl`、`validateUrl` 覆盖；`roleAttribute` 指定角色属性（默认 `role`），`teacherRoleValues` / `adminRoleValues` 为逗号分隔的匹配值。CAS 的 `state` 会附加到 `service` 回调地址，供前端 cookie 校验。
+
+五个通用 OAuth2 渠道的默认授权/Token/用户信息地址与控制台渠道目录预置值一致；组织可在 `config_json` 中用 `authorizationUrl`、`tokenUrl`、`userinfoUrl`、`scopes`、`redirectUri` 覆盖，`role`（`STUDENT`/`TEACHER`/`ADMIN`，默认 `STUDENT`）指定新账号角色。应用凭据约定：
+
+- GitHub / Gitee / 魔搭社区：`clientId` 为应用 ID，`secret` 为应用密钥。
+- 抖音：`clientId` 填 Client Key，`secret` 填 Client Secret。
+- 支付宝：`clientId` 填 App ID，`secret` 填 PKCS#8 RSA 应用私钥（也支持 `config_json.privateKey`）；Token 与用户信息请求均由 IAM 按 `RSA2` 签名后调用 `gateway.do`。
 
 OIDC 默认从 `endpoint`（issuer）读取 `.well-known/openid-configuration`，也可在 `config_json` 中用 `issuer`、`authorizationUrl`、`tokenUrl`、`jwksUrl`、`userinfoUrl` 覆盖；`tokenAuthMethod` 支持 `client_secret_basic` / `client_secret_post`；`scopes` 默认 `openid profile email`。授权时生成 state/nonce/PKCE(S256)，state 只以 SHA-256 哈希落库并一次性消费；回调校验 ID Token 的签名、issuer、audience、nonce 后换取 token，用户信息只用于补充 claims。
 

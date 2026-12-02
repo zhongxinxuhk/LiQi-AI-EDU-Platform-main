@@ -3,12 +3,12 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | LQEDU-TD-2026-001 |
-| 版本 | v1.3（第三方登录渠道目录与组织自助凭据） |
+| 版本 | v1.4（通用 OAuth2 身份源适配器） |
 | 状态 | **修订稿**；v1.0 已签署基线仍有效，评审通过后冻结 |
 | 适用范围 | `lqedu-platform`（新增微服务工程）、`lqedu-console-web`（新增控制台）、`lqedu-frontend`（改造）、`lqeduBack`（拆分来源） |
 | 依据 | `docs/开发进度评估与分布式演进计划.md`、`docs/砺器专利_混合GPU弹性调度`、2026-12-01 需求确认 |
 | 作者 | SCNet 架构助手（受 XU ZHONGXIN 委托） |
-| 关联分支 | `feat/idp-channel-catalog` |
+| 关联分支 | `feat/oauth2-idp-authenticators` |
 
 ## 变更记录
 
@@ -21,6 +21,7 @@
 | **v1.1** | 2026-12-02 | IAM 登录模型改为“组织 → 身份源 → 账号”；新增组织/域名/身份源表、优先级与默认登录规则、`external_identity` 组织维度唯一键迁移方案，新增 ACR-35…37 |
 | **v1.2** | 2026-12-03 | 补充 IAM 启动时从控制台恢复主备数据源、内部令牌接口、启动时序与控制台不可用兜底规则 |
 | **v1.3** | 2026-12-03 | 身份供应商改为“渠道目录 + 组织自助凭据”：控制台只维护内置渠道默认 URL，新增 GitHub/Gitee/抖音/支付宝/魔搭社区；组织通过 IAM 注册并维护应用 ID/密钥 |
+| **v1.4** | 2026-12-03 | 新增 `GITHUB`/`GITEE`/`DOUYIN`/`ALIPAY`/`MODELSCOPE` 通用 OAuth2 授权码适配器与契约测试；支付宝使用 RSA2 签名 gateway 请求 |
 
 ---
 
@@ -729,7 +730,7 @@ IAM 的登录模型分三层：组织是登录租户，身份源是组织下的�
 - **登录渠道（Channel）**：平台内置的第三方登录供应商目录，控制台只维护渠道级默认信息：`code`、名称、协议、授权/Token/用户信息 URL、扫码登录 URL、默认 scope、启停状态。内置 `FEISHU`、`GITHUB`、`GITEE`、`DOUYIN`、`ALIPAY`、`MODELSCOPE`；渠道目录不保存任何组织的应用 ID 或密钥。
 - **身份源（IdP）**：组织下的一种登录方式，`type` 取渠道编码（`FEISHU`、`WECOM`、`GITHUB`、`GITEE`、`DOUYIN`、`ALIPAY`、`MODELSCOPE`、`CAS`、`OIDC`、`SAML`、`LDAP` 等）；同一组织可有多个身份源，同一类型也可有多个（如飞书主应用/备用应用）。每个身份源保存该组织自己的应用 ID、密钥密文、协议参数、优先级、是否默认、启用状态；`config_json` 只放协议参数和属性/角色映射，不放密钥。
 - **账号（Account）**：`lqedu-iam` 独占的业务账号，包括全局用户 `app_user`、组织成员关系 `iam_user_org`、外部身份 `external_identity`、组织角色。控制台不保存业务账号；其他服务只引用 `userId`/`organizationId`。
-- `type` 选择运行期适配器；`mode` 区分 `REDIRECT`（飞书/CAS/OIDC/SAML）和 `FORM`（LDAP），供登录页决定交互方式。CAS 不是 OAuth：CAS 适配器校验 ticket，OIDC/SAML 分别校验 nonce/签名，不能复用同一回调实现。
+- `type` 选择运行期适配器；`mode` 区分 `REDIRECT`（飞书/通用 OAuth2/CAS/OIDC/SAML）和 `FORM`（LDAP），供登录页决定交互方式。CAS 不是 OAuth：CAS 适配器校验 ticket，OIDC/SAML 分别校验 nonce/签名，不能复用同一回调实现。
 
 #### 7.4.2 配置面与运行面
 
@@ -1769,6 +1770,7 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 | ACR-36 | 同一外部用户在不同组织登录时，外部身份与角色按组织隔离、不串号；会话带 `activeOrganizationId` | P7 |
 | ACR-37 | `external_identity` 旧数据全部回填或进入待确认清单；新唯一索引生效，旧列保留可回滚 | P7 |
 | ACR-38 | 控制台 `/iam` 仅展示渠道目录（飞书/GitHub/Gitee/抖音/支付宝/魔搭社区），无应用 ID/密钥输入；组织通过 IAM 注册后自助维护凭据，密钥不回显 | P7 |
+| ACR-39 | GitHub/Gitee/抖音/支付宝/魔搭社区可通过 `orgCode + idpId` 完成授权码回调；支付宝 gateway 请求使用 RSA2 签名，用户信息不落 access_token | P7 |
 
 ### 13.3 里程碑判定
 
@@ -1779,7 +1781,7 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 | M3 运维台可用 | ACR-12…21 全绿 |
 | M4 平台可治理 | ACR-22…24 全绿 |
 | M5 计算面可用 | ACR-25…28 全绿 |
-| M6 完成拆分 | ACR-29…31、35…38 全绿 |
+| M6 完成拆分 | ACR-29…31、35…39 全绿 |
 | M7 异构算力 | ACR-32…34 全绿 |
 
 ---
