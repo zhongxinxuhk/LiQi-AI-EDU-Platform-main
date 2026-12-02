@@ -16,7 +16,7 @@ function ConsoleContent({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const isTaskCenter = pathname === '/tasks' || pathname.startsWith('/tasks/');
   return (
-    <div style={{ paddingBottom: isTaskCenter ? 0 : 250 }}>
+    <div className="lqedu-console-content" style={{ paddingBottom: isTaskCenter ? 0 : 250 }}>
       {children}
       {!isTaskCenter && <TaskPanel />}
     </div>
