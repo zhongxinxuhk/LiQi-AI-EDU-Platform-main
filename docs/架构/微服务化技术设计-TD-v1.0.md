@@ -307,7 +307,7 @@ lqedu.sqlite.readonly-url=jdbc:sqlite:file:/var/lib/lqedu/sys.db?mode=ro&immutab
 | 事务 | ✅ | ✅ | ✅ | ❌（不承诺） |
 | JDBC 驱动 | `org.postgresql:postgresql` | **`cn.com.kingbase:kingbase8`**（已验证存在于 Maven Central，最新 `9.0.1.jre7`） | `com.mysql:mysql-connector-j` | `com.clickhouse:clickhouse-jdbc` |
 | 默认端口 | 5432 | 54321 | 3306 | 8123(HTTP) / 9000(native) |
-| 版本下限 | 14 | V8R6 | 8.0 | 23.8 |
+| 版本下限 | 18 | V8R6 | 5.7 | 23.8 |
 
 #### 5.3.3 方言适配（`Dialect` SPI）
 
@@ -789,7 +789,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | 编号 | 一级 | 页面 | 关键能力 |
 |---|---|---|---|
 | UI-01 | 概览 | 平台总览 | 组件健康、服务项/中间件/数据库/算力节点状态、最新 5 条任务状态 |
-| UI-02 | 数据源 | 列表 | 引擎/角色/状态/绑定数；测试连接（生成任务）、启用/禁用 |
+| UI-02 | 数据源 | 列表 | 数据库类型/角色/状态/绑定数；新增/编辑四列横向表单，角色与状态中文展示（启用绿、禁用/连接断开红），保存后自动测试连接，测试连接按钮位于确定左侧 |
 | UI-03 | 数据源 | 新增向导 | 步骤：引擎 → 连接 → 测试 → 主备 → 池参数 → 绑定 → 确认 |
 | UI-04 | 数据源 | 详情-摘要 | 四象限卡片 + 节点表 |
 | UI-05 | 数据源 | 详情-监控 | 连通性/延迟/QPS 曲线（嵌 Grafana 面板或轻量自绘） |

@@ -93,7 +93,29 @@ export interface DatasourceInput {
   state: string;
 }
 
+export interface DatasourceTestInput {
+  id?: string;
+  engine: string;
+  host?: string;
+  port?: number;
+  databaseName?: string;
+  username?: string;
+  password?: string;
+}
+
+export interface DatasourceTestResult {
+  ok: boolean;
+  message: string;
+  version?: string;
+  latencyMs: number;
+}
+
 export const listDatasources = () => request<DatasourceRow[]>('/api/v1/datasources');
+export const testDatasourceConnection = (body: DatasourceTestInput) =>
+  request<DatasourceTestResult>('/api/v1/datasources/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 export const createDatasource = (body: DatasourceInput) =>
   request<DatasourceRow>('/api/v1/datasources', { method: 'POST', body: JSON.stringify(body) });
 export const updateDatasource = (id: string, body: DatasourceInput) =>
