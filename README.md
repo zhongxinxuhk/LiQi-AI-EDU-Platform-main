@@ -172,8 +172,8 @@ docker compose up -d
 # 2. 后端
 cd ../lqedu-platform
 ./mvnw -DskipTests package
-java -jar lqedu-gateway/target/lqedu-gateway-0.0.1-SNAPSHOT-exec.jar
-java -jar biz/lqedu-iam/target/lqedu-iam-0.0.1-SNAPSHOT-exec.jar
+java -jar lqedu-gateway/target/lqedu-gateway-0.1.0-exec.jar
+java -jar biz/lqedu-iam/target/lqedu-iam-0.1.0-exec.jar
 
 # 3. 前端
 cd ../lqedu-frontend
@@ -187,6 +187,17 @@ npm run dev                 # http://127.0.0.1:8088
 ```
 
 其余后端服务按同样方式启动，或在 IntelliJ IDEA 中运行各模块的 `*Application`。统一登录入口为 `/login`；生产环境必须修改默认管理员密码，并配置 `SESSION_SECRET`、`AUTH_SM2_SEED`、`BACKEND_ADMIN_USERNAME`、`BACKEND_ADMIN_PASSWORD`。
+
+## 版本管理
+
+每个服务目录下的 `Version` 文件是版本号的唯一标识；当前统一为 `0.1.0`，并与 Maven `pom.xml`、前端 `package.json`、控制台 `lqedu.console.version` 保持一致。控制台登录页页脚显示的版本号取自 `lqedu-console-api` 的 `/api/v1/ping`，因此与正在运行的服务版本一致。
+
+发布新版本时依次更新：
+
+1. 所有服务目录的 `Version` 文件；
+2. `lqedu-platform/pom.xml` 的项目版本及各子模块 `<parent><version>`；
+3. 两个前端的 `package.json`、`src/constants/system.ts`、`application.yml`；
+4. 执行 `bash scripts/check-version-consistency.sh` 校验一致性。
 
 ## 文档
 

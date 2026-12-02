@@ -3,7 +3,10 @@ import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { history, useModel } from '@umijs/max';
 import { message } from 'antd';
 import { sm2 } from 'sm-crypto';
+import { useEffect, useState } from 'react';
+import { SYSTEM_INFO } from '@/constants/system';
 import { fetchPublicKey, login, setToken } from '@/services/auth';
+import { fetchPing } from '@/services/console';
 
 interface LoginValues {
   username: string;
@@ -12,6 +15,22 @@ interface LoginValues {
 
 export default function Login() {
   const { setInitialState } = useModel('@@initialState');
+  // 页脚版本号以底座 /api/v1/ping 为准，构建版本仅作服务不可达时的兜底
+  const [version, setVersion] = useState<string>(SYSTEM_INFO.consoleVersion);
+
+  useEffect(() => {
+    let active = true;
+    fetchPing()
+      .then((ping) => {
+        if (active && ping.version) setVersion(ping.version);
+      })
+      .catch(() => {
+        // 底座暂不可达时保留本地版本号，不阻断登录页
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleFinish = async (values: LoginValues) => {
     try {
@@ -76,6 +95,27 @@ export default function Login() {
         </div>
       </div>
       <div className="lqedu-login-legal">
+        <span className="lqedu-login-legal-item">
+          开源信息：
+          <a href="https://agisec.ac.cn" target="_blank" rel="noreferrer">
+            通用人工智能安全研究院
+          </a>
+        </span>
+        <span className="lqedu-login-legal-sep" aria-hidden="true">
+          ·
+        </span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">
+          琼ICP备2025060601号-5
+        </a>
+        <span className="lqedu-login-legal-sep" aria-hidden="true">
+          ·
+        </span>
+        <span className="lqedu-login-legal-version" title="与当前调度系统服务版本一致">
+          版本 v{version}
+        </span>
+        <span className="lqedu-login-legal-sep" aria-hidden="true">
+          ·
+        </span>
         <a href="/system-info" target="_blank" rel="noreferrer">
           系统信息与开源许可
         </a>

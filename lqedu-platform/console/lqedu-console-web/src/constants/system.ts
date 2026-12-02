@@ -2,7 +2,7 @@ export const SYSTEM_INFO = {
   platformName: 'FORGE AI LAB 砺器 · 人工智能实验室',
   consoleName: '资源管理与服务调度控制台',
   consoleVersion: '0.1.0',
-  backendVersion: '0.0.1-SNAPSHOT',
+  backendVersion: '0.1.0',
   javaVersion: '21.0.13.1',
   springBootVersion: '4.2.0',
   frontendStack: 'React 18.3.1 · Umi Max 4.7.43 · Ant Design 5.29.3',
