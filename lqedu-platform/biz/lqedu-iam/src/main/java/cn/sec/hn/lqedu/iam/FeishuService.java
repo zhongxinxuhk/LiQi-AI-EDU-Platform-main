@@ -1,14 +1,11 @@
 package cn.sec.hn.lqedu.iam;
 
 import cn.sec.hn.lqedu.common.dto.AuthRole;
-
 import cn.sec.hn.lqedu.common.dto.IdentityResponse;
-
 import cn.sec.hn.lqedu.common.error.ApiException;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.dao.DataAccessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,10 +26,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 @Service
-public class FeishuService {
+public class FeishuService implements IdpAuthenticator {
     private static final Logger log = LoggerFactory.getLogger(FeishuService.class);
     private static final String AUTHORIZE_URL = "https://accounts.feishu.cn/open-apis/authen/v1/authorize";
     private static final String TOKEN_URL = "https://accounts.feishu.cn/oauth/v3/token";
@@ -44,18 +40,21 @@ public class FeishuService {
     private static final String DEFAULT_SCOPES = "contact:user.base:readonly contact:user.email:readonly contact:user.phone:readonly contact:user.employee:readonly contact:user.department:readonly";
 
     private final IamRepository repository;
-    private final IamService iamService;
+    private final IdpResolver idpResolver;
+    private final ExternalIdentityLoginService identityLoginService;
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
     public FeishuService(
             IamRepository repository,
-            IamService iamService,
+            IdpResolver idpResolver,
+            ExternalIdentityLoginService identityLoginService,
             RestClient.Builder restClientBuilder,
             ObjectMapper objectMapper
     ) {
         this.repository = repository;
-        this.iamService = iamService;
+        this.idpResolver = idpResolver;
+        this.identityLoginService = identityLoginService;
         this.restClient = restClientBuilder.build();
         this.objectMapper = objectMapper;
     }
@@ -116,34 +115,54 @@ public class FeishuService {
     }
 
     public FeishuAuthorizationResponse buildAuthorizationUrl(FeishuAuthorizationRequest request) {
-        FeishuAppRecord config = requireApp(request.appId());
-        String redirectUri = firstText(request.redirectUri(), config.redirectUri());
-
-        if (redirectUri == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "飞书登录回调地址未配置。");
-        }
-
-        StringBuilder url = new StringBuilder(AUTHORIZE_URL)
-                .append("?client_id=").append(encode(config.appId()))
-                .append("&response_type=code")
-                .append("&redirect_uri=").append(encode(redirectUri))
-                .append("&scope=").append(encode(firstText(config.scopes(), DEFAULT_SCOPES)));
-
-        String state = clean(request.state());
-        if (state != null) {
-            url.append("&state=").append(encode(state));
-        }
-
-        return new FeishuAuthorizationResponse(url.toString());
+        IdpContext idp = idpResolver.requireByAppId(request.appId());
+        return new FeishuAuthorizationResponse(
+                authorizationUrl(idp, request.redirectUri(), request.state()));
     }
 
-    @Transactional
     public IdentityResponse loginWithCode(FeishuCallbackRequest request) {
-        String code = requireText(request.code(), "飞书授权码不能为空。");
-        FeishuAppRecord config = requireApp(request.appId());
-        String redirectUri = firstText(request.redirectUri(), config.redirectUri());
+        IdpContext idp = idpResolver.requireByAppId(request.appId());
+        return identityLoginService.login(idp, authenticate(idp, request.code(), request.redirectUri()));
+    }
 
-        JsonNode token = exchangeToken(config, code, redirectUri);
+    @Override
+    public String type() {
+        return "FEISHU";
+    }
+
+    @Override
+    public String authorizationUrl(IdpContext idp, String redirectUri, String state) {
+        String configuredRedirect = firstText(idp.configText("redirectUri"), idp.configText("redirect_uri"));
+        String callback = firstText(redirectUri, configuredRedirect);
+        if (callback == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "飞书登录回调地址未配置。");
+        }
+        String appId = requireText(idp.clientId(), "飞书身份源未配置 Client ID。");
+        StringBuilder url = new StringBuilder(AUTHORIZE_URL)
+                .append("?client_id=").append(encode(appId))
+                .append("&response_type=code")
+                .append("&redirect_uri=").append(encode(callback))
+                .append("&scope=").append(encode(firstText(idp.configText("scopes"), DEFAULT_SCOPES)));
+
+        String normalizedState = clean(state);
+        if (normalizedState != null) {
+            url.append("&state=").append(encode(normalizedState));
+        }
+        return url.toString();
+    }
+
+    @Override
+    public AuthenticatedIdentity authenticate(IdpContext idp, String code, String redirectUri) {
+        String authorizationCode = requireText(code, "飞书授权码不能为空。");
+        String appId = requireText(idp.clientId(), "飞书身份源未配置 Client ID。");
+        String appSecret = requireText(idp.secret(), "飞书身份源未配置密钥。");
+        String configuredRedirect = firstText(idp.configText("redirectUri"), idp.configText("redirect_uri"));
+        String callback = firstText(redirectUri, configuredRedirect);
+        FeishuAppRecord config = new FeishuAppRecord(
+                idp.channelId(), idp.organizationCode(), appId, appSecret,
+                idp.configText("scopes"), callback, true);
+
+        JsonNode token = exchangeToken(config, authorizationCode, callback);
         String accessToken = requireText(
                 firstText(jsonText(token, "access_token"), jsonText(token, "user_access_token")),
                 "飞书未返回 user_access_token。"
@@ -152,86 +171,31 @@ public class FeishuService {
         String tenantAccessToken = fetchTenantAccessToken(config);
         JsonNode contactUser = fetchContactUser(tenantAccessToken, userInfo.path("open_id").asText(null));
         JsonNode tenantInfo = fetchTenantInfo(tenantAccessToken);
+        FeishuProfile profile = mergeProfile(tenantAccessToken, userInfo, contactUser, tenantInfo);
 
-        try {
-            FeishuProfile profile = mergeProfile(tenantAccessToken, userInfo, contactUser, tenantInfo);
-            UserRecord user = repository.findUserByExternalIdentity(
-                            "feishu",
-                            profile.openId(),
-                            profile.userId(),
-                            profile.openId(),
-                            profile.unionId()
-                    )
-                    .or(() -> repository.findUserByFeishuOpenId(profile.openId()))
-                    .orElseGet(() -> repository.createUser(
-                            buildFeishuUsername(profile),
-                            null,
-                            null,
-                            null,
-                            profile.name(),
-                            profile.enName(),
-                            profile.avatarUrl(),
-                            profile.mobile(),
-                            profile.email(),
-                            profile.departmentInfo()
-                    ));
-            if ("FROZEN".equals(user.status())) {
-                throw new ApiException(HttpStatus.LOCKED, "账号已被冻结，请联系管理员。");
-            }
-            if (!"ACTIVE".equals(user.status())) {
-                throw new ApiException(HttpStatus.UNAUTHORIZED, "账号状态不可用。");
-            }
-
-            user = repository.updateUserProfile(
-                    user.id(),
-                    profile.name(),
-                    profile.enName(),
-                    profile.avatarUrl(),
-                    profile.mobile(),
-                    profile.email(),
-                    profile.departmentInfo()
-            );
-            repository.ensureRole(user.id(), AuthRole.student);
-            repository.upsertFeishuIdentity(
-                    user.id(),
-                    profile.openId(),
-                    profile.unionId(),
-                    profile.userId(),
-                    profile.tenantKey(),
-                    profile.employeeNo(),
-                    toJson(profile.rawProfile())
-            );
-            UUID externalIdentityId = repository.upsertExternalIdentity(
-                    user.id(),
-                    "feishu",
-                    profile.openId(),
-                    profile.userId(),
-                    profile.openId(),
-                    profile.unionId(),
-                    profile.tenantKey(),
-                    profile.employeeNo(),
-                    "飞书",
-                    toJson(profile.rawProfile())
-            );
-            repository.upsertExternalIdentityProfile(
-                    user.id(),
-                    externalIdentityId,
-                    profile.userId(),
-                    profile.organizationInfo(),
-                    profile.departmentInfo(),
-                    profile.jobTitle()
-            );
-
-            return iamService.toIdentity(user);
-        } catch (ApiException exception) {
-            throw exception;
-        } catch (DataAccessException exception) {
-            log.error("Feishu identity persistence failed", exception);
-            throw new ApiException(HttpStatus.CONFLICT, "飞书身份写入失败，请检查是否存在重复或已解绑的飞书身份。");
-        } catch (RuntimeException exception) {
-            log.error("Feishu login processing failed", exception);
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "飞书登录处理失败：" + exception.getClass().getSimpleName());
-        }
+        return new AuthenticatedIdentity(
+                "feishu",
+                profile.openId(),
+                profile.userId(),
+                profile.openId(),
+                profile.unionId(),
+                profile.tenantKey(),
+                profile.employeeNo(),
+                firstText(profile.employeeNo(), profile.userId(), profile.openId()),
+                profile.name(),
+                profile.enName(),
+                profile.avatarUrl(),
+                profile.mobile(),
+                profile.email(),
+                profile.departmentInfo(),
+                profile.userId(),
+                profile.organizationInfo(),
+                profile.departmentInfo(),
+                profile.jobTitle(),
+                AuthRole.student,
+                "飞书",
+                objectMapper.convertValue(profile.rawProfile(), Map.class)
+        );
     }
 
     private JsonNode exchangeToken(FeishuAppRecord config, String code, String redirectUri) {
@@ -557,31 +521,6 @@ public class FeishuService {
         );
     }
 
-    private String buildFeishuUsername(FeishuProfile profile) {
-        String suffix = firstText(profile.employeeNo(), profile.userId(), profile.openId());
-        return "feishu_" + suffix;
-    }
-
-    private FeishuAppRecord requireApp(String requestedAppId) {
-        List<FeishuAppRecord> apps = configuredApps().stream()
-                .filter(app -> app.enabled() && app.appId() != null && app.appSecret() != null)
-                .toList();
-        if (apps.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "飞书登录尚未配置或未启用。");
-        }
-        String appId = clean(requestedAppId);
-        if (appId == null) {
-            if (apps.size() == 1) {
-                return apps.get(0);
-            }
-            throw new ApiException(HttpStatus.BAD_REQUEST, "存在多个飞书组织应用，请先选择所属组织。");
-        }
-        return apps.stream()
-                .filter(app -> appId.equals(app.appId()))
-                .findFirst()
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "飞书应用不存在或已停用。"));
-    }
-
     private List<FeishuAppRecord> configuredApps() {
         List<FeishuAppRecord> apps = repository.listFeishuApps();
         if (!apps.isEmpty()) {
@@ -633,14 +572,6 @@ public class FeishuService {
             return "****";
         }
         return value.substring(0, 4) + "*******" + value.substring(value.length() - 4);
-    }
-
-    private String toJson(JsonNode node) {
-        try {
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception ignored) {
-            return "{}";
-        }
     }
 
     private JsonNode parseFeishuJson(String body, String emptyMessage) {

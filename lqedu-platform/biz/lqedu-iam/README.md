@@ -4,7 +4,7 @@
 
 ## 用途
 
-统一身份与访问管理：密码登录、注册、SM2 登录挑战、会话签发、角色、飞书与企业微信身份源、SMTP 发信配置。
+统一身份与访问管理：密码登录、注册、SM2 登录挑战、会话签发、角色、飞书/今日校园/CAS/OIDC 身份源、SMTP 发信配置。
 
 ## 职责边界
 
@@ -12,7 +12,7 @@
 
 - 用户、角色、身份提供商、会话
 - 登录挑战与密码策略
-- 外部身份绑定（飞书 / 今日校园）
+- 外部身份绑定（飞书 / 今日校园 / CAS / OIDC）
 - SMTP 配置与测试发信
 
 **不负责**
@@ -77,6 +77,23 @@ sequenceDiagram
 - 前端只持有 SM2 公钥；服务端校验挑战一次性、时间戳偏移与重放。
 - 会话使用 HttpOnly Cookie；网关只做校验与上下文透传。
 - 登录成功、失败、锁定、身份源绑定全部写审计。
+
+## 身份源适配器
+
+已实现 `IdpAuthenticator`：
+
+| 类型 | 说明 |
+| --- | --- |
+| `FEISHU` | 飞书 OAuth，按 `orgCode + idpId` 选择组织应用 |
+| `TODAY_CAMPUS` | 今日校园 OAuth |
+| `CAS` | CAS 2.0/3.0，`/login` 跳转、`/serviceValidate` 校验 ticket |
+| `OIDC` | OIDC 授权码 + PKCE；校验 ID Token 签名、issuer、audience、nonce |
+
+CAS 默认从身份源 `endpoint` 推导 `/login` 与 `/serviceValidate`，也可在 `config_json` 中用 `loginUrl`、`validateUrl` 覆盖；`roleAttribute` 指定角色属性（默认 `role`），`teacherRoleValues` / `adminRoleValues` 为逗号分隔的匹配值。CAS 的 `state` 会附加到 `service` 回调地址，供前端 cookie 校验。
+
+OIDC 默认从 `endpoint`（issuer）读取 `.well-known/openid-configuration`，也可在 `config_json` 中用 `issuer`、`authorizationUrl`、`tokenUrl`、`jwksUrl`、`userinfoUrl` 覆盖；`tokenAuthMethod` 支持 `client_secret_basic` / `client_secret_post`；`scopes` 默认 `openid profile email`。授权时生成 state/nonce/PKCE(S256)，state 只以 SHA-256 哈希落库并一次性消费；回调校验 ID Token 的签名、issuer、audience、nonce 后换取 token，用户信息只用于补充 claims。
+
+`WECOM`、`SAML`、`LDAP` 尚未实现登录适配器，调用会返回 501。
 
 ## 第三方组件
 

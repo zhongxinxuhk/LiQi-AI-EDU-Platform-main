@@ -32,8 +32,8 @@ public class FeishuAppSchemaInitializer implements InitializingBean {
                     scopes TEXT,
                     redirect_uri TEXT,
                     enabled BOOLEAN NOT NULL DEFAULT TRUE,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
                 )
                 """);
         jdbcTemplate.execute("""
@@ -43,7 +43,7 @@ public class FeishuAppSchemaInitializer implements InitializingBean {
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS iam_feishu_app_sync (
                     id SMALLINT PRIMARY KEY CHECK (id = 1),
-                    synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    synced_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
                 )
                 """);
     }

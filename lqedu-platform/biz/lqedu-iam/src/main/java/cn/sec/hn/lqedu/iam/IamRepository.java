@@ -95,6 +95,20 @@ public class IamRepository {
                 openId, openId);
     }
 
+    public Optional<UserRecord> findUserByExternalIdentity(UUID organizationId, UUID idpId, String externalSubjectId) {
+        return queryUser("""
+                SELECT u.id, u.username, u.password_hash, u.password_salt, u.password_algo, u.password_subject,
+                       u.display_name_zh, u.display_name_en, u.avatar_url, u.mobile, u.email,
+                       u.department_info, u.status
+                  FROM app_user u
+                  JOIN external_identity e ON e.user_id = u.id
+                 WHERE e.organization_id = ?
+                   AND e.idp_id = ?
+                   AND e.external_subject_id = ?
+                 LIMIT 1
+                """, organizationId, idpId, externalSubjectId);
+    }
+
     public UserRecord createUser(
             String username,
             String passwordHash,
@@ -239,6 +253,28 @@ public class IamRepository {
                 VALUES (?, ?)
                 ON CONFLICT (user_id, role) DO NOTHING
                 """, userId, role.name());
+    }
+
+    public void ensureUserOrg(UUID userId, UUID organizationId, String memberNo) {
+        jdbcTemplate.update("""
+                INSERT INTO iam_user_org(user_id, organization_id, member_no, status)
+                VALUES (?, ?, ?, 'ACTIVE')
+                ON CONFLICT (user_id, organization_id) DO UPDATE
+                   SET member_no = COALESCE(EXCLUDED.member_no, iam_user_org.member_no),
+                       status = 'ACTIVE',
+                       updated_at = NOW()
+                """, userId, organizationId, memberNo);
+    }
+
+    public void ensureUserOrgRole(UUID userId, UUID organizationId, AuthRole role) {
+        if (role == null) {
+            return;
+        }
+        jdbcTemplate.update("""
+                INSERT INTO iam_user_org_role(user_id, organization_id, role)
+                VALUES (?, ?, ?)
+                ON CONFLICT (user_id, organization_id, role) DO NOTHING
+                """, userId, organizationId, role.name());
     }
 
     public void replaceRoles(UUID userId, List<AuthRole> roles) {
@@ -699,6 +735,46 @@ public class IamRepository {
 
     public UUID upsertExternalIdentity(
             UUID userId,
+            UUID organizationId,
+            UUID idpId,
+            String provider,
+            String externalSubjectId,
+            String providerUserId,
+            String openId,
+            String unionId,
+            String tenantKey,
+            String employeeNo,
+            String displayLabel,
+            String rawProfileJson
+    ) {
+        UUID id = UUID.randomUUID();
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO external_identity (
+                    id, user_id, organization_id, idp_id, provider, external_subject_id,
+                    provider_user_id, open_id, union_id, tenant_key, employee_no,
+                    display_label, raw_profile, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 'BOUND')
+                ON CONFLICT (organization_id, idp_id, external_subject_id)
+                    WHERE organization_id IS NOT NULL AND idp_id IS NOT NULL
+                DO UPDATE
+                   SET user_id = EXCLUDED.user_id,
+                       provider = EXCLUDED.provider,
+                       provider_user_id = EXCLUDED.provider_user_id,
+                       open_id = EXCLUDED.open_id,
+                       union_id = EXCLUDED.union_id,
+                       tenant_key = EXCLUDED.tenant_key,
+                       employee_no = EXCLUDED.employee_no,
+                       display_label = EXCLUDED.display_label,
+                       raw_profile = EXCLUDED.raw_profile,
+                       status = 'BOUND',
+                       updated_at = NOW()
+                RETURNING id
+                """, UUID.class, id, userId, organizationId, idpId, provider, externalSubjectId,
+                providerUserId, openId, unionId, tenantKey, employeeNo, displayLabel, rawProfileJson);
+    }
+
+    public UUID upsertExternalIdentity(
+            UUID userId,
             String provider,
             String externalSubjectId,
             String providerUserId,
@@ -715,7 +791,9 @@ public class IamRepository {
                     id, user_id, provider, external_subject_id, provider_user_id,
                     open_id, union_id, tenant_key, employee_no, display_label, raw_profile, status
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 'BOUND')
-                ON CONFLICT (provider, external_subject_id) DO UPDATE
+                ON CONFLICT (provider, external_subject_id)
+                    WHERE organization_id IS NULL AND idp_id IS NULL
+                DO UPDATE
                    SET user_id = EXCLUDED.user_id,
                        provider_user_id = EXCLUDED.provider_user_id,
                        open_id = EXCLUDED.open_id,
