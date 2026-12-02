@@ -102,6 +102,20 @@ sequenceDiagram
 - 会话使用 HttpOnly Cookie；网关只做校验与上下文透传。
 - 登录成功、失败、锁定、身份源绑定全部写审计。
 
+## 登录渠道与组织自助凭据（TD §7.4.2）
+
+控制台只维护第三方登录的渠道目录（`sys_idp_channel`）：飞书、GitHub、Gitee、抖音、支付宝、魔搭社区内置授权/Token/用户信息地址、扫码入口和默认 scope，不保存组织应用 ID/密钥。
+
+组织通过 IAM 自助接口维护凭据：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `POST` | `/api/admin/iam/organizations/register` | 注册组织（`code`、`name`、可选域名）；返回 IAM 组织 ID |
+| `GET` | `/api/admin/iam/organizations/{organization}/idps` | 组织身份源摘要，不含 `secret_cipher` |
+| `PUT` | `/api/admin/iam/organizations/{organization}/idps/{type}` | 按渠道编码写入 `clientId`、`secret`、`config`、优先级/默认/启停 |
+
+`{organization}` 支持 IAM UUID 或组织 `code`；`{type}` 为渠道编码（如 `GITHUB`）。密钥使用 IAM 的 SM4-GCM 密钥加密，更新时 `secret` 留空保留原值。当前接口由 `/api/admin/**` 后台管理员 Basic 认证保护，后续可替换为组织级令牌。
+
 ## 身份源适配器
 
 已实现 `IdpAuthenticator`：

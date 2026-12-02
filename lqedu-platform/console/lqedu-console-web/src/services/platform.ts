@@ -320,6 +320,56 @@ export const deleteIamChannel = (id: string) =>
 export const syncFeishuApps = () =>
   request<FeishuSyncResult>('/api/v1/iam/channels/feishu/sync', { method: 'POST' });
 
+export interface IdpLoginChannelRow {
+  id: string;
+  code: string;
+  name: string;
+  protocol: string;
+  authorization_url?: string;
+  token_url?: string;
+  userinfo_url?: string;
+  qr_login_url?: string;
+  scopes?: string;
+  icon?: string;
+  description?: string;
+  sort_order: number;
+  enabled: number;
+  builtin: number;
+  created_at: string;
+  updated_at: string;
+  version: number;
+}
+
+export interface IdpLoginChannelInput {
+  code?: string;
+  name: string;
+  protocol: string;
+  authorizationUrl?: string;
+  tokenUrl?: string;
+  userinfoUrl?: string;
+  qrLoginUrl?: string;
+  scopes?: string;
+  icon?: string;
+  description?: string;
+  sortOrder?: number;
+  enabled?: boolean;
+}
+
+export const listIdpLoginChannels = () =>
+  request<IdpLoginChannelRow[]>('/api/v1/iam/login-channels');
+export const createIdpLoginChannel = (body: IdpLoginChannelInput) =>
+  request<IdpLoginChannelRow>('/api/v1/iam/login-channels', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const updateIdpLoginChannel = (id: string, body: IdpLoginChannelInput) =>
+  request<IdpLoginChannelRow>(`/api/v1/iam/login-channels/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteIdpLoginChannel = (id: string) =>
+  request<void>(`/api/v1/iam/login-channels/${id}`, { method: 'DELETE' });
+
 export interface OrganizationRow {
   id: string;
   code: string;

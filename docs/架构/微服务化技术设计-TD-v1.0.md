@@ -3,12 +3,12 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | LQEDU-TD-2026-001 |
-| 版本 | v1.2（IAM 数据源启动恢复补充） |
+| 版本 | v1.3（第三方登录渠道目录与组织自助凭据） |
 | 状态 | **修订稿**；v1.0 已签署基线仍有效，评审通过后冻结 |
 | 适用范围 | `lqedu-platform`（新增微服务工程）、`lqedu-console-web`（新增控制台）、`lqedu-frontend`（改造）、`lqeduBack`（拆分来源） |
 | 依据 | `docs/开发进度评估与分布式演进计划.md`、`docs/砺器专利_混合GPU弹性调度`、2026-12-01 需求确认 |
 | 作者 | SCNet 架构助手（受 XU ZHONGXIN 委托） |
-| 关联分支 | `docs/td-iam-startup-restore` |
+| 关联分支 | `feat/idp-channel-catalog` |
 
 ## 变更记录
 
@@ -20,6 +20,7 @@
 | **v1.0-signed** | 2026-12-01 | **签署生效**；D1–D5 决议见 §14.2；P0 进入实施（`feat/platform-bootstrap`） |
 | **v1.1** | 2026-12-02 | IAM 登录模型改为“组织 → 身份源 → 账号”；新增组织/域名/身份源表、优先级与默认登录规则、`external_identity` 组织维度唯一键迁移方案，新增 ACR-35…37 |
 | **v1.2** | 2026-12-03 | 补充 IAM 启动时从控制台恢复主备数据源、内部令牌接口、启动时序与控制台不可用兜底规则 |
+| **v1.3** | 2026-12-03 | 身份供应商改为“渠道目录 + 组织自助凭据”：控制台只维护内置渠道默认 URL，新增 GitHub/Gitee/抖音/支付宝/魔搭社区；组织通过 IAM 注册并维护应用 ID/密钥 |
 
 ---
 
@@ -180,7 +181,7 @@
 
 ```text
 gateway        → 任意业务/计算服务（仅 HTTP）
-console-api    → 无业务数据依赖；只读 Nacos/数据库/中间件管理接口，并向 iam 推送组织与身份源快照
+console-api    → 无业务数据依赖；只读 Nacos/数据库/中间件管理接口，并向 iam 推送组织/域名快照；渠道目录只存控制台
 scheduler      → provisioner(gRPC), academic(REST 读课表), iam(REST 校验用户)
 provisioner    → node-agent(gRPC), provider SPI
 iam/academic/lab → 仅 common
@@ -189,7 +190,7 @@ audit          → 消费 MQ（单向）
 
 禁止：`iam → academic`、`academic → scheduler`、任何 `→ console-api`（业务**不得**在运行期反向依赖底座）。
 
-例外：控制台保存组织/身份源时，`console-api → iam` 单向推送组织与身份源快照（控制面写入，不是业务运行期调用）；控制台只读查询 IAM 账号用于展示，不参与业务运行期调用。`iam` 持久化后独立完成授权与登录，运行期不回调 `console-api`。
+例外：控制台保存组织/域名时，`console-api → iam` 单向推送组织/域名快照（控制面写入，不是业务运行期调用）；渠道目录只存控制台，组织登录应用凭据由组织通过 IAM 自助接口写入，不经过控制台。控制台只读查询 IAM 账号用于展示，不参与业务运行期调用。`iam` 持久化后独立完成授权与登录，运行期不回调 `console-api`。
 
 ### 4.3 通信选型
 
@@ -720,19 +721,21 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 
 ### 7.4 组织、身份源与账号（组织 → 身份源 → 账号）
 
-IAM 的登录模型分三层：组织是登录租户，身份源是组织下的一种登录方式，账号是 IAM 独占的落库结果。控制台负责配置，`lqedu-iam` 负责运行期认证与账号写入。
+IAM 的登录模型分三层：组织是登录租户，身份源是组织下的一种登录方式，账号是 IAM 独占的落库结果。控制台只维护第三方登录的**渠道目录**（默认接口 URL、扫码入口、默认 scope），组织注册后通过 IAM 维护自己的应用 ID/密钥；`lqedu-iam` 负责运行期认证与账号写入。
 
 #### 7.4.1 领域模型
 
 - **组织（Organization）**：登录租户/合作组织。稳定标识 `code`（如 `hnu`），保存名称、简称、统一社会信用代码、状态；域名单独存 `organization_domain`，用于邮箱/账号发现。这里的组织是“登录归属”，不是教务的学校/院系/专业/班级；后者仍归 `lqedu-academic`，两者通过稳定 `organization_code`（对应 `edu_school.code`）关联，禁止跨 schema JOIN。
-- **身份源（IdP）**：组织下的一种登录方式，`type` 取 `FEISHU`、`WECOM`、`CAS`、`OIDC`、`SAML`、`LDAP`；同一组织可有多个身份源，同一类型也可有多个（如飞书主应用/备用应用）。每个身份源保存连接参数、密钥密文、优先级、是否默认、启用状态；`config_json` 只放协议参数和属性/角色映射，不放密钥。
+- **登录渠道（Channel）**：平台内置的第三方登录供应商目录，控制台只维护渠道级默认信息：`code`、名称、协议、授权/Token/用户信息 URL、扫码登录 URL、默认 scope、启停状态。内置 `FEISHU`、`GITHUB`、`GITEE`、`DOUYIN`、`ALIPAY`、`MODELSCOPE`；渠道目录不保存任何组织的应用 ID 或密钥。
+- **身份源（IdP）**：组织下的一种登录方式，`type` 取渠道编码（`FEISHU`、`WECOM`、`GITHUB`、`GITEE`、`DOUYIN`、`ALIPAY`、`MODELSCOPE`、`CAS`、`OIDC`、`SAML`、`LDAP` 等）；同一组织可有多个身份源，同一类型也可有多个（如飞书主应用/备用应用）。每个身份源保存该组织自己的应用 ID、密钥密文、协议参数、优先级、是否默认、启用状态；`config_json` 只放协议参数和属性/角色映射，不放密钥。
 - **账号（Account）**：`lqedu-iam` 独占的业务账号，包括全局用户 `app_user`、组织成员关系 `iam_user_org`、外部身份 `external_identity`、组织角色。控制台不保存业务账号；其他服务只引用 `userId`/`organizationId`。
 - `type` 选择运行期适配器；`mode` 区分 `REDIRECT`（飞书/CAS/OIDC/SAML）和 `FORM`（LDAP），供登录页决定交互方式。CAS 不是 OAuth：CAS 适配器校验 ticket，OIDC/SAML 分别校验 nonce/签名，不能复用同一回调实现。
 
 #### 7.4.2 配置面与运行面
 
-- 控制台是组织与身份源配置的唯一主数据源：`sys_organization`、`sys_organization_domain`、`sys_org_idp`。
-- 控制台保存后，将完整组织/身份源快照推送到 IAM `PUT /api/admin/iam/organizations`；推送失败标记“同步失败（待重试）”，可手动重试，IAM 保留上一次成功快照。
+- 控制台是**组织/域名与渠道目录**的主数据源：`sys_organization`、`sys_organization_domain`、`sys_idp_channel`。控制台不再新增或编辑组织应用凭据；历史 `sys_org_idp` 仅兼容保留。
+- 控制台保存组织/域名后，将组织/域名快照推送到 IAM `PUT /api/admin/iam/organizations`；推送失败标记“同步失败（待重试）”，可手动重试，IAM 保留上一次成功快照。
+- 组织通过 IAM `POST /api/admin/iam/organizations/register` 注册，随后用 `PUT /api/admin/iam/organizations/{organization}/idps/{type}` 维护所选渠道的 `client_id`、`client_secret`、协议参数和默认/优先级；`GET .../idps` 只返回配置摘要，不返回密钥。控制台页面不提供应用 ID/密钥入口。
 - 推送地址由 `lqedu.iam.admin-url`（默认 `http://127.0.0.1:8081`）配置，管理凭据由 `LQEDU_IAM_ADMIN_USERNAME` / `LQEDU_IAM_ADMIN_PASSWORD` 注入，使用 Basic 认证；凭据只存在于服务端环境，不下发前端。
 - IAM 保存运行期快照：`iam_organization`、`iam_organization_domain`、`iam_org_idp`、`iam_org_sync`；登录只读 IAM，不回调控制台。
 - 组织/身份源采用软停用，不级联删除账号和外部身份；有账号引用的组织禁止物理删除，`code` 不复用。
@@ -782,9 +785,10 @@ IAM 的登录模型分三层：组织是登录租户，身份源是组织下的�
 
 #### 7.4.6 接口边界
 
-- 控制台配置 API：`/api/v1/organizations`、`/api/v1/organizations/{id}/domains`（含 `/{domainId}`）、`/api/v1/organizations/{id}/idps`、`/api/v1/organizations/sync`（摘要见 §9.2）。
+- 控制台配置 API：`/api/v1/organizations`、`/api/v1/organizations/{id}/domains`（含 `/{domainId}`）、`/api/v1/organizations/sync`、`/api/v1/iam/login-channels`（摘要见 §9.2）；历史 `/api/v1/organizations/{id}/idps` 仅兼容保留。
 - IAM 登录 API：`GET /api/auth/organizations`（组织与启用身份源，不含密钥）、`GET /api/auth/organizations/resolve?email=`（域名发现）、`POST /api/auth/authorize`（`orgCode` + `idpId`）、`POST /api/auth/callback`（协议回调）。
-- IAM 管理 API：`GET/PUT /api/admin/iam/organizations` 接收控制台完整快照；`GET /api/admin/iam/organizations/{id}/accounts` 提供只读账号列表。
+- IAM 管理 API：`GET/PUT /api/admin/iam/organizations` 接收控制台组织/域名快照；`POST /api/admin/iam/organizations/register` 注册组织；`GET/PUT /api/admin/iam/organizations/{organization}/idps/{type}` 由组织维护应用凭据；`GET /api/admin/iam/organizations/{id}/accounts` 提供只读账号列表。
+- 控制台渠道目录 API：`GET/POST /api/v1/iam/login-channels`、`PUT/DELETE /api/v1/iam/login-channels/{id}`；只接受渠道默认 URL/scope，不接受应用凭据字段。
 - 兼容期保留旧 `/api/v1/iam/channels` 与 `/api/auth/feishu/*`，但只做转发/只读；新前端不再传 `appId`，统一传 `orgCode` + `idpId`。
 
 ---
@@ -877,7 +881,7 @@ IAM 的登录模型分三层：组织是登录租户，身份源是组织下的�
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |
 | UI-13a | 服务目录 | 服务项 | 固定 11 项、预置协议/端口、仅填主机地址、保存即探测、15s 健康监控；单屏展示不滚动 |
-| UI-13b | IAM | 组织与身份源 | 组织列表 + 组织详情（基本信息/登录方式/账号只读）：新增/编辑组织（名称、稳定 code、统一社会信用代码、域名、状态）；组织下新增/编辑登录方式（飞书、企微、CAS、OIDC、SAML、LDAP），配置服务地址/Client ID/密钥/协议参数；支持优先级、默认登录方式、启用/停用、同步 IAM 与手动重试；密钥 SM4-GCM 加密，修改留空保留原值；协议参数用普通表单，不要求手写 JSON；业务账号由 IAM 落库，控制台只读展示 |
+| UI-13b | IAM | 登录渠道目录 | 控制台 `/iam` 只维护渠道：飞书、GitHub、Gitee、抖音、支付宝、魔搭社区内置默认授权/Token/用户信息 URL、扫码登录 URL、默认 scope、排序与启停；支持新增自定义渠道、编辑内置渠道默认信息；不提供组织应用 ID/密钥入口，组织注册后通过 IAM 自助维护；业务账号由 IAM 落库，控制台只读展示 |
 | UI-13c | 通知 | 通知管理 | 飞书 WebHook / SMTP 邮件服务新增、编辑、删除；分配服务可多选、应用场景可分；同一服务绑定两个以上邮件账号时自动组成邮件资源池，汇总每日额度与剩余额度，按优先级选用 |
 | UI-14 | 任务 | 任务中心 | 全页任务中心（统计、状态筛选、搜索、最近 100 条）+ 底部可拖拽面板、2s 轮询、右侧详情抽屉（ID/类型/名称/内容/耗时/进度） |
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
@@ -964,10 +968,10 @@ IAM 的登录模型分三层：组织是登录租户，身份源是组织下的�
 | GET/PUT/DELETE | `/organizations/{id}` | 组织详情 / 修改 / 停用（有账号引用时禁止物理删除） |
 | GET/POST | `/organizations/{id}/domains` | 组织域名列表 / 新增 |
 | PUT/DELETE | `/organizations/{id}/domains/{domainId}` | 修改 / 删除域名 |
-| GET/POST | `/organizations/{id}/idps` | 身份源列表 / 新增 |
-| PUT/DELETE | `/organizations/{id}/idps/{idpId}` | 修改 / 删除（软停用） |
-| POST | `/organizations/{id}/idps/{idpId}/default` | 设为默认登录方式 |
-| POST | `/organizations/sync` | 推送组织/身份源快照到 IAM |
+| GET/POST | `/iam/login-channels` | 第三方登录渠道目录（仅默认 URL/scope） |
+| PUT/DELETE | `/iam/login-channels/{id}` | 修改 / 删除自定义渠道；内置渠道只可停用 |
+| GET/POST | `/organizations/{id}/idps` | 历史身份源接口（兼容只读/迁移，不再作为新入口） |
+| POST | `/organizations/sync` | 推送组织/域名快照到 IAM |
 | GET | `/organizations/{id}/accounts` | 组织账号只读列表（IAM 运行期数据，控制台不落库） |
 | POST | `/admin/login` | 登录 |
 | GET | `/admin/me`、`/admin/permissions` | 当前身份 |
@@ -1021,7 +1025,8 @@ IAM 的登录模型分三层：组织是登录租户，身份源是组织下的�
 | `sys_operation_log` | 审计 | 十万级/年 | 180 天 |
 | `sys_organization` | 登录组织/租户 | < 200 | 永久 |
 | `sys_organization_domain` | 组织域名（登录发现） | < 500 | 永久 |
-| `sys_org_idp` | 组织身份源/登录方式 | < 500 | 永久 |
+| `sys_idp_channel` | 第三方登录渠道目录（默认 URL/scope，无应用凭据） | < 100 | 永久 |
+| `sys_org_idp` | **legacy** 组织身份源/登录方式（兼容迁移，只读） | < 500 | 迁移完成后删除 |
 | `sys_iam_channel` | **legacy** IAM 渠道（迁移来源，只读） | < 200 | 迁移完成后删除 |
 | `sys_notify_channel` | 通知渠道 | < 500 | 永久 |
 | `sys_notify_binding` | 通知渠道与服务绑定 | < 500 | 永久 |
@@ -1345,7 +1350,8 @@ CREATE TABLE sys_org_idp (
   organization_id TEXT NOT NULL REFERENCES sys_organization(id) ON DELETE CASCADE,
   name            TEXT NOT NULL,
   type            TEXT NOT NULL
-                  CHECK (type IN ('FEISHU','WECOM','CAS','OIDC','SAML','LDAP')),
+                  CHECK (type IN ('FEISHU','WECOM','TODAY_CAMPUS','CAS','OAUTH2','OIDC','SAML','LDAP',
+                    'GITHUB','GITEE','DOUYIN','ALIPAY','MODELSCOPE')),
   mode            TEXT NOT NULL DEFAULT 'REDIRECT'
                   CHECK (mode IN ('REDIRECT','FORM')),
   endpoint        TEXT,
@@ -1373,6 +1379,27 @@ CREATE INDEX ix_sys_org_idp_org_priority
 CREATE UNIQUE INDEX uk_sys_org_idp_default
   ON sys_org_idp(organization_id)
   WHERE is_default = 1 AND enabled = 1;
+
+CREATE TABLE sys_idp_channel (
+  id                TEXT PRIMARY KEY,
+  code              TEXT NOT NULL UNIQUE,
+  name              TEXT NOT NULL,
+  protocol          TEXT NOT NULL
+                    CHECK (protocol IN ('FEISHU','OAUTH2','OIDC','CAS','SAML','LDAP')),
+  authorization_url TEXT,
+  token_url         TEXT,
+  userinfo_url      TEXT,
+  qr_login_url      TEXT,
+  scopes            TEXT,
+  icon              TEXT,
+  description       TEXT,
+  sort_order        INTEGER NOT NULL DEFAULT 100 CHECK (sort_order >= 0),
+  enabled           INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
+  builtin           INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0,1)),
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  version           INTEGER NOT NULL DEFAULT 0
+);
 
 -- legacy：sys_iam_channel 仅作为迁移来源保留一个版本，新代码不再写入
 
@@ -1459,7 +1486,8 @@ CREATE TABLE iam_org_idp (
   channel_id      VARCHAR(160) UNIQUE,             -- 控制台 sys_org_idp.id
   name            VARCHAR(160) NOT NULL,
   type            VARCHAR(32) NOT NULL
-                  CHECK (type IN ('FEISHU','WECOM','CAS','OIDC','SAML','LDAP')),
+                  CHECK (type IN ('FEISHU','WECOM','TODAY_CAMPUS','CAS','OAUTH2','OIDC','SAML','LDAP',
+                    'GITHUB','GITEE','DOUYIN','ALIPAY','MODELSCOPE')),
   mode            VARCHAR(16) NOT NULL DEFAULT 'REDIRECT'
                   CHECK (mode IN ('REDIRECT','FORM')),
   endpoint        TEXT,
@@ -1740,6 +1768,7 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 | ACR-35 | 组织下多身份源按优先级展示，默认唯一；停用默认必须重选；同步失败可重试 | P7 |
 | ACR-36 | 同一外部用户在不同组织登录时，外部身份与角色按组织隔离、不串号；会话带 `activeOrganizationId` | P7 |
 | ACR-37 | `external_identity` 旧数据全部回填或进入待确认清单；新唯一索引生效，旧列保留可回滚 | P7 |
+| ACR-38 | 控制台 `/iam` 仅展示渠道目录（飞书/GitHub/Gitee/抖音/支付宝/魔搭社区），无应用 ID/密钥输入；组织通过 IAM 注册后自助维护凭据，密钥不回显 | P7 |
 
 ### 13.3 里程碑判定
 
@@ -1750,7 +1779,7 @@ PG/Redis/RabbitMQ/MinIO → console-api → Nacos → gateway → 业务服务 �
 | M3 运维台可用 | ACR-12…21 全绿 |
 | M4 平台可治理 | ACR-22…24 全绿 |
 | M5 计算面可用 | ACR-25…28 全绿 |
-| M6 完成拆分 | ACR-29…31、35…37 全绿 |
+| M6 完成拆分 | ACR-29…31、35…38 全绿 |
 | M7 异构算力 | ACR-32…34 全绿 |
 
 ---

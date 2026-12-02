@@ -55,7 +55,7 @@ class OrganizationControllerTest {
     void organizationDomainAndIdpLifecycle() throws Exception {
         mockMvc.perform(get("/api/v1/ping"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.schema").value("10"));
+                .andExpect(jsonPath("$.schema").value("11"));
 
         MvcResult created = mockMvc.perform(post("/api/v1/organizations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -281,6 +281,55 @@ class OrganizationControllerTest {
                                  "endpoint":"https://idp.example.com/oauth2"}
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void loginChannelCatalogContainsBuiltinsAndNoCredentials() throws Exception {
+        mockMvc.perform(get("/api/v1/iam/login-channels"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].code").value("FEISHU"))
+                .andExpect(jsonPath("$[0].builtin").value(1))
+                .andExpect(jsonPath("$[0].authorization_url")
+                        .value("https://accounts.feishu.cn/open-apis/authen/v1/authorize"))
+                .andExpect(jsonPath("$[0].client_id").doesNotExist())
+                .andExpect(jsonPath("$[1].code").value("GITHUB"))
+                .andExpect(jsonPath("$[1].authorization_url")
+                        .value("https://github.com/login/oauth/authorize"))
+                .andExpect(jsonPath("$[5].code").value("MODELSCOPE"));
+
+        MvcResult created = mockMvc.perform(post("/api/v1/iam/login-channels")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"CUSTOM_SSO","name":"单位统一登录","protocol":"OIDC",
+                                 "authorizationUrl":"https://sso.example.edu/authorize",
+                                 "tokenUrl":"https://sso.example.edu/token",
+                                 "userinfoUrl":"https://sso.example.edu/userinfo",
+                                 "qrLoginUrl":"https://sso.example.edu/qr",
+                                 "scopes":"openid profile","sortOrder":70}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("CUSTOM_SSO"))
+                .andExpect(jsonPath("$.builtin").value(0))
+                .andReturn();
+        String id = body(created).get("id").asText();
+
+        mockMvc.perform(put("/api/v1/iam/login-channels/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"单位统一登录（新）","protocol":"OIDC",
+                                 "authorizationUrl":"https://sso.example.edu/oauth2/authorize",
+                                 "enabled":false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("单位统一登录（新）"))
+                .andExpect(jsonPath("$.enabled").value(0))
+                .andExpect(jsonPath("$.token_url").value("https://sso.example.edu/token"));
+
+        mockMvc.perform(delete("/api/v1/iam/login-channels/{id}", "builtin-feishu"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/v1/iam/login-channels/{id}", id))
+                .andExpect(status().isNoContent());
     }
 
     private JsonNode body(MvcResult result) throws Exception {

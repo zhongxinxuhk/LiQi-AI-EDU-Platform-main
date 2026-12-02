@@ -63,7 +63,8 @@ public class OrganizationSchemaInitializer implements InitializingBean {
                     channel_id VARCHAR(160) UNIQUE,
                     name VARCHAR(160) NOT NULL,
                     type VARCHAR(32) NOT NULL
-                        CHECK (type IN ('FEISHU','WECOM','TODAY_CAMPUS','CAS','OIDC','SAML','LDAP')),
+                        CHECK (type IN ('FEISHU','WECOM','TODAY_CAMPUS','CAS','OAUTH2','OIDC','SAML','LDAP',
+                                        'GITHUB','GITEE','DOUYIN','ALIPAY','MODELSCOPE')),
                     mode VARCHAR(16) NOT NULL DEFAULT 'REDIRECT'
                         CHECK (mode IN ('REDIRECT','FORM')),
                     endpoint TEXT,
