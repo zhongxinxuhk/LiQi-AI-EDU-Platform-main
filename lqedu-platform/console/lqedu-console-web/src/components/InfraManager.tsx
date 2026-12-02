@@ -36,6 +36,22 @@ const stateMeta: Record<string, { text: string; color: string }> = {
   UNKNOWN: { text: '未探测', color: 'orange' },
 };
 
+const readS3Params = (raw?: string): { bucket?: string; region?: string } => {
+  const fallback = { bucket: '', region: 'us-east-1' };
+  if (!raw) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      bucket: typeof parsed?.bucket === 'string' ? parsed.bucket : '',
+      region: typeof parsed?.region === 'string' && parsed.region.trim() ? parsed.region : 'us-east-1',
+    };
+  } catch {
+    return { bucket: raw, region: 'us-east-1' };
+  }
+};
+
 export interface InfraKindOption {
   value: string;
   label: string;
@@ -52,6 +68,7 @@ interface InfraManagerProps {
   endpointPlaceholder?: string;
   paramsLabel?: string;
   paramsPlaceholder?: string;
+  s3Fields?: boolean;
 }
 
 export default function InfraManager({
@@ -65,13 +82,26 @@ export default function InfraManager({
   endpointPlaceholder = '127.0.0.1:6379 或 https://example.com',
   paramsLabel = '扩展参数（JSON）',
   paramsPlaceholder,
+  s3Fields = false,
 }: InfraManagerProps) {
   const actionRef = useRef<ActionType>();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MiddlewareRow>();
 
   const submit = async (values: MiddlewareInput) => {
-    const payload = { ...values, kind: fixedKind ?? values.kind };
+    const { bucket, region, ...rest } = values;
+    const payload: MiddlewareInput = {
+      ...rest,
+      kind: fixedKind ?? values.kind,
+      ...(s3Fields
+        ? {
+            paramsJson: JSON.stringify({
+              ...(bucket?.trim() ? { bucket: bucket.trim() } : {}),
+              ...(region?.trim() ? { region: region.trim() } : {}),
+            }),
+          }
+        : {}),
+    };
     const action = editing ? '更新' : '新增';
     const saved = editing
       ? await updateMiddleware(editing.id, payload)
@@ -213,10 +243,16 @@ export default function InfraManager({
                 kind: editing.kind,
                 endpoint: editing.endpoint,
                 username: editing.username,
-                paramsJson: editing.params_json,
                 enabled: editing.enabled === 1,
+                ...(s3Fields
+                  ? readS3Params(editing.params_json)
+                  : { paramsJson: editing.params_json }),
               }
-            : { kind: fixedKind ?? kinds[0]?.value, enabled: true }
+            : {
+                kind: fixedKind ?? kinds[0]?.value,
+                enabled: true,
+                ...(s3Fields ? { region: 'us-east-1' } : {}),
+              }
         }
         width={960}
         modalProps={{ destroyOnHidden: true, className: 'lqedu-resource-modal' }}
@@ -226,35 +262,78 @@ export default function InfraManager({
           <div className="lqedu-field lqedu-field-span-2">
             <ProFormText name="name" label="名称" rules={[{ required: true }]} />
           </div>
-          {fixedKind ? null : (
-            <div className="lqedu-field">
-              <ProFormSelect name="kind" label="类型" options={kinds} rules={[{ required: true }]} />
-            </div>
+          {s3Fields ? (
+            <>
+              <div className="lqedu-field">
+                <ProFormText
+                  name="bucket"
+                  label="存储桶名称"
+                  placeholder="例如：lqedu-artifacts"
+                />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText name="region" label="区域" placeholder="例如：us-east-1" />
+              </div>
+              <div className="lqedu-field lqedu-field-span-2">
+                <ProFormText
+                  name="endpoint"
+                  label="地址"
+                  placeholder={endpointPlaceholder}
+                  rules={[{ required: true }]}
+                />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText name="username" label={usernameLabel} />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText.Password
+                  name="secret"
+                  label={secretLabel}
+                  placeholder={editing ? '留空则不修改' : '连接凭据'}
+                />
+              </div>
+              <div className="lqedu-field">
+                <ProFormSwitch name="enabled" label="启用" />
+              </div>
+            </>
+          ) : (
+            <>
+              {fixedKind ? null : (
+                <div className="lqedu-field">
+                  <ProFormSelect
+                    name="kind"
+                    label="类型"
+                    options={kinds}
+                    rules={[{ required: true }]}
+                  />
+                </div>
+              )}
+              <div className="lqedu-field">
+                <ProFormSwitch name="enabled" label="启用" />
+              </div>
+              <div className="lqedu-field lqedu-field-span-2">
+                <ProFormText
+                  name="endpoint"
+                  label="地址"
+                  placeholder={endpointPlaceholder}
+                  rules={[{ required: true }]}
+                />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText name="username" label={usernameLabel} />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText.Password
+                  name="secret"
+                  label={secretLabel}
+                  placeholder={editing ? '留空则不修改' : '连接凭据'}
+                />
+              </div>
+              <div className="lqedu-field lqedu-field-span-4">
+                <ProFormText name="paramsJson" label={paramsLabel} placeholder={paramsPlaceholder} />
+              </div>
+            </>
           )}
-          <div className="lqedu-field">
-            <ProFormSwitch name="enabled" label="启用" />
-          </div>
-          <div className="lqedu-field lqedu-field-span-2">
-            <ProFormText
-              name="endpoint"
-              label="地址"
-              placeholder={endpointPlaceholder}
-              rules={[{ required: true }]}
-            />
-          </div>
-          <div className="lqedu-field">
-            <ProFormText name="username" label={usernameLabel} />
-          </div>
-          <div className="lqedu-field">
-            <ProFormText.Password
-              name="secret"
-              label={secretLabel}
-              placeholder={editing ? '留空则不修改' : '连接凭据'}
-            />
-          </div>
-          <div className="lqedu-field lqedu-field-span-4">
-            <ProFormText name="paramsJson" label={paramsLabel} placeholder={paramsPlaceholder} />
-          </div>
         </div>
       </ModalForm>
     </PageContainer>
