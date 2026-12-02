@@ -149,6 +149,9 @@ export interface MiddlewareInput {
   region?: string;
   redisDb?: number;
   rabbitVhost?: string;
+  project?: string;
+  domain?: string;
+  pveCluster?: string;
   enabled: boolean;
 }
 

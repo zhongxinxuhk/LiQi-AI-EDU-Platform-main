@@ -454,8 +454,8 @@ TTL ts + INTERVAL 90 DAY;
 |---|---|---|---|
 | `REDIS` | 会话、缓存、限流、心跳 | host/port/db/tls/集群模式 | `AUTH`（配置口令时）+ `PING` |
 | `RABBITMQ` | 业务事件、任务通知 | host/port/vhost/stream 开关 | AMQP 0-9-1 SASL 握手（校验用户名/口令/vhost） |
-| `OPENSTACK` | 计算供给（Nova 等） | Keystone endpoint、region、project/domain、用户名口令或 application credential | `POST /v3/auth/tokens` 校验凭据并检查 `X-Subject-Token` |
-| `PVE` | 计算供给（Proxmox VE） | `https://host:8006`、API Token ID/Secret | `GET /api2/json/version` 校验 PVE API Token |
+| `OPENSTACK` | 计算供给（Nova 等） | Keystone endpoint、region、项目名/域名、用户名口令或 application credential | `POST /v3/auth/tokens` 校验凭据并检查 `X-Subject-Token` |
+| `PVE` | 计算供给（Proxmox VE） | `https://host:8006`、节点/集群、API Token ID/Secret | `GET /api2/json/version` 校验 PVE API Token |
 | `S3` | 实验模板文件/压缩包、检查点、备份 | endpoint、bucket、region、path-style、AK/SK | `ListBuckets` |
 
 **对象存储独立页面**：S3 的 endpoint、AK/SK、bucket/region 在“对象存储”页维护，不混入中间件列表。
@@ -797,7 +797,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-07 | 数据源 | 变更工单 | 提交/审批/执行/回滚，双人签署 |
 | UI-08 | 数据源 | 迁移任务 | 进度、暂停、续跑、校验结果 |
 | UI-09 | 基础设施 | 中间件 | Redis / RabbitMQ 新增/编辑/删除、协议探测（Redis AUTH+SELECT+PING、RabbitMQ AMQP 握手）、启用/禁用；Redis 库号、RabbitMQ Vhost 均为普通输入，不要求 JSON |
-| UI-10 | 计算资源 | 算力节点 | 注册 OpenStack / PVE、编辑、协议探测（Keystone token / PVE API Token）、启用/禁用 |
+| UI-10 | 计算资源 | 算力节点 | 注册 OpenStack / PVE、编辑、协议探测（Keystone token / PVE API Token）、启用/禁用；OpenStack 项目名/域名、PVE 节点/集群均为普通输入，不要求 JSON |
 | UI-10a | 存储资源 | 对象存储 | 注册 AWS S3、AK/SK 加密存储、存储桶名称/区域为普通输入（不要求 JSON）、ListBuckets 探测、启用/禁用 |
 | UI-11 | 计算资源 | 算力池 | 池策略、预留、借用阈值 |
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
