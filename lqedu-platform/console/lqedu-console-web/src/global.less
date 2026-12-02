@@ -423,3 +423,41 @@ body {
     grid-column: span 2;
   }
 }
+
+/* Umi 异步路由加载态：只占内容区，不覆盖侧栏/顶栏。 */
+.lqedu-route-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 140px);
+  padding: 72px 24px;
+}
+
+.lqedu-route-loading-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #5b6b7b;
+  font-size: 13px;
+  animation: lqedu-route-loading-in 160ms ease-out 60ms both;
+}
+
+.lqedu-route-loading-panel .ant-spin {
+  color: #0f7ac7;
+}
+
+.lqedu-route-loading-panel .ant-spin-dot-item {
+  background-color: #0f7ac7;
+}
+
+@keyframes lqedu-route-loading-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

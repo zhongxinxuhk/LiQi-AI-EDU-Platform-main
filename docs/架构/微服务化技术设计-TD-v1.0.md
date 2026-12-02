@@ -822,6 +822,7 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | 空态 | 说明"为什么空" + 主操作按钮，不放插画 |
 | 加载 | 骨架屏（表格 5 行），不用居中 spinner |
 | 快捷键 | `/` 聚焦搜索，`g d` 跳数据源，`g t` 跳任务 |
+| 路由切换 | 异步路由未加载完时在右侧内容区显示 Spin（Umi Suspense fallback），加载完成立即移除；不覆盖侧栏/顶栏，不设置人为延时 |
 
 ### 8.6 技术实现
 
