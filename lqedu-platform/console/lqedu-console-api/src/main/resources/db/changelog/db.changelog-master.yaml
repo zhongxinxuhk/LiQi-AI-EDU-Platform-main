@@ -1,0 +1,55 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-sys-baseline
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/001-sys-baseline.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
+  - changeSet:
+      id: 002-sys-seed
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/002-sys-seed.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
+  - changeSet:
+      id: 003-console-service-task
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/003-console-service-task.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
+  - changeSet:
+      id: 004-service-catalog
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/004-service-catalog.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
+  - changeSet:
+      id: 005-console-audit-iam-notify
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/005-console-audit-iam-notify.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
+  - changeSet:
+      id: 006-feishu-multi-app
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/006-feishu-multi-app.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"

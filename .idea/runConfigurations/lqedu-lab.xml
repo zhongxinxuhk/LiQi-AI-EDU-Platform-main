@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="lqedu-lab" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="lqedu-lab" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="cn.sec.hn.lqedu.LqeduLabApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/lqedu-platform/biz/lqedu-lab" />
+    <option name="VM_PARAMETERS" value="-Dfile.encoding=UTF-8" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

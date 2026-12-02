@@ -1,5 +1,25 @@
 import type { NextConfig } from "next";
 
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+// 只读取本前端模块的环境变量，服务间不再共享仓库根配置
+function loadLocalEnv() {
+  const file = resolve(process.cwd(), ".env");
+  if (!existsSync(file)) return;
+  for (const raw of readFileSync(file, "utf8").split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+loadLocalEnv();
+
+
 const SERVER_ENV_NAMES = [
   "BACKEND_API_URL",
   "BACKEND_API_INTERNAL_URL",

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { TeacherSidebar } from "@/components/layouts/teacher-sidebar";
 import { TeacherHeader } from "@/components/layouts/teacher-header";
 import { PageTransition } from "@/components/navigation/page-transition";
+import { LicenseAttribution } from "@/components/legal/license-attribution";
 import { getCurrentIdentity, UserNotFoundError } from "@/lib/auth/current-user";
 import { deleteSession } from "@/lib/session";
 
@@ -29,6 +30,7 @@ export default async function TeacherLayout({ children }: Props) {
         <main className="console-main flex-1 overflow-auto p-5">
           <PageTransition>{children}</PageTransition>
         </main>
+        <LicenseAttribution />
       </div>
     </div>
   );

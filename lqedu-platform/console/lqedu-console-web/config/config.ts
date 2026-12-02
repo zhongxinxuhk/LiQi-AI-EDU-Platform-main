@@ -1,0 +1,63 @@
+import { defineConfig } from '@umijs/max';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// 只读取本前端模块的环境变量，服务间不再共享仓库根配置
+function loadLocalEnv() {
+  const file = resolve(process.cwd(), '.env');
+  if (!existsSync(file)) return;
+  for (const raw of readFileSync(file, 'utf8').split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+loadLocalEnv();
+
+const apiTarget = process.env.LQEDU_CONSOLE_API_TARGET || 'http://127.0.0.1:8099';
+const port = Number(process.env.LQEDU_CONSOLE_WEB_PORT || 8088);
+
+export default defineConfig({
+  title: 'FORGE AI LAB 砺器 · 人工智能实验室',
+  favicons: ['/favicon.svg'],
+  antd: {},
+  access: {},
+  model: {},
+  initialState: {},
+  layout: {
+    title: 'FORGE AI LAB 砺器 · 人工智能实验室',
+    locale: false,
+  },
+  theme: {
+    token: { colorPrimary: '#1677ff', borderRadius: 8 },
+  },
+  routes: [
+    { path: '/', redirect: '/welcome' },
+    {
+      path: '/user',
+      layout: false,
+      routes: [{ path: '/user/login', component: './User/Login' }],
+    },
+    { name: '概览', path: '/welcome', component: './Welcome', icon: 'DashboardOutlined' },
+    { name: '服务项', path: '/services', component: './Services', icon: 'ApiOutlined' },
+    { name: 'IAM 渠道', path: '/iam', component: './IamChannels', icon: 'SafetyCertificateOutlined' },
+    { name: '通知管理', path: '/notifications', component: './Notifications', icon: 'BellOutlined' },
+    { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },
+    { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ClusterOutlined' },
+    { name: '算力节点', path: '/compute', component: './Compute', icon: 'CloudServerOutlined' },
+    { name: '对象存储', path: '/storage', component: './Storage', icon: 'CloudOutlined' },
+    { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
+    { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
+    { name: '系统信息', path: '/system-info', component: './SystemInfo', icon: 'InfoCircleOutlined' },
+  ],
+  proxy: {
+    '/api': { target: apiTarget, changeOrigin: true },
+    '/actuator': { target: apiTarget, changeOrigin: true },
+  },
+  npmClient: 'npm',
+  hash: true,
+});

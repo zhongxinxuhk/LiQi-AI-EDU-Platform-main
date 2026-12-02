@@ -14,12 +14,12 @@ import {
   FileText,
   Calendar,
   LayoutGrid,
-  GraduationCap,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import type { AuthenticatedIdentity } from "@/lib/auth/identity";
 import { getActiveIdentityOption, getDisplayName, getInitial } from "@/lib/auth/user-display";
@@ -75,13 +75,11 @@ export function StudentSidebar({ className, identity }: StudentSidebarProps) {
         )}
       >
         <div className="flex min-w-0 items-center gap-2 overflow-hidden">
-          <div className="console-icon-tile shrink-0">
-            <GraduationCap className="size-4.5" />
-          </div>
+          <Image src="/forge-mark.svg" alt="" width={24} height={24} className="size-6 shrink-0" unoptimized />
           {!collapsed && (
             <div className="flex min-w-0 flex-col">
-              <span className="truncate text-sm font-semibold leading-tight text-foreground">LiQi</span>
-              <span className="truncate text-[10px] uppercase tracking-[0.18em] leading-tight text-muted-foreground">Student Console</span>
+              <span className="truncate text-sm font-semibold leading-tight text-foreground">FORGE AI LAB</span>
+              <span className="truncate text-[10px] uppercase tracking-[0.18em] leading-tight text-muted-foreground">学生控制台</span>
             </div>
           )}
         </div>

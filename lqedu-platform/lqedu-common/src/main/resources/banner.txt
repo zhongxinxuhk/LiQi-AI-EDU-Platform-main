@@ -1,0 +1,21 @@
+${AnsiColor.BRIGHT_CYAN}
+  ____ ____  ____
+ / ___|  _ \|  _ \
+| |   | |_) | |_) |
+| |___|  __/|  _ <
+ \____|_|   |_| \_\
+
+${AnsiColor.BRIGHT_YELLOW}  Core Platform Runtime · 平台核心运行时
+${AnsiColor.BRIGHT_WHITE}  Unified Runtime · Resource Orchestration · Infrastructure Management
+${AnsiColor.BRIGHT_BLACK}  统一平台运行环境、基础设施接入、资源调度与服务协同。
+  承担平台底层运行时、任务执行与服务治理。
+${AnsiColor.BRIGHT_CYAN}
+  :: Service      ::  ${spring.application.name}
+  :: Spring Boot  ::  ${spring-boot.version}
+  :: Endpoint     ::  http://127.0.0.1:${server.port}
+${AnsiColor.BRIGHT_BLACK}
+  -----------------------------------------------------------------------------------
+  (c) 2025-2026 sec.hn.cn x agisec.ac.cn
+  FORGE AI LAB · Source-Available License 1.1 · 商业与对外服务须书面授权
+  -----------------------------------------------------------------------------------
+${AnsiColor.DEFAULT}

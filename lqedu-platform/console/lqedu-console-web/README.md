@@ -1,0 +1,70 @@
+# lqedu-console-web
+
+> 系统底座 · 运维控制台 ｜ 端口 `8088` ｜ 依据 TD §8 全章
+
+## 用途
+
+vCenter 风格的运维台：左侧清单树、主区对象摘要与表格、底部最近任务面板。面向平台管理员，不面向师生。
+
+## 职责边界
+
+**负责**
+
+- 数据源/中间件/算力节点的配置与观测
+- 任务中心的实时进度与暂停/禁止
+- 服务目录与告警
+- 审计与密钥轮换
+
+**不负责**
+
+- 教学业务页面（属 lqedu-frontend）
+- 业务数据查询
+
+## 技术栈
+
+- **Ant Design Pro**：`@umijs/max` 4 + `@ant-design/pro-components` 2 + `antd` 5
+- 布局、菜单、权限分别由 umi max 的 `layout` / `access` / `initialState` 插件提供
+- 与教学前端物理隔离，独立域名 `console.example`
+
+## 目录
+
+| 路径 | 说明 |
+|---|---|
+| `config/config.ts` | 路由、菜单、dev 代理、环境变量读取 |
+| `src/app.tsx` | 运行时布局（Logo、标题、头像） |
+| `src/pages/` | 概览与各功能页 |
+| `src/services/console.ts` | 底座 API 封装 |
+| `scripts/dev.mjs` | 从仓库根 `.env` 取端口后启动 `max dev` |
+
+## 运行
+
+```bash
+cd lqedu-platform/console/lqedu-console-web
+npm install
+npm run dev     # http://127.0.0.1:8088，端口取 .env 的 LQEDU_CONSOLE_WEB_PORT
+npm run build   # 产物在 dist/，生产由 nginx 托管并反代 /api
+```
+
+IDEA：运行配置 `lqedu-console-web (dev)`（npm 类型，支持 Debug）。
+
+## 与底座通信
+
+- 开发期：`/api` 与 `/actuator` 由 umi dev proxy 转发到 `LQEDU_CONSOLE_API_TARGET`（默认 `http://127.0.0.1:8099`）。
+- 生产：nginx 托管 `dist/`，同域反代 `/api` 与 `/actuator` 到 console-api。
+
+## 当前状态
+
+控制台骨架已按 Ant Design Pro 落地：概览页读取 `/api/v1/ping` 与 `/actuator/health`（15s 轮询），
+数据源/中间件/算力节点/任务中心/审计为占位页，按 TD 后续里程碑接入。
+
+## 代码来源
+
+无（新增，基于 Ant Design Pro）
+
+
+## 页面信息架构
+
+- 概览：服务健康、告警、资源摘要。
+- 资源：数据源、中间件、算力节点、存储桶；统一支持新增、编辑、探测、启停。
+- 运维：任务中心、服务目录、审计查询与导出。
+- 所有页面共享 Ant Design Pro 布局；登录页与内容区底部固定展示 LICENSE 署名。

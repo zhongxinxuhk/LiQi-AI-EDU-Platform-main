@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="lqedu-provisioner" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="lqedu-provisioner" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="cn.sec.hn.lqedu.LqeduProvisionerApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/lqedu-platform/compute/lqedu-provisioner" />
+    <option name="VM_PARAMETERS" value="-Dfile.encoding=UTF-8" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

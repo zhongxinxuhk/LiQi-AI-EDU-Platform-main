@@ -1,0 +1,23 @@
+server:
+  port: ${LQEDU_LAB_PORT:8083}
+
+spring:
+  application:
+    name: lqedu-lab
+  config:
+    import:
+      - optional:file:./.env[.properties]
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "business"
+    td: "LQEDU-TD-2026-001"

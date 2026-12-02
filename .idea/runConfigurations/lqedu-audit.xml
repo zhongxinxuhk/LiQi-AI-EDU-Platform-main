@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="lqedu-audit" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="lqedu-audit" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="cn.sec.hn.lqedu.LqeduAuditApplication" />
+    <option name="VM_PARAMETERS" value="-Dfile.encoding=UTF-8" />
+    <option name="WORKING_DIRECTORY" value="file://$PROJECT_DIR$/lqedu-platform/biz/lqedu-audit" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

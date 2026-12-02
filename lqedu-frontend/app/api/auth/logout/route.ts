@@ -21,6 +21,7 @@ export async function POST() {
 
   const cookieStore = await cookies();
   cookieStore.delete("feishu_oauth_state");
+  cookieStore.delete("feishu_oauth_app");
   cookieStore.delete("today_campus_oauth_state");
 
   return NextResponse.json({ success: true, redirectTo: "/login" });

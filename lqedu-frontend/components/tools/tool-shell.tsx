@@ -47,7 +47,7 @@ const badgeStatus: Record<ToolStatusTone, BadgeProps["status"]> = {
 };
 
 export function ToolShell({
-  logoText = "LiQi",
+  logoText = "FORGE AI LAB",
   courseName,
   taskName,
   backHref,

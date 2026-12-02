@@ -1,0 +1,23 @@
+server:
+  port: ${LQEDU_SCHEDULER_PORT:8090}
+
+spring:
+  application:
+    name: lqedu-scheduler
+  config:
+    import:
+      - optional:file:./.env[.properties]
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "compute"
+    td: "LQEDU-TD-2026-001"

@@ -5,6 +5,7 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(360px, 0.95fr) minmax(520px, 1.05fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100dvh;
   overflow: hidden;
   background: #ffffff;
@@ -734,6 +735,45 @@
   font-size: 17px;
 }
 
+.feishuSelectWrap {
+  display: flex;
+  width: min(100%, 320px);
+  flex-direction: column;
+  gap: 8px;
+  margin: -8px 0 26px;
+  text-align: left;
+}
+
+.feishuSelectWrap span {
+  color: oklch(0.44 0.022 285);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.feishuSelectWrap select {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid oklch(0.86 0.012 285);
+  border-radius: 12px;
+  background: #fff;
+  color: oklch(0.24 0.018 285);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.feishuSelectWrap select:focus {
+  border-color: var(--login-accent);
+  box-shadow: 0 0 0 3px oklch(0.91 0.06 300 / 55%);
+}
+
+.feishuOrgHint {
+  margin: -24px 0 26px;
+  color: oklch(0.44 0.022 285);
+  font-size: 14px;
+}
+
 .placeholderPanel {
   display: flex;
   flex: 1;
@@ -804,8 +844,8 @@
 
   .card {
     width: 100%;
-    height: 100dvh;
-    min-height: 0;
+    height: auto;
+    min-height: calc(100dvh - 64px);
     border: 0;
     border-radius: 0;
   }

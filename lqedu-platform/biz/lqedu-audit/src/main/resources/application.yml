@@ -1,0 +1,33 @@
+server:
+  port: ${LQEDU_AUDIT_PORT:8084}
+
+spring:
+  application:
+    name: lqedu-audit
+  config:
+    import:
+      - optional:file:./.env[.properties]
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "business"
+    td: "LQEDU-TD-2026-001"
+  datasource:
+    url: ${LQEDU_DB_URL:jdbc:postgresql://127.0.0.1:7432/lqedu_main}
+    username: ${LQEDU_DB_USERNAME:root}
+    password: ${LQEDU_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+  flyway:
+    enabled: ${LQEDU_FLYWAY_ENABLED:false}
+    locations: classpath:db/migration

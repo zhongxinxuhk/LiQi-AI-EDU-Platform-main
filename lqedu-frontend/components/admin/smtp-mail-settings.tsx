@@ -57,7 +57,7 @@ const defaultConfig: SmtpConfig = {
   configured: false,
   protocol: "smtps",
   fromAddress: "",
-  fromName: "LiQi AI 实训平台",
+  fromName: "FORGE AI LAB 砺器 · 人工智能实验室",
   authEnabled: true,
   starttlsEnabled: false,
   sslEnabled: true,
@@ -387,7 +387,7 @@ export function SmtpMailSettings() {
                   <Input
                     value={editing.fromName ?? ""}
                     onChange={(e) => setEditing({ ...editing, fromName: e.target.value })}
-                    placeholder="LiQi AI 实训平台"
+                    placeholder="FORGE AI LAB 砺器 · 人工智能实验室"
                   />
                 </Field>
                 <Field label="连接超时（毫秒）">

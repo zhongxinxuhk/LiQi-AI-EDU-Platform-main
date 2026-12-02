@@ -1,0 +1,326 @@
+import { authHeaders } from './auth';
+
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...authHeaders(),
+    ...((options.headers as Record<string, string>) || {}),
+  };
+  if (options.body) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(url, { ...options, headers });
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { message?: string }).message || `请求失败（${res.status}）`);
+  }
+  return data as T;
+}
+
+export interface ServiceRow {
+  id: string;
+  code: string;
+  name: string;
+  endpoint: string;
+  protocol: string;
+  port: number;
+  health_path: string;
+  description?: string;
+  enabled: number;
+  state: string;
+  app_version?: string;
+  host?: string;
+  configured: boolean;
+  last_checked_at?: string;
+  last_note?: string;
+}
+
+export interface ServiceTestResult {
+  ok: boolean;
+  statusCode: number;
+  version?: string;
+  latencyMs: number;
+  message: string;
+  endpoint: string;
+}
+
+export const listServices = () => request<ServiceRow[]>('/api/v1/services');
+export const updateServiceHost = (code: string, host: string) =>
+  request<ServiceRow>(`/api/v1/services/${code}`, {
+    method: 'PUT',
+    body: JSON.stringify({ host }),
+  });
+export const testServiceHost = (code: string, host: string) =>
+  request<ServiceTestResult>(`/api/v1/services/${code}/test`, {
+    method: 'POST',
+    body: JSON.stringify({ host }),
+  });
+
+export interface DatasourceRow {
+  id: string;
+  name: string;
+  role: string;
+  engine: string;
+  state: string;
+  host?: string;
+  port?: number;
+  database_name?: string;
+  username?: string;
+  has_password?: boolean;
+  default_schema?: string;
+  pool_min: number;
+  pool_max: number;
+  last_tested_at?: string;
+  last_test_ok?: number;
+  last_test_note?: string;
+}
+
+export interface DatasourceInput {
+  name: string;
+  role: string;
+  engine: string;
+  host?: string;
+  port?: number;
+  databaseName?: string;
+  username?: string;
+  password?: string;
+  poolMin?: number;
+  poolMax?: number;
+  state: string;
+}
+
+export interface DatasourceTestInput {
+  id?: string;
+  engine: string;
+  host?: string;
+  port?: number;
+  databaseName?: string;
+  username?: string;
+  password?: string;
+}
+
+export interface DatasourceTestResult {
+  ok: boolean;
+  message: string;
+  version?: string;
+  latencyMs: number;
+}
+
+export const listDatasources = () => request<DatasourceRow[]>('/api/v1/datasources');
+export const testDatasourceConnection = (body: DatasourceTestInput) =>
+  request<DatasourceTestResult>('/api/v1/datasources/test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const createDatasource = (body: DatasourceInput) =>
+  request<DatasourceRow>('/api/v1/datasources', { method: 'POST', body: JSON.stringify(body) });
+export const updateDatasource = (id: string, body: DatasourceInput) =>
+  request<DatasourceRow>(`/api/v1/datasources/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+export const deleteDatasource = (id: string) =>
+  request<void>(`/api/v1/datasources/${id}`, { method: 'DELETE' });
+export const testDatasource = (id: string) =>
+  request<{ id: string; state: string }>(`/api/v1/datasources/${id}/test`, { method: 'POST' });
+
+export interface MiddlewareRow {
+  id: string;
+  name: string;
+  kind: string;
+  endpoint: string;
+  username?: string;
+  params_json?: string;
+  enabled: number;
+  state: string;
+  has_secret?: boolean;
+  last_checked_at?: string;
+  last_note?: string;
+}
+
+export interface MiddlewareInput {
+  name: string;
+  kind: string;
+  endpoint: string;
+  username?: string;
+  secret?: string;
+  paramsJson?: string;
+  bucket?: string;
+  region?: string;
+  redisDb?: number;
+  rabbitVhost?: string;
+  project?: string;
+  domain?: string;
+  pveCluster?: string;
+  enabled: boolean;
+}
+
+export const listMiddleware = () => request<MiddlewareRow[]>('/api/v1/middleware');
+export const createMiddleware = (body: MiddlewareInput) =>
+  request<MiddlewareRow>('/api/v1/middleware', { method: 'POST', body: JSON.stringify(body) });
+export const updateMiddleware = (id: string, body: MiddlewareInput) =>
+  request<MiddlewareRow>(`/api/v1/middleware/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+export const deleteMiddleware = (id: string) =>
+  request<void>(`/api/v1/middleware/${id}`, { method: 'DELETE' });
+export const probeMiddleware = (id: string) =>
+  request<{ ok: boolean; note: string }>(`/api/v1/middleware/${id}/probe`, { method: 'POST' });
+
+export interface TaskRow {
+  id: string;
+  title?: string;
+  type: string;
+  state: string;
+  progress_current: number;
+  progress_total: number;
+  message?: string;
+  payload_json?: string;
+  error_detail?: string;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+}
+
+export const listTasks = (limit = 30) => request<TaskRow[]>(`/api/v1/tasks?limit=${limit}`);
+export const getTask = (id: string) => request<TaskRow>(`/api/v1/tasks/${id}`);
+
+export interface AuditRow {
+  id: string;
+  actor: string;
+  action: string;
+  target_type: string;
+  target_id?: string;
+  before_json?: string;
+  after_json?: string;
+  ip?: string;
+  request_id?: string;
+  created_at: string;
+}
+
+export const listAudit = (limit = 200) => request<AuditRow[]>(`/api/v1/audit?limit=${limit}`);
+export const getAudit = (id: string) => request<AuditRow>(`/api/v1/audit/${id}`);
+
+export interface IamChannelRow {
+  id: string;
+  name: string;
+  organization?: string;
+  type: string;
+  scene: string;
+  endpoint?: string;
+  client_id?: string;
+  enabled: number;
+  state: string;
+  sync_state?: string;
+  sync_note?: string;
+  synced_at?: string;
+  last_note?: string;
+  last_checked_at?: string;
+  has_secret: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IamChannelInput {
+  name: string;
+  type: string;
+  scene: string;
+  organization?: string;
+  endpoint?: string;
+  clientId?: string;
+  secret?: string;
+  enabled: boolean;
+}
+
+export interface FeishuSyncResult {
+  synced: boolean;
+  app_count: number;
+  message: string;
+}
+
+export const listIamChannels = () => request<IamChannelRow[]>('/api/v1/iam/channels');
+export const createIamChannel = (body: IamChannelInput) =>
+  request<IamChannelRow>('/api/v1/iam/channels', { method: 'POST', body: JSON.stringify(body) });
+export const updateIamChannel = (id: string, body: IamChannelInput) =>
+  request<IamChannelRow>(`/api/v1/iam/channels/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteIamChannel = (id: string) =>
+  request<void>(`/api/v1/iam/channels/${id}`, { method: 'DELETE' });
+export const syncFeishuApps = () =>
+  request<FeishuSyncResult>('/api/v1/iam/channels/feishu/sync', { method: 'POST' });
+
+export interface NotifyChannelRow {
+  id: string;
+  name: string;
+  type: string;
+  scene: string;
+  enabled: number;
+  smtp_host?: string;
+  smtp_port?: number;
+  smtp_username?: string;
+  from_address?: string;
+  from_name?: string;
+  ssl_enabled?: number;
+  starttls_enabled?: number;
+  daily_limit: number;
+  sent_today: number;
+  priority: number;
+  state: string;
+  last_note?: string;
+  last_checked_at?: string;
+  has_secret: boolean;
+  service_ids: string[];
+  service_names: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotifyChannelInput {
+  name: string;
+  type: string;
+  scene: string;
+  enabled: boolean;
+  webhookUrl?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUsername?: string;
+  smtpPassword?: string;
+  fromAddress?: string;
+  fromName?: string;
+  sslEnabled?: boolean;
+  starttlsEnabled?: boolean;
+  dailyLimit?: number;
+  priority?: number;
+  serviceIds: string[];
+}
+
+export interface NotifyPool {
+  service_id: string;
+  service_name: string;
+  email_count: number;
+  total_limit: number;
+  remaining_quota: number;
+  channels: {
+    id: string;
+    name: string;
+    daily_limit: number;
+    sent_today: number;
+    remaining_quota: number;
+    priority: number;
+  }[];
+}
+
+export const listNotifyChannels = () => request<NotifyChannelRow[]>('/api/v1/notifications');
+export const listNotifyPools = () => request<NotifyPool[]>('/api/v1/notifications/pools');
+export const createNotifyChannel = (body: NotifyChannelInput) =>
+  request<NotifyChannelRow>('/api/v1/notifications', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const updateNotifyChannel = (id: string, body: NotifyChannelInput) =>
+  request<NotifyChannelRow>(`/api/v1/notifications/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteNotifyChannel = (id: string) =>
+  request<void>(`/api/v1/notifications/${id}`, { method: 'DELETE' });

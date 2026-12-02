@@ -6,13 +6,34 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
-        <module name="lqeduBack" />
+        <module name="lqedu-console-api" />
+        <module name="lqedu-audit" />
+        <module name="lqedu-lab" />
+        <module name="lqedu-scheduler" />
+        <module name="lqedu-gateway" />
+        <module name="lqedu-node-agent" />
+        <module name="lqedu-provisioner" />
+        <module name="lqedu-iam" />
+        <module name="lqedu-common" />
+        <module name="lqedu-academic" />
       </profile>
     </annotationProcessing>
-    <bytecodeTargetLevel name="TARGET_BYTECODE_VERSION" value="17" />
+    <bytecodeTargetLevel>
+      <module name="lqeduBack" target="17" />
+    </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="lqedu-academic" options="-parameters" />
+      <module name="lqedu-audit" options="-parameters" />
+      <module name="lqedu-common" options="-parameters" />
+      <module name="lqedu-console-api" options="-parameters" />
+      <module name="lqedu-gateway" options="-parameters" />
+      <module name="lqedu-iam" options="-parameters" />
+      <module name="lqedu-lab" options="-parameters" />
+      <module name="lqedu-node-agent" options="-parameters" />
+      <module name="lqedu-provisioner" options="-parameters" />
+      <module name="lqedu-scheduler" options="-parameters" />
       <module name="lqeduBack" options="-parameters" />
     </option>
   </component>

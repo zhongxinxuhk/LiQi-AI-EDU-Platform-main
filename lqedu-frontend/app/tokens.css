@@ -1,5 +1,5 @@
 /* ============================================================
-   LiQi AI EDU · Design Tokens v2
+   FORGE AI LAB · Design Tokens v2
    ------------------------------------------------------------
    替代 globals.css 中的紫色 / 渐变 / 毛玻璃体系。
    引入方式（app/layout.tsx，紧随 globals.css 之后）：
@@ -932,46 +932,4 @@
   .console-nav-icon {
     transition: background-color 150ms ease, color 150ms ease;
   }
-}
-
-/* ============================================================
-   CSS Module 覆写
-   ------------------------------------------------------------
-   3 个 .module.css 自带私有变量与渐变，作用域隔离，
-   全局 token 管不到，需用 :global 穿透。
-   注意：这只是「止血」，彻底方案是把这些文件里的
-   oklch(...) 硬编码色值替换为 var(--lq-*)。
-   ============================================================ */
-
-/* ---------- 登录页 / 注册页 ---------- */
-
-:global(.page) {
-  --login-accent: var(--lq-primary) !important;
-  --login-accent-hover: var(--lq-primary-hover) !important;
-  background: var(--lq-surface) !important;
-  color: var(--lq-text-primary) !important;
-}
-
-:global(.page) :global(.brandPanel h1) {
-  font-family: var(--lq-font-sans) !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.02em !important;
-}
-
-:global(.page) :global(.brandPanel) {
-  border-right-color: var(--lq-border) !important;
-}
-
-:global(.page) :global(.brandText),
-:global(.page) :global(.hint),
-:global(.page) :global(.meta) {
-  color: var(--lq-text-tertiary) !important;
-}
-
-/* ---------- 工具外壳 ---------- */
-
-:global(.toolShell),
-:global(.shell) {
-  background: var(--lq-bg) !important;
-  border-color: var(--lq-border) !important;
 }
