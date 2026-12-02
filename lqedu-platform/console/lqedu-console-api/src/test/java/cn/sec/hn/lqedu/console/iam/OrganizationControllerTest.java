@@ -1,0 +1,257 @@
+package cn.sec.hn.lqedu.console.iam;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 组织、域名、身份源的控制面契约测试 [TD-7.4 / ACR-35]。
+ *
+ * <p>使用独立临时 SQLite 库跑完整 Liquibase 变更；MockMvc 关闭过滤器，
+ * 认证过滤器由 AuthFilter 自己的契约测试覆盖。</p>
+ */
+@SpringBootTest(properties = {
+        "lqedu.middleware.verify-on-startup=false",
+        "lqedu.console.auth.admin-username=test-admin",
+        "lqedu.console.auth.admin-password=test-admin"
+})
+@AutoConfigureMockMvc(addFilters = false)
+class OrganizationControllerTest {
+
+    private static Path database;
+
+    @DynamicPropertySource
+    static void databaseProperties(DynamicPropertyRegistry registry) throws Exception {
+        database = Files.createTempFile("lqedu-org-idp-", ".db");
+        registry.add("spring.datasource.url",
+                () -> "jdbc:sqlite:" + database + "?journal_mode=WAL&foreign_keys=on");
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void organizationDomainAndIdpLifecycle() throws Exception {
+        mockMvc.perform(get("/api/v1/ping"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.schema").value("7"));
+
+        MvcResult created = mockMvc.perform(post("/api/v1/organizations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"HNU","name":"湖南大学","shortName":"湖大",
+                                 "unifiedSocialCreditCode":"12345678901234567X"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("hnu"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andReturn();
+        String orgId = body(created).get("id").asText();
+
+        JsonNode organizations = body(mockMvc.perform(get("/api/v1/organizations"))
+                .andExpect(status().isOk())
+                .andReturn());
+        JsonNode hnu = null;
+        for (JsonNode organization : organizations) {
+            if ("hnu".equals(organization.get("code").asText())) {
+                hnu = organization;
+            }
+        }
+        assertThat(hnu).isNotNull();
+        assertThat(hnu.get("domain_count").asInt()).isZero();
+
+        mockMvc.perform(put("/api/v1/organizations/{id}", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"湖南大学（更新）\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("hnu"))
+                .andExpect(jsonPath("$.name").value("湖南大学（更新）"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        mockMvc.perform(post("/api/v1/organizations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"hnu\",\"name\":\"重复组织\"}"))
+                .andExpect(status().isConflict());
+
+        MvcResult primaryDomain = mockMvc.perform(post("/api/v1/organizations/{id}/domains", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"domain\":\"HNU.EDU.CN\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.domain").value("hnu.edu.cn"))
+                .andExpect(jsonPath("$.is_primary").value(1))
+                .andReturn();
+        String primaryDomainId = body(primaryDomain).get("id").asText();
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/domains", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"domain\":\"hnu.edu.cn\"}"))
+                .andExpect(status().isConflict());
+
+        MvcResult secondaryDomain = mockMvc.perform(post("/api/v1/organizations/{id}/domains", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"domain\":\"cs.hnu.edu.cn\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.is_primary").value(0))
+                .andReturn();
+        String secondaryDomainId = body(secondaryDomain).get("id").asText();
+
+        mockMvc.perform(put("/api/v1/organizations/{id}/domains/{domainId}", orgId, secondaryDomainId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"primary\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.is_primary").value(1));
+
+        mockMvc.perform(get("/api/v1/organizations/{id}/domains", orgId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].domain").value("cs.hnu.edu.cn"))
+                .andExpect(jsonPath("$[1].domain").value("hnu.edu.cn"));
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/idps", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"飞书主应用","type":"FEISHU","clientId":"cli_hnu",
+                                 "secret":"app-secret","config":{"tenantKey":"tenant-hnu"},
+                                 "priority":10}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("FEISHU"))
+                .andExpect(jsonPath("$.is_default").value(1))
+                .andExpect(jsonPath("$.has_secret").value(true))
+                .andExpect(jsonPath("$.secret_cipher").doesNotExist())
+                .andExpect(jsonPath("$.config.tenantKey").value("tenant-hnu"));
+
+        MvcResult oidc = mockMvc.perform(post("/api/v1/organizations/{id}/idps", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"OIDC 备用","type":"OIDC","endpoint":"https://id.example/authorize",
+                                 "clientId":"oidc-client","priority":20}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.is_default").value(0))
+                .andReturn();
+        String oidcId = body(oidc).get("id").asText();
+        mockMvc.perform(put("/api/v1/organizations/{id}/idps/{idpId}", orgId, oidcId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"priority\":5,\"config\":{\"issuer\":\"https://id.example\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.priority").value(5))
+                .andExpect(jsonPath("$.config.issuer").value("https://id.example"));
+
+        String feishuId = body(mockMvc.perform(get("/api/v1/organizations/{id}/idps", orgId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andReturn()).get(0).get("id").asText();
+
+        mockMvc.perform(put("/api/v1/organizations/{id}/idps/{idpId}", orgId, feishuId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false}"))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(delete("/api/v1/organizations/{id}/idps/{idpId}", orgId, feishuId))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/idps/{idpId}/default", orgId, oidcId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.is_default").value(1));
+
+        mockMvc.perform(delete("/api/v1/organizations/{id}/idps/{idpId}", orgId, feishuId))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/organizations/{id}/idps", orgId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(oidcId))
+                .andExpect(jsonPath("$[0].is_default").value(1))
+                .andExpect(jsonPath("$[1].enabled").value(0));
+
+        mockMvc.perform(delete("/api/v1/organizations/{id}/domains/{domainId}", orgId, primaryDomainId))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/organizations/{id}/domains", orgId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].domain").value("cs.hnu.edu.cn"))
+                .andExpect(jsonPath("$[0].is_primary").value(1));
+
+        mockMvc.perform(delete("/api/v1/organizations/{id}", orgId))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/organizations/{id}", orgId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISABLED"));
+    }
+
+    @Test
+    void rejectsInvalidOrganizationAndIdpInput() throws Exception {
+        mockMvc.perform(post("/api/v1/organizations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"中文 code\",\"name\":\"无效\"}"))
+                .andExpect(status().isBadRequest());
+
+        MvcResult org = mockMvc.perform(post("/api/v1/organizations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"test-org\",\"name\":\"测试组织\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String orgId = body(org).get("id").asText();
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/domains", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"domain\":\"not a domain\"}"))
+                .andExpect(status().isBadRequest());
+
+        MvcResult ldap = mockMvc.perform(post("/api/v1/organizations/{id}/idps", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"LDAP\",\"type\":\"LDAP\",\"endpoint\":\"ldap://127.0.0.1:389\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mode").value("FORM"))
+                .andReturn();
+        String ldapId = body(ldap).get("id").asText();
+
+        mockMvc.perform(put("/api/v1/organizations/{id}/idps/{idpId}", orgId, ldapId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isDefault\":false}"))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(put("/api/v1/organizations/{id}/idps/{idpId}", orgId, ldapId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"OIDC\",\"endpoint\":\"https://id.example\","
+                                + "\"clientId\":\"x\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("OIDC"))
+                .andExpect(jsonPath("$.mode").value("REDIRECT"));
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/idps", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"非法默认\",\"type\":\"OIDC\",\"endpoint\":\"https://id.example\","
+                                + "\"clientId\":\"x\",\"enabled\":false,\"isDefault\":true}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/idps", orgId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"配置含密钥\",\"type\":\"OIDC\",\"endpoint\":\"https://id.example\","
+                                + "\"clientId\":\"x\",\"config\":{\"clientSecret\":\"oops\"}}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private JsonNode body(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsByteArray());
+    }
+}
