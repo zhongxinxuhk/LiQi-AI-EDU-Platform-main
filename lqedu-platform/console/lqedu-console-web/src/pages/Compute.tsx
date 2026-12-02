@@ -13,8 +13,7 @@ export default function Compute() {
       usernameLabel="用户名 / Token ID"
       secretLabel="口令 / Token Secret"
       endpointPlaceholder="https://openstack.example.com 或 https://pve.example.com:8006"
-      paramsLabel="项目 / 集群参数（JSON）"
-      paramsPlaceholder='{"project":"demo","domain":"Default","cluster":"lab"}'
+      computeFields
     />
   );
 }

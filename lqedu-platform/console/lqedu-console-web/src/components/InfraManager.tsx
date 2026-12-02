@@ -56,6 +56,33 @@ const readMiddlewareParams = (raw?: string): { redisDb: number; rabbitVhost: str
   }
 };
 
+const readComputeParams = (raw?: string): {
+  project: string;
+  domain: string;
+  pveCluster: string;
+} => {
+  const fallback = { project: '', domain: 'Default', pveCluster: '' };
+  if (!raw) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      project: typeof parsed?.project === 'string' ? parsed.project : '',
+      domain:
+        typeof parsed?.domain === 'string' && parsed.domain.trim() ? parsed.domain : 'Default',
+      pveCluster:
+        typeof parsed?.cluster === 'string'
+          ? parsed.cluster
+          : typeof parsed?.node === 'string'
+            ? parsed.node
+            : '',
+    };
+  } catch {
+    return fallback;
+  }
+};
+
 const readS3Params = (raw?: string): { bucket?: string; region?: string } => {
   const fallback = { bucket: '', region: 'us-east-1' };
   if (!raw) {
@@ -90,6 +117,7 @@ interface InfraManagerProps {
   paramsPlaceholder?: string;
   s3Fields?: boolean;
   middlewareFields?: boolean;
+  computeFields?: boolean;
 }
 
 export default function InfraManager({
@@ -105,13 +133,14 @@ export default function InfraManager({
   paramsPlaceholder,
   s3Fields = false,
   middlewareFields = false,
+  computeFields = false,
 }: InfraManagerProps) {
   const actionRef = useRef<ActionType>();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MiddlewareRow>();
 
   const submit = async (values: MiddlewareInput) => {
-    const { bucket, region, redisDb, rabbitVhost, ...rest } = values;
+    const { bucket, region, redisDb, rabbitVhost, project, domain, pveCluster, ...rest } = values;
     const kind = fixedKind ?? values.kind;
     const payload: MiddlewareInput = {
       ...rest,
@@ -131,7 +160,18 @@ export default function InfraManager({
                   : { db: Number.isInteger(Number(redisDb)) ? Number(redisDb) : 0 },
               ),
             }
-          : {}),
+          : computeFields
+            ? {
+                paramsJson: JSON.stringify(
+                  kind === 'PVE'
+                    ? { ...(pveCluster?.trim() ? { cluster: pveCluster.trim() } : {}) }
+                    : {
+                        ...(project?.trim() ? { project: project.trim() } : {}),
+                        ...(domain?.trim() ? { domain: domain.trim() } : {}),
+                      },
+                ),
+              }
+            : {}),
     };
     const action = editing ? '更新' : '新增';
     const saved = editing
@@ -279,13 +319,16 @@ export default function InfraManager({
                   ? readS3Params(editing.params_json)
                   : middlewareFields
                     ? readMiddlewareParams(editing.params_json)
-                    : { paramsJson: editing.params_json }),
+                    : computeFields
+                      ? readComputeParams(editing.params_json)
+                      : { paramsJson: editing.params_json }),
               }
             : {
                 kind: fixedKind ?? kinds[0]?.value,
                 enabled: true,
                 ...(s3Fields ? { region: 'us-east-1' } : {}),
                 ...(middlewareFields ? { redisDb: 0, rabbitVhost: '/' } : {}),
+                ...(computeFields ? { domain: 'Default' } : {}),
               }
         }
         width={960}
@@ -385,6 +428,73 @@ export default function InfraManager({
                         tooltip="Redis 数据库编号，默认 0"
                       />
                     </div>
+                  )
+                }
+              </ProFormDependency>
+            </>
+          ) : computeFields ? (
+            <>
+              {fixedKind ? null : (
+                <div className="lqedu-field">
+                  <ProFormSelect
+                    name="kind"
+                    label="类型"
+                    options={kinds}
+                    rules={[{ required: true }]}
+                  />
+                </div>
+              )}
+              <div className="lqedu-field">
+                <ProFormSwitch name="enabled" label="启用" />
+              </div>
+              <div className="lqedu-field lqedu-field-span-2">
+                <ProFormText
+                  name="endpoint"
+                  label="地址"
+                  placeholder={endpointPlaceholder}
+                  rules={[{ required: true }]}
+                />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText name="username" label={usernameLabel} />
+              </div>
+              <div className="lqedu-field">
+                <ProFormText.Password
+                  name="secret"
+                  label={secretLabel}
+                  placeholder={editing ? '留空则不修改' : '连接凭据'}
+                />
+              </div>
+              <ProFormDependency name={['kind']}>
+                {({ kind }) =>
+                  kind === 'PVE' ? (
+                    <div className="lqedu-field lqedu-field-span-2">
+                      <ProFormText
+                        name="pveCluster"
+                        label="节点/集群"
+                        placeholder="例如：pve-node-1 或 lab-cluster"
+                        tooltip="PVE 节点名或集群名，用于资源归属"
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="lqedu-field lqedu-field-span-2">
+                        <ProFormText
+                          name="project"
+                          label="项目名"
+                          placeholder="例如：demo"
+                          tooltip="Keystone 项目名，用于限定凭据作用域"
+                        />
+                      </div>
+                      <div className="lqedu-field lqedu-field-span-2">
+                        <ProFormText
+                          name="domain"
+                          label="域名"
+                          placeholder="Default"
+                          tooltip="Keystone 用户所属域名"
+                        />
+                      </div>
+                    </>
                   )
                 }
               </ProFormDependency>
