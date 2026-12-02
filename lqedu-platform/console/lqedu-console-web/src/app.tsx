@@ -1,7 +1,8 @@
 import { LogoutOutlined } from '@ant-design/icons';
 import type { RunTimeLayoutConfig } from '@umijs/max';
-import { history } from '@umijs/max';
+import { history, useLocation } from '@umijs/max';
 import { Button, message, Modal } from 'antd';
+import type { ReactNode } from 'react';
 import TaskPanel from '@/components/TaskPanel';
 import { clearToken, fetchMe, getToken } from '@/services/auth';
 
@@ -9,6 +10,17 @@ export interface InitialState {
   name?: string;
   roles?: string[];
   token?: string;
+}
+
+function ConsoleContent({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const isTaskCenter = pathname === '/tasks' || pathname.startsWith('/tasks/');
+  return (
+    <div style={{ paddingBottom: isTaskCenter ? 0 : 250 }}>
+      {children}
+      {!isTaskCenter && <TaskPanel />}
+    </div>
+  );
 }
 
 export async function getInitialState(): Promise<InitialState> {
@@ -76,11 +88,6 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
         </Button>
       </div>
     ) : null,
-  childrenRender: (children) => (
-    <div style={{ paddingBottom: 250 }}>
-      {children}
-      <TaskPanel />
-    </div>
-  ),
+  childrenRender: (children) => <ConsoleContent>{children}</ConsoleContent>,
   footerRender: () => null,
 });

@@ -1,29 +1,12 @@
-import {
-  CaretDownOutlined,
-  CaretUpOutlined,
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  ClockCircleOutlined,
-  LoadingOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons';
-import { Button, Descriptions, Drawer, Empty, Progress, Tag, Typography } from 'antd';
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { CaretDownOutlined, CaretUpOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Button, Empty, Progress, Tag, Typography } from 'antd';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import TaskDetailDrawer, {
+  taskPercent,
+  taskStateMeta,
+} from '@/components/TaskDetailDrawer';
 import { formatLocalTime } from '@/utils/time';
-import { getTask, listTasks, type TaskRow } from '@/services/platform';
-
-const stateMeta: Record<string, { color: string; text: string; icon: ReactNode }> = {
-  QUEUED: { color: 'default', text: '排队中', icon: <ClockCircleOutlined /> },
-  RUNNING: { color: 'processing', text: '执行中', icon: <LoadingOutlined /> },
-  SUCCEEDED: { color: 'success', text: '成功', icon: <CheckCircleOutlined /> },
-  FAILED: { color: 'error', text: '失败', icon: <CloseCircleOutlined /> },
-  CANCELED: { color: 'default', text: '已取消', icon: <CloseCircleOutlined /> },
-};
-
-function percent(task: TaskRow) {
-  if (!task.progress_total) return task.state === 'SUCCEEDED' ? 100 : 0;
-  return Math.min(100, Math.round((task.progress_current / task.progress_total) * 100));
-}
+import { listTasks, type TaskRow } from '@/services/platform';
 
 export default function TaskPanel() {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
@@ -63,14 +46,6 @@ export default function TaskPanel() {
       window.removeEventListener('resize', update);
     };
   }, []);
-
-  useEffect(() => {
-    if (!detail) return;
-    const timer = window.setInterval(() => {
-      getTask(detail.id).then(setDetail).catch(() => undefined);
-    }, 1500);
-    return () => window.clearInterval(timer);
-  }, [detail?.id]);
 
   const startDrag = (event: MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -173,7 +148,7 @@ export default function TaskPanel() {
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无任务" />
             ) : (
               tasks.map((task) => {
-                const meta = stateMeta[task.state] ?? stateMeta.QUEUED;
+                const meta = taskStateMeta(task.state);
                 return (
                   <div
                     key={task.id}
@@ -201,7 +176,7 @@ export default function TaskPanel() {
                       {meta.text}
                     </Tag>
                     <Progress
-                      percent={percent(task)}
+                      percent={taskPercent(task)}
                       size="small"
                       status={task.state === 'FAILED' ? 'exception' : undefined}
                     />
@@ -216,44 +191,11 @@ export default function TaskPanel() {
         )}
       </div>
 
-      <Drawer
-        title="任务详情"
-        width={480}
+      <TaskDetailDrawer
+        task={detail}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        destroyOnHidden
-      >
-        {detail && (
-          <>
-            <Descriptions column={1} size="small" bordered>
-              <Descriptions.Item label="任务 ID">
-                <Typography.Text copyable>{detail.id}</Typography.Text>
-              </Descriptions.Item>
-              <Descriptions.Item label="任务名称">{detail.title || detail.type}</Descriptions.Item>
-              <Descriptions.Item label="状态">
-                <Tag color={(stateMeta[detail.state] ?? stateMeta.QUEUED).color}>
-                  {(stateMeta[detail.state] ?? stateMeta.QUEUED).text}
-                </Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="执行内容">
-                {detail.message || detail.payload_json || '—'}
-              </Descriptions.Item>
-              <Descriptions.Item label="开始时间">{detail.started_at ? formatLocalTime(detail.started_at) : '未开始'}</Descriptions.Item>
-              <Descriptions.Item label="结束时间">{detail.finished_at ? formatLocalTime(detail.finished_at) : '—'}</Descriptions.Item>
-              {detail.error_detail && (
-                <Descriptions.Item label="错误">{detail.error_detail}</Descriptions.Item>
-              )}
-            </Descriptions>
-            <div style={{ marginTop: 24 }}>
-              <Typography.Text type="secondary">执行进度</Typography.Text>
-              <Progress
-                percent={percent(detail)}
-                status={detail.state === 'FAILED' ? 'exception' : undefined}
-              />
-            </div>
-          </>
-        )}
-      </Drawer>
+      />
     </>
   );
 }
