@@ -167,7 +167,7 @@ function HomeContent() {
   }, []);
 
   return (
-    <div className="relative flex min-h-dvh flex-col bg-background">
+    <div className="relative flex min-h-dvh flex-col bg-background pb-16">
       <header
         className={`fixed top-0 left-0 right-0 z-50 flex h-16 items-center justify-between border-b px-6 transition-all duration-300 lg:px-8 ${
           scrolled
@@ -521,19 +521,51 @@ function HomeContent() {
           className={`mx-auto max-w-4xl text-center transition-all duration-1000 delay-900 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
         >
           <p className="text-sm font-medium tracking-widest text-muted-foreground uppercase">
-            共建单位
+            研发合作单位
           </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-10 sm:flex-row sm:gap-20">
-            <div className="flex flex-col items-center gap-3">
-              <Image
-                src="/xseclogo.png"
-                alt="海口希灵赛斯网络科技有限责任公司"
-                width={160}
-                height={80}
-                className="h-20 w-auto object-contain transition-all duration-300 hover:scale-105 dark:brightness-[2]"
-              />
-              <span className="text-sm text-muted-foreground">海口希灵赛斯网络科技有限责任公司</span>
-            </div>
+          <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-6 sm:grid-cols-3">
+            {[
+              {
+                src: "/sponsor-xiling.png",
+                alt: "海口希灵赛斯网络科技有限责任公司",
+                name: "海口希灵赛斯网络科技有限责任公司",
+                width: 180,
+                height: 60,
+                imageClassName: "h-14 w-auto max-w-[190px]",
+              },
+              {
+                src: "/sponsor-agisec.png",
+                alt: "通用人工智能安全研究院",
+                name: "通用人工智能安全研究院",
+                width: 180,
+                height: 60,
+                imageClassName: "h-14 w-auto max-w-[190px]",
+              },
+              {
+                src: "/sponsor-hncst.png",
+                alt: "海南软件职业技术学院",
+                name: "海南软件职业技术学院",
+                width: 180,
+                height: 40,
+                imageClassName: "h-10 w-auto max-w-[190px]",
+              },
+            ].map((sponsor) => (
+              <div
+                key={sponsor.src}
+                className="flex flex-col items-center gap-3 rounded-2xl border border-border/40 bg-white p-5 shadow-sm"
+              >
+                <div className="flex h-16 w-full items-center justify-center">
+                  <Image
+                    src={sponsor.src}
+                    alt={sponsor.alt}
+                    width={sponsor.width}
+                    height={sponsor.height}
+                    className={`${sponsor.imageClassName} object-contain transition-transform duration-300 hover:scale-105`}
+                  />
+                </div>
+                <span className="text-center text-sm leading-6 text-slate-600">{sponsor.name}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -541,6 +573,18 @@ function HomeContent() {
       <footer className="relative z-10 border-t border-border/30 py-8 text-center">
         <p className="text-xs text-muted-foreground">
           © 2026 LiQi AI — {tCommon("appName")}
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          开发者 XU ZHONGXIN ·{" "}
+          <a
+            className="font-medium text-sky-600 underline underline-offset-2 dark:text-sky-400"
+            href="https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main"
+            target="_blank"
+            rel="noreferrer"
+          >
+            原始仓库
+          </a>{" "}
+          · Source-Available License 1.1
         </p>
       </footer>
     </div>

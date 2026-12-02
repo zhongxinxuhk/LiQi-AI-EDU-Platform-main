@@ -461,3 +461,57 @@ body {
     transform: translateY(0);
   }
 }
+
+/* LICENSE 第 4 条：项目来源与许可证署名（不可隐藏/遮挡/透明化） */
+.lqedu-license-attribution {
+  position: sticky;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 7px 16px;
+  border-top: 1px solid #38bdf8;
+  background: #071a2b;
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.lqedu-license-attribution a {
+  color: #7dd3fc;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.lqedu-license-attribution a:hover {
+  color: #bae6fd;
+}
+
+.lqedu-license-brand {
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.lqedu-license-sep {
+  color: #64748b;
+}
+
+.lqedu-login-page .lqedu-license-attribution {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2147483647;
+}
+
+.lqedu-login-page {
+  padding-bottom: 72px;
+}

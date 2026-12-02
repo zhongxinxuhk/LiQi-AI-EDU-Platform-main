@@ -4,6 +4,7 @@ import { history, useLocation } from '@umijs/max';
 import { Button, message, Modal } from 'antd';
 import type { ReactNode } from 'react';
 import TaskPanel from '@/components/TaskPanel';
+import LicenseAttribution from '@/components/LicenseAttribution';
 import { clearToken, fetchMe, getToken } from '@/services/auth';
 
 export interface InitialState {
@@ -89,5 +90,5 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
       </div>
     ) : null,
   childrenRender: (children) => <ConsoleContent>{children}</ConsoleContent>,
-  footerRender: () => null,
+  footerRender: () => <LicenseAttribution />,
 });

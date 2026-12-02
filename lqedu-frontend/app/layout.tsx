@@ -6,6 +6,7 @@ import "./globals.css";
 import "./tokens.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { NavigationProgress } from "@/components/navigation/navigation-progress";
+import { LicenseAttributionGate } from "@/components/legal/license-attribution-gate";
 
 // 修复：原DM_Sans 不含中文字形，中文全部回退到系统字体。
 // 现改为 Inter（拉丁/数字）+ 系统中文字体栈，中文由 PingFang SC / Noto Sans SC 承接。
@@ -48,6 +49,7 @@ export default function RootLayout({
           <ThemeProvider>
             <NavigationProgress />
             {children}
+            <LicenseAttributionGate />
           </ThemeProvider>
         </AntdRegistry>
       </body>

@@ -149,7 +149,7 @@ export function RoleSelection({
 
   return (
     <main
-      className="role-login-page flex min-h-dvh items-center overflow-x-hidden px-5 py-6 sm:px-8 lg:px-10"
+      className="role-login-page flex min-h-dvh items-center overflow-x-hidden px-5 py-6 pb-20 sm:px-8 lg:px-10"
       data-transitioning={pendingRole !== null}
     >
       <section className="role-login-shell mx-auto grid w-full max-w-6xl items-stretch gap-5 lg:grid-cols-[0.88fr_1.12fr]">

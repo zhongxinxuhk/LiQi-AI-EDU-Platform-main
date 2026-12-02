@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { QRCode } from "antd";
 import { ArrowLeft, Eye, EyeOff, Home, LoaderCircle, Monitor, QrCode, ShieldCheck, UserRound } from "lucide-react";
 import { FeishuIcon, ChaoxingIcon, TodayCampusIcon } from "@/components/auth/provider-icons";
+import { LicenseAttribution } from "@/components/legal/license-attribution";
 import {
   createSecureLoginEnvelope,
   fetchAuthChallenge,
@@ -443,6 +444,7 @@ export function UniversityLogin({
           )}
         </section>
       </main>
+      <LicenseAttribution variant="login" />
     </div>
   );
 }

@@ -16,6 +16,6 @@ ${AnsiColor.BRIGHT_CYAN}
 ${AnsiColor.BRIGHT_BLACK}
   -----------------------------------------------------------------------------------
   (c) 2025-2026 sec.hn.cn x agisec.ac.cn
-  LiQi AI EDU Platform · Non-Commercial License 1.0 · 商业使用须事先取得书面授权
+  LiQi AI EDU Platform · Source-Available License 1.1 · 商业与对外服务须书面授权
   -----------------------------------------------------------------------------------
 ${AnsiColor.DEFAULT}
