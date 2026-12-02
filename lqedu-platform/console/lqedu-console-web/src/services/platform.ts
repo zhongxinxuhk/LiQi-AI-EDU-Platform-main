@@ -182,3 +182,132 @@ export interface TaskRow {
 
 export const listTasks = (limit = 30) => request<TaskRow[]>(`/api/v1/tasks?limit=${limit}`);
 export const getTask = (id: string) => request<TaskRow>(`/api/v1/tasks/${id}`);
+
+export interface AuditRow {
+  id: string;
+  actor: string;
+  action: string;
+  target_type: string;
+  target_id?: string;
+  before_json?: string;
+  after_json?: string;
+  ip?: string;
+  request_id?: string;
+  created_at: string;
+}
+
+export const listAudit = (limit = 200) => request<AuditRow[]>(`/api/v1/audit?limit=${limit}`);
+export const getAudit = (id: string) => request<AuditRow>(`/api/v1/audit/${id}`);
+
+export interface IamChannelRow {
+  id: string;
+  name: string;
+  type: string;
+  scene: string;
+  endpoint?: string;
+  client_id?: string;
+  enabled: number;
+  state: string;
+  last_note?: string;
+  last_checked_at?: string;
+  has_secret: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IamChannelInput {
+  name: string;
+  type: string;
+  scene: string;
+  endpoint: string;
+  clientId?: string;
+  secret?: string;
+  enabled: boolean;
+}
+
+export const listIamChannels = () => request<IamChannelRow[]>('/api/v1/iam/channels');
+export const createIamChannel = (body: IamChannelInput) =>
+  request<IamChannelRow>('/api/v1/iam/channels', { method: 'POST', body: JSON.stringify(body) });
+export const updateIamChannel = (id: string, body: IamChannelInput) =>
+  request<IamChannelRow>(`/api/v1/iam/channels/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteIamChannel = (id: string) =>
+  request<void>(`/api/v1/iam/channels/${id}`, { method: 'DELETE' });
+
+export interface NotifyChannelRow {
+  id: string;
+  name: string;
+  type: string;
+  scene: string;
+  enabled: number;
+  smtp_host?: string;
+  smtp_port?: number;
+  smtp_username?: string;
+  from_address?: string;
+  from_name?: string;
+  ssl_enabled?: number;
+  starttls_enabled?: number;
+  daily_limit: number;
+  sent_today: number;
+  priority: number;
+  state: string;
+  last_note?: string;
+  last_checked_at?: string;
+  has_secret: boolean;
+  service_ids: string[];
+  service_names: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotifyChannelInput {
+  name: string;
+  type: string;
+  scene: string;
+  enabled: boolean;
+  webhookUrl?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUsername?: string;
+  smtpPassword?: string;
+  fromAddress?: string;
+  fromName?: string;
+  sslEnabled?: boolean;
+  starttlsEnabled?: boolean;
+  dailyLimit?: number;
+  priority?: number;
+  serviceIds: string[];
+}
+
+export interface NotifyPool {
+  service_id: string;
+  service_name: string;
+  email_count: number;
+  total_limit: number;
+  remaining_quota: number;
+  channels: {
+    id: string;
+    name: string;
+    daily_limit: number;
+    sent_today: number;
+    remaining_quota: number;
+    priority: number;
+  }[];
+}
+
+export const listNotifyChannels = () => request<NotifyChannelRow[]>('/api/v1/notifications');
+export const listNotifyPools = () => request<NotifyPool[]>('/api/v1/notifications/pools');
+export const createNotifyChannel = (body: NotifyChannelInput) =>
+  request<NotifyChannelRow>('/api/v1/notifications', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const updateNotifyChannel = (id: string, body: NotifyChannelInput) =>
+  request<NotifyChannelRow>(`/api/v1/notifications/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteNotifyChannel = (id: string) =>
+  request<void>(`/api/v1/notifications/${id}`, { method: 'DELETE' });

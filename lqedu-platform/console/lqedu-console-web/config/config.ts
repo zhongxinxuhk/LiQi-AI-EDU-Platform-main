@@ -44,6 +44,8 @@ export default defineConfig({
     },
     { name: '概览', path: '/welcome', component: './Welcome', icon: 'DashboardOutlined' },
     { name: '服务项', path: '/services', component: './Services', icon: 'ApiOutlined' },
+    { name: 'IAM 渠道', path: '/iam', component: './IamChannels', icon: 'SafetyCertificateOutlined' },
+    { name: '通知管理', path: '/notifications', component: './Notifications', icon: 'BellOutlined' },
     { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },
     { name: '中间件', path: '/middleware', component: './Middleware', icon: 'ClusterOutlined' },
     { name: '算力节点', path: '/compute', component: './Compute', icon: 'CloudServerOutlined' },

@@ -44,6 +44,7 @@ public class AuthFilter extends OncePerRequestFilter {
             response.getWriter().write("{\"message\":\"未登录或登录已过期\"}");
             return;
         }
+        request.setAttribute("lqedu.actor", auth.subject(token));
         chain.doFilter(request, response);
     }
 }

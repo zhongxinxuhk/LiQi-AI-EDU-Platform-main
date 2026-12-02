@@ -171,7 +171,7 @@
 | `lqedu-scheduler` | 8090 / 9090 | 作业受理、队列、放置、预约、借用、抢占 | PG `sched` + Redis | gateway + MQ | P6 |
 | `lqedu-provisioner` | 8091 | 环境供给、镜像预热、产物回收 | 无（幂等 + 事件） | scheduler | P6 |
 | `lqedu-node-agent` | 9100 | 节点资源采集、容器/VM 执行、日志流 | 本地文件 | provisioner | P6 |
-| `lqedu-console-api` | 8099 | 配置、数据源、中间件、任务、注册、监控 | **SQLite `sys.db`** | console-web | **P1** |
+| `lqedu-console-api` | 8099 | 配置、数据源、中间件、任务、注册、监控、IAM 渠道、通知、审计 | **SQLite `sys.db`** | console-web | **P1** |
 | `lqedu-console-web` | 8088(nginx) | 运维控制台 SPA | 无 | — | **P4** |
 
 ### 4.2 依赖规则
@@ -803,10 +803,12 @@ SUBMITTED → QUEUED → PLACED → PROVISIONING → RUNNING → (PAUSED) → FI
 | UI-12 | 计算资源 | 加速卡型号 | κ 系数标定 |
 | UI-13 | 服务目录 | 服务/实例/依赖/漂移 | 契约 diff、拓扑 |
 | UI-13a | 服务目录 | 服务项 | 固定 11 项、预置协议/端口、仅填主机地址、保存即探测、15s 健康监控；单屏展示不滚动 |
+| UI-13b | IAM | IAM 渠道 | 新增/编辑/删除飞书、企业微信、LDAP、OIDC、SAML 渠道；渠道名、类型、应用场景、服务地址、应用 ID/Client ID、密钥均为普通输入；密钥 SM4-GCM 加密，修改留空保留原值 |
+| UI-13c | 通知 | 通知管理 | 飞书 WebHook / SMTP 邮件服务新增、编辑、删除；分配服务可多选、应用场景可分；同一服务绑定两个以上邮件账号时自动组成邮件资源池，汇总每日额度与剩余额度，按优先级选用 |
 | UI-14 | 任务 | 任务中心 | 全页任务中心（统计、状态筛选、搜索、最近 100 条）+ 底部可拖拽面板、2s 轮询、右侧详情抽屉（ID/类型/名称/内容/耗时/进度） |
 | UI-15 | 任务 | 队列配置 | 并发度、启用/暂停队列 |
 | UI-16 | 告警 | 规则/事件/SLO | 规则编辑、ACK、静默 |
-| UI-17 | 审计 | 操作日志 | before/after diff |
+| UI-17 | 审计 | 操作日志 | 最近 300 条只追加记录；统计/搜索/对象类型筛选；详情展示操作人、来源 IP、请求 ID 与 before/after 字段差异；覆盖 IAM、通知、中间件、数据源、服务地址写操作 |
 | UI-18 | 系统 | 账号/角色/密钥轮换/备份恢复 | 口令轮换、密钥版本 |
 
 ### 8.5 交互规范
@@ -1223,6 +1225,60 @@ CREATE TABLE sys_operation_log (
   created_at  TEXT NOT NULL
 );
 CREATE INDEX ix_oplog_time ON sys_operation_log(created_at);
+
+CREATE TABLE sys_iam_channel (
+  id              TEXT PRIMARY KEY,
+  name            TEXT NOT NULL UNIQUE,
+  type            TEXT NOT NULL CHECK (type IN ('FEISHU','WECOM','LDAP','OIDC','SAML')),
+  scene           TEXT NOT NULL DEFAULT 'LOGIN',
+  endpoint        TEXT,
+  client_id       TEXT,
+  secret_cipher   TEXT,
+  enabled         INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
+  state           TEXT NOT NULL DEFAULT 'UNKNOWN'
+                  CHECK (state IN ('UNKNOWN','READY','DISABLED')),
+  last_note       TEXT,
+  last_checked_at TEXT,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL,
+  version         INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE sys_notify_channel (
+  id                   TEXT PRIMARY KEY,
+  name                 TEXT NOT NULL UNIQUE,
+  type                 TEXT NOT NULL CHECK (type IN ('FEISHU_WEBHOOK','EMAIL')),
+  scene                TEXT NOT NULL DEFAULT 'GENERAL',
+  enabled              INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
+  webhook_cipher       TEXT,
+  smtp_host            TEXT,
+  smtp_port            INTEGER,
+  smtp_username        TEXT,
+  smtp_password_cipher TEXT,
+  from_address         TEXT,
+  from_name            TEXT,
+  ssl_enabled          INTEGER NOT NULL DEFAULT 1 CHECK (ssl_enabled IN (0,1)),
+  starttls_enabled     INTEGER NOT NULL DEFAULT 0 CHECK (starttls_enabled IN (0,1)),
+  daily_limit          INTEGER NOT NULL DEFAULT 400,
+  sent_today           INTEGER NOT NULL DEFAULT 0,
+  priority             INTEGER NOT NULL DEFAULT 100,
+  state                TEXT NOT NULL DEFAULT 'READY'
+                       CHECK (state IN ('UNKNOWN','READY','DISABLED')),
+  last_note            TEXT,
+  last_checked_at      TEXT,
+  created_at           TEXT NOT NULL,
+  updated_at           TEXT NOT NULL,
+  version              INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE sys_notify_binding (
+  id         TEXT PRIMARY KEY,
+  channel_id TEXT NOT NULL REFERENCES sys_notify_channel(id) ON DELETE CASCADE,
+  service_id TEXT NOT NULL REFERENCES sys_service(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  UNIQUE (channel_id, service_id)
+);
+CREATE INDEX ix_notify_binding_service ON sys_notify_binding(service_id);
 ```
 
 > 省略 `sys_alert_rule` / `sys_alert_event` / `sys_slo` / `sys_setting` / `sys_service_dependency` 的完整列定义，字段见 §10.1 与 §5.7，P4 落地时补齐。
