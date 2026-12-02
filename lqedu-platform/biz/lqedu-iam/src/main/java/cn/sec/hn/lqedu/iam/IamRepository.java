@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.iam;
 
 import cn.sec.hn.lqedu.common.dto.AuthRole;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,9 +21,13 @@ import java.util.UUID;
 @Repository
 public class IamRepository {
     private final JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate userJdbcTemplate;
 
-    public IamRepository(JdbcTemplate jdbcTemplate) {
+    public IamRepository(
+            JdbcTemplate jdbcTemplate,
+            @Qualifier("iamUserJdbcTemplate") JdbcTemplate userJdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+        this.userJdbcTemplate = userJdbcTemplate;
     }
 
     public Optional<UserRecord> findUserByUsername(String username) {
@@ -122,7 +127,7 @@ public class IamRepository {
             String departmentInfo
     ) {
         UUID id = UUID.randomUUID();
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO app_user (
                     id, username, password_hash, password_salt, password_algo, password_subject,
                     display_name_zh, display_name_en, avatar_url, mobile, email, department_info
@@ -142,7 +147,7 @@ public class IamRepository {
             String email,
             String departmentInfo
     ) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 UPDATE app_user
                    SET display_name_zh = ?,
                        display_name_en = ?,
@@ -166,7 +171,7 @@ public class IamRepository {
             String email,
             String departmentInfo
     ) {
-        int updated = jdbcTemplate.update("""
+        int updated = userJdbcTemplate.update("""
                 UPDATE app_user
                    SET username = ?,
                        display_name_zh = ?,
@@ -206,7 +211,7 @@ public class IamRepository {
         String where = buildUserFilterWhere(query, queryType, role, status, unit, collegeName, majorName, args);
         args.add(limit);
         args.add(offset);
-        return jdbcTemplate.query("""
+        return userJdbcTemplate.query("""
                 SELECT id, username, password_hash, password_salt, password_algo, password_subject,
                        display_name_zh, display_name_en, avatar_url, mobile, email,
                        department_info, status
@@ -229,7 +234,7 @@ public class IamRepository {
     ) {
         ArrayList<Object> args = new ArrayList<>();
         String where = buildUserFilterWhere(query, queryType, role, status, unit, collegeName, majorName, args);
-        Long total = jdbcTemplate.queryForObject("""
+        Long total = userJdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                   FROM app_user u
                   LEFT JOIN app_user_profile p ON p.user_id = u.id
@@ -238,7 +243,7 @@ public class IamRepository {
     }
 
     public Optional<UserRecord> updateUserStatus(UUID id, String status) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 UPDATE app_user
                    SET status = ?,
                        updated_at = NOW()
@@ -248,7 +253,7 @@ public class IamRepository {
     }
 
     public void ensureRole(UUID userId, AuthRole role) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO app_user_role (user_id, role)
                 VALUES (?, ?)
                 ON CONFLICT (user_id, role) DO NOTHING
@@ -256,7 +261,7 @@ public class IamRepository {
     }
 
     public void ensureUserOrg(UUID userId, UUID organizationId, String memberNo) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO iam_user_org(user_id, organization_id, member_no, status)
                 VALUES (?, ?, ?, 'ACTIVE')
                 ON CONFLICT (user_id, organization_id) DO UPDATE
@@ -270,7 +275,7 @@ public class IamRepository {
         if (role == null) {
             return;
         }
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO iam_user_org_role(user_id, organization_id, role)
                 VALUES (?, ?, ?)
                 ON CONFLICT (user_id, organization_id, role) DO NOTHING
@@ -278,14 +283,14 @@ public class IamRepository {
     }
 
     public void replaceRoles(UUID userId, List<AuthRole> roles) {
-        jdbcTemplate.update("DELETE FROM app_user_role WHERE user_id = ?", userId);
+        userJdbcTemplate.update("DELETE FROM app_user_role WHERE user_id = ?", userId);
         for (AuthRole role : roles) {
             ensureRole(userId, role);
         }
     }
 
     public long countAdmins() {
-        Long total = jdbcTemplate.queryForObject("""
+        Long total = userJdbcTemplate.queryForObject("""
                 SELECT COUNT(DISTINCT user_id)
                   FROM app_user_role
                  WHERE role = 'admin'
@@ -294,7 +299,7 @@ public class IamRepository {
     }
 
     public void updatePassword(UUID userId, String passwordHash, String passwordSalt, String passwordAlgo, String passwordSubject) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 UPDATE app_user
                    SET password_hash = ?,
                        password_salt = ?,
@@ -306,11 +311,11 @@ public class IamRepository {
     }
 
     public void deleteUser(UUID userId) {
-        jdbcTemplate.update("DELETE FROM app_user WHERE id = ?", userId);
+        userJdbcTemplate.update("DELETE FROM app_user WHERE id = ?", userId);
     }
 
     public List<AuthRole> findRoles(UUID userId) {
-        return jdbcTemplate.query("""
+        return userJdbcTemplate.query("""
                 SELECT role
                   FROM app_user_role
                  WHERE user_id = ?
@@ -319,7 +324,7 @@ public class IamRepository {
     }
 
     public List<ExternalIdentityRecord> findExternalIdentities(UUID userId) {
-        return jdbcTemplate.query("""
+        return userJdbcTemplate.query("""
                 SELECT id, user_id, provider, external_subject_id, provider_user_id,
                        open_id, union_id, tenant_key, employee_no, display_label, status
                   FROM external_identity
@@ -330,7 +335,7 @@ public class IamRepository {
 
     public Optional<UserProfileRecord> findUserProfile(UUID userId) {
         try {
-            return Optional.ofNullable(jdbcTemplate.queryForObject("""
+            return Optional.ofNullable(userJdbcTemplate.queryForObject("""
                     SELECT user_id, identity_number, school_name, college_name, major_name, active_identity_id
                       FROM app_user_profile
                      WHERE user_id = ?
@@ -342,7 +347,7 @@ public class IamRepository {
 
     public List<ExternalIdentityProfileRecord> findExternalIdentityProfiles(UUID userId) {
         try {
-            return jdbcTemplate.query("""
+            return userJdbcTemplate.query("""
                     SELECT p.identity_id, p.identity_number, p.school_name, p.college_name, p.major_name
                       FROM external_identity_profile p
                       JOIN external_identity e ON e.id = p.identity_id
@@ -361,7 +366,7 @@ public class IamRepository {
             String majorName,
             String activeIdentityId
     ) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO app_user_profile (
                     user_id, identity_number, school_name, college_name, major_name, active_identity_id
                 ) VALUES (?, ?, ?, ?, ?, ?)
@@ -376,7 +381,7 @@ public class IamRepository {
     }
 
     public boolean externalIdentityBelongsToUser(UUID userId, UUID identityId) {
-        Boolean exists = jdbcTemplate.queryForObject("""
+        Boolean exists = userJdbcTemplate.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1 FROM external_identity
                      WHERE id = ?
@@ -398,7 +403,7 @@ public class IamRepository {
         if (!externalIdentityBelongsToUser(userId, identityId)) {
             return;
         }
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO external_identity_profile (
                     identity_id, identity_number, school_name, college_name, major_name
                 ) VALUES (?, ?, ?, ?, ?)
@@ -644,7 +649,7 @@ public class IamRepository {
             String codeSalt,
             OffsetDateTime expiresAt
     ) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO iam_email_verification_code (
                     id, email, purpose, code_hash, code_salt, expires_at
                 ) VALUES (?, ?, ?, ?, ?, ?)
@@ -653,7 +658,7 @@ public class IamRepository {
 
     public Optional<EmailVerificationRecord> findLatestUsableEmailVerification(String email, String purpose) {
         try {
-            return Optional.ofNullable(jdbcTemplate.queryForObject("""
+            return Optional.ofNullable(userJdbcTemplate.queryForObject("""
                     SELECT id, email, purpose, code_hash, code_salt, attempts, sent_at, expires_at, consumed_at
                       FROM iam_email_verification_code
                      WHERE email = ?
@@ -669,7 +674,7 @@ public class IamRepository {
     }
 
     public boolean existsRecentEmailVerification(String email, String purpose, int seconds) {
-        Boolean exists = jdbcTemplate.queryForObject("""
+        Boolean exists = userJdbcTemplate.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1
                       FROM iam_email_verification_code
@@ -682,7 +687,7 @@ public class IamRepository {
     }
 
     public long countRecentEmailVerification(String email, String purpose, int seconds) {
-        Long total = jdbcTemplate.queryForObject("""
+        Long total = userJdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                   FROM iam_email_verification_code
                  WHERE email = ?
@@ -693,7 +698,7 @@ public class IamRepository {
     }
 
     public void incrementEmailVerificationAttempts(UUID id) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 UPDATE iam_email_verification_code
                    SET attempts = attempts + 1
                  WHERE id = ?
@@ -701,7 +706,7 @@ public class IamRepository {
     }
 
     public void consumeEmailVerificationCode(UUID id) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 UPDATE iam_email_verification_code
                    SET consumed_at = NOW()
                  WHERE id = ?
@@ -718,7 +723,7 @@ public class IamRepository {
             String employeeNo,
             String rawProfileJson
     ) {
-        jdbcTemplate.update("""
+        userJdbcTemplate.update("""
                 INSERT INTO feishu_identity (
                     user_id, open_id, union_id, feishu_user_id, tenant_key, employee_no, raw_profile
                 ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)
@@ -748,7 +753,7 @@ public class IamRepository {
             String rawProfileJson
     ) {
         UUID id = UUID.randomUUID();
-        return jdbcTemplate.queryForObject("""
+        return userJdbcTemplate.queryForObject("""
                 INSERT INTO external_identity (
                     id, user_id, organization_id, idp_id, provider, external_subject_id,
                     provider_user_id, open_id, union_id, tenant_key, employee_no,
@@ -786,7 +791,7 @@ public class IamRepository {
             String rawProfileJson
     ) {
         UUID id = UUID.randomUUID();
-        return jdbcTemplate.queryForObject("""
+        return userJdbcTemplate.queryForObject("""
                 INSERT INTO external_identity (
                     id, user_id, provider, external_subject_id, provider_user_id,
                     open_id, union_id, tenant_key, employee_no, display_label, raw_profile, status
@@ -810,7 +815,7 @@ public class IamRepository {
     }
 
     public boolean unbindExternalIdentity(UUID userId, UUID identityId) {
-        int updated = jdbcTemplate.update("""
+        int updated = userJdbcTemplate.update("""
                 UPDATE external_identity
                    SET status = 'UNBOUND',
                        updated_at = NOW()
@@ -918,7 +923,7 @@ public class IamRepository {
 
     private Optional<UserRecord> queryUser(String sql, Object... args) {
         try {
-            return Optional.ofNullable(jdbcTemplate.queryForObject(sql, this::mapUser, args));
+            return Optional.ofNullable(userJdbcTemplate.queryForObject(sql, this::mapUser, args));
         } catch (EmptyResultDataAccessException ignored) {
             return Optional.empty();
         }

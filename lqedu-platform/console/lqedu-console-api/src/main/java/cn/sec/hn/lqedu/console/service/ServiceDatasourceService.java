@@ -68,6 +68,24 @@ public class ServiceDatasourceService {
         return result;
     }
 
+    public Map<String, Object> selfCheck(String serviceCode) {
+        requireIam(serviceCode);
+        return client.selfCheck();
+    }
+
+    public Map<String, Object> runtime(String serviceCode) {
+        requireIam(serviceCode);
+        return client.runtime();
+    }
+
+    private void requireIam(String serviceCode) {
+        requireService(serviceCode);
+        if (!"iam".equals(serviceCode)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "当前仅 IAM 服务已接入数据源注册/运行期自检端点");
+        }
+    }
+
     public List<Map<String, Object>> summary(String serviceCode) {
         return jdbc.queryForList("""
                 SELECT b.id, b.datasource_id, b.role, b.schema_name, b.sync_state, b.sync_note,
@@ -83,11 +101,7 @@ public class ServiceDatasourceService {
     @Transactional
     public Map<String, Object> save(String serviceCode, AssignmentRequest request,
                                     HttpServletRequest http) {
-        requireService(serviceCode);
-        if (!"iam".equals(serviceCode)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "当前仅 IAM 服务已接入数据源注册端点；其他服务需先实现 /api/admin/datasources");
-        }
+        requireIam(serviceCode);
         List<AssignmentItem> items = request == null || request.datasources() == null
                 ? List.of() : request.datasources();
         if (items.size() > 2) {
@@ -157,22 +171,34 @@ public class ServiceDatasourceService {
         Map<String, Object> after = get(serviceCode);
         audit.record(http, "SERVICE_DATASOURCE_ASSIGN", "SERVICE", serviceCode, before, after);
 
-        if (!items.isEmpty()) {
-            String taskId = createTask(serviceCode, before);
-            Runnable work = () -> provision(taskId, serviceCode, before);
-            if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-                org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                        new org.springframework.transaction.support.TransactionSynchronization() {
-                            @Override
-                            public void afterCommit() {
-                                executor.submit(work);
-                            }
-                        });
-            } else {
-                executor.submit(work);
-            }
+        String taskId = createTask(serviceCode, before);
+        Runnable work = items.isEmpty()
+                ? () -> resetRuntime(taskId, serviceCode)
+                : () -> provision(taskId, serviceCode, before);
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            executor.submit(work);
+                        }
+                    });
+        } else {
+            executor.submit(work);
         }
         return after;
+    }
+
+    private void resetRuntime(String taskId, String serviceCode) {
+        updateTask(taskId, "RUNNING", 30, "正在解除 IAM 运行期数据源", null);
+        try {
+            Map<String, Object> result = client.reset();
+            String message = result == null ? "IAM 已恢复默认数据源"
+                    : String.valueOf(result.getOrDefault("message", "IAM 已恢复默认数据源"));
+            updateTask(taskId, "SUCCEEDED", 100, message, null);
+        } catch (Exception exception) {
+            updateTask(taskId, "FAILED", 100, "解除运行期数据源失败", truncate(rootMessage(exception)));
+        }
     }
 
     private void provision(String taskId, String serviceCode, List<Map<String, Object>> before) {
@@ -203,8 +229,8 @@ public class ServiceDatasourceService {
             }
             updateTask(taskId, "SUCCEEDED", 100,
                     migrationSources.isEmpty()
-                            ? "已完成 " + nodes.size() + " 个数据源的建表与自检"
-                            : "已完成 " + nodes.size() + " 个数据源的建表与自检，并迁移旧主库数据", null);
+                            ? "已完成 " + nodes.size() + " 个数据源的建表、自检与运行期切换"
+                            : "已完成 " + nodes.size() + " 个数据源的建表、自检、旧主库迁移与运行期切换", null);
             markBindings(serviceCode, result.nodes());
         } catch (Exception exception) {
             String note = truncate(rootMessage(exception));
@@ -436,15 +462,55 @@ public class ServiceDatasourceService {
             this.password = password;
         }
 
+        public Map<String, Object> selfCheck() {
+            return post("/api/admin/iam/datasources/self-check");
+        }
+
+        public Map<String, Object> runtime() {
+            return get("/api/admin/iam/datasources/runtime");
+        }
+
+        public Map<String, Object> reset() {
+            Map<String, Object> response = restClient.delete()
+                    .uri(adminUrl + "/api/admin/iam/datasources")
+                    .headers(headers -> basicAuth(headers))
+                    .retrieve()
+                    .body(new org.springframework.core.ParameterizedTypeReference<>() {
+                    });
+            return response == null ? Map.of() : response;
+        }
+
+        private Map<String, Object> post(String path) {
+            Map<String, Object> response = restClient.post()
+                    .uri(adminUrl + path)
+                    .headers(headers -> basicAuth(headers))
+                    .retrieve()
+                    .body(new org.springframework.core.ParameterizedTypeReference<>() {
+                    });
+            return response == null ? Map.of() : response;
+        }
+
+        private Map<String, Object> get(String path) {
+            Map<String, Object> response = restClient.get()
+                    .uri(adminUrl + path)
+                    .headers(headers -> basicAuth(headers))
+                    .retrieve()
+                    .body(new org.springframework.core.ParameterizedTypeReference<>() {
+                    });
+            return response == null ? Map.of() : response;
+        }
+
+        private void basicAuth(org.springframework.http.HttpHeaders headers) {
+            if (username != null && !username.isBlank() && password != null && !password.isBlank()) {
+                headers.setBasicAuth(username, password);
+            }
+        }
+
         public Result register(Map<String, Object> payload) {
             Map<String, Object> response = restClient.put()
                     .uri(adminUrl + "/api/admin/iam/datasources")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .headers(headers -> {
-                        if (username != null && !username.isBlank() && password != null && !password.isBlank()) {
-                            headers.setBasicAuth(username, password);
-                        }
-                    })
+                    .headers(this::basicAuth)
                     .body(payload)
                     .retrieve()
                     .body(new org.springframework.core.ParameterizedTypeReference<>() {

@@ -1,7 +1,9 @@
 package cn.sec.hn.lqedu.iam;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
+import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -34,6 +36,16 @@ public class IamDatasourceProvisioner {
     private static final List<String> ENGINES = List.of("POSTGRESQL", "KINGBASE");
     private static final List<String> ROLES = List.of("PRIMARY", "STANDBY");
 
+    private final DataSource defaultDataSource;
+    private final IamUserDataSource userDataSource;
+
+    public IamDatasourceProvisioner(
+            @Qualifier("iamDefaultDataSource") DataSource defaultDataSource,
+            IamUserDataSource userDataSource) {
+        this.defaultDataSource = defaultDataSource;
+        this.userDataSource = userDataSource;
+    }
+
     public Map<String, Object> provision(Assignment assignment) {
         if (assignment == null || assignment.serviceCode() == null
                 || !assignment.serviceCode().matches("[a-z0-9][a-z0-9_-]{0,63}")) {
@@ -64,28 +76,39 @@ public class IamDatasourceProvisioner {
         boolean ok = results.stream().allMatch(item -> Boolean.TRUE.equals(item.get("ok")));
         Map<String, Object> migration = migrate(assignment, schema, results);
         boolean migrationOk = Boolean.TRUE.equals(migration.get("ok"));
+        Map<String, Object> standbySeed = migrationOk
+                ? seedStandby(assignment, schema, results) : Map.of("ok", false, "message", "迁移未完成，跳过备库同步");
+        Map<String, Object> runtime = new LinkedHashMap<>();
+        boolean runtimeOk = false;
+        if (ok && migrationOk) {
+            runtime = configureRuntime(assignment, results);
+            runtimeOk = Boolean.TRUE.equals(runtime.get("ok"));
+        } else {
+            runtime.put("ok", false);
+            runtime.put("message", !ok
+                    ? "部分数据源建表或自检失败，保持当前运行数据源"
+                    : "旧数据迁移失败，保持当前运行数据源");
+            runtime.put("status", userDataSource.status());
+        }
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("ok", ok && migrationOk);
+        response.put("ok", ok && migrationOk && runtimeOk);
         response.put("serviceCode", assignment.serviceCode());
         response.put("schemaName", schema);
         response.put("message", !ok
                 ? "部分数据源建表或自检失败"
-                : (migrationOk ? "主备数据源建表、自检与旧主库数据迁移完成；复制与自动切换由数据库层负责"
-                : "数据源建表完成，但旧主库数据迁移失败"));
+                : (!migrationOk ? "数据源建表完成，但旧主库数据迁移失败"
+                : (!runtimeOk ? "数据源建表与迁移完成，但运行期切换失败" :
+                "主备数据源建表、自检、迁移与运行期切换完成；数据库复制由 PostgreSQL/KingbaseES 负责")));
         response.put("nodes", results);
         response.put("migration", migration);
+        response.put("standbySeed", standbySeed);
+        response.put("runtime", runtime);
         return response;
     }
 
     private Map<String, Object> migrate(Assignment assignment, String schema,
                                         List<Map<String, Object>> nodes) {
         Map<String, Object> result = new LinkedHashMap<>();
-        List<Node> sources = assignment.migrationSources();
-        if (sources == null || sources.isEmpty()) {
-            result.put("ok", true);
-            result.put("message", "没有旧数据源需要迁移");
-            return result;
-        }
         Node target = null;
         for (Map<String, Object> node : nodes) {
             if ("PRIMARY".equals(node.get("role")) && Boolean.TRUE.equals(node.get("ok"))) {
@@ -100,6 +123,10 @@ public class IamDatasourceProvisioner {
             result.put("message", "没有可用的新主库，无法迁移旧数据");
             return result;
         }
+        List<Node> sources = assignment.migrationSources();
+        if (sources == null || sources.isEmpty()) {
+            return copyFromDefault(schema, target);
+        }
         Node finalTarget = target;
         Node source = sources.stream()
                 .filter(item -> !item.id().equals(finalTarget.id()))
@@ -110,33 +137,155 @@ public class IamDatasourceProvisioner {
             return result;
         }
         String sourceSchema = schema(source.schemaName(), assignment.serviceCode());
-        long started = System.nanoTime();
         try (Connection from = connect(sourceEngine(source.engine()), source);
              Connection to = connect(targetEngine(target.engine()), target)) {
-            try (Statement statement = from.createStatement()) {
-                statement.execute("SET search_path TO " + quote(sourceSchema));
-            }
-            try (Statement statement = to.createStatement()) {
-                statement.execute("SET search_path TO " + quote(schema));
-            }
-            Map<String, Integer> copied = new LinkedHashMap<>();
-            copied.put("users", copyUsers(from, to));
-            copied.put("profiles", copyProfiles(from, to));
-            copied.put("roles", copyRoles(from, to));
-            copied.put("externalIdentities", copyExternalIdentities(from, to));
-            copied.put("feishuIdentities", copyFeishuIdentities(from, to));
-            long latency = (System.nanoTime() - started) / 1_000_000;
+            return copyAll(result, from, to, sourceSchema, schema);
+        } catch (Exception exception) {
+            return migrationFailure(result, exception);
+        }
+    }
+
+    /**
+     * 本地/非复制型备库的就绪保护：主库迁移完成后，把同一份用户数据补到备库。
+     * 真实流复制备库通常是只读的，这里失败不会阻断主库切换，复制仍由数据库层负责。
+     */
+    private Map<String, Object> seedStandby(Assignment assignment, String schema,
+                                            List<Map<String, Object>> nodes) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        Node primary = successfulNode(assignment, nodes, "PRIMARY");
+        Node standby = successfulNode(assignment, nodes, "STANDBY");
+        if (primary == null || standby == null || primary.id().equals(standby.id())) {
             result.put("ok", true);
-            result.put("message", "旧主库数据迁移完成 · " + latency + "ms");
-            result.put("copied", copied);
-            result.put("latencyMs", latency);
+            result.put("message", "没有独立备库需要同步");
+            return result;
+        }
+        try (Connection from = connect(targetEngine(primary.engine()), primary);
+             Connection to = connect(targetEngine(standby.engine()), standby)) {
+            Map<String, Object> copied = copyAll(result, from, to, schema, schema);
+            copied.put("message", "备库用户数据已就绪");
+            return copied;
+        } catch (Exception exception) {
+            result.put("ok", false);
+            result.put("message", "备库未直接写入（可能由数据库复制承担）：" + rootMessage(exception));
+            return result;
+        }
+    }
+
+    private Node successfulNode(Assignment assignment, List<Map<String, Object>> nodes, String role) {
+        for (Map<String, Object> item : nodes) {
+            if (role.equals(item.get("role")) && Boolean.TRUE.equals(item.get("ok"))) {
+                return assignment.datasources().stream()
+                        .filter(candidate -> candidate.id().equals(item.get("id")))
+                        .findFirst().orElse(null);
+            }
+        }
+        return null;
+    }
+
+    private String rootMessage(Throwable throwable) {
+        Throwable current = throwable;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        String message = current.getMessage();
+        return message == null ? current.getClass().getSimpleName() : message;
+    }
+
+    private Map<String, Object> copyFromDefault(String schema, Node target) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        try (Connection from = defaultDataSource.getConnection();
+             Connection to = connect(targetEngine(target.engine()), target)) {
+            return copyAll(result, from, to, "public", schema);
+        } catch (Exception exception) {
+            return migrationFailure(result, exception);
+        }
+    }
+
+    private Map<String, Object> copyAll(Map<String, Object> result, Connection from, Connection to,
+                                        String sourceSchema, String targetSchema) throws Exception {
+        long started = System.nanoTime();
+        try (Statement statement = from.createStatement()) {
+            statement.execute("SET search_path TO " + quote(sourceSchema));
+        }
+        try (Statement statement = to.createStatement()) {
+            statement.execute("SET search_path TO " + quote(targetSchema));
+        }
+        Map<String, Integer> copied = new LinkedHashMap<>();
+        copied.put("users", copyUsers(from, to));
+        copied.put("profiles", copyProfiles(from, to));
+        copied.put("roles", copyRoles(from, to));
+        copied.put("externalIdentities", copyExternalIdentities(from, to));
+        copied.put("feishuIdentities", copyFeishuIdentities(from, to));
+        copied.put("externalIdentityProfiles", copyIdentityProfiles(from, to));
+        copied.put("userOrganizations", copyUserOrgs(from, to));
+        copied.put("userOrganizationRoles", copyUserOrgRoles(from, to));
+        long latency = (System.nanoTime() - started) / 1_000_000;
+        result.put("ok", true);
+        result.put("message", "旧主库数据迁移完成 · " + latency + "ms");
+        result.put("copied", copied);
+        result.put("latencyMs", latency);
+        return result;
+    }
+
+    private Map<String, Object> migrationFailure(Map<String, Object> result, Exception exception) {
+        String message = exception.getMessage() == null
+                ? exception.getClass().getSimpleName() : exception.getMessage();
+        result.put("ok", false);
+        result.put("message", message.length() > 400 ? message.substring(0, 400) : message);
+        return result;
+    }
+
+    private Map<String, Object> configureRuntime(Assignment assignment, List<Map<String, Object>> nodes) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        Node primaryNode = null;
+        Node standbyNode = null;
+        for (Map<String, Object> item : nodes) {
+            if (!Boolean.TRUE.equals(item.get("ok"))) {
+                continue;
+            }
+            String role = String.valueOf(item.get("role"));
+            Node node = assignment.datasources().stream()
+                    .filter(candidate -> candidate.id().equals(item.get("id")))
+                    .findFirst().orElse(null);
+            if (node == null) {
+                continue;
+            }
+            if ("PRIMARY".equals(role)) {
+                primaryNode = node;
+            } else if ("STANDBY".equals(role)) {
+                standbyNode = node;
+            }
+        }
+        if (primaryNode == null) {
+            result.put("ok", false);
+            result.put("message", "没有可用的新主库，保持当前运行数据源");
+            result.put("status", userDataSource.status());
+            return result;
+        }
+        try {
+            userDataSource.configure(target(primaryNode), standbyNode == null ? null : target(standbyNode));
+            result.put("ok", true);
+            result.put("message", standbyNode == null
+                    ? "登录/用户链路已切到新主库；备库未参与运行期切换"
+                    : "登录/用户链路已切到新主库，主库故障可切备库");
+            result.put("status", userDataSource.status());
         } catch (Exception exception) {
             String message = exception.getMessage() == null
                     ? exception.getClass().getSimpleName() : exception.getMessage();
             result.put("ok", false);
-            result.put("message", message.length() > 400 ? message.substring(0, 400) : message);
+            result.put("message", "运行期数据源切换失败：" + message);
+            result.put("status", userDataSource.status());
         }
         return result;
+    }
+
+    private IamUserDataSource.Target target(Node node) {
+        String engine = sourceEngine(node.engine());
+        int port = node.port() == null || node.port() <= 0
+                ? ("KINGBASE".equals(engine) ? 54321 : 5432) : node.port();
+        return new IamUserDataSource.Target(node.id(), node.role(), engine, require(node.host(), "主机"),
+                port, require(node.databaseName(), "库名"), require(node.username(), "用户名"),
+                node.password() == null ? "" : node.password());
     }
 
     private String sourceEngine(String engine) {
@@ -221,14 +370,14 @@ public class IamDatasourceProvisioner {
         try (Statement query = from.createStatement();
              ResultSet rs = query.executeQuery("SELECT id, user_id, provider, external_subject_id, "
                      + "provider_user_id, open_id, union_id, tenant_key, employee_no, display_label, "
-                     + "status, created_at, updated_at FROM external_identity");
+                     + "status, created_at, updated_at, organization_id, idp_id FROM external_identity");
              PreparedStatement write = to.prepareStatement("INSERT INTO external_identity(id, user_id, "
                      + "provider, external_subject_id, provider_user_id, open_id, union_id, tenant_key, "
-                     + "employee_no, display_label, status, created_at, updated_at) "
-                     + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                     + "employee_no, display_label, status, created_at, updated_at, organization_id, idp_id) "
+                     + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                      + "ON CONFLICT (provider, external_subject_id) DO NOTHING")) {
             while (rs.next()) {
-                for (int i = 1; i <= 13; i++) {
+                for (int i = 1; i <= 15; i++) {
                     write.setObject(i, rs.getObject(i));
                 }
                 count += write.executeUpdate();
@@ -247,6 +396,60 @@ public class IamDatasourceProvisioner {
                      + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING")) {
             while (rs.next()) {
                 for (int i = 1; i <= 8; i++) {
+                    write.setObject(i, rs.getObject(i));
+                }
+                count += write.executeUpdate();
+            }
+        }
+        return count;
+    }
+
+    private int copyIdentityProfiles(Connection from, Connection to) throws Exception {
+        int count = 0;
+        try (Statement query = from.createStatement();
+             ResultSet rs = query.executeQuery("SELECT identity_id, identity_number, school_name, "
+                     + "college_name, major_name, created_at, updated_at FROM external_identity_profile");
+             PreparedStatement write = to.prepareStatement("INSERT INTO external_identity_profile("
+                     + "identity_id, identity_number, school_name, college_name, major_name, created_at, "
+                     + "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (identity_id) DO NOTHING")) {
+            while (rs.next()) {
+                for (int i = 1; i <= 7; i++) {
+                    write.setObject(i, rs.getObject(i));
+                }
+                count += write.executeUpdate();
+            }
+        }
+        return count;
+    }
+
+    private int copyUserOrgs(Connection from, Connection to) throws Exception {
+        int count = 0;
+        try (Statement query = from.createStatement();
+             ResultSet rs = query.executeQuery("SELECT user_id, organization_id, member_no, status, "
+                     + "joined_at, updated_at FROM iam_user_org");
+             PreparedStatement write = to.prepareStatement("INSERT INTO iam_user_org(user_id, "
+                     + "organization_id, member_no, status, joined_at, updated_at) "
+                     + "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, organization_id) DO NOTHING")) {
+            while (rs.next()) {
+                for (int i = 1; i <= 6; i++) {
+                    write.setObject(i, rs.getObject(i));
+                }
+                count += write.executeUpdate();
+            }
+        }
+        return count;
+    }
+
+    private int copyUserOrgRoles(Connection from, Connection to) throws Exception {
+        int count = 0;
+        try (Statement query = from.createStatement();
+             ResultSet rs = query.executeQuery("SELECT user_id, organization_id, role, created_at "
+                     + "FROM iam_user_org_role");
+             PreparedStatement write = to.prepareStatement("INSERT INTO iam_user_org_role(user_id, "
+                     + "organization_id, role, created_at) VALUES (?, ?, ?, ?) "
+                     + "ON CONFLICT (user_id, organization_id, role) DO NOTHING")) {
+            while (rs.next()) {
+                for (int i = 1; i <= 4; i++) {
                     write.setObject(i, rs.getObject(i));
                 }
                 count += write.executeUpdate();
@@ -417,6 +620,67 @@ public class IamDatasourceProvisioner {
                 raw_profile JSONB,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """,
+            """
+            ALTER TABLE external_identity ADD COLUMN IF NOT EXISTS organization_id UUID
+            """,
+            """
+            ALTER TABLE external_identity ADD COLUMN IF NOT EXISTS idp_id UUID
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS external_identity_profile (
+                identity_id UUID PRIMARY KEY REFERENCES external_identity(id) ON DELETE CASCADE,
+                identity_number VARCHAR(120),
+                school_name TEXT,
+                college_name TEXT,
+                major_name TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS iam_email_verification_code (
+                id UUID PRIMARY KEY,
+                email VARCHAR(255) NOT NULL,
+                purpose VARCHAR(64) NOT NULL,
+                code_hash VARCHAR(128) NOT NULL,
+                code_salt VARCHAR(128) NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                expires_at TIMESTAMPTZ NOT NULL,
+                consumed_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """,
+            """
+            CREATE INDEX IF NOT EXISTS idx_iam_email_verification_lookup
+                ON iam_email_verification_code (email, purpose, sent_at DESC)
+            """,
+            """
+            CREATE INDEX IF NOT EXISTS idx_iam_email_verification_expiry
+                ON iam_email_verification_code (expires_at)
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS iam_user_org (
+                user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+                organization_id UUID NOT NULL,
+                member_no VARCHAR(120),
+                status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
+                joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (user_id, organization_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS iam_user_org_role (
+                user_id UUID NOT NULL,
+                organization_id UUID NOT NULL,
+                role VARCHAR(32) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (user_id, organization_id, role),
+                FOREIGN KEY (user_id, organization_id)
+                    REFERENCES iam_user_org(user_id, organization_id) ON DELETE CASCADE
             )
             """,
             """
