@@ -67,3 +67,13 @@ sequenceDiagram
 - 只执行节点级操作，不做集群级调度决策。
 - 心跳 TTL 30s；失联节点由调度面摘除并触发作业迁移。
 - 日志流按作业 ID 多路复用，本地 spool 兜底断连重传。
+
+## 第三方组件
+
+本服务通过父 POM 与 `lqedu-common` 共享 [Spring Boot](https://github.com/spring-projects/spring-boot)、[Spring Framework](https://github.com/spring-projects/spring-framework)、[Jackson Databind](https://github.com/FasterXML/jackson) 和 [SLF4J API](https://github.com/qos-ch/slf4j)。下表只列本服务额外直接声明的依赖；版本以 `pom.xml` 为准，传递依赖以实际构建结果为准。各组件的许可条件以对应上游仓库的 `LICENSE` 为准。
+
+| 组件 | 用途 | 上游仓库 |
+| --- | --- | --- |
+| Spring gRPC | 节点心跳与指令流，`spring-boot-starter-grpc-server` | https://github.com/spring-projects/spring-grpc |
+
+以上仅列直接依赖，不展开 Maven 传递依赖。

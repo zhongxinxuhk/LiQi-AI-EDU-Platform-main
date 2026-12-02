@@ -1,6 +1,6 @@
 # FORGE AI LAB Frontend
 
-## Backend API URL
+## 后端 API 地址
 
 前端访问后端的统一入口在 [`lib/backend-api.ts`](./lib/backend-api.ts)，配置文件在：
 
@@ -25,44 +25,50 @@
 
 腾讯云 Makers / EdgeOne 部署时，这些服务端变量会在 `next build` 阶段写入 Next.js server/edge bundle；修改控制台变量后必须重新构建部署才会生效。
 
-后端 CORS 白名单在 `lqeduBack/src/main/resources/application.properties` 的
-`lqedu.cors.allowed-origins` 配置。上线时需要把 EdgeOne 前端实际域名加入后端环境变量：
+后端 CORS 白名单在 `lqedu-platform/biz/lqedu-iam/src/main/resources/application.yml` 的
+`lqedu.cors.allowed-origins` 配置。上线时需要把前端实际域名加入后端环境变量：
 
 ```bash
 LQEDU_CORS_ALLOWED_ORIGINS=https://你的前端域名,http://localhost:3000,http://127.0.0.1:3000
 ```
 
-## Getting Started
-
-First, run the development server:
+## 本地开发
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+启动后访问 [http://localhost:3000](http://localhost:3000)。页面路由在 `app/`，组件在 `components/`，接口与会话封装在 `lib/`，中文文案在 `messages/`。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 构建与运行
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run start
+```
 
-## Learn More
+开发端口默认 `3000`，后端网关默认 `8080`。生产环境需按上文配置 `BACKEND_API_PUBLIC_URL`、`SESSION_SECRET`、`AUTH_SM2_SEED` 与服务端管理凭据。
 
-To learn more about Next.js, take a look at the following resources:
+## 第三方组件
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+前端直接使用的开源组件如下；版本以 `package.json` 和 `package-lock.json` 为准，许可条件以各上游仓库的 `LICENSE` 为准。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| 组件 | 用途 | 上游仓库 |
+| --- | --- | --- |
+| Next.js | App Router、SSR 与构建 | https://github.com/vercel/next.js |
+| React / React DOM | UI 运行时 | https://github.com/facebook/react |
+| Ant Design | 组件库 | https://github.com/ant-design/ant-design |
+| @ant-design/nextjs-registry | Ant Design 与 Next.js 集成 | https://github.com/ant-design/nextjs-registry |
+| Base UI | 无样式交互组件 | https://github.com/mui/base-ui |
+| shadcn/ui | 组件源码与 CLI | https://github.com/shadcn-ui/ui |
+| Tailwind CSS | 样式与构建 | https://github.com/tailwindlabs/tailwindcss |
+| tw-animate-css | Tailwind 动画扩展 | https://github.com/Wombosvideo/tw-animate-css |
+| lucide-react | 图标 | https://github.com/lucide-icons/lucide |
+| jose | JWT / JWE | https://github.com/panva/jose |
+| sm-crypto | SM2 / SM4 | https://github.com/JuneAndGreen/sm-crypto |
+| class-variance-authority | 组件变体样式 | https://github.com/joe-bell/cva |
+| clsx | className 合并 | https://github.com/lukeed/clsx |
+| tailwind-merge | Tailwind 类名合并 | https://github.com/dcastil/tailwind-merge |
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`TypeScript`、`ESLint`、`@types/*` 等仅用于开发和构建，未在上表逐项展开。

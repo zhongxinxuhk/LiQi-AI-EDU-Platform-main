@@ -75,3 +75,9 @@ sequenceDiagram
 - 不创建容器或虚拟机；运行环境由计算面负责，实验服务只消费作业状态事件。
 - 评测在隔离环境执行，结果与日志回传后写入 `lab` schema。
 - 工作区地址由 `lqedu-provisioner` 提供，默认会话 TTL `PT4H`。
+
+## 第三方组件
+
+本服务通过父 POM 与 `lqedu-common` 共享 [Spring Boot](https://github.com/spring-projects/spring-boot)、[Spring Framework](https://github.com/spring-projects/spring-framework)、[Jackson Databind](https://github.com/FasterXML/jackson) 和 [SLF4J API](https://github.com/qos-ch/slf4j)。下表只列本服务额外直接声明的依赖；版本以 `pom.xml` 为准，传递依赖以实际构建结果为准。各组件的许可条件以对应上游仓库的 `LICENSE` 为准。
+
+当前构建文件只声明 Web MVC、Actuator 与 `lqedu-common`，没有额外直接引入数据库驱动或消息客户端；接入后在本节补充。
