@@ -50,7 +50,7 @@ public class OrganizationController {
     }
 
     private static final List<String> IDP_TYPES = List.of(
-            "FEISHU", "WECOM", "TODAY_CAMPUS", "CAS", "OIDC", "SAML", "LDAP");
+            "FEISHU", "WECOM", "TODAY_CAMPUS", "CAS", "OAUTH2", "OIDC", "SAML", "LDAP");
     private static final List<String> ORG_STATUSES = List.of("ACTIVE", "DISABLED", "PENDING");
     private static final Pattern CODE_PATTERN = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
     private static final Pattern DOMAIN_PATTERN = Pattern.compile(
@@ -573,7 +573,7 @@ public class OrganizationController {
     }
 
     private boolean requiresClientId(String type) {
-        return List.of("FEISHU", "WECOM", "TODAY_CAMPUS", "OIDC", "SAML").contains(type);
+        return List.of("FEISHU", "WECOM", "TODAY_CAMPUS", "OAUTH2", "OIDC", "SAML").contains(type);
     }
 
     private String state(IdpValues values, boolean enabled) {

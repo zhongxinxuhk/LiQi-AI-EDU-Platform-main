@@ -31,7 +31,7 @@ public class OrganizationSnapshotService {
 
     private static final Set<String> STATUSES = Set.of("ACTIVE", "DISABLED", "PENDING");
     private static final Set<String> IDP_TYPES = Set.of(
-            "FEISHU", "WECOM", "TODAY_CAMPUS", "CAS", "OIDC", "SAML", "LDAP");
+            "FEISHU", "WECOM", "TODAY_CAMPUS", "CAS", "OAUTH2", "OIDC", "SAML", "LDAP");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final JdbcTemplate jdbc;

@@ -71,3 +71,12 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             endDelimiter: ";"
+  - changeSet:
+      id: 009-console-idp-oauth2
+      author: lqedu
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/009-console-idp-oauth2.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
