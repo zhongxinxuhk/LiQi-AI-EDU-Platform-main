@@ -77,8 +77,46 @@ public class FeishuService {
         return toResponse(saved);
     }
 
+    public List<FeishuAppOption> listApps() {
+        return configuredApps().stream()
+                .filter(app -> app.enabled() && app.appId() != null && app.appSecret() != null)
+                .map(app -> new FeishuAppOption(app.appId(), app.organization()))
+                .toList();
+    }
+
+    public List<FeishuAppResponse> listAppsForAdmin() {
+        return configuredApps().stream().map(this::toAppResponse).toList();
+    }
+
+    @Transactional
+    public List<FeishuAppResponse> replaceApps(List<FeishuAppSyncItem> items) {
+        List<FeishuAppRecord> records = new ArrayList<>();
+        Set<String> appIds = new HashSet<>();
+        if (items != null) {
+            for (FeishuAppSyncItem item : items) {
+                String organization = requireText(item.organization(), "飞书应用所属组织不能为空。");
+                String appId = requireText(item.appId(), "飞书 App ID 不能为空。");
+                String appSecret = requireText(item.appSecret(), "飞书 App Secret 不能为空。");
+                if (!appIds.add(appId)) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "飞书 App ID 重复：" + appId);
+                }
+                records.add(new FeishuAppRecord(
+                        clean(item.channelId()),
+                        organization,
+                        appId,
+                        appSecret,
+                        clean(item.scopes()),
+                        clean(item.redirectUri()),
+                        item.enabled() == null || item.enabled()
+                ));
+            }
+        }
+        repository.replaceFeishuApps(records);
+        return listAppsForAdmin();
+    }
+
     public FeishuAuthorizationResponse buildAuthorizationUrl(FeishuAuthorizationRequest request) {
-        FeishuConfigRecord config = requireEnabledConfig();
+        FeishuAppRecord config = requireApp(request.appId());
         String redirectUri = firstText(request.redirectUri(), config.redirectUri());
 
         if (redirectUri == null) {
@@ -89,7 +127,7 @@ public class FeishuService {
                 .append("?client_id=").append(encode(config.appId()))
                 .append("&response_type=code")
                 .append("&redirect_uri=").append(encode(redirectUri))
-                .append("&scope=").append(encode(DEFAULT_SCOPES));
+                .append("&scope=").append(encode(firstText(config.scopes(), DEFAULT_SCOPES)));
 
         String state = clean(request.state());
         if (state != null) {
@@ -102,7 +140,7 @@ public class FeishuService {
     @Transactional
     public IdentityResponse loginWithCode(FeishuCallbackRequest request) {
         String code = requireText(request.code(), "飞书授权码不能为空。");
-        FeishuConfigRecord config = requireEnabledConfig();
+        FeishuAppRecord config = requireApp(request.appId());
         String redirectUri = firstText(request.redirectUri(), config.redirectUri());
 
         JsonNode token = exchangeToken(config, code, redirectUri);
@@ -196,7 +234,7 @@ public class FeishuService {
         }
     }
 
-    private JsonNode exchangeToken(FeishuConfigRecord config, String code, String redirectUri) {
+    private JsonNode exchangeToken(FeishuAppRecord config, String code, String redirectUri) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("grant_type", "authorization_code");
         body.put("client_id", config.appId());
@@ -233,7 +271,7 @@ public class FeishuService {
         return response;
     }
 
-    private String fetchTenantAccessToken(FeishuConfigRecord config) {
+    private String fetchTenantAccessToken(FeishuAppRecord config) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("app_id", config.appId());
         body.put("app_secret", config.appSecret());
@@ -524,13 +562,56 @@ public class FeishuService {
         return "feishu_" + suffix;
     }
 
-    private FeishuConfigRecord requireEnabledConfig() {
-        FeishuConfigRecord config = repository.findFeishuConfig()
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "飞书登录尚未配置。"));
-        if (!config.enabled() || config.appId() == null || config.appSecret() == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "飞书登录尚未启用或 App ID/App Secret 未配置。");
+    private FeishuAppRecord requireApp(String requestedAppId) {
+        List<FeishuAppRecord> apps = configuredApps().stream()
+                .filter(app -> app.enabled() && app.appId() != null && app.appSecret() != null)
+                .toList();
+        if (apps.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "飞书登录尚未配置或未启用。");
         }
-        return config;
+        String appId = clean(requestedAppId);
+        if (appId == null) {
+            if (apps.size() == 1) {
+                return apps.get(0);
+            }
+            throw new ApiException(HttpStatus.BAD_REQUEST, "存在多个飞书组织应用，请先选择所属组织。");
+        }
+        return apps.stream()
+                .filter(app -> appId.equals(app.appId()))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "飞书应用不存在或已停用。"));
+    }
+
+    private List<FeishuAppRecord> configuredApps() {
+        List<FeishuAppRecord> apps = repository.listFeishuApps();
+        if (!apps.isEmpty()) {
+            return apps;
+        }
+        if (repository.hasFeishuAppSync()) {
+            return List.of();
+        }
+        return repository.findFeishuConfig()
+                .filter(config -> config.appId() != null && config.appSecret() != null)
+                .map(config -> List.of(new FeishuAppRecord(
+                        "legacy",
+                        "默认组织",
+                        config.appId(),
+                        config.appSecret(),
+                        config.scopes(),
+                        config.redirectUri(),
+                        config.enabled()
+                )))
+                .orElse(List.of());
+    }
+
+    private FeishuAppResponse toAppResponse(FeishuAppRecord app) {
+        return new FeishuAppResponse(
+                app.channelId(),
+                app.organization(),
+                app.appId(),
+                maskSecret(app.appSecret()),
+                app.enabled()
+        );
     }
 
     private FeishuConfigResponse toResponse(FeishuConfigRecord record) {

@@ -202,12 +202,16 @@ export const getAudit = (id: string) => request<AuditRow>(`/api/v1/audit/${id}`)
 export interface IamChannelRow {
   id: string;
   name: string;
+  organization?: string;
   type: string;
   scene: string;
   endpoint?: string;
   client_id?: string;
   enabled: number;
   state: string;
+  sync_state?: string;
+  sync_note?: string;
+  synced_at?: string;
   last_note?: string;
   last_checked_at?: string;
   has_secret: boolean;
@@ -219,10 +223,17 @@ export interface IamChannelInput {
   name: string;
   type: string;
   scene: string;
-  endpoint: string;
+  organization?: string;
+  endpoint?: string;
   clientId?: string;
   secret?: string;
   enabled: boolean;
+}
+
+export interface FeishuSyncResult {
+  synced: boolean;
+  app_count: number;
+  message: string;
 }
 
 export const listIamChannels = () => request<IamChannelRow[]>('/api/v1/iam/channels');
@@ -235,6 +246,8 @@ export const updateIamChannel = (id: string, body: IamChannelInput) =>
   });
 export const deleteIamChannel = (id: string) =>
   request<void>(`/api/v1/iam/channels/${id}`, { method: 'DELETE' });
+export const syncFeishuApps = () =>
+  request<FeishuSyncResult>('/api/v1/iam/channels/feishu/sync', { method: 'POST' });
 
 export interface NotifyChannelRow {
   id: string;

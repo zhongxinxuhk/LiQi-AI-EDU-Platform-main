@@ -1,7 +1,8 @@
-import { PlusOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { PlusOutlined, SafetyCertificateOutlined, SyncOutlined } from '@ant-design/icons';
 import {
   ModalForm,
   PageContainer,
+  ProFormDependency,
   ProFormSelect,
   ProFormSwitch,
   ProFormText,
@@ -9,12 +10,13 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Button, Popconfirm, Tag, message } from 'antd';
+import { Button, Popconfirm, Tag, Tooltip, message } from 'antd';
 import { useRef, useState } from 'react';
 import {
   createIamChannel,
   deleteIamChannel,
   listIamChannels,
+  syncFeishuApps,
   updateIamChannel,
   type IamChannelInput,
   type IamChannelRow,
@@ -41,19 +43,27 @@ const stateMeta: Record<string, { text: string; color: string }> = {
   DISABLED: { text: '已停用', color: 'default' },
 };
 
+const syncMeta: Record<string, { text: string; color: string }> = {
+  SYNCED: { text: '已同步 IAM', color: 'green' },
+  PENDING: { text: '待同步', color: 'orange' },
+  FAILED: { text: '同步失败', color: 'red' },
+};
+
 export default function IamChannels() {
   const actionRef = useRef<ActionType>();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<IamChannelRow>();
+  const [syncing, setSyncing] = useState(false);
 
   const submit = async (values: IamChannelInput) => {
     try {
-      if (editing) {
-        await updateIamChannel(editing.id, values);
-        message.success('IAM 渠道已更新');
+      const saved = editing
+        ? await updateIamChannel(editing.id, values)
+        : await createIamChannel(values);
+      if (saved.type === 'FEISHU' && saved.sync_state === 'FAILED') {
+        message.warning(saved.sync_note || '配置已保存，但同步 IAM 失败，请重试。');
       } else {
-        await createIamChannel(values);
-        message.success('IAM 渠道已新增');
+        message.success(editing ? 'IAM 渠道已更新' : 'IAM 渠道已新增');
       }
     } catch (error) {
       message.error((error as Error).message);
@@ -65,15 +75,32 @@ export default function IamChannels() {
     return true;
   };
 
+  const syncFeishu = async () => {
+    setSyncing(true);
+    try {
+      const result = await syncFeishuApps();
+      if (result.synced) {
+        message.success(result.message);
+      } else {
+        message.warning(result.message);
+      }
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const columns: ProColumns<IamChannelRow>[] = [
     {
-      title: '渠道名称',
-      dataIndex: 'name',
+      title: '组织 / 渠道',
+      dataIndex: 'organization',
       render: (_, row) => (
         <span>
-          <strong>{row.name}</strong>
+          <strong>{row.organization || row.name}</strong>
           <div style={{ color: '#8c96a8', fontSize: 12 }}>
-            {typeMeta[row.type]?.label ?? row.type} · {sceneMeta[row.scene] ?? row.scene}
+            {row.name} · {typeMeta[row.type]?.label ?? row.type} · {sceneMeta[row.scene] ?? row.scene}
           </div>
         </span>
       ),
@@ -85,15 +112,33 @@ export default function IamChannels() {
       render: (_, row) => <Tag color={typeMeta[row.type]?.color}>{typeMeta[row.type]?.label ?? row.type}</Tag>,
     },
     {
-      title: '服务地址 / 应用 ID',
+      title: '服务地址 / App ID',
       dataIndex: 'endpoint',
       ellipsis: true,
-      render: (_, row) => (
-        <span>
-          <div>{row.endpoint || '—'}</div>
-          <div style={{ color: '#8c96a8', fontSize: 12 }}>{row.client_id || '未填写应用 ID'}</div>
-        </span>
-      ),
+      render: (_, row) => {
+        if (row.type === 'FEISHU') {
+          return <span>{row.client_id ? `App ID：${row.client_id}` : '未填写 App ID'}</span>;
+        }
+        return (
+          <span>
+            <div>{row.endpoint || '—'}</div>
+            <div style={{ color: '#8c96a8', fontSize: 12 }}>
+              {row.client_id ? `应用 ID：${row.client_id}` : '未填写应用 ID'}
+            </div>
+          </span>
+        );
+      },
+    },
+    {
+      title: 'IAM 同步',
+      dataIndex: 'sync_state',
+      width: 130,
+      render: (_, row) => {
+        if (row.type !== 'FEISHU') return '—';
+        const meta = syncMeta[row.sync_state ?? 'PENDING'] ?? syncMeta.PENDING;
+        const tag = <Tag color={meta.color}>{meta.text}</Tag>;
+        return row.sync_note ? <Tooltip title={row.sync_note}>{tag}</Tooltip> : tag;
+      },
     },
     {
       title: '状态',
@@ -142,7 +187,7 @@ export default function IamChannels() {
   return (
     <PageContainer
       title="IAM 渠道"
-      subTitle="接入飞书、企业微信、LDAP、OIDC、SAML 等身份渠道；凭据加密存储"
+      subTitle="按组织登记多个飞书应用；保存后自动同步 IAM，凭据加密存储"
     >
       <ProTable<IamChannelRow>
         rowKey="id"
@@ -153,6 +198,14 @@ export default function IamChannels() {
         request={async () => ({ data: await listIamChannels(), success: true })}
         columns={columns}
         toolBarRender={() => [
+          <Button
+            key="sync"
+            icon={<SyncOutlined spin={syncing} />}
+            loading={syncing}
+            onClick={() => void syncFeishu()}
+          >
+            同步飞书应用
+          </Button>,
           <Button
             key="add"
             type="primary"
@@ -180,17 +233,31 @@ export default function IamChannels() {
                 name: editing.name,
                 type: editing.type,
                 scene: editing.scene,
+                organization: editing.organization,
                 endpoint: editing.endpoint,
                 clientId: editing.client_id,
                 enabled: editing.enabled === 1,
               }
-            : { type: 'FEISHU', scene: 'LOGIN', enabled: true }
+            : {
+                type: 'FEISHU',
+                scene: 'LOGIN',
+                endpoint: 'https://open.feishu.cn',
+                enabled: true,
+              }
         }
         width={960}
         modalProps={{ destroyOnHidden: true, className: 'lqedu-resource-modal' }}
         onFinish={submit}
       >
         <div className="lqedu-form-grid">
+          <div className="lqedu-field lqedu-field-span-2">
+            <ProFormText
+              name="organization"
+              label="所属组织"
+              placeholder="如：湖南大学"
+              tooltip="同一组织可以登记多个飞书应用；留空时使用渠道名称"
+            />
+          </div>
           <div className="lqedu-field lqedu-field-span-2">
             <ProFormText name="name" label="渠道名称" rules={[{ required: true }]} />
           </div>
@@ -210,36 +277,46 @@ export default function IamChannels() {
               rules={[{ required: true }]}
             />
           </div>
-          <div className="lqedu-field lqedu-field-span-2">
-            <ProFormText
-              name="endpoint"
-              label="服务地址"
-              placeholder="https://open.feishu.cn 或 ldap://10.0.0.10:389"
-              rules={[{ required: true }]}
-            />
-          </div>
-          <div className="lqedu-field">
-            <ProFormText
-              name="clientId"
-              label="应用 ID / Client ID"
-              placeholder="App ID 或 Bind DN"
-              tooltip="LDAP 可填写 Bind DN"
-            />
-          </div>
-          <div className="lqedu-field">
-            <ProFormText.Password
-              name="secret"
-              label="应用密钥 / Secret"
-              placeholder={editing ? '留空则不修改' : '应用密钥或绑定口令'}
-            />
-          </div>
+          <ProFormDependency name={['type']}>
+            {({ type }) => (
+              <>
+                {type !== 'FEISHU' && (
+                  <div className="lqedu-field lqedu-field-span-2">
+                    <ProFormText
+                      name="endpoint"
+                      label="服务地址"
+                      placeholder="ldap://10.0.0.10:389 或 https://idp.example.com"
+                      rules={[{ required: true }]}
+                    />
+                  </div>
+                )}
+                <div className="lqedu-field">
+                  <ProFormText
+                    name="clientId"
+                    label={type === 'FEISHU' ? 'App ID' : '应用 ID / Client ID'}
+                    placeholder={type === 'FEISHU' ? 'cli_xxxxxx' : 'App ID 或 Bind DN'}
+                    tooltip="LDAP 可填写 Bind DN"
+                    rules={type === 'FEISHU' ? [{ required: true, message: '请输入 App ID' }] : []}
+                  />
+                </div>
+                <div className="lqedu-field">
+                  <ProFormText.Password
+                    name="secret"
+                    label={type === 'FEISHU' ? 'App Secret' : '应用密钥 / Secret'}
+                    placeholder={editing ? '留空则不修改' : type === 'FEISHU' ? '请输入 App Secret' : '应用密钥或绑定口令'}
+                    rules={type === 'FEISHU' && !editing ? [{ required: true, message: '请输入 App Secret' }] : []}
+                  />
+                </div>
+              </>
+            )}
+          </ProFormDependency>
           <div className="lqedu-field">
             <ProFormSwitch name="enabled" label="启用" />
           </div>
           <div className="lqedu-field lqedu-field-span-4">
             <div style={{ color: '#8c96a8', fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
               <SafetyCertificateOutlined />
-              IAM 凭据使用 SM4-GCM 加密存储；修改时留空密钥表示保留原值。
+              飞书只需要 App ID / App Secret；回调地址统一使用教学平台登录回调。密钥 SM4-GCM 加密，修改留空保留原值。
             </div>
           </div>
         </div>

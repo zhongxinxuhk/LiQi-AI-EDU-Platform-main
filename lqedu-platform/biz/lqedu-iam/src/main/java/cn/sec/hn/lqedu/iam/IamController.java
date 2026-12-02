@@ -198,6 +198,21 @@ public class IamController {
         }
     }
 
+    @GetMapping("/auth/feishu/apps")
+    public List<FeishuAppOption> feishuApps() {
+        return feishuService.listApps();
+    }
+
+    @GetMapping("/admin/iam/idp/feishu/apps")
+    public List<FeishuAppResponse> getFeishuApps() {
+        return feishuService.listAppsForAdmin();
+    }
+
+    @PutMapping("/admin/iam/idp/feishu/apps")
+    public List<FeishuAppResponse> replaceFeishuApps(@RequestBody List<FeishuAppSyncItem> items) {
+        return feishuService.replaceApps(items);
+    }
+
     @GetMapping("/admin/iam/idp/feishu")
     public FeishuConfigResponse getFeishuConfig() {
         return feishuService.getConfig();
