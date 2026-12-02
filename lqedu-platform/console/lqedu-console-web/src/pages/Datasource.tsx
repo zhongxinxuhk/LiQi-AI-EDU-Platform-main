@@ -286,9 +286,7 @@ export default function Datasource() {
             type={testResult.ok ? 'success' : 'error'}
             showIcon
             message={
-              testResult.ok
-                ? `连接成功 · ${testResult.version ?? '版本未知'} · ${testResult.latencyMs}ms`
-                : `连接失败：${testResult.message}`
+              testResult.ok ? `连接成功 · ${testResult.message}` : `连接失败：${testResult.message}`
             }
           />
         )}
