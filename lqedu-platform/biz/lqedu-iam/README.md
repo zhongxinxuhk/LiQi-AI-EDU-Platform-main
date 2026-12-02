@@ -38,9 +38,33 @@
 
 IDEA：运行配置 `lqedu-iam`（已随仓库提供，Spring Boot 类型，支持 Debug）。
 
+## 数据源启动恢复（TD §7.4.2）
+
+IAM 的登录/用户链路使用运行期主备数据源：控制台保存 PRIMARY/STANDBY 分配，IAM 只维护运行期连接池，不反向修改控制台。
+
+启动流程：
+
+1. IAM 先按 `LQEDU_DB_URL` 建立默认数据源并执行 Flyway；该库只作为控制台不可用时的兜底。
+2. 容器启动完成后，`IamDatasourceRestoreRunner` 请求控制台 `GET /api/internal/services/iam/datasources`，携带 `X-LQEdu-Internal-Token`；最多 3 次，间隔 750ms，连接/读取超时 1s/3s。
+3. `IamDatasourceProvisioner.restore` 校验主备角色与引擎后，只重建用户链路连接池并切到 PRIMARY，不建表、不迁移、不写业务数据。
+4. 登录、用户、角色、外部身份等用户数据查询经 `IamUserDataSource` 走新主库；组织、身份源、SMTP、飞书配置仍走启动默认库。
+5. 主库连接失败自动切备库；备库恢复后不自动回切，下一次控制台分配变更或下一次启动恢复再指向新主库。
+6. 控制台不可达、返回 401/5xx、超时、尚未分配或响应格式非法时，IAM 记录告警并保留 `LQEDU_DB_URL` 启动库，不因控制台故障而启动失败。
+
+部署配置：
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `LQEDU_DB_URL` | `jdbc:postgresql://127.0.0.1:7432/lqedu_main` | 启动默认库；控制台不可用时的兜底库 |
+| `LQEDU_CONSOLE_BASE_URL` | `http://127.0.0.1:8099` | 控制台 API 地址 |
+| `LQEDU_CONSOLE_INTERNAL_TOKEN` | 开发默认值（生产必须覆盖） | 内部接口令牌；控制台与 IAM 必须配置同一个值 |
+| `LQEDU_IAM_RESTORE_DATASOURCES` | `true` | 是否在启动时拉取并恢复控制台分配；设为 `false` 可关闭 |
+
+> 内部接口会返回数据源连接凭据，禁止下发前端或写入日志；生产环境应通过 HTTPS/mTLS 或内网 ACL 限制访问，并轮换 `LQEDU_CONSOLE_INTERNAL_TOKEN`。
+
 ## 当前状态
 
-代码已迁入，编译通过；尚未接入独立数据源（P7 拆 schema）。
+代码已迁入并编译通过；已接入 IAM 运行期主备数据源、分配自检与启动恢复（TD §7.4.2）。数据库流复制、自动切换与防脑裂仍由 PostgreSQL/KingbaseES 的 HA 能力负责。
 
 ## 代码来源
 
