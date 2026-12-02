@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -157,11 +159,12 @@ public class DatasourceController {
         long start = System.nanoTime();
         try (Connection connection = DriverManager.getConnection(url, properties)) {
             DatabaseMetaData meta = connection.getMetaData();
+            verifyQuery(connection);
             long latency = (System.nanoTime() - start) / 1_000_000;
             String version = meta.getDatabaseProductName() + " " + meta.getDatabaseProductVersion();
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("ok", true);
-            result.put("message", version + " · " + latency + "ms");
+            result.put("message", version + " · " + latency + "ms · 查询正常");
             result.put("version", version);
             result.put("latencyMs", latency);
             return result;
@@ -247,6 +250,17 @@ public class DatasourceController {
 
     private Integer asInteger(Object value) {
         return value == null ? null : ((Number) value).intValue();
+    }
+
+    private void verifyQuery(Connection connection) throws Exception {
+        try (Statement statement = connection.createStatement()) {
+            statement.setQueryTimeout(5);
+            try (ResultSet resultSet = statement.executeQuery("SELECT 1")) {
+                if (!resultSet.next()) {
+                    throw new IllegalStateException("数据库未返回查询结果");
+                }
+            }
+        }
     }
 
     private int defaultPort(String engine) {
