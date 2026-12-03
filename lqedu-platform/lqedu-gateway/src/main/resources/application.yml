@@ -8,6 +8,87 @@ spring:
     import:
       - optional:file:./.env[.properties]
       - optional:file:../../.env[.properties]
+  cloud:
+    compatibility-verifier:
+      # 父工程使用 Boot 4.2.0，Spring Cloud 2025.1.2 的校验表尚未收录该补丁版本。
+      # 网关仅用 Gateway MVC + Actuator，已由集成测试覆盖实际兼容性。
+      enabled: false
+    gateway:
+      server:
+        webmvc:
+          # 本地路由快照：网关启动时一次性加载，请求期不依赖 console-api。
+          # P7 接入 Nacos 后由 console-api 下发并保留本文件作为离线兜底。
+          routes-map:
+            iam-auth:
+              uri: ${LQEDU_IAM_URI:http://127.0.0.1:8081}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/auth/**"
+              metadata:
+                owner: iam
+                stage: P7
+            iam-admin:
+              uri: ${LQEDU_IAM_URI:http://127.0.0.1:8081}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/admin/iam/**"
+              metadata:
+                owner: iam
+                stage: P7
+            academic:
+              uri: ${LQEDU_ACADEMIC_URI:http://127.0.0.1:8082}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/admin/academic/**"
+              metadata:
+                owner: academic
+                stage: P7
+            audit:
+              uri: ${LQEDU_AUDIT_URI:http://127.0.0.1:8084}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/admin/audit/**"
+              metadata:
+                owner: audit
+                stage: P7
+            workspaces:
+              uri: ${LQEDU_PROVISIONER_URI:http://127.0.0.1:8091}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/workspaces/**"
+              metadata:
+                owner: provisioner
+                stage: P6
+            console-legacy:
+              uri: ${LQEDU_CONSOLE_API_URI:http://127.0.0.1:8099}
+              order: 10
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/system/**"
+              metadata:
+                owner: console-api
+                stage: P1
+            console:
+              uri: ${LQEDU_CONSOLE_API_URI:http://127.0.0.1:8099}
+              order: 20
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/v1/**"
+              metadata:
+                owner: console-api
+                stage: P1
 
 management:
   endpoints:

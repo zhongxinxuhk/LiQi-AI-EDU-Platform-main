@@ -8,7 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *
  * <p>路由、JWT 校验、限流。TD §4.1。
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = "cn.sec.hn.lqedu.gateway")
 public class LqeduGatewayApplication {
 
     public static void main(String[] args) {
