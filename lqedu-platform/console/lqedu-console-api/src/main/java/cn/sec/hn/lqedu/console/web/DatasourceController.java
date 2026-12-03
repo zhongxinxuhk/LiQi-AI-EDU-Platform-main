@@ -44,6 +44,9 @@ public class DatasourceController {
                                         String databaseName, String username, String password) {
     }
 
+    public record LifecycleRequest(String reason, Boolean confirm) {
+    }
+
     private static final List<String> ROLES = List.of("BUSINESS", "LOG", "SCHED", "OBSERVABILITY");
     private static final List<String> ENGINES = List.of("POSTGRESQL", "KINGBASE", "MYSQL", "CLICKHOUSE");
     private static final List<String> STATES = List.of("DRAFT", "ACTIVE", "DISABLED", "MAINTENANCE");
@@ -64,8 +67,9 @@ public class DatasourceController {
     @GetMapping
     public List<Map<String, Object>> list() {
         return jdbc.queryForList("""
-                SELECT id, name, role, engine, state, locked, host, port, database_name,
-                       username, (password_cipher IS NOT NULL) AS has_password,
+                SELECT id, name, role, engine, state, locked, locked_at, locked_by, lock_reason,
+                       host, port, database_name, username,
+                       (password_cipher IS NOT NULL) AS has_password,
                        default_schema, pool_min, pool_max, last_tested_at, last_test_ok,
                        last_test_note, created_at, updated_at
                 FROM sys_datasource ORDER BY name
@@ -96,6 +100,7 @@ public class DatasourceController {
     public Map<String, Object> update(@PathVariable String id, @RequestBody DatasourceRequest request,
                                       HttpServletRequest http) {
         Map<String, Object> existing = get(id);
+        requireUnlocked(existing, "修改");
         Map<String, Object> before = safe(existing);
         DatasourceRequest normalized = normalize(new DatasourceRequest(
                 request.name() == null ? String.valueOf(existing.get("name")) : request.name(),
@@ -130,6 +135,95 @@ public class DatasourceController {
                 passwordCipher, normalized.defaultSchema(), normalized.poolMin(), normalized.poolMax(), id);
         Map<String, Object> after = get(id);
         audit.record(http, "DATASOURCE_UPDATE", "DATASOURCE", id, before, safe(after));
+        return after;
+    }
+
+    @PostMapping("/{id}/enable")
+    public Map<String, Object> enable(@PathVariable String id, HttpServletRequest http) {
+        return changeState(id, "ACTIVE", http);
+    }
+
+    @PostMapping("/{id}/disable")
+    public Map<String, Object> disable(@PathVariable String id,
+                                       @RequestBody(required = false) LifecycleRequest request,
+                                       HttpServletRequest http) {
+        Map<String, Object> existing = get(id);
+        requireUnlocked(existing, "禁用");
+        if ("DISABLED".equals(String.valueOf(existing.get("state")))) {
+            return existing;
+        }
+        boolean confirm = request != null && Boolean.TRUE.equals(request.confirm());
+        String reason = request == null ? null : trim(request.reason());
+        Integer activeBindings = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_datasource_binding WHERE datasource_id = ? AND enabled = 1",
+                Integer.class, id);
+        if (activeBindings != null && activeBindings > 0) {
+            if (!confirm) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "数据源仍被服务绑定，需确认后才能禁用");
+            }
+            if (reason == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "禁用仍被服务绑定的数据源必须填写原因");
+            }
+        }
+        Map<String, Object> before = safe(existing);
+        jdbc.update("""
+                UPDATE sys_datasource SET state = 'DISABLED', updated_at = datetime('now'),
+                       version = version + 1
+                WHERE id = ?
+                """, id);
+        Map<String, Object> after = get(id);
+        Map<String, Object> auditAfter = new LinkedHashMap<>(safe(after));
+        if (reason != null) {
+            auditAfter.put("reason", reason);
+        }
+        audit.record(http, "DATASOURCE_DISABLE", "DATASOURCE", id, before, auditAfter);
+        return after;
+    }
+
+    @PostMapping("/{id}/lock")
+    public Map<String, Object> lock(@PathVariable String id,
+                                    @RequestBody(required = false) LifecycleRequest request,
+                                    HttpServletRequest http) {
+        Map<String, Object> existing = get(id);
+        if (number(existing.get("locked")) == 1) {
+            return existing;
+        }
+        if (!"ACTIVE".equals(String.valueOf(existing.get("state")))) {
+            throw new ApiException(HttpStatus.CONFLICT, "只有启用状态的数据源可以锁定");
+        }
+        String reason = request == null ? null : trim(request.reason());
+        if (reason == null) {
+            reason = "手动锁定";
+        }
+        Map<String, Object> before = safe(existing);
+        jdbc.update("""
+                UPDATE sys_datasource SET locked = 1, locked_at = datetime('now'),
+                       locked_by = ?, lock_reason = ?, updated_at = datetime('now'),
+                       version = version + 1
+                WHERE id = ?
+                """, actor(http), reason, id);
+        Map<String, Object> after = get(id);
+        audit.record(http, "DATASOURCE_LOCK", "DATASOURCE", id, before, safe(after));
+        return after;
+    }
+
+    @PostMapping("/{id}/unlock")
+    public Map<String, Object> unlock(@PathVariable String id, HttpServletRequest http) {
+        requireApprover(http);
+        Map<String, Object> existing = get(id);
+        if (number(existing.get("locked")) != 1) {
+            return existing;
+        }
+        Map<String, Object> before = safe(existing);
+        jdbc.update("""
+                UPDATE sys_datasource SET locked = 0, locked_at = NULL, locked_by = NULL,
+                       lock_reason = NULL, updated_at = datetime('now'), version = version + 1
+                WHERE id = ?
+                """, id);
+        Map<String, Object> after = get(id);
+        audit.record(http, "DATASOURCE_UNLOCK", "DATASOURCE", id, before, safe(after));
         return after;
     }
 
@@ -203,7 +297,9 @@ public class DatasourceController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String id, HttpServletRequest http) {
-        Map<String, Object> before = safe(get(id));
+        Map<String, Object> existing = get(id);
+        requireUnlocked(existing, "删除");
+        Map<String, Object> before = safe(existing);
         Integer activeBindings = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_datasource_binding WHERE datasource_id = ? AND enabled = 1",
                 Integer.class, id);
@@ -231,9 +327,9 @@ public class DatasourceController {
 
     private Map<String, Object> get(String id) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, name, role, engine, state, locked, host, port, database_name,
-                       username, password_cipher, default_schema, pool_min, pool_max,
-                       last_tested_at, last_test_ok, created_at, updated_at
+                SELECT id, name, role, engine, state, locked, locked_at, locked_by, lock_reason,
+                       host, port, database_name, username, password_cipher, default_schema,
+                       pool_min, pool_max, last_tested_at, last_test_ok, created_at, updated_at
                 FROM sys_datasource WHERE id = ?
                 """, id);
         if (rows.isEmpty()) {
@@ -242,6 +338,69 @@ public class DatasourceController {
         Map<String, Object> row = rows.get(0);
         row.put("has_password", row.remove("password_cipher") != null);
         return row;
+    }
+
+    private Map<String, Object> changeState(String id, String state, HttpServletRequest http) {
+        Map<String, Object> existing = get(id);
+        requireUnlocked(existing, "启用");
+        if (state.equals(String.valueOf(existing.get("state")))) {
+            return existing;
+        }
+        if ("ACTIVE".equals(state)) {
+            requireConnection(existing);
+        }
+        Map<String, Object> before = safe(existing);
+        jdbc.update("""
+                UPDATE sys_datasource SET state = ?, updated_at = datetime('now'),
+                       version = version + 1
+                WHERE id = ?
+                """, state, id);
+        Map<String, Object> after = get(id);
+        audit.record(http, "ACTIVE".equals(state) ? "DATASOURCE_ENABLE" : "DATASOURCE_DISABLE",
+                "DATASOURCE", id, before, safe(after));
+        return after;
+    }
+
+    private void requireConnection(Map<String, Object> row) {
+        boolean complete = !isBlank(row.get("host"))
+                && row.get("port") != null
+                && !isBlank(row.get("database_name"))
+                && !isBlank(row.get("username"));
+        if (!complete) {
+            throw new ApiException(HttpStatus.CONFLICT, "数据源连接信息不完整，不能启用");
+        }
+    }
+
+    private void requireUnlocked(Map<String, Object> row, String action) {
+        if (number(row.get("locked")) == 1) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "数据源已锁定，不能" + action + "；请先通过审批解锁");
+        }
+    }
+
+    private void requireApprover(HttpServletRequest request) {
+        Object raw = request == null ? null : request.getAttribute("lqedu.roles");
+        List<?> roles = raw instanceof List<?> list ? list : List.of();
+        boolean allowed = roles.stream().map(String::valueOf).anyMatch(role ->
+                "ADMIN".equalsIgnoreCase(role)
+                        || "PLATFORM_APPROVER".equalsIgnoreCase(role)
+                        || "APPROVER".equalsIgnoreCase(role));
+        if (!allowed) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "解锁数据源需要审批角色");
+        }
+    }
+
+    private String actor(HttpServletRequest request) {
+        Object actor = request == null ? null : request.getAttribute("lqedu.actor");
+        return actor == null || String.valueOf(actor).isBlank() ? "console" : String.valueOf(actor);
+    }
+
+    private int number(Object value) {
+        return value instanceof Number number ? number.intValue() : 0;
+    }
+
+    private boolean isBlank(Object value) {
+        return value == null || String.valueOf(value).isBlank();
     }
 
     private DatasourceRequest normalize(DatasourceRequest request, String state) {
