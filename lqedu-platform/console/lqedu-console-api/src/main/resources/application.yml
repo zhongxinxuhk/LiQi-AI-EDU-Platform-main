@@ -70,5 +70,5 @@ lqedu:
     health-path: /api/v1/ping
     domain: console
     tier: PLATFORM
-    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:10000}
-    instance-ttl-seconds: ${LQEDU_REGISTRY_INSTANCE_TTL_SECONDS:30}
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:5000}
+    instance-ttl-seconds: ${LQEDU_REGISTRY_INSTANCE_TTL_SECONDS:15}
