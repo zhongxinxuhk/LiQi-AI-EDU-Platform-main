@@ -1,5 +1,15 @@
 import { authHeaders } from './auth';
 
+export class ApiRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+  }
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -15,7 +25,10 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as { message?: string }).message || `请求失败（${res.status}）`);
+    throw new ApiRequestError(
+      (data as { message?: string }).message || `请求失败（${res.status}）`,
+      res.status,
+    );
   }
   return data as T;
 }
@@ -136,6 +149,10 @@ export interface DatasourceRow {
   role: string;
   engine: string;
   state: string;
+  locked?: number;
+  locked_at?: string;
+  locked_by?: string;
+  lock_reason?: string;
   host?: string;
   port?: number;
   database_name?: string;
@@ -194,6 +211,20 @@ export const deleteDatasource = (id: string) =>
   request<void>(`/api/v1/datasources/${id}`, { method: 'DELETE' });
 export const testDatasource = (id: string) =>
   request<{ id: string; state: string }>(`/api/v1/datasources/${id}/test`, { method: 'POST' });
+export const enableDatasource = (id: string) =>
+  request<DatasourceRow>(`/api/v1/datasources/${id}/enable`, { method: 'POST' });
+export const disableDatasource = (id: string, body: { reason: string; confirm: boolean }) =>
+  request<DatasourceRow>(`/api/v1/datasources/${id}/disable`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const lockDatasource = (id: string, reason?: string) =>
+  request<DatasourceRow>(`/api/v1/datasources/${id}/lock`, {
+    method: 'POST',
+    body: reason ? JSON.stringify({ reason }) : undefined,
+  });
+export const unlockDatasource = (id: string) =>
+  request<DatasourceRow>(`/api/v1/datasources/${id}/unlock`, { method: 'POST' });
 
 export interface MiddlewareRow {
   id: string;

@@ -1,4 +1,4 @@
-import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { LockOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
   ModalForm,
   PageContainer,
@@ -9,14 +9,31 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Alert, Button, Form, Popconfirm, Space, Tag, Tooltip, message } from 'antd';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Space,
+  Tag,
+  Tooltip,
+  message,
+} from 'antd';
 import { useRef, useState } from 'react';
 import {
+  ApiRequestError,
   createDatasource,
   deleteDatasource,
+  disableDatasource,
+  enableDatasource,
   listDatasources,
+  lockDatasource,
   testDatasource,
   testDatasourceConnection,
+  unlockDatasource,
   updateDatasource,
   type DatasourceInput,
   type DatasourceRow,
@@ -55,6 +72,21 @@ const stateMeta: Record<string, { text: string; color: string }> = {
   MAINTENANCE: { text: '维护中', color: 'orange' },
 };
 
+const ACTION_LINK_STYLE = { padding: 0, height: 22 };
+
+function isLocked(row: DatasourceRow) {
+  return Number(row.locked) === 1;
+}
+
+function lockTooltip(row: DatasourceRow) {
+  const details = [
+    row.lock_reason ? `原因：${row.lock_reason}` : null,
+    row.locked_by ? `操作人：${row.locked_by}` : null,
+    row.locked_at ? `时间：${formatLocalTime(row.locked_at)}` : null,
+  ].filter(Boolean);
+  return details.length > 0 ? details.join('；') : '锁定后禁止修改、删除和启停';
+}
+
 export default function Datasource() {
   const actionRef = useRef<ActionType>();
   const [form] = Form.useForm<DatasourceInput>();
@@ -62,6 +94,11 @@ export default function Datasource() {
   const [editing, setEditing] = useState<DatasourceRow>();
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<DatasourceTestResult>();
+  const [busy, setBusy] = useState<string>();
+  const [disableTarget, setDisableTarget] = useState<DatasourceRow>();
+  const [disableReason, setDisableReason] = useState('');
+  const [disableAcknowledged, setDisableAcknowledged] = useState(false);
+  const [disabling, setDisabling] = useState(false);
 
   const submit = async (values: DatasourceInput) => {
     const action = editing ? '更新' : '新增';
@@ -79,6 +116,79 @@ export default function Datasource() {
     }
     actionRef.current?.reload();
     return true;
+  };
+
+  const runLifecycle = async (
+    row: DatasourceRow,
+    action: 'enable' | 'lock',
+    task: () => Promise<unknown>,
+    successText: string,
+  ) => {
+    if (busy) return;
+    setBusy(`${row.id}:${action}`);
+    try {
+      await task();
+      message.success(successText);
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error(`${action === 'enable' ? '启用' : '锁定'}失败：${(error as Error).message}`);
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const unlockRow = async (row: DatasourceRow) => {
+    if (busy) return;
+    setBusy(`${row.id}:unlock`);
+    try {
+      await unlockDatasource(row.id);
+      message.success(`数据源「${row.name}」已解锁`);
+      actionRef.current?.reload();
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 403) {
+        Modal.error({
+          title: '无法解锁',
+          content: error.message || '当前账号没有审批角色，无法解锁。',
+          okText: '知道了',
+        });
+      } else {
+        message.error(`解锁失败：${(error as Error).message}`);
+      }
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const openDisable = (row: DatasourceRow) => {
+    setDisableTarget(row);
+    setDisableReason('');
+    setDisableAcknowledged(false);
+  };
+
+  const closeDisable = () => {
+    if (disabling) return;
+    setDisableTarget(undefined);
+    setDisableReason('');
+    setDisableAcknowledged(false);
+  };
+
+  const submitDisable = async () => {
+    if (!disableTarget) return;
+    const reason = disableReason.trim();
+    if (!reason || !disableAcknowledged) return;
+    setDisabling(true);
+    try {
+      await disableDatasource(disableTarget.id, { reason, confirm: true });
+      message.success(`数据源「${disableTarget.name}」已禁用`);
+      setDisableTarget(undefined);
+      setDisableReason('');
+      setDisableAcknowledged(false);
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error(`禁用失败：${(error as Error).message}`);
+    } finally {
+      setDisabling(false);
+    }
   };
 
   const runTest = async () => {
@@ -142,10 +252,21 @@ export default function Datasource() {
     {
       title: '状态',
       dataIndex: 'state',
-      width: 110,
+      width: 160,
       render: (_, row) => {
         const meta = stateMeta[row.state] ?? { text: row.state, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        return (
+          <Space size={4} wrap>
+            <Tag color={meta.color}>{meta.text}</Tag>
+            {isLocked(row) && (
+              <Tooltip title={lockTooltip(row)}>
+                <Tag color="gold" icon={<LockOutlined />}>
+                  已锁定
+                </Tag>
+              </Tooltip>
+            )}
+          </Space>
+        );
       },
     },
     { title: '连接池', width: 100, render: (_, row) => `${row.pool_min}–${row.pool_max}` },
@@ -169,38 +290,147 @@ export default function Datasource() {
     {
       title: '操作',
       valueType: 'option',
-      width: 220,
-      render: (_, row) => [
-        <a
-          key="test"
-          onClick={async () => {
-            await testDatasource(row.id);
-            message.success('已提交测试任务，见底部任务面板');
-          }}
-        >
-          测试连接
-        </a>,
-        <a
-          key="edit"
-          onClick={() => {
-            setEditing(row);
-            setOpen(true);
-          }}
-        >
-          编辑
-        </a>,
-        <Popconfirm
-          key="delete"
-          title="删除该数据源？"
-          onConfirm={async () => {
-            await deleteDatasource(row.id);
-            message.success('已删除');
-            actionRef.current?.reload();
-          }}
-        >
-          <a style={{ color: '#cf1322' }}>删除</a>
-        </Popconfirm>,
-      ],
+      width: 300,
+      render: (_, row) => {
+        const locked = isLocked(row);
+        const rowBusy = busy?.startsWith(`${row.id}:`) ?? false;
+        const lockHint = locked ? '数据源已锁定，请先解锁' : undefined;
+        return (
+          <Space size={4} wrap>
+            <Button
+              type="link"
+              size="small"
+              style={ACTION_LINK_STYLE}
+              disabled={locked || rowBusy}
+              title={lockHint}
+              onClick={async () => {
+                try {
+                  await testDatasource(row.id);
+                  message.success('已提交测试任务，见底部任务面板');
+                } catch (error) {
+                  message.error(`测试连接提交失败：${(error as Error).message}`);
+                }
+              }}
+            >
+              测试连接
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              style={ACTION_LINK_STYLE}
+              disabled={locked || rowBusy}
+              title={lockHint}
+              onClick={() => {
+                setEditing(row);
+                setOpen(true);
+              }}
+            >
+              编辑
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              style={ACTION_LINK_STYLE}
+              disabled={locked || rowBusy || row.state === 'ACTIVE'}
+              loading={busy === `${row.id}:enable`}
+              title={locked ? lockHint : row.state === 'ACTIVE' ? '数据源已是启用状态' : undefined}
+              onClick={() =>
+                runLifecycle(
+                  row,
+                  'enable',
+                  () => enableDatasource(row.id),
+                  `数据源「${row.name}」已启用`,
+                )
+              }
+            >
+              启用
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              style={ACTION_LINK_STYLE}
+              disabled={locked || rowBusy || row.state === 'DISABLED'}
+              title={
+                locked ? lockHint : row.state === 'DISABLED' ? '数据源已是禁用状态' : undefined
+              }
+              onClick={() => openDisable(row)}
+            >
+              禁用
+            </Button>
+            <Popconfirm
+              title={`锁定数据源「${row.name}」？`}
+              description="锁定后禁止修改、删除和启停，只能由审批角色解锁。"
+              okText="锁定"
+              cancelText="取消"
+              disabled={locked || rowBusy || row.state !== 'ACTIVE'}
+              onConfirm={() =>
+                runLifecycle(
+                  row,
+                  'lock',
+                  () => lockDatasource(row.id),
+                  `数据源「${row.name}」已锁定`,
+                )
+              }
+            >
+              <Button
+                type="link"
+                size="small"
+                style={ACTION_LINK_STYLE}
+                disabled={locked || rowBusy || row.state !== 'ACTIVE'}
+                loading={busy === `${row.id}:lock`}
+                title={
+                  locked
+                    ? lockHint
+                    : row.state !== 'ACTIVE'
+                      ? '只有启用状态的数据源可以锁定'
+                      : undefined
+                }
+              >
+                锁定
+              </Button>
+            </Popconfirm>
+            <Button
+              type="link"
+              size="small"
+              style={ACTION_LINK_STYLE}
+              disabled={!locked || rowBusy}
+              loading={busy === `${row.id}:unlock`}
+              title={!locked ? '数据源未锁定' : undefined}
+              onClick={() => unlockRow(row)}
+            >
+              解锁
+            </Button>
+            <Popconfirm
+              title="删除该数据源？"
+              description="删除后不可恢复；存在服务绑定时后端会拒绝。"
+              okText="删除"
+              cancelText="取消"
+              okButtonProps={{ danger: true }}
+              disabled={locked || rowBusy}
+              onConfirm={async () => {
+                try {
+                  await deleteDatasource(row.id);
+                  message.success('已删除');
+                  actionRef.current?.reload();
+                } catch (error) {
+                  message.error(`删除失败：${(error as Error).message}`);
+                }
+              }}
+            >
+              <Button
+                type="link"
+                danger
+                size="small"
+                style={ACTION_LINK_STYLE}
+                disabled={locked || rowBusy}
+                title={lockHint}
+              >
+                删除
+              </Button>
+            </Popconfirm>
+          </Space>
+        );
+      },
     },
   ];
 
@@ -232,6 +462,45 @@ export default function Datasource() {
           </Button>,
         ]}
       />
+
+      <Modal
+        open={Boolean(disableTarget)}
+        title={disableTarget ? `禁用数据源「${disableTarget.name}」` : '禁用数据源'}
+        okText="确认禁用"
+        cancelText="取消"
+        okButtonProps={{
+          danger: true,
+          disabled: !disableReason.trim() || !disableAcknowledged,
+        }}
+        confirmLoading={disabling}
+        onOk={submitDisable}
+        onCancel={closeDisable}
+        destroyOnHidden
+      >
+        <Alert
+          type="warning"
+          showIcon
+          message="禁用后该数据源不可用于新建绑定；已绑定服务继续使用最后快照。"
+        />
+        <div style={{ margin: '16px 0 8px', fontWeight: 500 }}>
+          禁用原因 <span style={{ color: '#ff4d4f' }}>*</span>
+        </div>
+        <Input.TextArea
+          rows={3}
+          maxLength={200}
+          showCount
+          placeholder="请填写禁用原因，例如：数据库计划内迁移"
+          value={disableReason}
+          onChange={(event) => setDisableReason(event.target.value)}
+        />
+        <Checkbox
+          style={{ marginTop: 12 }}
+          checked={disableAcknowledged}
+          onChange={(event) => setDisableAcknowledged(event.target.checked)}
+        >
+          我已了解禁用影响，确认继续禁用
+        </Checkbox>
+      </Modal>
 
       <ModalForm<DatasourceInput>
         form={form}
