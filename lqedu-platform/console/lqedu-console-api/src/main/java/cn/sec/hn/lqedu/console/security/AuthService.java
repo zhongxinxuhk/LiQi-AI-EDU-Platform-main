@@ -142,6 +142,17 @@ public class AuthService {
         return String.valueOf(verify(token).get("sub"));
     }
 
+    public List<String> roles(String token) {
+        Object raw = verify(token).get("roles");
+        if (!(raw instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream()
+                .filter(role -> role != null && !String.valueOf(role).isBlank())
+                .map(String::valueOf)
+                .toList();
+    }
+
     private void recordFailure(Map<String, Object> admin) {
         int failed = asInt(admin.get("failed_count")) + 1;
         if (failed >= maxFailures) {

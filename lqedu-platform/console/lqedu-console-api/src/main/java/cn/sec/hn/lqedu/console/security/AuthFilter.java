@@ -62,6 +62,7 @@ public class AuthFilter extends OncePerRequestFilter {
             return;
         }
         request.setAttribute("lqedu.actor", auth.subject(token));
+        request.setAttribute("lqedu.roles", auth.roles(token));
         chain.doFilter(request, response);
     }
 
