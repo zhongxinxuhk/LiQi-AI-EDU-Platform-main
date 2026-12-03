@@ -7,9 +7,12 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import { Descriptions, Drawer, Progress, Tag, Typography } from 'antd';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatLocalTime } from '@/utils/time';
 import { getTask, type TaskRow } from '@/services/platform';
+import TaskActions from '@/components/TaskActions';
+import TaskStreamStatus from '@/components/TaskStreamStatus';
+import { useTaskStream } from '@/hooks/useTaskStream';
 
 export const TASK_STATE_META: Record<string, { color: string; text: string; icon: ReactNode }> = {
   QUEUED: { color: 'default', text: '排队中', icon: <ClockCircleOutlined /> },
@@ -86,11 +89,18 @@ interface TaskDetailDrawerProps {
   task?: TaskRow;
   open: boolean;
   onClose: () => void;
+  onTaskChanged?: () => void;
 }
 
-export default function TaskDetailDrawer({ task, open, onClose }: TaskDetailDrawerProps) {
+export default function TaskDetailDrawer({
+  task,
+  open,
+  onClose,
+  onTaskChanged,
+}: TaskDetailDrawerProps) {
   const [detail, setDetail] = useState<TaskRow>();
   const taskId = task?.id;
+  const refreshTimer = useRef<number>();
 
   useEffect(() => {
     if (open) {
@@ -101,12 +111,43 @@ export default function TaskDetailDrawer({ task, open, onClose }: TaskDetailDraw
   }, [open, taskId]);
 
   useEffect(() => {
-    if (!open || !taskId) return;
-    const timer = window.setInterval(() => {
-      getTask(taskId).then(setDetail).catch(() => undefined);
-    }, 1500);
+    if (!open || !task) return;
+    setDetail((previous) =>
+      previous?.id === task.id ? { ...previous, ...task } : task,
+    );
+  }, [open, task]);
+
+  const refreshDetail = useCallback(() => {
+    if (!taskId) return;
+    getTask(taskId).then(setDetail).catch(() => undefined);
+  }, [taskId]);
+
+  useEffect(() => {
+    if (!open || !taskId) return undefined;
+    refreshDetail();
+    const timer = window.setInterval(refreshDetail, 5000);
     return () => window.clearInterval(timer);
-  }, [open, taskId]);
+  }, [open, taskId, refreshDetail]);
+
+  const streamState = useTaskStream((event) => {
+    if (!taskId || event.taskId !== taskId) return;
+    if (refreshTimer.current) {
+      window.clearTimeout(refreshTimer.current);
+    }
+    refreshTimer.current = window.setTimeout(() => {
+      refreshTimer.current = undefined;
+      refreshDetail();
+    }, 120);
+  }, open && Boolean(taskId));
+
+  useEffect(
+    () => () => {
+      if (refreshTimer.current) {
+        window.clearTimeout(refreshTimer.current);
+      }
+    },
+    [],
+  );
 
   const current = detail ?? task;
   const meta = current ? taskStateMeta(current.state) : undefined;
@@ -118,6 +159,7 @@ export default function TaskDetailDrawer({ task, open, onClose }: TaskDetailDraw
       open={open}
       onClose={onClose}
       destroyOnHidden
+      extra={taskId ? <TaskStreamStatus state={streamState} /> : null}
     >
       {current && meta ? (
         <>
@@ -148,6 +190,14 @@ export default function TaskDetailDrawer({ task, open, onClose }: TaskDetailDraw
             <Descriptions.Item label="耗时">
               {formatTaskDuration(current)}
             </Descriptions.Item>
+            {current.attempts !== undefined && (
+              <Descriptions.Item label="执行次数">
+                {current.attempts} / {current.max_attempts ?? 3}
+              </Descriptions.Item>
+            )}
+            {current.queue_code && (
+              <Descriptions.Item label="任务队列">{current.queue_code}</Descriptions.Item>
+            )}
             <Descriptions.Item label="执行内容">
               <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>
                 {current.message || '—'}
@@ -177,6 +227,20 @@ export default function TaskDetailDrawer({ task, open, onClose }: TaskDetailDraw
               </Descriptions.Item>
             )}
           </Descriptions>
+          <div style={{ marginTop: 20 }}>
+            <Typography.Text strong>任务操作</Typography.Text>
+            <div style={{ marginTop: 8 }}>
+              <TaskActions
+                task={current}
+                onChanged={(updated) => {
+                  setDetail(updated);
+                  onTaskChanged?.();
+                }}
+                onRefresh={onTaskChanged}
+                showEmpty
+              />
+            </div>
+          </div>
           <div style={{ marginTop: 24 }}>
             <Typography.Text type="secondary">执行进度</Typography.Text>
             <Progress

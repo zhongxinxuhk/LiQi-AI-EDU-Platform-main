@@ -11,6 +11,8 @@ import TaskDetailDrawer, {
   taskPercent,
   taskStateMeta,
 } from '@/components/TaskDetailDrawer';
+import TaskStreamStatus from '@/components/TaskStreamStatus';
+import { useTaskStream } from '@/hooks/useTaskStream';
 import { formatLocalTime } from '@/utils/time';
 import { listTasks, type TaskRow } from '@/services/platform';
 
@@ -22,6 +24,7 @@ export default function TaskPanel() {
   const [detail, setDetail] = useState<TaskRow>();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drag = useRef<{ startY: number; startHeight: number }>();
+  const refreshTimer = useRef<number>();
 
   const load = useCallback(() => {
     listTasks(30)
@@ -29,10 +32,27 @@ export default function TaskPanel() {
       .catch(() => undefined);
   }, []);
 
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current) {
+      window.clearTimeout(refreshTimer.current);
+    }
+    refreshTimer.current = window.setTimeout(() => {
+      refreshTimer.current = undefined;
+      load();
+    }, 120);
+  }, [load]);
+
+  const streamState = useTaskStream(scheduleRefresh);
+
   useEffect(() => {
     load();
-    const timer = window.setInterval(load, 2000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(load, 5000);
+    return () => {
+      window.clearInterval(timer);
+      if (refreshTimer.current) {
+        window.clearTimeout(refreshTimer.current);
+      }
+    };
   }, [load]);
 
   useEffect(() => {
@@ -116,8 +136,9 @@ export default function TaskPanel() {
         >
           <Typography.Text strong>任务</Typography.Text>
           <Tag bordered={false}>{tasks.length}</Tag>
+          <TaskStreamStatus state={streamState} />
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            每 2 秒刷新
+            5 秒兜底
           </Typography.Text>
           <div style={{ flex: 1 }} />
           <Button type="text" size="small" icon={<ReloadOutlined />} onClick={load}>
@@ -201,6 +222,7 @@ export default function TaskPanel() {
         task={detail}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
+        onTaskChanged={load}
       />
     </>
   );

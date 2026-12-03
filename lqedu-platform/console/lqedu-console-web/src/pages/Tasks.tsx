@@ -15,13 +15,16 @@ import {
   Typography,
   message,
 } from 'antd';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import TaskActions from '@/components/TaskActions';
+import TaskStreamStatus from '@/components/TaskStreamStatus';
 import TaskDetailDrawer, {
   TASK_TYPE_LABELS,
   formatTaskDuration,
   taskPercent,
   taskStateMeta,
 } from '@/components/TaskDetailDrawer';
+import { useTaskStream } from '@/hooks/useTaskStream';
 import { listTasks, type TaskRow } from '@/services/platform';
 import { formatLocalTime } from '@/utils/time';
 
@@ -29,8 +32,11 @@ const FILTERS = [
   { label: '全部', value: 'ALL' },
   { label: '执行中', value: 'RUNNING' },
   { label: '排队中', value: 'QUEUED' },
+  { label: '已暂停', value: 'PAUSED' },
+  { label: '已阻塞', value: 'BLOCKED' },
   { label: '失败', value: 'FAILED' },
   { label: '成功', value: 'SUCCEEDED' },
+  { label: '已取消', value: 'CANCELED' },
 ];
 
 export default function Tasks() {
@@ -41,6 +47,7 @@ export default function Tasks() {
   const [lastUpdated, setLastUpdated] = useState<Date>();
   const [detail, setDetail] = useState<TaskRow>();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const refreshTimer = useRef<number>();
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -57,10 +64,27 @@ export default function Tasks() {
     }
   }, []);
 
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current) {
+      window.clearTimeout(refreshTimer.current);
+    }
+    refreshTimer.current = window.setTimeout(() => {
+      refreshTimer.current = undefined;
+      load(true);
+    }, 120);
+  }, [load]);
+
+  const streamState = useTaskStream(scheduleRefresh);
+
   useEffect(() => {
     load();
-    const timer = window.setInterval(() => load(true), 2000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => load(true), 5000);
+    return () => {
+      window.clearInterval(timer);
+      if (refreshTimer.current) {
+        window.clearTimeout(refreshTimer.current);
+      }
+    };
   }, [load]);
 
   const counts = useMemo(
@@ -70,11 +94,23 @@ export default function Tasks() {
           result.ALL += 1;
           if (task.state === 'RUNNING') result.RUNNING += 1;
           if (task.state === 'QUEUED') result.QUEUED += 1;
+          if (task.state === 'PAUSED') result.PAUSED += 1;
+          if (task.state === 'BLOCKED') result.BLOCKED += 1;
           if (task.state === 'FAILED') result.FAILED += 1;
           if (task.state === 'SUCCEEDED') result.SUCCEEDED += 1;
+          if (task.state === 'CANCELED') result.CANCELED += 1;
           return result;
         },
-        { ALL: 0, RUNNING: 0, QUEUED: 0, FAILED: 0, SUCCEEDED: 0 },
+        {
+          ALL: 0,
+          RUNNING: 0,
+          QUEUED: 0,
+          PAUSED: 0,
+          BLOCKED: 0,
+          FAILED: 0,
+          SUCCEEDED: 0,
+          CANCELED: 0,
+        },
       ),
     [tasks],
   );
@@ -99,7 +135,7 @@ export default function Tasks() {
     {
       title: '任务名称',
       dataIndex: 'title',
-      width: 280,
+      width: 260,
       render: (_, task) => (
         <span>
           <Typography.Text strong ellipsis style={{ maxWidth: 260 }}>
@@ -114,7 +150,7 @@ export default function Tasks() {
     {
       title: '状态',
       dataIndex: 'state',
-      width: 100,
+      width: 92,
       render: (_, task) => {
         const meta = taskStateMeta(task.state);
         return (
@@ -127,7 +163,7 @@ export default function Tasks() {
     {
       title: '进度',
       dataIndex: 'progress_current',
-      width: 160,
+      width: 140,
       render: (_, task) => (
         <Progress
           percent={taskPercent(task)}
@@ -139,7 +175,7 @@ export default function Tasks() {
     {
       title: '开始时间 / 耗时',
       dataIndex: 'started_at',
-      width: 175,
+      width: 160,
       render: (_, task) => (
         <div>
           <Typography.Text type="secondary">
@@ -152,7 +188,7 @@ export default function Tasks() {
     {
       title: '结果 / 备注',
       dataIndex: 'message',
-      width: 300,
+      width: 240,
       ellipsis: true,
       render: (_, task) => {
         const text = task.error_detail || task.message || '—';
@@ -170,18 +206,23 @@ export default function Tasks() {
     {
       title: '操作',
       valueType: 'option',
-      width: 70,
-      render: (_, task) => [
-        <a
-          key="detail"
-          onClick={(event) => {
-            event.stopPropagation();
-            openDetail(task);
-          }}
+      width: 190,
+      render: (_, task) => (
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+          onClick={(event) => event.stopPropagation()}
         >
-          详情
-        </a>,
-      ],
+          <TaskActions
+            task={task}
+            mode="links"
+            onChanged={() => load(true)}
+            onRefresh={() => load(true)}
+          />
+          <Button type="link" size="small" style={{ paddingInline: 4 }} onClick={() => openDetail(task)}>
+            详情
+          </Button>
+        </div>
+      ),
     },
   ];
 
@@ -193,7 +234,7 @@ export default function Tasks() {
   return (
     <PageContainer
       title="任务中心"
-      subTitle="查看服务探测、数据源探测等后台任务；每 2 秒自动刷新"
+      subTitle="查看并控制服务探测、数据源探测等后台任务；SSE 实时推送，5 秒轮询兜底"
     >
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         {[
@@ -230,6 +271,7 @@ export default function Tasks() {
           onChange={(value) => setStateFilter(String(value))}
         />
         <div style={{ flex: 1 }} />
+        <TaskStreamStatus state={streamState} />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {lastUpdated ? `最近刷新 ${lastUpdated.toLocaleTimeString('zh-CN', { hour12: false })}` : '尚未刷新'}
         </Typography.Text>
@@ -296,6 +338,7 @@ export default function Tasks() {
         task={detail}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
+        onTaskChanged={() => load(true)}
       />
     </PageContainer>
   );

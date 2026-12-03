@@ -269,21 +269,42 @@ export const probeMiddleware = (id: string) =>
 
 export interface TaskRow {
   id: string;
+  queue_code?: string;
   title?: string;
   type: string;
   state: string;
+  priority?: number;
   progress_current: number;
   progress_total: number;
   message?: string;
   payload_json?: string;
   error_detail?: string;
+  attempts?: number;
+  max_attempts?: number;
+  timeout_seconds?: number;
+  pause_requested?: number;
+  cancel_requested?: number;
+  lease_until?: string;
+  scheduled_at?: string;
+  created_by?: string;
   created_at: string;
   started_at?: string;
   finished_at?: string;
 }
 
+export type TaskAction =
+  | 'start'
+  | 'pause'
+  | 'resume'
+  | 'block'
+  | 'unblock'
+  | 'cancel'
+  | 'retry';
+
 export const listTasks = (limit = 30) => request<TaskRow[]>(`/api/v1/tasks?limit=${limit}`);
 export const getTask = (id: string) => request<TaskRow>(`/api/v1/tasks/${id}`);
+export const runTaskAction = (id: string, action: TaskAction) =>
+  request<TaskRow>(`/api/v1/tasks/${id}/${action}`, { method: 'POST' });
 
 export interface AuditRow {
   id: string;
