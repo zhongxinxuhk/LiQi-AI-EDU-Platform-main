@@ -45,6 +45,10 @@ const actionLabels: Record<string, string> = {
   DATASOURCE_CREATE: '新增数据源',
   DATASOURCE_UPDATE: '修改数据源',
   DATASOURCE_DELETE: '删除数据源',
+  DATASOURCE_ENABLE: '启用数据源',
+  DATASOURCE_DISABLE: '禁用数据源',
+  DATASOURCE_LOCK: '锁定数据源',
+  DATASOURCE_UNLOCK: '解锁数据源',
   SERVICE_UPDATE: '修改服务地址',
   SERVICE_DATASOURCE_ASSIGN: '分配服务数据源',
 };
