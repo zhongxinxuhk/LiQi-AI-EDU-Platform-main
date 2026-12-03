@@ -331,10 +331,12 @@ public class RegistryService {
                     """, result.latencyMs(), note, serviceId, instanceKey);
             return;
         }
+        // 近期心跳只能救回仍在 UP 的实例；显式 DOWN（如优雅停机上报）不得被探测失败改写回 UP
         String heartbeatRecent = "-" + ttlSeconds + " seconds";
         jdbc.update("""
                 UPDATE sys_service_instance
-                SET state = CASE WHEN last_seen_at IS NOT NULL
+                SET state = CASE WHEN state = 'UP'
+                                  AND last_seen_at IS NOT NULL
                                   AND last_seen_at >= datetime('now', ?) THEN 'UP' ELSE 'DOWN' END,
                     last_checked_at = datetime('now'), last_latency_ms = ?,
                     last_note = ?, updated_at = datetime('now')

@@ -58,4 +58,4 @@ lqedu:
     health-path: /actuator/health
     domain: iam
     tier: CORE
-    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:10000}
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:5000}
