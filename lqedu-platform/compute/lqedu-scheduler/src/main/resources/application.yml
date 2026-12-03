@@ -7,6 +7,18 @@ spring:
   config:
     import:
       - optional:file:./.env[.properties]
+  datasource:
+    url: ${LQEDU_SCHED_DB_URL:jdbc:postgresql://127.0.0.1:7432/lqedu_main}
+    username: ${LQEDU_DB_USERNAME:root}
+    password: ${LQEDU_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+  flyway:
+    enabled: ${LQEDU_FLYWAY_ENABLED:true}
+    schemas: sched
+    create-schemas: true
+    locations: classpath:db/migration
 
 management:
   endpoints:
@@ -21,3 +33,7 @@ lqedu:
   service:
     role: "compute"
     td: "LQEDU-TD-2026-001"
+  scheduler:
+    lease-seconds: ${LQEDU_SCHED_LEASE_SECONDS:60}
+    lease-recovery-ms: ${LQEDU_SCHED_LEASE_RECOVERY_MS:30000}
+    lease-initial-delay-ms: ${LQEDU_SCHED_LEASE_INITIAL_DELAY_MS:15000}
