@@ -29,6 +29,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/", "/error").permitAll()
+                        // 供注册中心/编排探针免凭据探测，仅暴露聚合健康状态
+                        .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/api/system/middleware/health").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/workspaces/**").hasRole("BACKEND_ADMIN")

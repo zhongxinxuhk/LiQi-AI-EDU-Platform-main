@@ -26,10 +26,11 @@ public class ServiceCatalogInitializer {
                     "SELECT COUNT(*) FROM sys_service WHERE code = ?", Integer.class, entry.code());
             if (count == null || count == 0) {
                 jdbc.update("""
-                        INSERT INTO sys_service(id, code, name, endpoint, protocol, port, health_path,
-                                                description, enabled, state, created_at, updated_at, version)
-                        VALUES (?, ?, ?, '', ?, ?, ?, ?, 0, 'UNKNOWN',
-                                datetime('now'), datetime('now'), 0)
+                        INSERT INTO sys_service(id, app_id, code, name, endpoint, protocol, port,
+                                                health_path, description, enabled, state, drift_state,
+                                                lifecycle, created_at, updated_at, version)
+                        VALUES (?, 'platform', ?, ?, '', ?, ?, ?, ?, 0, 'UNKNOWN', 'DRIFT',
+                                'ACTIVE', datetime('now'), datetime('now'), 0)
                         """, UUID.randomUUID().toString(), entry.code(), entry.name(), entry.protocol(),
                         entry.port(), entry.healthPath(), entry.description());
             } else {

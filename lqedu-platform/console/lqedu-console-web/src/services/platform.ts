@@ -49,7 +49,73 @@ export interface ServiceRow {
   configured: boolean;
   last_checked_at?: string;
   last_note?: string;
+  app_id?: string;
+  domain?: string;
+  tier?: string;
+  owner?: string;
+  git_sha?: string;
+  build_time?: string;
+  api_prefix?: string;
+  openapi_url?: string;
+  health_url?: string;
+  metrics_url?: string;
+  event_topics?: string;
+  manifest_json?: string;
+  drift_state?: string;
+  lifecycle?: string;
+  registered_at?: string;
+  instance_count?: number;
+  instance_up?: number;
+  instance_down?: number;
+  last_seen_at?: string;
+  health_state?: string;
   datasources?: ServiceDatasourceBinding[];
+}
+
+export interface ServiceInstance {
+  id: string;
+  service_id: string;
+  instance_key: string;
+  host?: string;
+  port?: number;
+  zone?: string;
+  version?: string;
+  state: 'UP' | 'DOWN' | 'DRAINING' | string;
+  health_url?: string;
+  started_at?: string;
+  last_seen_at?: string;
+  last_checked_at?: string;
+  last_latency_ms?: number;
+  last_note?: string;
+  last_seen_source?: string;
+  p95_latency_ms?: number;
+  minute_probes?: number;
+  minute_failures?: number;
+}
+
+export interface ServiceHealthMinute {
+  instance_key: string;
+  minute: string;
+  probes: number;
+  failures: number;
+  p95_latency_ms?: number;
+  latency_sum_ms?: number;
+  latency_max_ms?: number;
+}
+
+export interface ServiceHealthResponse {
+  service: ServiceRow;
+  instances: ServiceInstance[];
+  minutes: ServiceHealthMinute[];
+}
+
+export interface ServiceProbeResult {
+  instanceKey: string;
+  ok: boolean;
+  statusCode: number;
+  latencyMs: number;
+  message: string;
+  endpoint: string;
 }
 
 export interface ServiceDatasourceBinding {
@@ -141,6 +207,12 @@ export const testServiceHost = (code: string, host: string) =>
   request<ServiceTestResult>(`/api/v1/services/${code}/test`, {
     method: 'POST',
     body: JSON.stringify({ host }),
+  });
+export const getServiceHealth = (code: string, minutes = 60) =>
+  request<ServiceHealthResponse>(`/api/v1/services/${code}/health?minutes=${minutes}`);
+export const probeService = (code: string) =>
+  request<{ ok: boolean; results: ServiceProbeResult[] }>(`/api/v1/services/${code}/probe`, {
+    method: 'POST',
   });
 
 export interface DatasourceRow {

@@ -58,3 +58,17 @@ lqedu:
     dispatch-interval-ms: ${LQEDU_TASKS_DISPATCH_INTERVAL_MS:1000}
     heartbeat-ms: ${LQEDU_TASKS_HEARTBEAT_MS:15000}
     sse-heartbeat-ms: ${LQEDU_TASKS_SSE_HEARTBEAT_MS:15000}
+  registry:
+    # 服务自注册（manifest + 心跳）；控制台自身也作为实例上报，供健康矩阵验证。
+    enabled: ${LQEDU_REGISTRY_ENABLED:true}
+    console-url: ${LQEDU_REGISTRY_CONSOLE_URL:http://127.0.0.1:8099}
+    internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
+    service-code: console-api
+    service-name: 底座 API
+    version: ${LQEDU_CONSOLE_VERSION:0.1.0}
+    advertise-host: ${LQEDU_REGISTRY_ADVERTISE_HOST:127.0.0.1}
+    health-path: /api/v1/ping
+    domain: console
+    tier: PLATFORM
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:10000}
+    instance-ttl-seconds: ${LQEDU_REGISTRY_INSTANCE_TTL_SECONDS:30}
