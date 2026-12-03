@@ -51,3 +51,10 @@ lqedu:
     admin-url: ${LQEDU_IAM_ADMIN_URL:http://127.0.0.1:8081}
     admin-username: ${LQEDU_IAM_ADMIN_USERNAME:admin}
     admin-password: ${LQEDU_IAM_ADMIN_PASSWORD:admin}
+  tasks:
+    # DB 队列 + 租约调度；单实例部署时保持开启，多实例共享 SQLite 时也由租约互斥。
+    dispatch-enabled: ${LQEDU_TASKS_DISPATCH_ENABLED:true}
+    lease-seconds: ${LQEDU_TASKS_LEASE_SECONDS:60}
+    dispatch-interval-ms: ${LQEDU_TASKS_DISPATCH_INTERVAL_MS:1000}
+    heartbeat-ms: ${LQEDU_TASKS_HEARTBEAT_MS:15000}
+    sse-heartbeat-ms: ${LQEDU_TASKS_SSE_HEARTBEAT_MS:15000}
