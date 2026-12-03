@@ -672,3 +672,169 @@ export const updateNotifyChannel = (id: string, body: NotifyChannelInput) =>
   });
 export const deleteNotifyChannel = (id: string) =>
   request<void>(`/api/v1/notifications/${id}`, { method: 'DELETE' });
+
+export type AlertMetric =
+  | 'INSTANCE_DOWN'
+  | 'SERVICE_DOWN'
+  | 'PROBE_FAILURE_RATE'
+  | 'P95_LATENCY';
+
+export interface AlertRuleRow {
+  id: string;
+  name: string;
+  service_code?: string | null;
+  service_name?: string | null;
+  metric: AlertMetric;
+  comparator: string;
+  threshold: number;
+  window_minutes: number;
+  severity: string;
+  enabled: number;
+  silence_until?: string | null;
+  silenced?: number;
+  description?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AlertRuleInput {
+  name: string;
+  serviceCode?: string;
+  metric: AlertMetric;
+  comparator: string;
+  threshold: number;
+  windowMinutes: number;
+  severity: string;
+  enabled: boolean;
+  description?: string;
+}
+
+export interface AlertEventRow {
+  id: string;
+  rule_id: string;
+  rule_name: string;
+  service_code: string;
+  service_name?: string;
+  severity: string;
+  status: string;
+  summary: string;
+  detail?: string;
+  metric: AlertMetric;
+  metric_value?: number | null;
+  comparator: string;
+  threshold: number;
+  started_at: string;
+  last_seen_at: string;
+  acked_at?: string | null;
+  acked_by?: string | null;
+  silenced_until?: string | null;
+  resolved_at?: string | null;
+}
+
+export interface SloRow {
+  id: string;
+  service_code: string;
+  service_name?: string;
+  name: string;
+  metric: 'AVAILABILITY' | 'P95_LATENCY';
+  target: number;
+  threshold_ms?: number | null;
+  window_days: number;
+  effective_window_days: number;
+  enabled: number;
+  description?: string | null;
+  total_samples: number;
+  good_samples: number;
+  value?: number | null;
+  attainment_percent?: number | null;
+  target_percent?: number | null;
+  error_budget_remaining_percent?: number | null;
+  status: 'HEALTHY' | 'AT_RISK' | 'BREACHED' | 'NO_DATA';
+  window_start: string;
+  window_end: string;
+}
+
+export interface SloInput {
+  name: string;
+  serviceCode: string;
+  metric: 'AVAILABILITY' | 'P95_LATENCY';
+  target: number;
+  thresholdMs?: number;
+  windowDays: number;
+  enabled: boolean;
+  description?: string;
+}
+
+export interface AlertSummary {
+  firing: number;
+  acked: number;
+  critical: number;
+  resolved_24h: number;
+  rules: number;
+  enabled_rules: number;
+  slo: {
+    total: number;
+    healthy: number;
+    at_risk: number;
+    breached: number;
+    no_data: number;
+  };
+}
+
+export interface AlertEvaluateResult {
+  evaluated: number;
+  firing: number;
+  created: number;
+  resolved: number;
+  evaluated_at: string;
+}
+
+export const listAlertRules = () => request<AlertRuleRow[]>('/api/v1/alerts/rules');
+export const createAlertRule = (body: AlertRuleInput) =>
+  request<AlertRuleRow>('/api/v1/alerts/rules', { method: 'POST', body: JSON.stringify(body) });
+export const updateAlertRule = (id: string, body: AlertRuleInput) =>
+  request<AlertRuleRow>(`/api/v1/alerts/rules/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteAlertRule = (id: string) =>
+  request<void>(`/api/v1/alerts/rules/${id}`, { method: 'DELETE' });
+export const silenceAlertRule = (id: string, minutes: number) =>
+  request<AlertRuleRow>(`/api/v1/alerts/rules/${id}/silence`, {
+    method: 'POST',
+    body: JSON.stringify({ minutes }),
+  });
+
+export const listAlertEvents = (params: {
+  status?: string;
+  severity?: string;
+  service?: string;
+  limit?: number;
+} = {}) => {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  if (params.severity) query.set('severity', params.severity);
+  if (params.service) query.set('service', params.service);
+  if (params.limit) query.set('limit', String(params.limit));
+  const suffix = query.toString();
+  return request<AlertEventRow[]>(`/api/v1/alerts/events${suffix ? `?${suffix}` : ''}`);
+};
+
+export const ackAlertEvent = (id: string) =>
+  request<AlertEventRow>(`/api/v1/alerts/events/${id}/ack`, { method: 'POST' });
+export const silenceAlertEvent = (id: string, minutes: number) =>
+  request<AlertEventRow>(`/api/v1/alerts/events/${id}/silence`, {
+    method: 'POST',
+    body: JSON.stringify({ minutes }),
+  });
+export const evaluateAlerts = () =>
+  request<AlertEvaluateResult>('/api/v1/alerts/evaluate', { method: 'POST' });
+export const getAlertSummary = () => request<AlertSummary>('/api/v1/alerts/summary');
+
+export const listSlos = () => request<SloRow[]>('/api/v1/slos');
+export const createSlo = (body: SloInput) =>
+  request<SloRow>('/api/v1/slos', { method: 'POST', body: JSON.stringify(body) });
+export const updateSlo = (id: string, body: SloInput) =>
+  request<SloRow>(`/api/v1/slos/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+export const deleteSlo = (id: string) =>
+  request<void>(`/api/v1/slos/${id}`, { method: 'DELETE' });

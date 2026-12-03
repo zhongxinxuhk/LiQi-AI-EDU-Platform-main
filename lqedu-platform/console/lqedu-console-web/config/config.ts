@@ -58,6 +58,7 @@ export default defineConfig({
     { name: '算力节点', path: '/compute', component: './Compute', icon: 'CloudServerOutlined' },
     { name: '对象存储', path: '/storage', component: './Storage', icon: 'CloudOutlined' },
     { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
+    { name: '告警与 SLO', path: '/alerts', component: './Alerts', icon: 'AlertOutlined' },
     { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
     { name: '系统信息', path: '/system-info', component: './SystemInfo', icon: 'InfoCircleOutlined' },
   ],

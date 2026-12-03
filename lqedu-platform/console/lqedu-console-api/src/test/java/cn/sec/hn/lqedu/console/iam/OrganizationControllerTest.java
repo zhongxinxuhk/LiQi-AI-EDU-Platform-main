@@ -55,7 +55,7 @@ class OrganizationControllerTest {
     void organizationDomainAndIdpLifecycle() throws Exception {
         mockMvc.perform(get("/api/v1/ping"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.schema").value("13"));
+                .andExpect(jsonPath("$.schema").value("14"));
 
         MvcResult created = mockMvc.perform(post("/api/v1/organizations")
                         .contentType(MediaType.APPLICATION_JSON)
