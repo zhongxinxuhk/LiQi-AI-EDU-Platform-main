@@ -3,7 +3,7 @@ package cn.sec.hn.lqedu.console.web;
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.service.ServiceCatalog;
-import cn.sec.hn.lqedu.console.service.ServiceDatasourceService;
+import cn.sec.hn.lqedu.console.registry.ServiceDirectory;
 import cn.sec.hn.lqedu.console.service.ServiceProbeClient;
 import cn.sec.hn.lqedu.console.task.TaskService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,8 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,40 +30,23 @@ public class ServiceController {
 
     private final JdbcTemplate jdbc;
     private final ServiceProbeClient probes;
-    private final ServiceDatasourceService datasources;
+    private final ServiceDirectory directory;
     private final TaskService tasks;
     private final AuditService audit;
 
     public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes,
-                             ServiceDatasourceService datasources, TaskService tasks,
+                             ServiceDirectory directory, TaskService tasks,
                              AuditService audit) {
         this.jdbc = jdbc;
         this.probes = probes;
-        this.datasources = datasources;
+        this.directory = directory;
         this.tasks = tasks;
         this.audit = audit;
     }
 
     @GetMapping
     public List<Map<String, Object>> list() {
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, code, name, endpoint, protocol, port, health_path, description,
-                       enabled, state, app_version, last_checked_at, last_note,
-                       created_at, updated_at
-                FROM sys_service WHERE code IS NOT NULL
-                """);
-        Map<String, Map<String, Object>> byCode = new LinkedHashMap<>();
-        for (Map<String, Object> row : rows) {
-            byCode.put(String.valueOf(row.get("code")), row);
-        }
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (ServiceCatalog.Entry entry : ServiceCatalog.ENTRIES) {
-            Map<String, Object> row = byCode.get(entry.code());
-            if (row != null) {
-                result.add(view(row));
-            }
-        }
-        return result;
+        return directory.list();
     }
 
     @PutMapping("/{code}")
@@ -75,14 +56,20 @@ public class ServiceController {
         Map<String, Object> before = getByCode(code);
         String host = normalizeHost(request == null ? null : request.host());
         String endpoint = probes.baseUrl(entry, host);
+        String healthUrl = probes.compose(entry, host);
         int updated = jdbc.update("""
-                UPDATE sys_service SET endpoint = ?, enabled = 1, state = 'UNKNOWN',
-                       app_version = NULL, updated_at = datetime('now'), version = version + 1
+                UPDATE sys_service SET endpoint = ?, health_url = ?, enabled = 1, state = 'UNKNOWN',
+                       app_version = NULL, last_checked_at = NULL, last_note = NULL,
+                       updated_at = datetime('now'), version = version + 1
                 WHERE code = ?
-                """, endpoint, code);
+                """, endpoint, healthUrl, code);
         if (updated == 0) {
             throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
         }
+        jdbc.update("""
+                DELETE FROM sys_service_instance
+                WHERE service_id = (SELECT id FROM sys_service WHERE code = ?)
+                """, code);
         tasks.createServiceProbeByCode(code);
         Map<String, Object> after = getByCode(code);
         audit.record(http, "SERVICE_UPDATE", "SERVICE", code, before, after);
@@ -124,33 +111,7 @@ public class ServiceController {
     }
 
     private Map<String, Object> getByCode(String code) {
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, code, name, endpoint, protocol, port, health_path, description,
-                       enabled, state, app_version, last_checked_at, last_note,
-                       created_at, updated_at
-                FROM sys_service WHERE code = ?
-                """, code);
-        if (rows.isEmpty()) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
-        }
-        return view(rows.get(0));
-    }
-
-    private Map<String, Object> view(Map<String, Object> row) {
-        Map<String, Object> view = new LinkedHashMap<>(row);
-        Object endpoint = row.get("endpoint");
-        String host = null;
-        if (endpoint != null && !String.valueOf(endpoint).isBlank()) {
-            try {
-                host = URI.create(String.valueOf(endpoint)).getHost();
-            } catch (RuntimeException ignored) {
-                host = null;
-            }
-        }
-        view.put("host", host);
-        view.put("configured", host != null && !host.isBlank());
-        Object code = row.get("code");
-        view.put("datasources", code == null ? List.of() : datasources.summary(String.valueOf(code)));
-        return view;
+        return directory.getByCode(code);
     }
 }
+

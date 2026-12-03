@@ -29,7 +29,8 @@ management:
         include: health,info
   endpoint:
     health:
-      show-details: always
+      # 匿名探针仅能看到聚合状态，细节仍要求认证
+      show-details: when-authorized
 
 lqedu:
   service:
@@ -45,3 +46,16 @@ lqedu:
     restore-on-startup: ${LQEDU_IAM_RESTORE_DATASOURCES:true}
   cors:
     allowed-origins: ${LQEDU_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,https://edu.sec.hn.cn}
+  registry:
+    # 启动后向底座上报服务 manifest，并每 10 秒发送实例心跳。
+    enabled: ${LQEDU_REGISTRY_ENABLED:true}
+    console-url: ${LQEDU_CONSOLE_BASE_URL:http://127.0.0.1:8099}
+    internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
+    service-code: iam
+    service-name: 身份与权限
+    version: ${LQEDU_IAM_VERSION:0.1.0}
+    advertise-host: ${LQEDU_REGISTRY_ADVERTISE_HOST:127.0.0.1}
+    health-path: /actuator/health
+    domain: iam
+    tier: CORE
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:10000}

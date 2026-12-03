@@ -27,7 +27,10 @@ public class ServiceProbeClient {
     private final ObjectMapper mapper = new ObjectMapper();
 
     public Result probe(ServiceCatalog.Entry entry, String host) {
-        String endpoint = compose(entry, host);
+        return probeUrl(compose(entry, host));
+    }
+
+    public Result probeUrl(String endpoint) {
         long start = System.nanoTime();
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))

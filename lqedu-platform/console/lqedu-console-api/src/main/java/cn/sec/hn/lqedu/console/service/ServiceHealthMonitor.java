@@ -1,58 +1,25 @@
 package cn.sec.hn.lqedu.console.service;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import cn.sec.hn.lqedu.console.registry.RegistryService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
-import java.util.List;
-import java.util.Map;
-
 /**
- * 已配置服务的持续健康监控：默认 15 秒探测一次，回写状态、版本与时延。
+ * 已配置服务的持续主动探测；实例心跳由 RegistryService 维护。
+ * 双通道结果统一回写 sys_service_instance / sys_health_minute。
  */
 @Component
 public class ServiceHealthMonitor {
 
-    private final JdbcTemplate jdbc;
-    private final ServiceProbeClient probes;
+    private final RegistryService registry;
 
-    public ServiceHealthMonitor(JdbcTemplate jdbc, ServiceProbeClient probes) {
-        this.jdbc = jdbc;
-        this.probes = probes;
+    public ServiceHealthMonitor(RegistryService registry) {
+        this.registry = registry;
     }
 
     @Scheduled(fixedDelayString = "${lqedu.console.monitor.interval-ms:15000}",
             initialDelayString = "${lqedu.console.monitor.initial-delay-ms:8000}")
     public void checkAll() {
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, code, endpoint FROM sys_service
-                WHERE enabled = 1 AND code IS NOT NULL AND endpoint <> ''
-                """);
-        for (Map<String, Object> row : rows) {
-            ServiceCatalog.Entry entry = ServiceCatalog.find(String.valueOf(row.get("code"))).orElse(null);
-            if (entry == null) {
-                continue;
-            }
-            String host;
-            try {
-                host = URI.create(String.valueOf(row.get("endpoint"))).getHost();
-            } catch (RuntimeException e) {
-                host = null;
-            }
-            if (host == null || host.isBlank()) {
-                continue;
-            }
-            ServiceProbeClient.Result result = probes.probe(entry, host);
-            String note = result.ok()
-                    ? "HTTP " + result.statusCode() + " · " + result.latencyMs() + "ms"
-                    + (result.version() == null ? "" : " · 版本 " + result.version())
-                    : result.message();
-            jdbc.update("""
-                    UPDATE sys_service SET state = ?, app_version = ?, last_checked_at = datetime('now'),
-                           last_note = ?, updated_at = datetime('now')
-                    WHERE id = ?
-                    """, result.ok() ? "UP" : "DOWN", result.version(), note, row.get("id"));
-        }
+        registry.probeConfiguredServices();
     }
 }

@@ -1,4 +1,4 @@
-import { DatabaseOutlined, EditOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { DatabaseOutlined, EditOutlined, MonitorOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
   PageContainer,
   ProTable,
@@ -7,6 +7,7 @@ import {
 } from '@ant-design/pro-components';
 import { Alert, Badge, Button, Descriptions, Empty, Form, Input, Modal, Select, Space, Tag, Typography, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import ServiceHealthDrawer from '@/components/ServiceHealthDrawer';
 import { formatLocalTime } from '@/utils/time';
 import {
   getServiceDatasources,
@@ -39,6 +40,8 @@ export default function Services() {
   const [dsCheck, setDsCheck] = useState<ServiceDatasourceSelfCheck>();
   const [primaryId, setPrimaryId] = useState<string>();
   const [standbyId, setStandbyId] = useState<string>();
+  const [healthService, setHealthService] = useState<ServiceRow>();
+  const [healthOpen, setHealthOpen] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -152,42 +155,68 @@ export default function Services() {
     {
       title: '服务',
       dataIndex: 'name',
-      render: (_, row) => (
-        <span>
-          <Typography.Text strong>{row.name}</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
-            {row.code}
-          </Typography.Text>
-        </span>
-      ),
+      width: 260,
+      render: (_, row) => {
+        const lifecycle = row.lifecycle ?? 'ACTIVE';
+        const lifecycleMeta =
+          lifecycle === 'ACTIVE'
+            ? { color: 'green', text: '正常' }
+            : lifecycle === 'BETA'
+              ? { color: 'blue', text: '灰度' }
+              : lifecycle === 'DEPRECATED'
+                ? { color: 'orange', text: '已弃用' }
+                : { color: 'default', text: '已下线' };
+        return (
+          <span>
+            <Space size={6}>
+              <Typography.Text strong>{row.name}</Typography.Text>
+              <Tag color={lifecycleMeta.color} bordered={false}>
+                {lifecycleMeta.text}
+              </Tag>
+            </Space>
+            <div style={{ color: '#8c96a8', fontSize: 12 }}>
+              {row.code} · {row.protocol} :{row.port}
+              {row.app_version ? ` · v${row.app_version}` : ''}
+            </div>
+            <div style={{ fontSize: 12 }}>
+              {row.host ? (
+                <Typography.Text type="secondary" copyable style={{ fontSize: 12 }}>
+                  {row.host}:{row.port}
+                </Typography.Text>
+              ) : (
+                <Tag color="error">未配置主机</Tag>
+              )}
+            </div>
+          </span>
+        );
+      },
     },
     {
-      title: '协议',
-      dataIndex: 'protocol',
-      width: 90,
-      render: (_, row) => <Tag color="blue">{row.protocol}</Tag>,
-    },
-    { title: '端口', dataIndex: 'port', width: 90 },
-    {
-      title: '主机地址',
-      width: 220,
-      render: (_, row) =>
-        row.configured ? (
-          <Typography.Text copyable>{row.host}</Typography.Text>
-        ) : (
-          <Tag color="error">缺失</Tag>
-        ),
+      title: '注册',
+      dataIndex: 'drift_state',
+      width: 85,
+      render: (_, row) => {
+        const drift = row.drift_state ?? 'UNKNOWN';
+        if (drift === 'IN_SYNC') return <Tag color="green">已同步</Tag>;
+        if (drift === 'DRIFT') return <Tag color="orange">漂移</Tag>;
+        return <Tag>未注册</Tag>;
+      },
     },
     {
-      title: '版本',
-      dataIndex: 'app_version',
-      width: 130,
-      render: (_, row) => row.app_version || '—',
+      title: '实例',
+      width: 80,
+      render: (_, row) => {
+        const total = row.instance_count ?? 0;
+        if (total === 0) return <Typography.Text type="secondary">—</Typography.Text>;
+        const up = row.instance_up ?? 0;
+        const status = up === total ? 'success' : up > 0 ? 'warning' : 'error';
+        return <Badge status={status} text={`${up}/${total}`} />;
+      },
     },
     {
       title: '健康状态',
       dataIndex: 'state',
-      width: 120,
+      width: 95,
       render: (_, row) => (
         <Badge
           status={row.state === 'UP' ? 'success' : row.state === 'DOWN' ? 'error' : 'default'}
@@ -198,12 +227,12 @@ export default function Services() {
     {
       title: '最近探测',
       dataIndex: 'last_checked_at',
-      width: 175,
+      width: 160,
       render: (value) => formatLocalTime(value as string),
     },
     {
       title: '数据源',
-      width: 260,
+      width: 200,
       render: (_, row) =>
         row.datasources && row.datasources.length > 0 ? (
           <Space direction="vertical" size={2}>
@@ -229,17 +258,24 @@ export default function Services() {
     {
       title: '操作',
       valueType: 'option',
-      width: 160,
+      width: 210,
       render: (_, row) => [
-        row.code === 'iam' ? (
-          <a key="datasource" onClick={() => void openDatasources(row)}>
-            <DatabaseOutlined /> 数据源
-          </a>
-        ) : (
-          <Typography.Text key="datasource" type="secondary" style={{ fontSize: 12 }}>
-            未接入
-          </Typography.Text>
-        ),
+        <a
+          key="health"
+          onClick={() => {
+            setHealthService(row);
+            setHealthOpen(true);
+          }}
+        >
+          <MonitorOutlined /> 监控
+        </a>,
+        ...(row.code === 'iam'
+          ? [
+              <a key="datasource" onClick={() => void openDatasources(row)}>
+                <DatabaseOutlined /> 数据源
+              </a>,
+            ]
+          : []),
         <a key="edit" onClick={() => openEdit(row)}>
           <EditOutlined /> 编辑
         </a>,
@@ -251,7 +287,7 @@ export default function Services() {
     <PageContainer
       className="lqedu-services-page"
       title="服务项"
-      subTitle="11 个平台服务；协议与端口由底座统一规划，只需填写主机地址"
+      subTitle="服务契约与实例健康矩阵：manifest 自动同步，实例心跳 + 15 秒主动探测"
     >
       <div className="lqedu-service-summary">
         <strong>运行概览</strong>
@@ -262,8 +298,13 @@ export default function Services() {
             status="default"
             text={`未探测 ${summary.filter((row) => row.state !== 'UP' && row.state !== 'DOWN').length}`}
           />
+          <Badge
+            status="warning"
+            text={`注册漂移 ${summary.filter((row) => (row.drift_state ?? 'UNKNOWN') !== 'IN_SYNC').length}`}
+          />
           <Typography.Text type="secondary">
-            配置完成 {summary.filter((row) => row.configured).length}/{summary.length || 11}
+            实例 {summary.reduce((total, row) => total + (row.instance_up ?? 0), 0)}/
+            {summary.reduce((total, row) => total + (row.instance_count ?? 0), 0)} 在线
           </Typography.Text>
         </Space>
       </div>
@@ -277,6 +318,7 @@ export default function Services() {
         options={false}
         pagination={false}
         polling={10000}
+        scroll={{ x: 1090 }}
         request={async () => {
           const data = await listServices();
           setSummary(data);
@@ -450,6 +492,13 @@ export default function Services() {
           )}
         </Space>
       </Modal>
+
+      <ServiceHealthDrawer
+        service={healthService}
+        open={healthOpen}
+        onClose={() => setHealthOpen(false)}
+        onChanged={() => actionRef.current?.reload()}
+      />
     </PageContainer>
   );
 }
