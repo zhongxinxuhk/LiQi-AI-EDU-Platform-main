@@ -58,9 +58,29 @@ public class WorkspaceRepository {
                 SELECT id, user_id, lab_id, status, proxy_base_path, expires_at
                   FROM lab_workspace_session
                  WHERE id = ?
-                   AND status <> 'STOPPED'
+                   AND status = 'RUNNING'
                    AND expires_at > NOW()
                 """, this::mapSession, sessionId).stream().findFirst();
+    }
+
+    public void markStopped(UUID sessionId) {
+        jdbcTemplate.update("""
+                UPDATE lab_workspace_session
+                   SET status = 'STOPPED',
+                       last_seen_at = NOW(),
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, sessionId);
+    }
+
+    public void markFailed(UUID sessionId) {
+        jdbcTemplate.update("""
+                UPDATE lab_workspace_session
+                   SET status = 'FAILED',
+                       last_seen_at = NOW(),
+                       updated_at = NOW()
+                 WHERE id = ?
+                """, sessionId);
     }
 
     private WorkspaceSessionRecord mapSession(ResultSet rs, int rowNum) throws SQLException {

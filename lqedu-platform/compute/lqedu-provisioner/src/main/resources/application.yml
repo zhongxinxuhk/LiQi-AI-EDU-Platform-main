@@ -4,6 +4,13 @@ server:
 spring:
   application:
     name: lqedu-provisioner
+  security:
+    user:
+      name: ${LQEDU_PROVISIONER_ADMIN_USERNAME:admin}
+      password: ${LQEDU_PROVISIONER_ADMIN_PASSWORD:admin}
+  grpc:
+    server:
+      port: ${LQEDU_PROVISIONER_GRPC_PORT:9091}
   config:
     import:
       - optional:file:./.env[.properties]
@@ -15,7 +22,7 @@ spring:
     hikari:
       maximum-pool-size: 5
   flyway:
-    enabled: ${LQEDU_FLYWAY_ENABLED:false}
+    enabled: ${LQEDU_FLYWAY_ENABLED:true}
     locations: classpath:db/migration
 
 management:
@@ -33,7 +40,14 @@ lqedu:
     td: "LQEDU-TD-2026-001"
   workspace:
     session-ttl: ${LQEDU_WORKSPACE_SESSION_TTL:PT4H}
+    reap-interval-ms: ${LQEDU_WORKSPACE_REAP_INTERVAL_MS:30000}
   provisioner:
-    enabled: ${LQEDU_PROVISIONER_ENABLED:false}
-    docker-host: ${LQEDU_DOCKER_HOST:unix:///var/run/docker.sock}
-    runtime: ${LQEDU_GVISOR_RUNTIME:runsc}
+    enabled: ${LQEDU_PROVISIONER_ENABLED:true}
+    docker-command: ${LQEDU_DOCKER_COMMAND:docker}
+    docker-pool-id: ${LQEDU_DOCKER_POOL_ID:docker-local}
+    image: ${LQEDU_WORKSPACE_IMAGE:jupyter/base-notebook:latest}
+    runtime: ${LQEDU_GVISOR_RUNTIME:}
+    cpu-cores: ${LQEDU_WORKSPACE_CPU_CORES:2}
+    memory-mb: ${LQEDU_WORKSPACE_MEMORY_MB:4096}
+    startup-timeout: ${LQEDU_WORKSPACE_STARTUP_TIMEOUT:PT30S}
+    command-timeout: ${LQEDU_DOCKER_COMMAND_TIMEOUT:PT60S}

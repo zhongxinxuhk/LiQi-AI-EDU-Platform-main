@@ -3,51 +3,58 @@ package cn.sec.hn.lqedu.contract;
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.common.error.ApiExceptionHandler;
 import cn.sec.hn.lqedu.workspace.WorkspaceController;
+import cn.sec.hn.lqedu.workspace.WorkspaceProxyService;
 import cn.sec.hn.lqedu.workspace.WorkspaceService;
-import cn.sec.hn.lqedu.workspace.WorkspaceSessionRecord;
 import cn.sec.hn.lqedu.workspace.WorkspaceSessionResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * WorkspaceController 行为契约基线 [TD-6.5 / ACR 基线]。
- *
- * <p>代理端点当前是占位实现：会话有效则返回 503 + 明确标识，会话失效返回 404。
- * 这个"占位契约"必须被钉住——P6 接入真实 provisioner 时才能一眼看出行为变化。
+ * WorkspaceController 行为契约 [TD-6.4 / ACR-25/26]。
  */
 class WorkspaceControllerContractTest {
 
     private WorkspaceService workspaceService;
+    private WorkspaceProxyService proxyService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         workspaceService = mock(WorkspaceService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new WorkspaceController(workspaceService))
+        proxyService = mock(WorkspaceProxyService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new WorkspaceController(workspaceService, proxyService))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
 
     @Test
-    @DisplayName("启动工作区：200 且返回会话与工具清单")
+    @DisplayName("启动工作区：200 且返回会话与 Jupyter 工具")
     void startWorkspaceReturnsSession() throws Exception {
         UUID sessionId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
@@ -65,28 +72,44 @@ class WorkspaceControllerContractTest {
     }
 
     @Test
-    @DisplayName("代理占位：会话有效时 503 并标记 PROXY_NOT_ATTACHED")
-    void proxyPlaceholderReturns503() throws Exception {
+    @DisplayName("代理访问：原样返回上游状态与流式正文")
+    void proxyForwardsUpstreamResponse() throws Exception {
         UUID sessionId = UUID.randomUUID();
-        when(workspaceService.requireActiveSession(sessionId)).thenReturn(new WorkspaceSessionRecord(
-                sessionId, UUID.randomUUID(), "lab-jupyter-01", "RUNNING",
-                "/api/workspaces/" + sessionId + "/proxy", OffsetDateTime.now().plusHours(4)));
+        when(proxyService.forward(eq(sessionId), eq("jupyter"), any())).thenReturn(
+                ResponseEntity.ok()
+                        .header("X-LQEDU-Workspace-Status", "PROXIED")
+                        .body((StreamingResponseBody) output ->
+                                output.write("proxied".getBytes(StandardCharsets.UTF_8)))
+        );
 
         mockMvc.perform(get("/api/workspaces/{sessionId}/proxy/{tool}/lab/tree", sessionId, "jupyter"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(header().string("X-LQEDU-Workspace-Tool", "jupyter"))
-                .andExpect(header().string("X-LQEDU-Workspace-Status", "PROXY_NOT_ATTACHED"));
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-LQEDU-Workspace-Status", "PROXIED"))
+                .andExpect(content().string("proxied"));
     }
 
     @Test
     @DisplayName("代理访问：会话不存在时 404")
     void proxyWithUnknownSessionReturns404() throws Exception {
         UUID sessionId = UUID.randomUUID();
-        when(workspaceService.requireActiveSession(sessionId))
+        when(proxyService.forward(eq(sessionId), eq("jupyter"), any()))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "实验工作区不存在或已过期。"));
 
         mockMvc.perform(get("/api/workspaces/{sessionId}/proxy/{tool}/lab", sessionId, "jupyter"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("实验工作区不存在或已过期。"));
+    }
+
+    @Test
+    @DisplayName("手动销毁：幂等返回 204")
+    void destroyWorkspaceIsIdempotent() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/workspaces/{sessionId}", sessionId))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/workspaces/{sessionId}", sessionId))
+                .andExpect(status().isNoContent());
+
+        verify(workspaceService, times(2)).destroyWorkspace(sessionId);
     }
 }
