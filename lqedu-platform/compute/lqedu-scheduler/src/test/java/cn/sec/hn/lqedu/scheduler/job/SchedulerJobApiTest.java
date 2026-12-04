@@ -58,6 +58,8 @@ class SchedulerJobApiTest {
 
     @BeforeEach
     void cleanQueue() {
+        jdbc.update("DELETE FROM sched.placement_decision");
+        jdbc.update("DELETE FROM sched.resource_view");
         jdbc.update("DELETE FROM sched.job_outbox");
         jdbc.update("DELETE FROM sched.job_event");
         jdbc.update("DELETE FROM sched.job");
@@ -123,6 +125,7 @@ class SchedulerJobApiTest {
 
     @Test
     void claimPicksHighestPriorityAndDrivesLegalLifecycle() throws Exception {
+        registerNode("node-a", 8, 2, 16384, 2048, 2, 0, "image-jupyter");
         String low = submit(10, "low-worker");
         String high = submit(90, "high-worker");
 
@@ -132,10 +135,19 @@ class SchedulerJobApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PLACED"))
                 .andExpect(jsonPath("$.leaseOwner").value("scheduler-1"))
+                .andExpect(jsonPath("$.nodeId").value("node-a"))
+                .andExpect(jsonPath("$.poolId").value("pool-default"))
                 .andReturn();
         JsonNode claimedJob = objectMapper.readTree(claimed.getResponse().getContentAsString());
         assertThat(claimedJob.get("id").asText()).isEqualTo(high);
         assertThat(claimedJob.get("attempt").asInt()).isEqualTo(1);
+
+        mockMvc.perform(get("/api/scheduler/jobs/{id}/placement", high))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodeId").value("node-a"))
+                .andExpect(jsonPath("$.candidateCount").value(1))
+                .andExpect(jsonPath("$.scoreDetail.selectedNodeId").value("node-a"))
+                .andExpect(jsonPath("$.scoreDetail.candidates[0].nodeId").value("node-a"));
 
         for (String target : new String[]{"PROVISIONING", "RUNNING", "PAUSED", "RUNNING",
                 "FINISHING", "SUCCEEDED"}) {
@@ -166,6 +178,7 @@ class SchedulerJobApiTest {
 
     @Test
     void expiredLeaseReturnsJobToQueueAndCanBeClaimedAgain() throws Exception {
+        registerNode("node-lease", 4, 0, 8192, 512, 0, 0, "image-jupyter");
         String id = submit(50, "lease-worker");
         UUID jobId = UUID.fromString(id);
 
@@ -183,6 +196,7 @@ class SchedulerJobApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("QUEUED"))
                 .andExpect(jsonPath("$.leaseOwner").doesNotExist())
+                .andExpect(jsonPath("$.nodeId").doesNotExist())
                 .andExpect(jsonPath("$.attempt").value(1));
 
         mockMvc.perform(post("/api/scheduler/queue/claim")
@@ -191,6 +205,82 @@ class SchedulerJobApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.attempt").value(2));
+    }
+
+    @Test
+    void claimRequiresFreshReadyNodeAndRecordsPlacement() throws Exception {
+        String id = submit(50, "no-node");
+        mockMvc.perform(post("/api/scheduler/queue/claim")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"workerId\":\"scheduler-no-node\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("没有满足资源需求")));
+        mockMvc.perform(get("/api/scheduler/jobs/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUEUED"));
+
+        registerNode("node-fresh", 8, 1, 16384, 1024, 0, 0, "image-jupyter");
+        mockMvc.perform(get("/api/scheduler/resource-view"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nodeId").value("node-fresh"))
+                .andExpect(jsonPath("$[0].fresh").value(true))
+                .andExpect(jsonPath("$[0].freeCpuCores").value(7));
+
+        mockMvc.perform(post("/api/scheduler/queue/claim")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"workerId\":\"scheduler-fresh\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PLACED"))
+                .andExpect(jsonPath("$.nodeId").value("node-fresh"));
+
+        jdbc.update("UPDATE sched.resource_view SET last_heartbeat_at = ? WHERE node_id = ?",
+                Timestamp.from(Instant.now().minusSeconds(60)), "node-fresh");
+        String second = submit(50, "stale-node");
+        mockMvc.perform(post("/api/scheduler/queue/claim")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"workerId\":\"scheduler-stale\"}"))
+                .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/scheduler/jobs/{id}", second))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+
+    @Test
+    void placementPrefersHigherScoreAndAuditsAllCandidates() throws Exception {
+        registerNode("node-low", 8, 1, 16384, 1024, 0, 0, "image-jupyter");
+        registerNode("node-high", 8, 6, 16384, 14336, 0, 0, "image-jupyter");
+        String id = submit(50, "scored");
+
+        mockMvc.perform(post("/api/scheduler/queue/claim")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"workerId\":\"scheduler-score\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PLACED"))
+                .andExpect(jsonPath("$.nodeId").value("node-high"));
+
+        mockMvc.perform(get("/api/scheduler/jobs/{id}/placement", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nodeId").value("node-high"))
+                .andExpect(jsonPath("$.candidateCount").value(2))
+                .andExpect(jsonPath("$.scoreDetail.selectedNodeId").value("node-high"))
+                .andExpect(jsonPath("$.scoreDetail.candidates[0].nodeId").value("node-high"))
+                .andExpect(jsonPath("$.scoreDetail.candidates[1].nodeId").value("node-low"))
+                .andExpect(jsonPath("$.scoreDetail.weights.utilization").value(0.45));
+    }
+
+    @Test
+    void rejectsInvalidHeartbeat() throws Exception {
+        mockMvc.perform(post("/api/scheduler/nodes/heartbeat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nodeId":"bad-node","totalCpuCores":4,"usedCpuCores":8,
+                                 "totalMemoryMb":1024,"usedMemoryMb":0}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("已用 CPU")));
+        mockMvc.perform(get("/api/scheduler/resource-view/absent"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -213,6 +303,26 @@ class SchedulerJobApiTest {
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/scheduler/jobs").param("status", "NOT_A_STATUS"))
                 .andExpect(status().isBadRequest());
+    }
+
+    private void registerNode(String nodeId, int totalCpu, int usedCpu, int totalMemory,
+                              int usedMemory, int totalGpu, int usedGpu, String imageId)
+            throws Exception {
+        mockMvc.perform(post("/api/scheduler/nodes/heartbeat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nodeId":"%s","poolId":"pool-default","hostname":"%s.local",
+                                  "provider":"DOCKER","status":"READY",
+                                  "totalCpuCores":%d,"usedCpuCores":%d,
+                                  "totalMemoryMb":%d,"usedMemoryMb":%d,
+                                  "totalGpuCount":%d,"usedGpuCount":%d,
+                                  "imageIds":["%s"]
+                                }
+                                """.formatted(nodeId, nodeId, totalCpu, usedCpu, totalMemory,
+                                usedMemory, totalGpu, usedGpu, imageId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fresh").value(true));
     }
 
     private String submit(int priority, String labId) throws Exception {

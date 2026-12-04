@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.scheduler.job;
 
+import cn.sec.hn.lqedu.scheduler.placement.PlacementDecisionView;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -49,6 +50,11 @@ public class SchedulerJobController {
     @GetMapping("/jobs/{id}/events")
     public List<JobEvent> events(@PathVariable UUID id) {
         return queue.events(id);
+    }
+
+    @GetMapping("/jobs/{id}/placement")
+    public PlacementDecisionView placement(@PathVariable UUID id) {
+        return queue.placement(id);
     }
 
     @PostMapping("/jobs/{id}/transitions")

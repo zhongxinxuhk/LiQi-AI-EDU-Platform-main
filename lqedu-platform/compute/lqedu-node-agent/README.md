@@ -21,11 +21,12 @@
 
 ## 数据存储
 
-本地文件（日志缓冲、spool）
+本地文件（日志缓冲、spool）；当前心跳为无状态上报
 
 ## 依赖
 
-- lqedu-provisioner（gRPC 长连接）
+- lqedu-scheduler（当前 HTTP 心跳；gRPC 双向流待接入）
+- lqedu-provisioner（gRPC 长连接，后续）
 
 ## 运行
 
@@ -38,14 +39,34 @@ IDEA：运行配置 `lqedu-node-agent`（已随仓库提供，Spring Boot 类型
 
 ## 当前状态
 
-空骨架。P6 实施；单节点部署，不参与选主。
+P6 已完成节点资源采集与心跳上报（TD §6.1 / §6.6）：
+
+- 每 5 秒采集本机 CPU、内存（JDK `OperatingSystemMXBean`）与配置的 GPU/镜像信息；
+- 向 `lqedu-scheduler` 的 `POST /api/scheduler/nodes/heartbeat` 上报；
+- 调度器默认 30 秒无心跳判定过期，节点不参与放置；
+- 当前传输为 HTTP，TD §4.3 的 gRPC 双向流待后续接入；心跳载荷与调度侧语义保持不变。
+
+运行示例：
+
+```bash
+LQEDU_NODE_ID=node-01 \
+LQEDU_NODE_POOL_ID=pool-teaching \
+LQEDU_NODE_IMAGE_IDS=image-jupyter,image-python \
+LQEDU_NODE_TOTAL_GPU_COUNT=2 \
+LQEDU_NODE_GPU_MODEL=A100 \
+java -jar compute/lqedu-node-agent/target/lqedu-node-agent-0.1.0-exec.jar
+```
+
+端口：HTTP `9100`，gRPC `9190`（避免与同机调度器 `9090` 冲突）。调度器地址由 `LQEDU_SCHEDULER_URL` 覆盖，默认 `http://127.0.0.1:8090`。
 
 ## 代码来源
 
 无（新增）
 
 
-## 心跳与指令
+## 心跳与指令（目标态）
+
+当前 P6 先向 `lqedu-scheduler` 发送 HTTP 心跳；下图是后续接入 gRPC 双向流后的目标链路。
 
 ```mermaid
 sequenceDiagram

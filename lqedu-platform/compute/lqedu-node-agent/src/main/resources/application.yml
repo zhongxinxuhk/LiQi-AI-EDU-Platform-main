@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: lqedu-node-agent
+  grpc:
+    server:
+      # 与同机调度器 gRPC 9090 错开；节点代理当前只发 HTTP 心跳。
+      port: ${LQEDU_NODE_AGENT_GRPC_PORT:9190}
   config:
     import:
       - optional:file:./.env[.properties]
@@ -21,3 +25,15 @@ lqedu:
   service:
     role: "compute"
     td: "LQEDU-TD-2026-001"
+  node-agent:
+    scheduler-url: ${LQEDU_SCHEDULER_URL:http://127.0.0.1:8090}
+    node-id: ${LQEDU_NODE_ID:}
+    pool-id: ${LQEDU_NODE_POOL_ID:default}
+    provider: ${LQEDU_NODE_PROVIDER:DOCKER}
+    status: ${LQEDU_NODE_STATUS:READY}
+    total-gpu-count: ${LQEDU_NODE_TOTAL_GPU_COUNT:0}
+    used-gpu-count: ${LQEDU_NODE_USED_GPU_COUNT:0}
+    gpu-model: ${LQEDU_NODE_GPU_MODEL:}
+    image-ids: ${LQEDU_NODE_IMAGE_IDS:}
+    heartbeat-interval-ms: ${LQEDU_NODE_HEARTBEAT_INTERVAL_MS:5000}
+    heartbeat-initial-delay-ms: ${LQEDU_NODE_HEARTBEAT_INITIAL_DELAY_MS:1000}
