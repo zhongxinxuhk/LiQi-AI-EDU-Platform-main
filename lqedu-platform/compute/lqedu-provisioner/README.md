@@ -22,12 +22,14 @@
 
 ## 数据存储
 
-无自有库；状态以事件与幂等键表达，产物落 S3
+- 工作区会话：`lab_workspace_session`
+- 工作区运行态：`provisioner.workspace_runtime`（Flyway 独立 schema，记录实例、端点、错误和 TTL）
 
 ## 依赖
 
-- lqedu-node-agent（gRPC）
-- lqedu-iam（校验用户）
+- Docker Engine / Docker CLI（当前 Docker provider）
+- lqedu-iam（仅复用用户查询仓库，不装载 IAM 的 SecurityConfig / Controller）
+- lqedu-node-agent（后续 gRPC 下发）
 
 ## 运行
 
@@ -38,14 +40,55 @@
 
 IDEA：运行配置 `lqedu-provisioner`（已随仓库提供，Spring Boot 类型，支持 Debug）。
 
+本地 Docker Desktop 没有 gVisor 时，需覆盖运行时：
+
+```bash
+LQEDU_GVISOR_RUNTIME=none \
+LQEDU_WORKSPACE_IMAGE=jupyter/base-notebook:latest \
+./mvnw -pl compute/lqedu-provisioner spring-boot:run
+```
+
+镜像必须提前预热；启动时只做容器创建与健康检查，不拉镜像。
+
+## 配置
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `LQEDU_PROVISIONER_ENABLED` | `true` | 是否允许创建真实环境 |
+| `LQEDU_DOCKER_COMMAND` | `docker` | Docker CLI 命令 |
+| `LQEDU_DOCKER_POOL_ID` | `docker-local` | 资源池标识 |
+| `LQEDU_WORKSPACE_IMAGE` | `jupyter/base-notebook:latest` | 工作区镜像 |
+| `LQEDU_GVISOR_RUNTIME` | 空 | 生产填 `runsc`；本地填 `none` |
+| `LQEDU_WORKSPACE_CPU_CORES` | `2` | 容器 CPU 限额 |
+| `LQEDU_WORKSPACE_MEMORY_MB` | `4096` | 容器内存限额 |
+| `LQEDU_WORKSPACE_STARTUP_TIMEOUT` | `PT30S` | 等待 Jupyter 就绪的上限 |
+| `LQEDU_WORKSPACE_SESSION_TTL` | `PT4H` | 工作区 TTL |
+| `LQEDU_WORKSPACE_REAP_INTERVAL_MS` | `30000` | TTL 扫描间隔 |
+| `LQEDU_PROVISIONER_ADMIN_USERNAME` | `admin` | 供网关/内部调用使用的 Basic 用户 |
+| `LQEDU_PROVISIONER_ADMIN_PASSWORD` | `admin` | 生产必须覆盖 |
+
+## API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `POST` | `/api/workspaces/start` | 幂等启动；返回会话、真实 Jupyter 代理地址与 TTL |
+| `DELETE` | `/api/workspaces/{sessionId}` | 幂等销毁；重复调用仍返回 `204` |
+| `GET/POST/...` | `/api/workspaces/{sessionId}/proxy/jupyter/**` | 原样转发 Jupyter HTTP 请求 |
+| `WebSocket` | `/api/workspaces/{sessionId}/proxy/jupyter/api/kernels/*/channels` | 转发二进制内核通道 |
+
+容器只绑定 `127.0.0.1` 的随机端口；浏览器统一通过 provisioner 反向代理访问，不直接暴露容器端口。
+
 ## 当前状态
 
-代码已迁入（workspace 包 8 个文件，占位实现 markRunning 尚未替换）；P6 接真实 provisioner。
+P6 的 Docker 供给链路已落地（ACR-25/26）：
 
-## 代码来源
+- `POST /start` 调用 Docker provider 拉起真实 Jupyter 容器，实测 1–2 秒完成，返回 `RUNNING`。
+- Jupyter HTTP 页面与 `/api/status` 经 provisioner 代理返回 `200`。
+- 内核 WebSocket 使用 `v1.kernel.websocket.jupyter.org` 二进制协议，经代理完成 `kernel_info_reply`。
+- `workspace_runtime` 到期后，调度回收任务销毁容器并把会话/运行态置为 `STOPPED`。
+- `DELETE` 两次均返回 `204`；容器已不存在时按 attemptId 定位并忽略删除错误。
 
-lqeduBack 的 workspace 包
-
+尚未接入：scheduler 的 `LaunchSpec` 事件消费、node-agent gRPC 下发、S3 产物回传。当前 Docker provider 直接运行在 provisioner 主机。
 
 ## 环境供给流程
 
@@ -54,19 +97,20 @@ sequenceDiagram
   autonumber
   participant SCH as lqedu-scheduler
   participant PROV as lqedu-provisioner
-  participant SPI as Provider SPI
-  participant AG as lqedu-node-agent
-  participant RT as 运行环境
+  participant SPI as Docker Provider
+  participant DOCKER as Docker Engine
+  participant RT as Jupyter 容器
   participant S3 as S3 / MinIO
 
   SCH->>PROV: 放置决策 + LaunchSpec
-  PROV->>SPI: 选择 Docker / OpenStack / PVE / Slurm
-  PROV->>AG: gRPC 下发 launch（幂等键 attemptId）
-  AG->>RT: 创建容器 / 虚拟机
-  RT-->>AG: 启动结果 / 日志
-  AG-->>PROV: 状态与心跳
-  PROV->>S3: 产物 / 检查点回传
+  PROV->>SPI: launch(attemptId, basePath)
+  SPI->>DOCKER: docker run（仅回环随机端口）
+  DOCKER->>RT: 启动 Jupyter
+  SPI->>RT: 轮询 /api/status（上限 30s）
+  PROV->>DOCKER: docker port / 运行态落库
   PROV-->>SCH: RUNNING / 失败
+  RT-->>PROV: HTTP / WebSocket 内核通道
+  PROV->>S3: 产物 / 检查点回传（后续）
 ```
 
 - 上层不得出现 `if (provider == OPENSTACK)`；新增算力类型只扩展 SPI。
@@ -80,7 +124,10 @@ sequenceDiagram
 | 组件 | 用途 | 上游仓库 |
 | --- | --- | --- |
 | Spring gRPC | 与环境供给服务通信，`spring-boot-starter-grpc-server` | https://github.com/spring-projects/spring-grpc |
+| Spring WebSocket | Jupyter 内核通道双向转发，`spring-boot-starter-websocket` | https://github.com/spring-projects/spring-framework |
 | Spring JDBC | 数据库访问（Spring Framework） | https://github.com/spring-projects/spring-framework |
-| Spring Boot Test | 单元 / 集成测试（test scope） | https://github.com/spring-projects/spring-boot |
+| Flyway | `provisioner` schema 迁移 | https://github.com/flyway/flyway |
+| PostgreSQL JDBC | 运行态持久化 | https://github.com/pgjdbc/pgjdbc |
+| Spring Boot Test / H2 | 单元测试 | https://github.com/spring-projects/spring-boot |
 
 以上仅列直接依赖，不展开 Maven 传递依赖。
