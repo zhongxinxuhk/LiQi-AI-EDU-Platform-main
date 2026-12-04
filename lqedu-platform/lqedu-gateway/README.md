@@ -44,9 +44,9 @@ IDEA：运行配置 `lqedu-gateway`（已随仓库提供，Spring Boot 类型，
 已落地本地路由快照与基础转发（ACR-24）：
 
 - 启动时加载 `application.yml` 中的 `routes-map`，请求期不访问 console-api；
-- 覆盖 `/api/auth/**`、`/api/admin/iam/**`、`/api/admin/academic/**`、`/api/admin/audit/**`、`/api/workspaces/**` 与底座 `/api/v1/**`；
+- 覆盖 `/api/auth/**`、`/api/admin/iam/**`、`/api/admin/academic/**`、`/api/admin/audit/**`、`/api/workspaces/**`、`/api/scheduler/**` 与底座 `/api/v1/**`；
 - 未登记路径直接 404，不会被转发到任意上游；
-- `GatewayRouteSnapshotTest` 在无 console-api 的测试上下文中验证转发与路径保持。
+- `GatewayRouteSnapshotTest` 在无 console-api（也无 scheduler 实例）的测试上下文中验证转发与路径保持；调度路由转发到测试桩，证明只依赖本地快照。
 
 P7 仍待补齐：Nacos 路由下发、未注册服务发布拦截（SYS-1010）、JWT 校验与限流。
 

@@ -57,6 +57,8 @@ class GatewayRouteSnapshotTest {
     static void routeUpstream(DynamicPropertyRegistry registry) {
         registry.add("spring.cloud.gateway.server.webmvc.routes-map.iam-auth.uri",
                 () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
+        registry.add("spring.cloud.gateway.server.webmvc.routes-map.scheduler.uri",
+                () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
     }
 
     @AfterAll
@@ -82,7 +84,20 @@ class GatewayRouteSnapshotTest {
     void snapshotContainsExpectedRoutes() {
         assertThat(gatewayProperties.getRoutesMap()).containsOnlyKeys(
                 "iam-auth", "iam-admin", "academic", "audit",
-                "workspaces", "console-legacy", "console");
+                "workspaces", "scheduler", "console-legacy", "console");
+    }
+
+    @Test
+    @DisplayName("无 scheduler 实例时按本地快照转发调度路由")
+    void forwardsSchedulerRouteWithoutSchedulerInstance() throws Exception {
+        HttpResponse<String> response = get("/api/scheduler/queue/stats");
+
+        assertThat(response.statusCode())
+                .withFailMessage("status=%s headers=%s body=%s", response.statusCode(),
+                        response.headers().map(), response.body())
+                .isEqualTo(200);
+        assertThat(response.headers().firstValue("X-Upstream")).contains("stub");
+        assertThat(response.body()).contains("\"path\":\"/api/scheduler/queue/stats\"");
     }
 
     @Test

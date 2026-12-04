@@ -69,6 +69,16 @@ spring:
               metadata:
                 owner: provisioner
                 stage: P6
+            scheduler:
+              uri: ${LQEDU_SCHEDULER_URI:http://127.0.0.1:8090}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/scheduler/**"
+              metadata:
+                owner: scheduler
+                stage: P6
             console-legacy:
               uri: ${LQEDU_CONSOLE_API_URI:http://127.0.0.1:8099}
               order: 10
