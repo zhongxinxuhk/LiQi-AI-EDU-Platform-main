@@ -41,16 +41,20 @@ IDEA：运行配置 `lqedu-scheduler`（已随仓库提供，Spring Boot 类型�
 
 ## 当前状态
 
-P6 已完成作业受理与 DB 队列状态机（TD §6.5）：
+P6 已完成作业受理、DB 队列状态机、节点资源视图与放置决策（TD §6.1 / §6.3 / §6.5）：
 
 - `POST /api/scheduler/jobs` 只落库并进入 `QUEUED`，同事务写 `job.submitted` outbox，返回 `jobId`，不等待供给。
-- `POST /api/scheduler/queue/claim` 按优先级 + 先入先出领取，写 `lease_owner/lease_until` 并转 `PLACED`。
+- `POST /api/scheduler/queue/claim` 按优先级 + 先入先出领取；先做放置决策，再写 `node_id/pool_id`、租约并转 `PLACED`。
+- 放置评分：`Score = 0.45·U + 0.25·(1−F) + 0.20·A − 0.10·R`（教学），科研训练使用 `(0.40, 0.30, 0.10, 0.20)`。
+- 没有新鲜 READY 节点或 CPU/内存/GPU 不足时返回 `409`，作业保持 `QUEUED`。
+- `POST /api/scheduler/nodes/heartbeat` 接收节点资源心跳；默认 30 秒未心跳视为过期，不参与放置。
+- `GET /api/scheduler/resource-view`、`/resource-view/{nodeId}` 返回资源视图与 `fresh/free*`。
+- `GET /api/scheduler/jobs/{id}/placement` 返回最近一次放置决策及完整候选明细。
 - `POST /api/scheduler/jobs/{id}/transitions` 严格按状态机迁移；非法迁移返回 `409` 与 `SYS-1009`。
 - `POST /api/scheduler/jobs/{id}/cancel` 取消排队/放置中的作业。
-- 租约过期由 `@Scheduled` 每 30 秒扫描，`PLACED/PROVISIONING` 自动回到 `QUEUED`。
-- 查询：`GET /api/scheduler/jobs`、`/jobs/{id}`、`/jobs/{id}/events`、`/queue/stats`。
+- 租约过期由 `@Scheduled` 每 30 秒扫描，`PLACED/PROVISIONING` 自动回到 `QUEUED` 并清空节点。
 
-运行态落 PG `sched.job`、`sched.job_event`、`sched.job_outbox`；迁移由 `SchedulerFlywayConfig` 启动时执行。
+运行态落 PG `sched.job`、`sched.job_event`、`sched.job_outbox`、`sched.resource_view`、`sched.placement_decision`；迁移由 `SchedulerFlywayConfig` 启动时执行。
 
 测试：
 

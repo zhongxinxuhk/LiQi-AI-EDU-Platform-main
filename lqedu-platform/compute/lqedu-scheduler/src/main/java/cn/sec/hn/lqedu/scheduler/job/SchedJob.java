@@ -24,6 +24,8 @@ public record SchedJob(
         String leaseOwner,
         Instant leaseUntil,
         String lastError,
+        String nodeId,
+        String poolId,
         Instant createdAt,
         Instant updatedAt,
         Instant queuedAt,

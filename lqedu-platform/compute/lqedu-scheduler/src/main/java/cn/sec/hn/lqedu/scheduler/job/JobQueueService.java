@@ -1,6 +1,9 @@
 package cn.sec.hn.lqedu.scheduler.job;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.scheduler.placement.PlacementChoice;
+import cn.sec.hn.lqedu.scheduler.placement.PlacementDecisionView;
+import cn.sec.hn.lqedu.scheduler.placement.PlacementService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -35,12 +38,15 @@ public class JobQueueService {
     private static final int MAX_LEASE_SECONDS = 3600;
 
     private final JobRepository jobs;
+    private final PlacementService placement;
     private final ObjectMapper objectMapper;
     private final int defaultLeaseSeconds;
 
-    public JobQueueService(JobRepository jobs, ObjectMapper objectMapper,
+    public JobQueueService(JobRepository jobs, PlacementService placement,
+                           ObjectMapper objectMapper,
                            @Value("${lqedu.scheduler.lease-seconds:60}") int defaultLeaseSeconds) {
         this.jobs = jobs;
+        this.placement = placement;
         this.objectMapper = objectMapper;
         this.defaultLeaseSeconds = defaultLeaseSeconds;
     }
@@ -71,7 +77,7 @@ public class JobQueueService {
         SchedJob submitted = new SchedJob(
                 id, JobStatus.SUBMITTED, jobType, userId, labId, imageId, priority,
                 Boolean.TRUE.equals(request.interruptible()), cpuCores, memoryMb, gpuCount,
-                request.deadline(), 0, null, null, null, null,
+                request.deadline(), 0, null, null, null, null, null, null,
                 now, now, null, null, null, null, 0);
         jobs.insert(submitted);
         jobs.recordEvent(id, null, JobStatus.SUBMITTED, "user:" + userId, "提交作业", now);
@@ -134,19 +140,25 @@ public class JobQueueService {
         SchedJob current = candidate.get();
         Instant now = Instant.now();
         Instant leaseUntil = now.plusSeconds(leaseSeconds);
-        int updated = jobs.updateStatus(current, JobStatus.PLACED, now, workerId, leaseUntil,
-                current.attempt() + 1, null);
+        PlacementChoice placementChoice = placement.place(current, now);
+        int updated = jobs.place(current, placementChoice.nodeId(), placementChoice.poolId(),
+                now, workerId, leaseUntil, current.attempt() + 1);
         if (updated != 1) {
             throw new ApiException(HttpStatus.CONFLICT, "作业已被其他调度器领取，请重试。");
         }
         jobs.recordEvent(current.id(), JobStatus.QUEUED, JobStatus.PLACED, workerId,
-                "队列领取，租约 " + leaseSeconds + " 秒", now);
-        return jobs.findById(current.id());
+                "队列领取，节点 " + placementChoice.nodeId() + "，租约 " + leaseSeconds + " 秒", now);
+        return Optional.of(get(current.id()));
     }
 
     public List<JobEvent> events(UUID id) {
         get(id);
         return jobs.listEvents(id);
+    }
+
+    public PlacementDecisionView placement(UUID id) {
+        get(id);
+        return placement.latest(id);
     }
 
     public Map<String, Object> stats() {

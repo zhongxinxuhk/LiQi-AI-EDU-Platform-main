@@ -25,7 +25,8 @@ public class JobRepository {
     private static final String SELECT_JOB = """
             SELECT id, status, job_type, user_id, lab_id, image_id, priority, interruptible,
                    cpu_cores, memory_mb, gpu_count, deadline, attempt, checkpoint_uri,
-                   lease_owner, lease_until, last_error, created_at, updated_at, queued_at,
+                   lease_owner, lease_until, last_error, node_id, pool_id,
+                   created_at, updated_at, queued_at,
                    placed_at, started_at, finished_at, version
             FROM sched.job
             """;
@@ -42,13 +43,13 @@ public class JobRepository {
                 INSERT INTO sched.job(
                     id, status, job_type, user_id, lab_id, image_id, priority, interruptible,
                     cpu_cores, memory_mb, gpu_count, deadline, attempt, checkpoint_uri,
-                    created_at, updated_at, version)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    node_id, pool_id, created_at, updated_at, version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, job.id(), job.status().name(), job.jobType(), job.userId(), job.labId(),
                 job.imageId(), job.priority(), job.interruptible(), job.cpuCores(),
                 job.memoryMb(), job.gpuCount(), timestamp(job.deadline()), job.attempt(),
-                job.checkpointUri(), timestamp(job.createdAt()), timestamp(job.updatedAt()),
-                job.version());
+                job.checkpointUri(), job.nodeId(), job.poolId(), timestamp(job.createdAt()),
+                timestamp(job.updatedAt()), job.version());
     }
 
     public Optional<SchedJob> findById(UUID id) {
@@ -93,6 +94,7 @@ public class JobRepository {
                             String leaseOwner, Instant leaseUntil, int attempt,
                             String lastError) {
         boolean clearLease = target.terminal() || target == JobStatus.QUEUED;
+        boolean clearPlacement = target == JobStatus.QUEUED;
         Instant queuedAt = target == JobStatus.QUEUED ? now : current.queuedAt();
         Instant placedAt = target == JobStatus.PLACED ? now : current.placedAt();
         Instant startedAt = target == JobStatus.RUNNING ? now : current.startedAt();
@@ -101,13 +103,31 @@ public class JobRepository {
         return jdbc.update("""
                 UPDATE sched.job
                    SET status = ?, lease_owner = ?, lease_until = ?, attempt = ?,
-                       last_error = ?, queued_at = ?, placed_at = ?, started_at = ?,
+                       last_error = ?, node_id = ?, pool_id = ?,
+                       queued_at = ?, placed_at = ?, started_at = ?,
                        finished_at = ?, updated_at = ?, version = version + 1
                  WHERE id = ? AND status = ?
                 """, target.name(), clearLease ? null : leaseOwner,
                 timestamp(clearLease ? null : leaseUntil), attempt, effectiveError,
+                clearPlacement ? null : current.nodeId(),
+                clearPlacement ? null : current.poolId(),
                 timestamp(queuedAt), timestamp(placedAt), timestamp(startedAt),
                 timestamp(finishedAt), timestamp(now), current.id(), current.status().name());
+    }
+
+    /**
+     * 放置成功：QUEUED -> PLACED，同时写入节点与租约。
+     */
+    public int place(SchedJob current, String nodeId, String poolId, Instant now,
+                     String leaseOwner, Instant leaseUntil, int attempt) {
+        return jdbc.update("""
+                UPDATE sched.job
+                   SET status = 'PLACED', node_id = ?, pool_id = ?,
+                       lease_owner = ?, lease_until = ?, attempt = ?,
+                       placed_at = ?, updated_at = ?, version = version + 1
+                 WHERE id = ? AND status = 'QUEUED'
+                """, nodeId, poolId, leaseOwner, timestamp(leaseUntil), attempt,
+                timestamp(now), timestamp(now), current.id());
     }
 
     public void recordEvent(UUID jobId, JobStatus from, JobStatus to, String actor,
@@ -173,6 +193,8 @@ public class JobRepository {
                 rs.getString("lease_owner"),
                 instant(rs, "lease_until"),
                 rs.getString("last_error"),
+                rs.getString("node_id"),
+                rs.getString("pool_id"),
                 instant(rs, "created_at"),
                 instant(rs, "updated_at"),
                 instant(rs, "queued_at"),
