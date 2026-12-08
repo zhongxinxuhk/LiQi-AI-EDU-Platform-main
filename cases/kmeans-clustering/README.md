@@ -18,4 +18,4 @@ docker run --rm --network none --read-only lqedu-case-kmeans-clustering --k 4
 
 默认 `k=3` 会得到每组 5 条记录，`inertia` 为 **4.328**。增加到 `k=4` 时，其中一组被分成 3 条和 2 条，其余两组各保留 5 条。簇编号取决于初始中心顺序，比较时以成员为准。
 
-提交三次运行的 JSON，解释这批数据为什么适合分成三组。比较 `inertia` 时，同时说明多分一组会怎样改变各组的解释。
+提交三次运行的 `k2.json`、`k3.json`、`k4.json`，解释这批数据为什么适合分成三组。比较 `inertia` 时，同时说明多分一组会怎样改变各组的解释。文件提交和检查见[评测说明](../assessment/)。

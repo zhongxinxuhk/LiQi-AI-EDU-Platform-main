@@ -1,0 +1,94 @@
+{
+  "data-preprocessing": {
+    "original.json": {
+      "fields": {
+        "counts": {"input": 11, "invalid": 4, "duplicates": 1, "filled": 2, "retained": 6},
+        "median_temperature_c": 26.5,
+        "rows": [
+          {"device_id": "D01", "temperature_c": 22.0},
+          {"device_id": "D02", "temperature_c": 26.5},
+          {"device_id": "D04", "temperature_c": 28.0},
+          {"device_id": "D06", "temperature_c": 31.0},
+          {"device_id": "D07", "temperature_c": 26.5},
+          {"device_id": "D09", "temperature_c": 25.0}
+        ]
+      }
+    },
+    "reordered.json": {
+      "fields": {
+        "counts": {"input": 11, "invalid": 4, "duplicates": 1, "filled": 2, "retained": 6},
+        "median_temperature_c": 28.5,
+        "rows": [
+          {"device_id": "D01", "temperature_c": 29.0},
+          {"device_id": "D02", "temperature_c": 28.5},
+          {"device_id": "D04", "temperature_c": 28.0},
+          {"device_id": "D06", "temperature_c": 31.0},
+          {"device_id": "D07", "temperature_c": 28.5},
+          {"device_id": "D09", "temperature_c": 25.0}
+        ]
+      }
+    }
+  },
+  "knn-classification": {
+    "standardized.json": {
+      "fields": {
+        "seed": 42, "k": 5, "standardized": true, "train_size": 160, "test_size": 40,
+        "baseline_accuracy": 0.5, "accuracy": 0.8,
+        "confusion_matrix": {"type-a": {"type-a": 19, "type-b": 1}, "type-b": {"type-a": 7, "type-b": 13}}
+      }
+    },
+    "unscaled.json": {
+      "fields": {
+        "seed": 42, "k": 5, "standardized": false, "train_size": 160, "test_size": 40,
+        "baseline_accuracy": 0.5, "accuracy": 0.675,
+        "confusion_matrix": {"type-a": {"type-a": 15, "type-b": 5}, "type-b": {"type-a": 8, "type-b": 12}}
+      }
+    }
+  },
+  "linear-regression": {
+    "original.json": {
+      "fields": {
+        "train_size": 15, "test_size": 5, "intercept_kwh": 3.2954, "slope_kwh_per_hour": 1.2798,
+        "baseline_prediction_kwh": 16.0933,
+        "baseline_metrics": {"mae_kwh": 6.5213, "rmse_kwh": 7.5972},
+        "model_metrics": {"mae_kwh": 0.3106, "rmse_kwh": 0.366},
+        "predictions": [
+          {"runtime_hours": 4.0, "actual_kwh": 8.9, "predicted_kwh": 8.4146},
+          {"runtime_hours": 8.0, "actual_kwh": 13.2, "predicted_kwh": 13.5337},
+          {"runtime_hours": 12.0, "actual_kwh": 18.1, "predicted_kwh": 18.6529},
+          {"runtime_hours": 16.0, "actual_kwh": 23.7, "predicted_kwh": 23.7721},
+          {"runtime_hours": 20.0, "actual_kwh": 29.0, "predicted_kwh": 28.8913}
+        ]
+      }
+    },
+    "outlier.json": {
+      "fields": {
+        "train_size": 15, "test_size": 5, "intercept_kwh": 7.0459, "slope_kwh_per_hour": 1.0241,
+        "baseline_prediction_kwh": 17.2867,
+        "baseline_metrics": {"mae_kwh": 6.2827, "rmse_kwh": 7.2943},
+        "model_metrics": {"mae_kwh": 1.4514, "rmse_kwh": 1.6092},
+        "predictions": [
+          {"runtime_hours": 4.0, "actual_kwh": 8.9, "predicted_kwh": 11.1422},
+          {"runtime_hours": 8.0, "actual_kwh": 13.2, "predicted_kwh": 15.2385},
+          {"runtime_hours": 12.0, "actual_kwh": 18.1, "predicted_kwh": 19.3348},
+          {"runtime_hours": 16.0, "actual_kwh": 23.7, "predicted_kwh": 23.4312},
+          {"runtime_hours": 20.0, "actual_kwh": 29.0, "predicted_kwh": 27.5275}
+        ]
+      }
+    }
+  },
+  "kmeans-clustering": {
+    "k2.json": {
+      "fields": {"k": 2, "sample_count": 15, "inertia": 107.0195},
+      "groups": [["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S09"], ["S08", "S10", "S11", "S12", "S13", "S14", "S15"]]
+    },
+    "k3.json": {
+      "fields": {"k": 3, "sample_count": 15, "inertia": 4.328},
+      "groups": [["S01", "S02", "S03", "S04", "S05"], ["S06", "S07", "S08", "S09", "S10"], ["S11", "S12", "S13", "S14", "S15"]]
+    },
+    "k4.json": {
+      "fields": {"k": 4, "sample_count": 15, "inertia": 3.3303},
+      "groups": [["S01", "S02", "S03", "S04", "S05"], ["S06", "S09", "S10"], ["S07", "S08"], ["S11", "S12", "S13", "S14", "S15"]]
+    }
+  }
+}

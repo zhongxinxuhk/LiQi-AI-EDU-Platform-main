@@ -16,4 +16,4 @@ docker run --rm --network none --read-only lqedu-case-linear-regression
 
 原始数据的参考结果为模型 MAE **0.3106 kWh**、RMSE **0.3660 kWh**，固定均值基线的 MAE 为 **6.5213 kWh**。修改训练记录后，测试 MAE 升至 **1.4514 kWh**。手算时允许输出四舍五入造成的小幅差异。
 
-提交修改前后的 JSON，并用斜率解释模型估计设备每多运行 1 小时会多消耗多少电量。耗电量模型只用于这个模拟数据和实验设置。
+提交修改前后的 `original.json` 和 `outlier.json`，并用斜率解释模型估计设备每多运行 1 小时会多消耗多少电量。耗电量模型只用于这个模拟数据和实验设置。文件提交和检查见[评测说明](../assessment/)。
