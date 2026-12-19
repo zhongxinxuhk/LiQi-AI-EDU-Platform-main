@@ -33,21 +33,21 @@ def read_result(path):
     return result, None
 
 
-def mismatched_fields(expected, observed, field):
+def mismatched_fields(expected, observed, field, tolerance=0.0001):
     if isinstance(expected, dict) and isinstance(observed, dict):
         return [
             item
             for key, expected_value in expected.items()
-            for item in mismatched_fields(expected_value, observed.get(key), f"{field}.{key}")
+            for item in mismatched_fields(expected_value, observed.get(key), f"{field}.{key}", tolerance)
         ]
     if isinstance(expected, list) and isinstance(observed, list) and len(expected) == len(observed):
         return [
             item
             for index, (expected_value, actual_value) in enumerate(zip(expected, observed))
-            for item in mismatched_fields(expected_value, actual_value, f"{field}[{index}]")
+            for item in mismatched_fields(expected_value, actual_value, f"{field}[{index}]", tolerance)
         ]
     if type(expected) is float and type(observed) in (int, float):
-        if expected - 0.0001 <= observed <= expected + 0.0001:
+        if expected - tolerance <= observed <= expected + tolerance:
             return []
     if type(expected) is type(observed) and expected == observed:
         return []
@@ -75,10 +75,23 @@ def evaluate_file(directory, filename, rule):
     if error:
         return {"file": filename, "status": "failed", "reason": error}
 
+    fields = rule["fields"]
+    tolerance = rule.get("tolerance", 0.0001)
+    if rule.get("allow_axis_flip"):
+        # PCA 的轴可以反向，此时每个样本的投影分数也必须同时反向。
+        flipped = [-value for value in fields["axis"]]
+        if not mismatched_fields(flipped, result.get("axis"), "axis", tolerance):
+            fields = {
+                **fields,
+                "axis": flipped,
+                "reconstructions": [
+                    {**row, "score": -row["score"]} for row in fields["reconstructions"]
+                ],
+            }
     differences = [
         item
-        for key, expected in rule["fields"].items()
-        for item in mismatched_fields(expected, result.get(key), key)
+        for key, expected in fields.items()
+        for item in mismatched_fields(expected, result.get(key), key, tolerance)
     ]
     if "groups" in rule and cluster_members(result.get("assignments")) != sorted(rule["groups"]):
         differences.append("assignments")
@@ -89,7 +102,7 @@ def evaluate_file(directory, filename, rule):
 
 def main():
     rules = json.loads(RULES_PATH.read_text(encoding="utf-8"))
-    parser = argparse.ArgumentParser(description="检查 AI 入门实验提交的 JSON 结果")
+    parser = argparse.ArgumentParser(description="检查机器学习实验提交的 JSON 结果")
     parser.add_argument("case", choices=rules, help="实验目录名")
     parser.add_argument("--submission-dir", type=Path, default=Path("/submission"), help="提交目录")
     args = parser.parse_args()

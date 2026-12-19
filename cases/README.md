@@ -1,14 +1,29 @@
-# AI 入门实验案例
+# 机器学习实验包
 
-这批案例适用于首次接触机器学习的学生，全部使用模拟数据和 Python 标准库。镜像以普通用户执行，构建后可断网运行。实验输出为 JSON，便于教师核对和学生提交。
+这六个实验使用模拟数据，适合已学过 Python 基本语法的学生。建议先从清洗数据开始，用分类和回归验证模型，再研究无标签数据，最后独立完成教学楼用电预测。按全部建议用时计算，共 290 分钟。
 
-| 案例 | 学习内容 | 建议用时 |
-| --- | --- | --- |
-| [数据预处理](data-preprocessing/) | 识别无效值和重复记录，使用中位数填补缺失值 | 25 分钟 |
-| [KNN 分类与评估](knn-classification/) | 划分训练集与测试集，比较标准化效果，读懂混淆矩阵 | 35 分钟 |
-| [线性回归预测耗电量](linear-regression/) | 拟合一条直线，比较基线与模型的 MAE、RMSE | 30 分钟 |
-| [K-means 聚类](kmeans-clustering/) | 对无标签数据分组，观察簇数与簇内平方距离 | 35 分钟 |
+| 实验指导书 | 课程任务及建议分级 | 数据来源 | 要回答的问题 | 用时 |
+| --- | --- | --- | --- | --- |
+| [数据预处理](data-preprocessing/) | 编程基础 · L1 验证 | [11 条传感器记录](data-preprocessing/data/sensors.csv) | 改变去重顺序会怎样影响填充值？ | 25 分钟 |
+| [KNN 分类与评估](knn-classification/) | 机器学习基础 · L2 应用 | [固定种子生成 200 条样本](knn-classification/case.py) | 标准化后，哪一类的误判减少得更多？ | 35 分钟 |
+| [线性回归预测耗电量](linear-regression/) | 机器学习基础 · L2 应用 | [20 条设备运行记录](linear-regression/data/energy.csv) | 异常值会怎样影响斜率和测试误差？ | 30 分钟 |
+| [K-means 聚类](kmeans-clustering/) | 无监督学习 · L2 应用 | [15 个二维坐标](kmeans-clustering/data/measurements.csv) | 多分一组能否让分组更易解释？ | 35 分钟 |
+| [PCA 降维](pca-reduction/) | 特征工程 · L2 应用 | [8 个包裹的体积和质量](pca-reduction/data/parcels.csv) | 为什么保留更多方差，体积估计反而更差？ | 35 分钟 |
+| [时序数据预测](time-series-forecast/) | 数据挖掘 · L3 综合项目 | [42 天的教学楼用电量](time-series-forecast/data/energy.csv) | 怎样用过去的数据选模型，再逐日验证？ | 130 分钟 |
 
-每个案例的 README 提供构建命令、实验步骤和提交要求。要增加案例，可以复制[案例模板](template/)。共享 Dockerfile 的 `CASE` 构建参数对应 `cases/` 下的案例目录名。
+课程安排参考《有关建设下一代人工智能实训平台》第 5.4.1、5.7、8.3.3 节。教师可以选实验二或三做基础验证，选实验四、五做综合应用，使用实验六考查结构化数据建模、选参和误差分析。分级和用时供试教调整。
 
-课堂试点可统一使用[实验提交与评测说明](assessment/)，内含各实验的结果文件命名、Docker 离线评测命令和报告复核要点。
+## 开课前检查
+
+所有实验共用 [Dockerfile](Dockerfile)，使用 Linux 容器、CPU 和 Python 3.12 标准库。镜像名为 `lqedu-case-<目录名>`，构建参数 `CASE` 对应本目录下的实验目录名。初次构建需要能获取基础镜像，运行时使用普通用户、断网和只读文件系统。程序从 `/lab/data/` 读取随镜像分发的 CSV，KNN 在内存生成数据。需要替换 CSV 时，可以把同名文件只读挂载到容器内的对应路径。
+
+从仓库根目录执行以下命令，需本机安装 Python 3.8 以上版本和 Docker。脚本逐个构建实验和评测镜像，验证 13 份结果，临时修改的数据只保存在临时目录中。
+
+```sh
+python cases/verify.py
+python -B -m unittest discover -s cases/tests -v
+```
+
+第二条命令在本机检查退化数据、时间顺序和错误提交等边界情况。学生按各实验指导书运行，提交结果和[实验报告](assessment/report-template.md)。教师按[评测说明](assessment/)核对数值、复核过程、记录反馈。
+
+当前实验在本地 Docker 中独立运行，尚未连接平台的在线工作区和成绩系统。新增实验从[案例模板](template/)开始。

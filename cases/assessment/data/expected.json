@@ -90,5 +90,79 @@
       "fields": {"k": 4, "sample_count": 15, "inertia": 3.3303},
       "groups": [["S01", "S02", "S03", "S04", "S05"], ["S06", "S09", "S10"], ["S07", "S08"], ["S11", "S12", "S13", "S14", "S15"]]
     }
+  },
+  "pca-reduction": {
+    "standardized.json": {
+      "allow_axis_flip": true,
+      "tolerance": 0.000001,
+      "fields": {
+        "sample_count": 8,
+        "standardized": true,
+        "axis": [0.707107, 0.707107],
+        "explained_variance_ratio": 0.85,
+        "rmse": {"volume_l": 0.866025, "mass_g": 86.60254},
+        "reconstructions": [
+          {"sample_id": "P01", "score": -1.897367, "volume_l": 1.0, "mass_g": 700.0},
+          {"sample_id": "P02", "score": -1.264911, "volume_l": 2.0, "mass_g": 800.0},
+          {"sample_id": "P03", "score": -1.264911, "volume_l": 2.0, "mass_g": 800.0},
+          {"sample_id": "P04", "score": 0.0, "volume_l": 4.0, "mass_g": 1000.0},
+          {"sample_id": "P05", "score": 0.0, "volume_l": 4.0, "mass_g": 1000.0},
+          {"sample_id": "P06", "score": 1.264911, "volume_l": 6.0, "mass_g": 1200.0},
+          {"sample_id": "P07", "score": 1.264911, "volume_l": 6.0, "mass_g": 1200.0},
+          {"sample_id": "P08", "score": 1.897367, "volume_l": 7.0, "mass_g": 1300.0}
+        ]
+      }
+    },
+    "centered.json": {
+      "allow_axis_flip": true,
+      "tolerance": 0.000001,
+      "fields": {
+        "sample_count": 8,
+        "standardized": false,
+        "axis": [0.007, 0.999975],
+        "explained_variance_ratio": 0.999949,
+        "rmse": {"volume_l": 1.596794, "mass_g": 0.011178},
+        "reconstructions": [
+          {"sample_id": "P01", "score": -300.01365, "volume_l": 1.899849, "mass_g": 699.993701},
+          {"sample_id": "P02", "score": -100.01855, "volume_l": 3.299852, "mass_g": 899.9839},
+          {"sample_id": "P03", "score": -299.99965, "volume_l": 1.899947, "mass_g": 700.007701},
+          {"sample_id": "P04", "score": 99.99055, "volume_l": 4.699952, "mass_g": 1099.9881},
+          {"sample_id": "P05", "score": -99.99055, "volume_l": 3.300048, "mass_g": 900.0119},
+          {"sample_id": "P06", "score": 299.99965, "volume_l": 6.100053, "mass_g": 1299.992299},
+          {"sample_id": "P07", "score": 100.01855, "volume_l": 4.700148, "mass_g": 1100.0161},
+          {"sample_id": "P08", "score": 300.01365, "volume_l": 6.100151, "mass_g": 1300.006299}
+        ]
+      }
+    }
+  },
+  "time-series-forecast": {
+    "validation.json": {
+      "fields": {
+        "stage": "validation",
+        "training_windows": 21,
+        "validation_start": "2026-03-30",
+        "validation_end": "2026-04-05",
+        "mae_kwh_by_lag": {"1": 18.3353, "7": 2.2723},
+        "selected_lag": 7
+      }
+    },
+    "test.json": {
+      "fields": {
+        "stage": "test",
+        "training_windows": 28,
+        "selected_lag": 7,
+        "yesterday_mae_kwh": 24.1429,
+        "model_mae_kwh": 6.1541,
+        "predictions": [
+          {"date": "2026-04-06", "actual_kwh": 116.0, "predicted_kwh": 112.8273, "residual_kwh": 3.1727},
+          {"date": "2026-04-07", "actual_kwh": 119.0, "predicted_kwh": 122.7902, "residual_kwh": -3.7902},
+          {"date": "2026-04-08", "actual_kwh": 151.0, "predicted_kwh": 121.7937, "residual_kwh": 29.2063},
+          {"date": "2026-04-09", "actual_kwh": 128.0, "predicted_kwh": 128.7839, "residual_kwh": -0.7839},
+          {"date": "2026-04-10", "actual_kwh": 121.0, "predicted_kwh": 117.8296, "residual_kwh": 3.1704},
+          {"date": "2026-04-11", "actual_kwh": 77.0, "predicted_kwh": 76.0032, "residual_kwh": 0.9968},
+          {"date": "2026-04-12", "actual_kwh": 69.0, "predicted_kwh": 67.0419, "residual_kwh": 1.9581}
+        ]
+      }
+    }
   }
 }
