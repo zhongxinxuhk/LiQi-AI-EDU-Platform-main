@@ -1,6 +1,6 @@
 import csv
 import json
-from math import sqrt
+from math import isfinite, sqrt
 from pathlib import Path
 from statistics import mean
 
@@ -8,12 +8,17 @@ from statistics import mean
 DATA_PATH = Path(__file__).with_name("data") / "energy.csv"
 
 
-def load_samples():
-    with DATA_PATH.open(encoding="utf-8", newline="") as source:
-        return [
-            (float(row["runtime_hours"]), float(row["energy_kwh"]))
-            for row in csv.DictReader(source)
-        ]
+def load_samples(path=DATA_PATH):
+    samples = []
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        for row in csv.DictReader(source):
+            pair = tuple(map(float, (row["runtime_hours"], row["energy_kwh"])))
+            if not all(isfinite(x) for x in pair):
+                raise ValueError("样本必须是有限数值")
+            samples.append(pair)
+    if len(samples) < 4:
+        raise ValueError("至少需要四条记录来划分训练和测试集")
+    return samples
 
 
 def fit_line(samples):
@@ -72,8 +77,11 @@ def main():
             test.append(sample)
         else:
             train.append(sample)
-    print(json.dumps(evaluate(train, test), ensure_ascii=False, indent=2))
+    print(json.dumps(evaluate(train, test), ensure_ascii=False, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, KeyError, TypeError, ValueError, csv.Error, OverflowError) as error:
+        raise SystemExit(f"请检查输入数据：{error}")

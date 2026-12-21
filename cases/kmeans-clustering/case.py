@@ -1,7 +1,7 @@
 import argparse
 import csv
 import json
-from math import dist
+from math import isfinite, dist
 from pathlib import Path
 from statistics import mean
 
@@ -9,12 +9,20 @@ from statistics import mean
 DATA_PATH = Path(__file__).with_name("data") / "measurements.csv"
 
 
-def load_measurements():
-    with DATA_PATH.open(encoding="utf-8", newline="") as source:
-        return [
-            (row["sample_id"], (float(row["feature_x"]), float(row["feature_y"])))
-            for row in csv.DictReader(source)
-        ]
+def load_measurements(path=DATA_PATH):
+    samples = []
+    seen = set()
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        for row in csv.DictReader(source):
+            pair = tuple(map(float, (row["feature_x"], row["feature_y"])))
+            if not all(isfinite(x) for x in pair):
+                raise ValueError("样本必须是有限数值")
+            key = (row["sample_id"] or "").strip()
+            if not key or key in seen:
+                raise ValueError("样本编号不能为空或重复")
+            seen.add(key)
+            samples.append((key, pair))
+    return samples
 
 
 def nearest_center(point, centers):
@@ -81,8 +89,11 @@ def main():
     parser = argparse.ArgumentParser(description="用 K-means 对二维模拟数据分组")
     parser.add_argument("--k", type=int, choices=(2, 3, 4), default=3, help="簇的数量")
     args = parser.parse_args()
-    print(json.dumps(evaluate(load_measurements(), args.k), ensure_ascii=False, indent=2))
+    print(json.dumps(evaluate(load_measurements(), args.k), ensure_ascii=False, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, KeyError, TypeError, ValueError, csv.Error, OverflowError) as error:
+        raise SystemExit(f"请检查输入数据：{error}")

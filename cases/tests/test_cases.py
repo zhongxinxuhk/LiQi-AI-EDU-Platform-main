@@ -12,6 +12,43 @@ assessment = runpy.run_path(str(ROOT / "assessment/case.py"))
 rules = json.loads(assessment["RULES_PATH"].read_text(encoding="utf-8"))
 
 
+class LabChecks(unittest.TestCase):
+    def test_previous_csv_formats(self):
+        regression = runpy.run_path(str(ROOT / "linear-regression/case.py"))["load_samples"]
+        clustering = runpy.run_path(str(ROOT / "kmeans-clustering/case.py"))["load_measurements"]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "input.csv"
+            for read, name, count, invalid in (
+                (regression, "linear-regression/data/energy.csv", 20, "21,NaN"),
+                (clustering, "kmeans-clustering/data/measurements.csv", 15, "S01,5,5"),
+            ):
+                data = (ROOT / name).read_text(encoding="utf-8-sig").strip()
+                path.write_text(data, encoding="utf-8-sig")
+                self.assertEqual(len(read(path)), count)
+                path.write_text(data + "\n" + invalid, encoding="utf-8-sig")
+                with self.assertRaises(ValueError):
+                    read(path)
+
+    def test_xor_training(self):
+        train = runpy.run_path(str(ROOT / "neural-xor/case.py"))["train"]
+        short, long = train(20), train(2000)
+        self.assertEqual(long["history"][:2], short["history"])
+        self.assertLess(long["history"][-1]["loss"], short["history"][-1]["loss"])
+        self.assertEqual(long["predictions"], [0, 1, 1, 0])
+
+    def test_ticket_f1(self):
+        evaluate = runpy.run_path(str(ROOT / "text-classification/case.py"))["evaluate"]
+        self.assertEqual(evaluate(False)["macro_f1"], 1.0)
+        self.assertEqual(evaluate(True)["macro_f1"], round((6 / 9 + 4 / 7) / 2, 4))
+
+    def test_retrieval_ranking_and_unknown_terms(self):
+        module = runpy.run_path(str(ROOT / "rag-retrieval/case.py"))
+        rankings = module["retrieve"]({"B": "甲", "A": "甲"}, ["甲", "乙"], 2)
+        self.assertEqual(rankings, [["A", "B"], []])
+        self.assertEqual(module["evaluate"](1)["recall_at_k"], 3 / 4)
+        self.assertEqual(module["evaluate"](2)["mrr_at_k"], (0.5 + 3) / 4)
+
+
 class PcaTests(unittest.TestCase):
     def test_projection_on_a_line_is_lossless(self):
         parcels = {"a": (1, 8), "b": (2, 6), "c": (3, 4)}
@@ -95,7 +132,7 @@ class AssessmentTests(unittest.TestCase):
         path = self.directory / "test.json"
         read = assessment["read_result"]
         self.assertEqual(read(path)[1], "missing_file")
-        for data in (b"[]", b'{"result": NaN}', b"{"):
+        for data in (b"[]", b'{"result": NaN}', b"{", b'{"x":1e500}', b'{"nested":{"x":0,"x":1}}'):
             path.write_bytes(data)
             self.assertEqual(read(path)[1], "invalid_json")
         path.write_bytes(b" " * (assessment["MAX_RESULT_BYTES"] + 1))

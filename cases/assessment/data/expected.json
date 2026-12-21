@@ -164,5 +164,69 @@
         ]
       }
     }
+  },
+  "neural-xor": {
+    "short.json": {
+      "fields": {
+        "history": [
+          {"epoch": 0, "loss": 0.699701, "accuracy": 0.5},
+          {"epoch": 20, "loss": 0.692685, "accuracy": 0.75}
+        ],
+        "probabilities": [0.478517, 0.503484, 0.501334, 0.524304],
+        "predictions": [0, 1, 1, 1]
+      }
+    },
+    "long.json": {
+      "fields": {
+        "history": [
+          {"epoch": 0, "loss": 0.699701, "accuracy": 0.5},
+          {"epoch": 20, "loss": 0.692685, "accuracy": 0.75},
+          {"epoch": 200, "loss": 0.655207, "accuracy": 0.75},
+          {"epoch": 2000, "loss": 0.011993, "accuracy": 1.0}
+        ],
+        "probabilities": [0.013307, 0.989969, 0.989965, 0.014305],
+        "predictions": [0, 1, 1, 0]
+      }
+    }
+  },
+  "text-classification": {
+    "full.json": {
+      "fields": {
+        "mask_topic": false,
+        "vocabulary_size": 16,
+        "predictions": ["课程", "课程", "课程", "课程", "实验", "实验", "实验", "实验"],
+        "f1": {"课程": 1.0, "实验": 1.0},
+        "macro_f1": 1.0
+      }
+    },
+    "masked.json": {
+      "fields": {
+        "mask_topic": true,
+        "vocabulary_size": 16,
+        "predictions": ["课程", "课程", "课程", "实验", "实验", "课程", "实验", "课程"],
+        "f1": {"课程": 0.6667, "实验": 0.5714},
+        "macro_f1": 0.619
+      }
+    }
+  },
+  "rag-retrieval": {
+    "top1.json": {
+      "fields": {
+        "k": 1,
+        "sources": [["D1"], ["D3"], ["D4"], ["D5"], []],
+        "correct_abstentions": 1,
+        "recall_at_k": 0.75,
+        "mrr_at_k": 0.75
+      }
+    },
+    "top2.json": {
+      "fields": {
+        "k": 2,
+        "sources": [["D1", "D2"], ["D3"], ["D4"], ["D5", "D1"], []],
+        "correct_abstentions": 1,
+        "recall_at_k": 1.0,
+        "mrr_at_k": 0.875
+      }
+    }
   }
 }

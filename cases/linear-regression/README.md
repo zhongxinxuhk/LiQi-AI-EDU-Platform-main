@@ -12,7 +12,15 @@ docker run --rm --network none --read-only lqedu-case-linear-regression
 1. 打开 `data/energy.csv`。以每第 4 条数据作为测试样本，剩余数据作为训练样本，核对输出中的 15 条训练样本和 5 条测试样本。
 2. 阅读 `fit_line`。最小二乘法用训练数据求出斜率和截距，让预测值与实际值之间的平方误差之和最小。把结果写成 `耗电量 = 斜率 × 运行时长 + 截距`。
 3. 用 `predictions` 中的实际值和预测值手算 MAE，并与固定预测训练集平均耗电量的基线比较。观察误差较大的一条记录对 RMSE 的影响。
-4. 把训练记录中 3 小时的耗电量改成 25 kWh。重新构建并运行，比较斜率、截距和测试误差。记录模拟数据中的异常值如何影响最小二乘拟合。
+4. 复制 CSV，保留原文件。在副本中把 3 小时的训练记录从 7.1 改为 25 kWh，其他行保持原样。从仓库根目录用 PowerShell 只读挂载副本并比较两次输出。
+
+```powershell
+$copy = New-TemporaryFile
+Copy-Item cases/linear-regression/data/energy.csv $copy.FullName
+$copy.FullName
+# 先按上面的要求编辑临时目录中的副本并保存，再运行下行。
+docker run --rm --network none --read-only --mount "type=bind,source=$($copy.FullName),target=/lab/data/energy.csv,readonly" lqedu-case-linear-regression
+```
 
 原始数据的参考结果为模型 MAE **0.3106 kWh**、RMSE **0.3660 kWh**，固定均值基线的 MAE 为 **6.5213 kWh**。修改训练记录后，测试 MAE 升至 **1.4514 kWh**。手算时允许输出四舍五入造成的小幅差异。
 

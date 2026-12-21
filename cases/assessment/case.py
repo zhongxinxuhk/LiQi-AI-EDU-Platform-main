@@ -1,6 +1,7 @@
 import argparse
 import json
 from collections import defaultdict
+from math import isfinite
 from pathlib import Path
 
 
@@ -10,6 +11,20 @@ MAX_RESULT_BYTES = 64 * 1024
 
 def reject_constant(token):
     raise ValueError(f"{token} 不是 JSON 数值")
+
+
+def finite_float(token):
+    value = float(token)
+    if not isfinite(value):
+        raise ValueError("数值超出范围")
+    return value
+
+
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("字段名重复")
+    return fields
 
 
 def read_result(path):
@@ -25,7 +40,10 @@ def read_result(path):
     if len(content) > MAX_RESULT_BYTES:
         return None, "file_too_large"
     try:
-        result = json.loads(content.decode("utf-8-sig"), parse_constant=reject_constant)
+        result = json.loads(
+            content.decode("utf-8-sig"), parse_constant=reject_constant,
+            parse_float=finite_float, object_pairs_hook=unique_fields,
+        )
     except (ValueError, RecursionError):
         return None, "invalid_json"
     if not isinstance(result, dict):
@@ -102,7 +120,7 @@ def evaluate_file(directory, filename, rule):
 
 def main():
     rules = json.loads(RULES_PATH.read_text(encoding="utf-8"))
-    parser = argparse.ArgumentParser(description="检查机器学习实验提交的 JSON 结果")
+    parser = argparse.ArgumentParser(description="检查 AI 教学实验提交的 JSON 结果")
     parser.add_argument("case", choices=rules, help="实验目录名")
     parser.add_argument("--submission-dir", type=Path, default=Path("/submission"), help="提交目录")
     args = parser.parse_args()

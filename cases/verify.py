@@ -8,6 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RUNS = {
+    "neural-xor": {"short.json": ["--epochs", "20"], "long.json": ["--epochs", "2000"]},
+    "text-classification": {"full.json": [], "masked.json": ["--mask-topic"]},
+    "rag-retrieval": {"top1.json": ["--k", "1"], "top2.json": ["--k", "2"]},
     "data-preprocessing": {"original.json": [], "reordered.json": []},
     "knn-classification": {"standardized.json": [], "unscaled.json": ["--no-standardize"]},
     "linear-regression": {"original.json": [], "outlier.json": []},
@@ -41,7 +44,7 @@ def prepare_inputs(directory):
     energy = directory / "energy.csv"
     original = (ROOT / "linear-regression/data/energy.csv").read_text(encoding="utf-8")
     energy.write_text(original.replace("\n3,7.1\n", "\n3,25\n"), encoding="utf-8")
-    return {"reordered.json": sensors, "outlier.json": energy}
+    return {("data-preprocessing", "reordered.json"): sensors, ("linear-regression", "outlier.json"): energy}
 
 
 def verify(directory):
@@ -60,7 +63,7 @@ def verify(directory):
         submission = directory / case
         submission.mkdir()
         for filename, args in RUNS[case].items():
-            source = inputs.get(filename)
+            source = inputs.get((case, filename))
             output = run(case, args, source, f"/lab/data/{source.name}" if source else None)
             (submission / filename).write_bytes(output)
         report = json.loads(run("assessment", [case], submission, "/submission"))
