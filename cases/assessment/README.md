@@ -1,6 +1,6 @@
 # AI 教学实验提交与评测
 
-本试点包提供九个 Docker 实验的结果文件约定、离线自动检查和教师复核要点。实验指导书在[案例总览](../README.md)中。自动检查针对指导书指定的模拟数据、输入改动和参数，教师结合学生说明评定其分析过程。
+本试点包提供十二个 Docker 实验的结果文件约定、离线自动检查和教师复核要点。实验指导书在[案例总览](../README.md)中。自动检查针对指导书指定的模拟数据、输入改动和参数，教师结合学生说明评定其分析过程。
 
 ## 学生提交
 
@@ -17,6 +17,9 @@
 | `neural-xor` | `short.json`（`--epochs 20`）、`long.json`（`--epochs 2000`） | 对比 20 轮和 2000 轮的损失与训练准确率，解释训练集全对的局限。 |
 | `text-classification` | `full.json`（`默认参数`）、`masked.json`（`--mask-topic`） | 根据两类的混淆计数手算宏平均 F1，找出一个受主题词影响的样本。 |
 | `rag-retrieval` | `top1.json`（`--k 1`）、`top2.json`（`--k 2`） | 给出第一问的正确来源，手算 Recall@2 和 MRR@2，解释无匹配时的行为。 |
+| `causal-attention` | 默认 `causal.json`，加 `--bidirectional` 保存 `full.json`。 | 手算注意力矩阵第二行，说明为何最后一行相同。 |
+| `rag-citations` | `--limit 1` 和 `--limit 2` 分别保存 `one.json` 和 `two.json`。 | 逐条核对引用，区分没有候选与候选不足以作答。 |
+| `analysis-agent` | `--budget 2` 和 `--budget 4` 分别保存 `limited.json` 和 `complete.json`。 | 解释何时停止、哪条提交有效，以及哪一班应优先跟进。 |
 
 例如，按实验指导书完成构建后，使用 PowerShell 保存一份结果。其余结果采用表内指定的文件名。
 
@@ -35,7 +38,7 @@ docker build --build-arg CASE=assessment -t lqedu-case-assessment ./cases
 docker run --rm --network none --read-only --mount "type=bind,source=${PWD}/case-submission,target=/submission,readonly" lqedu-case-assessment data-preprocessing
 ```
 
-输出为逐文件 JSON 报告。全部通过时退出码为 `0`，缺文件、无效 JSON 或字段不符时为 `1`。失败项会标出文件和字段路径，比如 `model_metrics.mae_kwh`。单文件上限为 64 KiB，参考值的绝对容差通常为 0.0001，PCA 为 0.000001。K-means 按簇成员核对，同一分组使用不同编号时仍能通过。PCA 允许主轴方向和全部投影分数同时变号。
+输出为逐文件 JSON 报告。全部通过时退出码为 `0`，缺文件、无效 JSON 或字段不符时为 `1`。失败项会标出文件和字段路径，比如 `model_metrics.mae_kwh`。单文件上限为 64 KiB，参考值的绝对容差通常为 0.0001，PCA 为 0.000001。准确率、F1、召回率、MRR、方差保留比例、概率和注意力权重都必须在 [0, 1] 内。K-means 按簇成员核对，同一分组使用不同编号时仍能通过。PCA 允许主轴方向和全部投影分数同时变号。
 
 ## 教师复核与反馈
 
@@ -62,3 +65,6 @@ docker run --rm --network none --read-only --mount "type=bind,source=${PWD}/case
 | 异或 | 短训练把 11 判成 1，长训练将其概率降到 0.0143。分类阈值内的概率变化仍会影响损失。 |
 | 工单分类 | 遮词后课程类 F1 为 6/9，实验类为 4/7。两条“页面 无法 加载”同分，均判为课程。 |
 | RAG 检索 | 第一问的 D2 排第二。有答案的四问对 MRR@2 的贡献为 1/2、1、1、1。第五问没有匹配，单独记录。 |
+| 因果注意力 | 第二行的因果权重约为 [0.330238, 0.669762, 0, 0]。掩码要在归一化前生效。最后一个位置在两种模式下都能看到四个词。 |
+| RAG 引用核验 | 带引用的回答从 3/6 增至 4/6。第一题只有 D2 提供“周五”，第六题虽有候选仍无地点证据。 |
+| 数据分析助手 | 先从 10 行选出 8 人的最新记录。两步后尚未汇总。四步后 A 班提交率 75%、均分 80，B 班提交率 50%、均分 48，优先跟进 B 班。 |

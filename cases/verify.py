@@ -8,6 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RUNS = {
+    "causal-attention": {"causal.json": [], "full.json": ["--bidirectional"]},
+    "rag-citations": {"one.json": ["--limit", "1"], "two.json": ["--limit", "2"]},
+    "analysis-agent": {"limited.json": ["--budget", "2"], "complete.json": ["--budget", "4"]},
     "neural-xor": {"short.json": ["--epochs", "20"], "long.json": ["--epochs", "2000"]},
     "text-classification": {"full.json": [], "masked.json": ["--mask-topic"]},
     "rag-retrieval": {"top1.json": ["--k", "1"], "top2.json": ["--k", "2"]},

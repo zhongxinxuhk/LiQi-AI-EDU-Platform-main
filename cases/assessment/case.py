@@ -51,6 +51,12 @@ def read_result(path):
     return result, None
 
 
+UNIT_INTERVAL = {
+    "accuracy", "baseline_accuracy", "explained_variance_ratio", "macro_f1",
+    "f1", "recall_at_k", "mrr_at_k", "probabilities", "weights",
+}
+
+
 def mismatched_fields(expected, observed, field, tolerance=0.0001):
     if isinstance(expected, dict) and isinstance(observed, dict):
         return [
@@ -65,6 +71,10 @@ def mismatched_fields(expected, observed, field, tolerance=0.0001):
             for item in mismatched_fields(expected_value, actual_value, f"{field}[{index}]", tolerance)
         ]
     if type(expected) is float and type(observed) in (int, float):
+        # 先校验量纲的取值范围，再处理小数舍入误差。
+        metric = field.split(".", 1)[0].split("[", 1)[0]
+        if (metric in UNIT_INTERVAL or field.endswith(".accuracy")) and not 0 <= observed <= 1:
+            return [field]
         if expected - tolerance <= observed <= expected + tolerance:
             return []
     if type(expected) is type(observed) and expected == observed:
@@ -111,6 +121,8 @@ def evaluate_file(directory, filename, rule):
         for key, expected in fields.items()
         for item in mismatched_fields(expected, result.get(key), key, tolerance)
     ]
+    if fields.get("status") == "budget_exhausted" and isinstance(result.get("state"), dict):
+        differences.extend(f"state.{name}" for name in sorted(result["state"].keys() - fields["state"].keys()))
     if "groups" in rule and cluster_members(result.get("assignments")) != sorted(rule["groups"]):
         differences.append("assignments")
     if differences:

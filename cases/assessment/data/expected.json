@@ -228,5 +228,86 @@
         "mrr_at_k": 0.875
       }
     }
+  },
+  "causal-attention": {
+    "causal.json": {
+      "fields": {
+        "causal": true,
+        "weights": [
+          [1.0, 0.0, 0.0, 0.0],
+          [0.330238, 0.669762, 0.0, 0.0],
+          [0.248255, 0.248255, 0.50349, 0.0],
+          [0.084293, 0.041562, 0.170957, 0.703188]
+        ],
+        "outputs": [[1.0, 0.0], [0.330238, 0.669762], [0.751745, 0.751745], [1.661625, 0.915707]]
+      }
+    },
+    "full.json": {
+      "fields": {
+        "causal": false,
+        "weights": [
+          [0.221181, 0.109057, 0.221181, 0.448581],
+          [0.141156, 0.286281, 0.286281, 0.286281],
+          [0.12283, 0.12283, 0.249112, 0.505229],
+          [0.084293, 0.041562, 0.170957, 0.703188]
+        ],
+        "outputs": [[1.339523, 0.778819], [1.0, 0.858844], [1.382399, 0.87717], [1.661625, 0.915707]]
+      }
+    }
+  },
+  "rag-citations": {
+    "one.json": {
+      "fields": {
+        "limit": 1,
+        "answers": [
+          {"status": "insufficient", "source": "", "quote": ""},
+          {"status": "supported", "source": "D3", "quote": "章节 页面"},
+          {"status": "supported", "source": "D4", "quote": "启动 后"},
+          {"status": "supported", "source": "D5", "quote": "JSON"},
+          {"status": "insufficient", "source": "", "quote": ""},
+          {"status": "insufficient", "source": "", "quote": ""}
+        ],
+        "supported_count": 3
+      }
+    },
+    "two.json": {
+      "fields": {
+        "limit": 2,
+        "answers": [
+          {"status": "supported", "source": "D2", "quote": "周五"},
+          {"status": "supported", "source": "D3", "quote": "章节 页面"},
+          {"status": "supported", "source": "D4", "quote": "启动 后"},
+          {"status": "supported", "source": "D5", "quote": "JSON"},
+          {"status": "insufficient", "source": "", "quote": ""},
+          {"status": "insufficient", "source": "", "quote": ""}
+        ],
+        "supported_count": 4
+      }
+    }
+  },
+  "analysis-agent": {
+    "limited.json": {
+      "fields": {
+        "status": "budget_exhausted",
+        "trace": ["inspect", "latest"],
+        "state": {"duplicates": 2, "latest": 8},
+        "next": "summarize"
+      }
+    },
+    "complete.json": {
+      "fields": {
+        "status": "complete",
+        "trace": ["inspect", "latest", "summarize", "recommend"],
+        "state": {
+          "duplicates": 2,
+          "latest": 8,
+          "summary": {
+            "A": {"enrolled": 4, "submitted": 3, "mean_score": 80},
+            "B": {"enrolled": 4, "submitted": 2, "mean_score": 48}
+          },
+          "priority": ["B"]
+        }
+      }
+    }
   }
 }
