@@ -8,6 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RUNS = {
+    "prompt-evaluation": {"v1.json": ["--version", "v1"], "v2.json": ["--version", "v2"]},
+    "mcp-progress": {"class-a.json": ["--group", "A"], "missing.json": ["--group", "C"]},
+    "drift-monitor": {"immediate.json": ["--patience", "1"], "sustained.json": ["--patience", "2"]},
     "causal-attention": {"causal.json": [], "full.json": ["--bidirectional"]},
     "rag-citations": {"one.json": ["--limit", "1"], "two.json": ["--limit", "2"]},
     "analysis-agent": {"limited.json": ["--budget", "2"], "complete.json": ["--budget", "4"]},

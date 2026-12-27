@@ -1,6 +1,6 @@
 # AI 教学实验提交与评测
 
-本试点包提供十二个 Docker 实验的结果文件约定、离线自动检查和教师复核要点。实验指导书在[案例总览](../README.md)中。自动检查针对指导书指定的模拟数据、输入改动和参数，教师结合学生说明评定其分析过程。
+本试点包提供十五个 Docker 实验的结果文件约定、离线自动检查和教师复核要点。实验指导书在[案例总览](../README.md)中。自动检查针对指导书指定的模拟数据、输入改动和参数，教师结合学生说明评定其分析过程。
 
 ## 学生提交
 
@@ -20,6 +20,9 @@
 | `causal-attention` | 默认 `causal.json`，加 `--bidirectional` 保存 `full.json`。 | 手算注意力矩阵第二行，说明为何最后一行相同。 |
 | `rag-citations` | `--limit 1` 和 `--limit 2` 分别保存 `one.json` 和 `two.json`。 | 逐条核对引用，区分没有候选与候选不足以作答。 |
 | `analysis-agent` | `--budget 2` 和 `--budget 4` 分别保存 `limited.json` 和 `complete.json`。 | 解释何时停止、哪条提交有效，以及哪一班应优先跟进。 |
+| `prompt-evaluation` | `--version v1` 和 `--version v2` 分别保存 `v1.json` 和 `v2.json`。 | 列出格式错误和分类错误，解释为什么无效回复也占分母。 |
+| `mcp-progress` | `--group A` 和 `--group C` 分别保存 `class-a.json` 和 `missing.json`。 | 画出交互顺序，解释无数据和工具名错误的区别。 |
+| `drift-monitor` | `--patience 1` 和 `--patience 2` 分别保存 `immediate.json` 和 `sustained.json`。 | 手算 W4 的分布变化，标出首次告警和恢复窗口。 |
 
 例如，按实验指导书完成构建后，使用 PowerShell 保存一份结果。其余结果采用表内指定的文件名。
 
@@ -38,7 +41,7 @@ docker build --build-arg CASE=assessment -t lqedu-case-assessment ./cases
 docker run --rm --network none --read-only --mount "type=bind,source=${PWD}/case-submission,target=/submission,readonly" lqedu-case-assessment data-preprocessing
 ```
 
-输出为逐文件 JSON 报告。全部通过时退出码为 `0`，缺文件、无效 JSON 或字段不符时为 `1`。失败项会标出文件和字段路径，比如 `model_metrics.mae_kwh`。单文件上限为 64 KiB，参考值的绝对容差通常为 0.0001，PCA 为 0.000001。准确率、F1、召回率、MRR、方差保留比例、概率和注意力权重都必须在 [0, 1] 内。K-means 按簇成员核对，同一分组使用不同编号时仍能通过。PCA 允许主轴方向和全部投影分数同时变号。
+输出为逐文件 JSON 报告。全部通过时退出码为 `0`，缺文件、无效 JSON 或字段不符时为 `1`。失败项会标出文件和字段路径，比如 `model_metrics.mae_kwh`。单文件上限为 64 KiB，参考值的绝对容差通常为 0.0001，PCA 为 0.000001。准确率、F1、召回率、MRR、方差保留比例、格式合规率、总变差距离、概率和注意力权重都必须在 [0, 1] 内。因果掩码遮挡位置的权重必须严格为零。数据分析助手的班级集合和 MCP 的汇总字段必须与任务一致。K-means 按簇成员核对，同一分组使用不同编号时仍能通过。PCA 允许主轴方向和全部投影分数同时变号。
 
 ## 教师复核与反馈
 
@@ -68,3 +71,6 @@ docker run --rm --network none --read-only --mount "type=bind,source=${PWD}/case
 | 因果注意力 | 第二行的因果权重约为 [0.330238, 0.669762, 0, 0]。掩码要在归一化前生效。最后一个位置在两种模式下都能看到四个词。 |
 | RAG 引用核验 | 带引用的回答从 3/6 增至 4/6。第一题只有 D2 提供“周五”，第六题虽有候选仍无地点证据。 |
 | 数据分析助手 | 先从 10 行选出 8 人的最新记录。两步后尚未汇总。四步后 A 班提交率 75%、均分 80，B 班提交率 50%、均分 48，优先跟进 B 班。 |
+| 提示词版本评测 | v1 格式合规 4/6，总体正确 2/6。v2 格式合规 6/6，总体正确 5/6。T6 出现“实验”一词，故障对象却是教学录像。 |
+| MCP 进度查询 | A 班提交率为 75%。C 班没有数据，工具结果标记 isError。未知工具会返回协议错误。就绪通知不占用请求编号。 |
+| 模型漂移与告警 | W4 距离为 (0.20 + 0 + 0.20) / 2 = 0.20。连续两窗策略过滤 W2 的短暂波动，在 W5 和 W6 分别触发两类告警，W7、W8 依次恢复。 |

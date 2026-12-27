@@ -302,11 +302,108 @@
           "duplicates": 2,
           "latest": 8,
           "summary": {
-            "A": {"enrolled": 4, "submitted": 3, "mean_score": 80},
-            "B": {"enrolled": 4, "submitted": 2, "mean_score": 48}
+            "A": {"enrolled": 4, "submitted": 3, "mean_score": 80.0},
+            "B": {"enrolled": 4, "submitted": 2, "mean_score": 48.0}
           },
           "priority": ["B"]
         }
+      }
+    }
+  },
+  "prompt-evaluation": {
+    "v1.json": {
+      "fields": {
+        "version": "v1",
+        "total": 6,
+        "invalid_format": ["T2", "T4"],
+        "wrong_label": ["T3", "T6"],
+        "valid_rate": 0.6667,
+        "accuracy": 0.3333
+      }
+    },
+    "v2.json": {
+      "fields": {
+        "version": "v2",
+        "total": 6,
+        "invalid_format": [],
+        "wrong_label": ["T6"],
+        "valid_rate": 1.0,
+        "accuracy": 0.8333
+      }
+    }
+  },
+  "mcp-progress": {
+    "class-a.json": {
+      "fields": {
+        "protocol": "2025-11-25",
+        "trace": ["initialize", "notifications/initialized", "tools/list", "tools/call"],
+        "tools": ["group_progress"],
+        "group": "A",
+        "is_error": false,
+        "response": {"enrolled": 4, "submitted": 3, "mean_score": 80.0}
+      }
+    },
+    "missing.json": {
+      "fields": {
+        "protocol": "2025-11-25",
+        "trace": ["initialize", "notifications/initialized", "tools/list", "tools/call"],
+        "tools": ["group_progress"],
+        "group": "C",
+        "is_error": true,
+        "response": "No class data"
+      }
+    }
+  },
+  "drift-monitor": {
+    "immediate.json": {
+      "fields": {
+        "patience": 1,
+        "windows": [
+          {"window": "W1", "input_shift": 0.05, "accuracy": 0.89, "active": []},
+          {"window": "W2", "input_shift": 0.25, "accuracy": 0.88, "active": ["input_shift"]},
+          {"window": "W3", "input_shift": 0.0, "accuracy": 0.91, "active": []},
+          {"window": "W4", "input_shift": 0.2, "accuracy": 0.9, "active": ["input_shift"]},
+          {
+            "window": "W5",
+            "input_shift": 0.25,
+            "accuracy": 0.8,
+            "active": ["input_shift", "accuracy_drop"]
+          },
+          {
+            "window": "W6",
+            "input_shift": 0.3,
+            "accuracy": 0.74,
+            "active": ["input_shift", "accuracy_drop"]
+          },
+          {"window": "W7", "input_shift": 0.03, "accuracy": 0.72, "active": ["accuracy_drop"]},
+          {"window": "W8", "input_shift": 0.0, "accuracy": 0.9, "active": []}
+        ],
+        "alerts": [
+          {"window": "W2", "metric": "input_shift"},
+          {"window": "W4", "metric": "input_shift"},
+          {"window": "W5", "metric": "accuracy_drop"}
+        ]
+      }
+    },
+    "sustained.json": {
+      "fields": {
+        "patience": 2,
+        "windows": [
+          {"window": "W1", "input_shift": 0.05, "accuracy": 0.89, "active": []},
+          {"window": "W2", "input_shift": 0.25, "accuracy": 0.88, "active": []},
+          {"window": "W3", "input_shift": 0.0, "accuracy": 0.91, "active": []},
+          {"window": "W4", "input_shift": 0.2, "accuracy": 0.9, "active": []},
+          {"window": "W5", "input_shift": 0.25, "accuracy": 0.8, "active": ["input_shift"]},
+          {
+            "window": "W6",
+            "input_shift": 0.3,
+            "accuracy": 0.74,
+            "active": ["input_shift", "accuracy_drop"]
+          },
+          {"window": "W7", "input_shift": 0.03, "accuracy": 0.72, "active": ["accuracy_drop"]},
+          {"window": "W8", "input_shift": 0.0, "accuracy": 0.9, "active": []}
+        ],
+        "alerts": [{"window": "W5", "metric": "input_shift"}, {"window": "W6", "metric": "accuracy_drop"}]
       }
     }
   }
