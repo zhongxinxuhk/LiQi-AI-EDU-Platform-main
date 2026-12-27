@@ -1,6 +1,6 @@
 # AI 教学实验提交与评测
 
-本试点包提供十五个 Docker 实验的结果文件约定、离线自动检查和教师复核要点。实验指导书在[案例总览](../README.md)中。自动检查针对指导书指定的模拟数据、输入改动和参数，教师结合学生说明评定其分析过程。
+本试点包提供十八个 Docker 实验的结果文件约定、离线自动检查和教师复核要点。实验指导书在[案例总览](../README.md)中。自动检查针对指导书指定的模拟数据、输入改动和参数，教师结合学生说明评定其分析过程。
 
 ## 学生提交
 
@@ -23,6 +23,9 @@
 | `prompt-evaluation` | `--version v1` 和 `--version v2` 分别保存 `v1.json` 和 `v2.json`。 | 列出格式错误和分类错误，解释为什么无效回复也占分母。 |
 | `mcp-progress` | `--group A` 和 `--group C` 分别保存 `class-a.json` 和 `missing.json`。 | 画出交互顺序，解释无数据和工具名错误的区别。 |
 | `drift-monitor` | `--patience 1` 和 `--patience 2` 分别保存 `immediate.json` 和 `sustained.json`。 | 手算 W4 的分布变化，标出首次告警和恢复窗口。 |
+| `image-augmentation` | `--mode original` 和 `--mode flip` 分别保存 `original.json` 和 `flip.json`。 | 画出掩码，推导像素与边界的新坐标，手算旧框 IoU。 |
+| `pixel-segmentation` | `--model fixed` 和 `--model fitted` 分别保存 `fixed.json` 和 `fitted.json`。 | 说明阈值来源，对照掩码复算测试集 IoU，分析误报与漏报。 |
+| `defect-inspection` | `--min-area 1` 和 `--min-area 2` 分别保存 `raw.json` 和 `filtered.json`。 | 画出 A 的框，手算 D 的 IoU，比较框指标、整板损失和复检方案。 |
 
 例如，按实验指导书完成构建后，使用 PowerShell 保存一份结果。其余结果采用表内指定的文件名。
 
@@ -41,7 +44,7 @@ docker build --build-arg CASE=assessment -t lqedu-case-assessment ./cases
 docker run --rm --network none --read-only --mount "type=bind,source=${PWD}/case-submission,target=/submission,readonly" lqedu-case-assessment data-preprocessing
 ```
 
-输出为逐文件 JSON 报告。全部通过时退出码为 `0`，缺文件、无效 JSON 或字段不符时为 `1`。失败项会标出文件和字段路径，比如 `model_metrics.mae_kwh`。单文件上限为 64 KiB，参考值的绝对容差通常为 0.0001，PCA 为 0.000001。准确率、F1、召回率、MRR、方差保留比例、格式合规率、总变差距离、概率和注意力权重都必须在 [0, 1] 内。因果掩码遮挡位置的权重必须严格为零。数据分析助手的班级集合和 MCP 的汇总字段必须与任务一致。K-means 按簇成员核对，同一分组使用不同编号时仍能通过。PCA 允许主轴方向和全部投影分数同时变号。
+输出为逐文件 JSON 报告。全部通过时退出码为 `0`，缺文件、无效 JSON 或字段不符时为 `1`。失败项会标出文件和字段路径，比如 `model_metrics.mae_kwh`。单文件上限为 64 KiB，参考值的绝对容差通常为 0.0001，PCA 和三个视觉实验为 0.000001。模型漂移实验的窗口指标必须与指定数据的结果完全相等，避免舍入容差改变告警判定。IoU、精确率、准确率、F1、召回率、MRR、方差保留比例、格式合规率、总变差距离、概率和注意力权重都必须在 [0, 1] 内。因果掩码遮挡位置的权重和未匹配框的匹配值必须严格为零，已匹配框的 IoU 不能低于 0.5。数据分析助手的班级集合和 MCP 的汇总字段必须与任务一致。K-means 按簇成员核对，同一分组使用不同编号时仍能通过。PCA 允许主轴方向和全部投影分数同时变号。
 
 ## 教师复核与反馈
 
@@ -74,3 +77,6 @@ docker run --rm --network none --read-only --mount "type=bind,source=${PWD}/case
 | 提示词版本评测 | v1 格式合规 4/6，总体正确 2/6。v2 格式合规 6/6，总体正确 5/6。T6 出现“实验”一词，故障对象却是教学录像。 |
 | MCP 进度查询 | A 班提交率为 75%。C 班没有数据，工具结果标记 isError。未知工具会返回协议错误。就绪通知不占用请求编号。 |
 | 模型漂移与告警 | W4 距离为 (0.20 + 0 + 0.20) / 2 = 0.20。连续两窗策略过滤 W2 的短暂波动，在 W5 和 W6 分别触发两类告警，W7、W8 依次恢复。 |
+| 图像增强与标注同步 | 像素列 1 变为 5；[1, 1, 4, 3] 变为 [3, 1, 6, 3]。两个框面积各为 6，交集 2，并集 10，旧框 IoU 从 1 降至 0.2。 |
+| 训练像素分割阈值 | 训练图背景最大 156，前景最小 170。阈值由 128 改为 170 后，测试集 TP/FP/FN 从 4/4/0 变为 3/1/1，IoU 从 4/8 升到 3/5。灰度 142 的前景被漏掉，171 的背景仍被误报。 |
+| 板材缺陷质检 | A 有一个噪点和一个三像素目标；D 的 IoU 为 2/4，正好命中。过滤后精确率从 3/5 升至 2/2，召回率从 3/3 降至 2/3。原来误拒 B，损失 1；过滤后漏放 C，损失 8。可把单像素候选交给人工复核。 |

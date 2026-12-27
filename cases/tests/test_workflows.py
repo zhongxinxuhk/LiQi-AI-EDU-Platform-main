@@ -103,6 +103,19 @@ class MonitorTests(unittest.TestCase):
 
 
 class SubmissionTests(unittest.TestCase):
+    def test_rounded_metrics_must_not_change_alert_thresholds(self):
+        grader = lab("assessment")
+        rules = json.loads(grader["RULES_PATH"].read_text(encoding="utf-8"))
+        for filename, rule in rules["drift-monitor"].items():
+            for index, key, value in ((4, "accuracy", 0.8001), (3, "input_shift", 0.19999)):
+                submission = json.loads(json.dumps(rule["fields"]))
+                submission["windows"][index][key] = value
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / filename
+                    path.write_text(json.dumps(submission), encoding="utf-8")
+                    verdict = grader["evaluate_file"](path.parent, filename, rule)
+                    self.assertEqual(verdict["fields"], [f"windows[{index}].{key}"])
+
     def test_masked_future_and_exact_group_set(self):
         grader = lab("assessment")
         rules = json.loads(grader["RULES_PATH"].read_text(encoding="utf-8"))

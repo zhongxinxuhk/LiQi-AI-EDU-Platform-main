@@ -8,6 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RUNS = {
+    "image-augmentation": {"original.json": ["--mode", "original"], "flip.json": ["--mode", "flip"]},
+    "pixel-segmentation": {"fixed.json": ["--model", "fixed"], "fitted.json": ["--model", "fitted"]},
+    "defect-inspection": {"raw.json": ["--min-area", "1"], "filtered.json": ["--min-area", "2"]},
     "prompt-evaluation": {"v1.json": ["--version", "v1"], "v2.json": ["--version", "v2"]},
     "mcp-progress": {"class-a.json": ["--group", "A"], "missing.json": ["--group", "C"]},
     "drift-monitor": {"immediate.json": ["--patience", "1"], "sustained.json": ["--patience", "2"]},

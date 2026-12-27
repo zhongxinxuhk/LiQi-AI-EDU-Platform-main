@@ -54,6 +54,7 @@ def read_result(path):
 UNIT_INTERVAL = {
     "accuracy", "baseline_accuracy", "explained_variance_ratio", "macro_f1",
     "f1", "recall_at_k", "mrr_at_k", "probabilities", "weights", "valid_rate", "input_shift",
+    "original_box_iou", "train_iou", "test_iou", "matched_iou", "precision", "recall",
 }
 
 
@@ -75,11 +76,14 @@ def mismatched_fields(expected, observed, field, tolerance=0.0001):
         ]
     if type(expected) is float and type(observed) in (int, float):
         # 先校验量纲的取值范围，再处理小数舍入误差。
-        metric = field.split(".", 1)[0].split("[", 1)[0]
-        # 本组实验中只有被因果掩码排除的位置权重为零，不能接受舍入容差。
-        if metric == "weights" and expected == 0 and observed != 0:
+        metrics = {part.split("[", 1)[0] for part in field.split(".")}
+        # 被因果掩码排除的位置和未匹配的检测框用精确的零标识。
+        if metrics & {"weights", "matched_iou"} and expected == 0 and observed != 0:
             return [field]
-        if (metric in UNIT_INTERVAL or field.endswith((".accuracy", ".input_shift"))) and not 0 <= observed <= 1:
+        # 命中框即使在舍入容差内也不能跌破 IoU 匹配门槛。
+        if "matched_iou" in metrics and 0 < observed < 0.5:
+            return [field]
+        if metrics & UNIT_INTERVAL and not 0 <= observed <= 1:
             return [field]
         if expected - tolerance <= observed <= expected + tolerance:
             return []
