@@ -14,6 +14,7 @@ import cn.sec.hn.lqedu.provider.ProviderHealth;
 import cn.sec.hn.lqedu.provider.ProviderType;
 import cn.sec.hn.lqedu.provider.ResourceView;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -33,6 +34,7 @@ import java.util.Optional;
  * <p>容器只绑定 127.0.0.1 的随机端口，外部统一经 provisioner 反向代理访问；
  * 容器带 attempt/session 标签，重复 launch 与 destroy 不会重复创建或报错。
  */
+@Primary
 @Component
 public class DockerComputeProvider implements ComputeProvider {
 

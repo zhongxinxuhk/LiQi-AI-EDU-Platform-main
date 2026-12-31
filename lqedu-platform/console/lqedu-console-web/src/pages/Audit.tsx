@@ -1,4 +1,4 @@
-import { AuditOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
 import {
   Button,
@@ -10,7 +10,6 @@ import {
   Input,
   Row,
   Select,
-  Space,
   Statistic,
   Table,
   Tag,
@@ -260,9 +259,32 @@ export default function Audit() {
   return (
     <PageContainer
       title="审计与密钥"
-      subTitle="操作留痕只追加；查看 IAM、通知与基础设施变更的 before/after 差异"
+      subTitle="操作变更审计记录"
+      extra={[
+        <Input
+          key="search"
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="搜索操作人、动作、对象或 IP"
+          style={{ width: 240 }}
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+        />,
+        <Select
+          key="type"
+          allowClear
+          placeholder="对象类型"
+          style={{ width: 130 }}
+          options={typeOptions}
+          value={targetType}
+          onChange={setTargetType}
+        />,
+        <Button key="refresh" icon={<ReloadOutlined />} onClick={load}>
+          刷新
+        </Button>,
+      ]}
     >
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+      <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
         {[
           { label: '审计记录', value: counts.total, color: undefined },
           { label: '今日操作', value: counts.today, color: '#1677ff' },
@@ -285,42 +307,11 @@ export default function Audit() {
         rowKey="id"
         search={false}
         options={false}
+        toolBarRender={false}
         loading={loading}
         dataSource={filtered}
         columns={columns}
         pagination={{ pageSize: 10, showSizeChanger: false, showTotal: (total) => `共 ${total} 条` }}
-        headerTitle={
-          <Space>
-            <AuditOutlined />
-            <Typography.Text strong>操作记录</Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              最近 300 条
-            </Typography.Text>
-          </Space>
-        }
-        toolBarRender={() => [
-          <Input
-            key="search"
-            allowClear
-            prefix={<SearchOutlined />}
-            placeholder="搜索操作人、动作、对象或 IP"
-            style={{ width: 280 }}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />,
-          <Select
-            key="type"
-            allowClear
-            placeholder="对象类型"
-            style={{ width: 130 }}
-            options={typeOptions}
-            value={targetType}
-            onChange={setTargetType}
-          />,
-          <Button key="refresh" icon={<ReloadOutlined />} onClick={load}>
-            刷新
-          </Button>,
-        ]}
         locale={{
           emptyText: (
             <Empty

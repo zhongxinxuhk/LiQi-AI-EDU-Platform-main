@@ -503,20 +503,38 @@ export default function Datasource() {
   return (
     <PageContainer
       title="数据源"
-      subTitle="业务库与日志库全生命周期管理：7步向导、物理主备节点、复制脚本与延迟、双人审批工单与自动迁移校验"
+      subTitle="业务库与日志库管理"
+      extra={[
+        <Button key="wizard" icon={<ClusterOutlined />} onClick={() => setWizardOpen(true)}>
+          7 步向导新增
+        </Button>,
+        <Button
+          key="add"
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => {
+            setEditing(undefined);
+            setTestResult(undefined);
+            setOpen(true);
+          }}
+        >
+          快速新增
+        </Button>,
+      ]}
     >
       <Tabs
         onChange={() => loadExtraTabs()}
         items={[
           {
             key: 'list',
-            label: '逻辑数据源 (UI-02/03)',
+            label: '逻辑数据源',
             children: (
               <ProTable<DatasourceRow>
                 rowKey="id"
                 actionRef={actionRef}
                 search={false}
                 options={false}
+                toolBarRender={false}
                 polling={5000}
                 request={async () => {
                   const data = await listDatasources();
@@ -524,37 +542,16 @@ export default function Datasource() {
                   return { data, success: true };
                 }}
                 columns={columns}
-                toolBarRender={() => [
-                  <Button
-                    key="wizard"
-                    icon={<ClusterOutlined />}
-                    onClick={() => setWizardOpen(true)}
-                  >
-                    7 步向导新增
-                  </Button>,
-                  <Button
-                    key="add"
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={() => {
-                      setEditing(undefined);
-                      setTestResult(undefined);
-                      setOpen(true);
-                    }}
-                  >
-                    快速新增
-                  </Button>,
-                ]}
               />
             ),
           },
           {
             key: 'migrations',
-            label: `自动迁移任务 (${migrations.length}) (UI-08)`,
+            label: `自动迁移任务 (${migrations.length})`,
             children: (
               <Card
                 size="small"
-                title="数据源自动迁移与 Checkpoint 断点续跑（ACR-9 / ACR-10）"
+                title="数据源自动迁移与断点续跑"
                 extra={
                   <Space>
                     <Button icon={<ReloadOutlined />} onClick={loadExtraTabs}>
@@ -655,7 +652,7 @@ export default function Datasource() {
           },
           {
             key: 'tickets',
-            label: `全局变更工单 (${allChanges.length}) (UI-07)`,
+            label: `全局变更工单 (${allChanges.length})`,
             children: (
               <Card
                 size="small"
@@ -823,7 +820,7 @@ export default function Datasource() {
         <Alert
           type="warning"
           showIcon
-          message="危险操作确认（ACR-20）：禁用后不可用于新建绑定；若存在运行中迁移任务系统将拒绝（SYS-1004）。"
+          message="禁用后不可用于新建绑定；存在运行中迁移任务时将被拒绝。"
         />
         <div style={{ margin: '14px 0 6px', fontWeight: 500 }}>
           请输入数据源名称「{disableTarget?.name}」以确认 <span style={{ color: '#ff4d4f' }}>*</span>

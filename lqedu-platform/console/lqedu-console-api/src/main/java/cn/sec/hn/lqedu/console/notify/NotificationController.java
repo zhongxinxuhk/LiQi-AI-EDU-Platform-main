@@ -3,9 +3,15 @@ package cn.sec.hn.lqedu.console.notify;
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,11 +23,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 
 @RestController
@@ -38,8 +52,15 @@ public class NotificationController {
             List<String> serviceIds) {
     }
 
+    public record NotifyTestRequest(String toEmail, String message) {
+    }
+
     private static final List<String> TYPES = List.of("FEISHU_WEBHOOK", "EMAIL");
     private static final List<String> SCENES = List.of("GENERAL", "ALERT", "TASK", "AUDIT", "TEACHING");
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(6))
+            .build();
 
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
@@ -128,7 +149,8 @@ public class NotificationController {
                 normalized.enabled() ? 1 : 0,
                 "FEISHU_WEBHOOK".equals(normalized.type()) ? secrets.encrypt(normalized.webhookUrl()) : null,
                 normalized.smtpHost(), normalized.smtpPort(), normalized.smtpUsername(),
-                "EMAIL".equals(normalized.type()) ? secrets.encrypt(normalized.smtpPassword()) : null,
+                "EMAIL".equals(normalized.type()) && normalized.smtpPassword() != null
+                        ? secrets.encrypt(normalized.smtpPassword().strip()) : null,
                 normalized.fromAddress(), normalized.fromName(),
                 normalized.sslEnabled() ? 1 : 0, normalized.starttlsEnabled() ? 1 : 0,
                 normalized.dailyLimit(), normalized.priority(), state(normalized.enabled()),
@@ -174,7 +196,7 @@ public class NotificationController {
         }
         String smtpPasswordCipher = (String) existing.get("smtp_password_cipher");
         if (request.smtpPassword() != null && !request.smtpPassword().isBlank()) {
-            smtpPasswordCipher = secrets.encrypt(request.smtpPassword());
+            smtpPasswordCipher = secrets.encrypt(request.smtpPassword().strip());
         }
 
         jdbc.update("""
@@ -209,6 +231,184 @@ public class NotificationController {
             throw new ApiException(HttpStatus.NOT_FOUND, "通知渠道不存在");
         }
         audit.record(request, "NOTIFY_CHANNEL_DELETE", "NOTIFY_CHANNEL", id, before, null);
+    }
+
+    @PostMapping("/{id}/test")
+    public Map<String, Object> test(@PathVariable String id,
+                                    @RequestBody(required = false) NotifyTestRequest request,
+                                    HttpServletRequest httpRequest) {
+        Map<String, Object> channel = getRaw(id);
+        String type = String.valueOf(channel.get("type"));
+        String name = String.valueOf(channel.get("name"));
+        boolean enabled = number(channel.get("enabled"), 1) == 1;
+        String customMsg = request == null ? null : trim(request.message());
+        String bodyText = customMsg != null ? customMsg
+                : "FORGE AI LAB 底座通知渠道「" + name + "」连通性测试消息（" + Instant.now() + "）";
+
+        long started = System.nanoTime();
+        boolean ok;
+        String detail;
+        String target;
+
+        if ("FEISHU_WEBHOOK".equals(type)) {
+            String cipher = (String) channel.get("webhook_cipher");
+            if (cipher == null || cipher.isBlank()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "飞书 WebHook 地址尚未配置");
+            }
+            String webhookUrl = secrets.decrypt(cipher);
+            target = maskWebhook(webhookUrl);
+            try {
+                String payload = JSON.writeValueAsString(Map.of(
+                        "msg_type", "text",
+                        "content", Map.of("text", bodyText)));
+                HttpRequest req = HttpRequest.newBuilder(URI.create(webhookUrl))
+                        .timeout(Duration.ofSeconds(8))
+                        .header("Content-Type", "application/json; charset=UTF-8")
+                        .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                        .build();
+                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                    JsonNode root = parseJsonOrNull(resp.body());
+                    int code = root == null ? 0
+                            : root.has("code") ? root.path("code").asInt(0)
+                            : root.has("StatusCode") ? root.path("StatusCode").asInt(0) : 0;
+                    if (code == 0) {
+                        ok = true;
+                        detail = "飞书 WebHook 测试消息发送成功（HTTP " + resp.statusCode() + "）";
+                    } else {
+                        ok = false;
+                        String errMsg = root.has("msg") ? root.path("msg").asText("")
+                                : root.path("StatusMessage").asText("");
+                        detail = "飞书返回错误码 " + code + (errMsg.isBlank() ? "" : "：" + errMsg);
+                    }
+                } else {
+                    ok = false;
+                    detail = "飞书 WebHook 返回 HTTP " + resp.statusCode();
+                }
+            } catch (Exception ex) {
+                ok = false;
+                detail = "飞书 WebHook 请求失败：" + rootCauseMessage(ex);
+            }
+        } else {
+            String fromAddress = trim((String) channel.get("from_address"));
+            String toEmail = request == null ? null : trim(request.toEmail());
+            if (toEmail == null) {
+                toEmail = fromAddress;
+            }
+            if (toEmail == null || !toEmail.contains("@")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "请输入有效的测试收件邮箱");
+            }
+            target = toEmail;
+            try {
+                JavaMailSenderImpl sender = buildMailSender(channel);
+                MimeMessage mime = sender.createMimeMessage();
+                MimeMessageHelper helper = new MimeMessageHelper(mime, false, StandardCharsets.UTF_8.name());
+                String fromName = trim((String) channel.get("from_name"));
+                if (fromName != null) {
+                    helper.setFrom(new InternetAddress(fromAddress, fromName, StandardCharsets.UTF_8.name()));
+                } else {
+                    helper.setFrom(fromAddress);
+                }
+                helper.setTo(toEmail);
+                helper.setSubject("FORGE AI LAB 底座通知通道测试邮件 - " + name);
+                helper.setText(bodyText, false);
+                sender.send(mime);
+                ok = true;
+                detail = "测试邮件已发送至 " + toEmail;
+                jdbc.update("UPDATE sys_notify_channel SET sent_today = sent_today + 1 WHERE id = ?", id);
+            } catch (Exception ex) {
+                ok = false;
+                detail = "SMTP 测试发送失败：" + rootCauseMessage(ex);
+            }
+        }
+
+        long latencyMs = Math.max(1L, (System.nanoTime() - started) / 1_000_000L);
+        String nextState = !enabled ? "DISABLED" : (ok ? "READY" : "UNKNOWN");
+        String note = detail.length() > 400 ? detail.substring(0, 400) : detail;
+        jdbc.update("""
+                UPDATE sys_notify_channel
+                   SET state = ?, last_note = ?, last_checked_at = datetime('now'),
+                       updated_at = datetime('now')
+                 WHERE id = ?
+                """, nextState, note, id);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("ok", ok);
+        result.put("channelId", id);
+        result.put("type", type);
+        result.put("target", target);
+        result.put("latencyMs", latencyMs);
+        result.put("message", detail);
+        audit.record(httpRequest, "NOTIFY_CHANNEL_TEST", "NOTIFY_CHANNEL", id, null, result);
+        return result;
+    }
+
+    private JavaMailSenderImpl buildMailSender(Map<String, Object> channel) {
+        String host = trim((String) channel.get("smtp_host"));
+        if (host == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SMTP 主机未配置");
+        }
+        int port = number(channel.get("smtp_port"), 465);
+        String fromAddress = trim((String) channel.get("from_address"));
+        String username = trim((String) channel.get("smtp_username"));
+        if (username == null) {
+            username = fromAddress;
+        }
+        String pwdCipher = (String) channel.get("smtp_password_cipher");
+        String password = (pwdCipher == null || pwdCipher.isBlank()) ? null : secrets.decrypt(pwdCipher);
+        if (password != null) {
+            password = password.strip();
+        }
+        boolean ssl = number(channel.get("ssl_enabled"), 1) == 1;
+        boolean starttls = !ssl && number(channel.get("starttls_enabled"), 0) == 1;
+
+        JavaMailSenderImpl sender = new JavaMailSenderImpl();
+        sender.setHost(host);
+        sender.setPort(port);
+        sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        if (username != null) {
+            sender.setUsername(username);
+        }
+        if (password != null) {
+            sender.setPassword(password);
+        }
+        Properties props = sender.getJavaMailProperties();
+        props.put("mail.transport.protocol", "smtp");
+        props.put("mail.smtp.auth", String.valueOf(username != null && password != null));
+        props.put("mail.smtp.ssl.enable", String.valueOf(ssl));
+        props.put("mail.smtp.ssl.trust", host);
+        props.put("mail.smtp.starttls.enable", String.valueOf(starttls));
+        props.put("mail.smtp.connectiontimeout", "6000");
+        props.put("mail.smtp.timeout", "8000");
+        props.put("mail.smtp.writetimeout", "8000");
+        return sender;
+    }
+
+    private JsonNode parseJsonOrNull(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            return JSON.readTree(body);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String maskWebhook(String url) {
+        if (url == null || url.length() <= 24) {
+            return "feishu-webhook";
+        }
+        return url.substring(0, Math.min(36, url.length())) + "...";
+    }
+
+    private String rootCauseMessage(Throwable ex) {
+        Throwable cur = ex;
+        while (cur.getCause() != null && cur.getCause() != cur) {
+            cur = cur.getCause();
+        }
+        String msg = cur.getMessage();
+        return (msg == null || msg.isBlank()) ? cur.getClass().getSimpleName() : msg;
     }
 
     private List<Map<String, Object>> views(List<Map<String, Object>> rows) {

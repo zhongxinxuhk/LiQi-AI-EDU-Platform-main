@@ -53,17 +53,29 @@ public class OrganizationRegistrationService {
     }
 
     private static final Set<String> IDP_TYPES = Set.of(
-            "FEISHU", "WECOM", "TODAY_CAMPUS", "CAS", "OAUTH2", "OIDC", "SAML", "LDAP",
+            "FEISHU", "WECOM", "TODAY_CAMPUS", "CHAOXING", "CAS", "OAUTH2", "OIDC", "SAML", "LDAP",
             "GITHUB", "GITEE", "DOUYIN", "ALIPAY", "MODELSCOPE");
     private static final Set<String> MODES = Set.of("REDIRECT", "FORM");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final JdbcTemplate jdbc;
     private final IamSecretCodec secrets;
+    private final ChaoxingService chaoxingService;
 
-    public OrganizationRegistrationService(JdbcTemplate jdbc, IamSecretCodec secrets) {
+    public OrganizationRegistrationService(JdbcTemplate jdbc, IamSecretCodec secrets,
+                                           ChaoxingService chaoxingService) {
         this.jdbc = jdbc;
         this.secrets = secrets;
+        this.chaoxingService = chaoxingService;
+    }
+
+    public List<Map<String, Object>> listOrganizations() {
+        return jdbc.queryForList("""
+                SELECT id, channel_id, code, name, short_name, unified_social_credit_code,
+                       status, created_at, updated_at
+                  FROM iam_organization
+                 ORDER BY code
+                """);
     }
 
     @Transactional
@@ -135,9 +147,9 @@ public class OrganizationRegistrationService {
         }
         boolean isDefault = Boolean.TRUE.equals(request.isDefault());
         boolean enabled = request.enabled() == null || request.enabled();
-        String configJson = json(request.config());
 
         Map<String, Object> existing = findExisting(organizationId, idpType, name);
+        String configJson = json(prepareConfig(request.config(), existing));
         String secretCipher;
         if (existing == null) {
             secretCipher = secrets.encrypt(clean(request.secret()));
@@ -170,6 +182,60 @@ public class OrganizationRegistrationService {
                     secretCipher, configJson, priority, isDefault, enabled, existing.get("id"));
         }
         return idpView(organizationId, idpType);
+    }
+
+    @Transactional
+    public Map<String, Object> fetchChaoxingAccessToken(String organization) {
+        UUID organizationId = requireOrganization(organization);
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT o.code AS org_code, o.name AS org_name,
+                       i.id, i.channel_id, i.name, i.type, i.mode, i.endpoint,
+                       i.client_id, i.secret_cipher, i.config_json
+                  FROM iam_org_idp i
+                  JOIN iam_organization o ON o.id = i.organization_id
+                 WHERE i.organization_id = ? AND i.type = 'CHAOXING'
+                 ORDER BY i.priority, i.id
+                 LIMIT 1
+                """, organizationId);
+        if (rows.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "该组织尚未配置学习通身份源，请先保存 APPID 与 APPKEY。");
+        }
+        Map<String, Object> row = rows.get(0);
+        Map<String, Object> rawConfig = parseConfigMap(row.get("config_json"));
+        IdpContext ctx = new IdpContext(
+                organizationId,
+                String.valueOf(row.get("org_code")),
+                String.valueOf(row.get("org_name")),
+                (UUID) row.get("id"),
+                row.get("channel_id") == null ? null : String.valueOf(row.get("channel_id")),
+                String.valueOf(row.get("name")),
+                "CHAOXING",
+                String.valueOf(row.get("mode")),
+                row.get("endpoint") == null ? null : String.valueOf(row.get("endpoint")),
+                row.get("client_id") == null ? null : String.valueOf(row.get("client_id")),
+                secrets.decrypt(row.get("secret_cipher") == null ? null : String.valueOf(row.get("secret_cipher"))),
+                rawConfig
+        );
+
+        ChaoxingService.BasicAccessToken token = chaoxingService.fetchBasicAccessToken(ctx);
+        Map<String, Object> updatedConfig = new LinkedHashMap<>(rawConfig);
+        updatedConfig.remove("accessToken");
+        updatedConfig.put("accessTokenCipher", secrets.encrypt(token.accessToken()));
+        if (token.expireTime() != null) {
+            updatedConfig.put("accessTokenExpireTime", token.expireTime());
+        }
+        jdbc.update("""
+                UPDATE iam_org_idp
+                   SET config_json = CAST(? AS JSONB), updated_at = NOW()
+                 WHERE id = ?
+                """, json(updatedConfig), row.get("id"));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("hasAccessToken", true);
+        out.put("expireTime", token.expireTime());
+        out.put("message", "已通过学习通开放平台获取并加密保存基础 AccessToken。");
+        return out;
     }
 
     private void insertDomains(UUID organizationId, List<DomainRequest> domains) {
@@ -219,7 +285,7 @@ public class OrganizationRegistrationService {
 
     private Map<String, Object> findExisting(UUID organizationId, String type, String name) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, name, type, secret_cipher
+                SELECT id, name, type, secret_cipher, config_json
                   FROM iam_org_idp
                  WHERE organization_id = ? AND (type = ? OR name = ?)
                  ORDER BY CASE WHEN type = ? THEN 0 ELSE 1 END, priority, id
@@ -234,6 +300,7 @@ public class OrganizationRegistrationService {
         }
         Map<String, Object> result = new LinkedHashMap<>(row);
         result.put("secret_cipher", row.get("secret_cipher"));
+        result.put("config_json", row.get("config_json"));
         return result;
     }
 
@@ -259,24 +326,60 @@ public class OrganizationRegistrationService {
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map<String, Object> row : rows) {
             Map<String, Object> item = new LinkedHashMap<>(row);
-            Object rawConfig = item.get("config_json");
-            if (rawConfig == null || String.valueOf(rawConfig).isBlank()) {
-                item.put("config_json", Map.of());
-            } else {
-                try {
-                    String text = configText(rawConfig);
-                    Object parsed = JSON.readValue(text, Object.class);
-                    if (parsed instanceof String nested) {
-                        parsed = JSON.readValue(nested, Object.class);
-                    }
-                    item.put("config_json", parsed);
-                } catch (Exception exception) {
-                    throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "身份源协议参数损坏");
-                }
+            Map<String, Object> parsed = parseConfigMap(item.get("config_json"));
+            Map<String, Object> sanitized = new LinkedHashMap<>(parsed);
+            boolean hasAccessToken = sanitized.remove("accessTokenCipher") != null
+                    || sanitized.remove("accessToken") != null;
+            if (hasAccessToken) {
+                sanitized.put("hasAccessToken", true);
             }
+            item.put("config_json", sanitized);
             result.add(item);
         }
         return result;
+    }
+
+    private Map<String, Object> prepareConfig(Map<String, Object> incoming, Map<String, Object> existing) {
+        Map<String, Object> existingMap = existing == null ? Map.of() : parseConfigMap(existing.get("config_json"));
+        Map<String, Object> next = new LinkedHashMap<>();
+        if (incoming != null) {
+            next.putAll(incoming);
+        }
+        Object rawToken = next.remove("accessToken");
+        String plainToken = rawToken == null ? null : clean(String.valueOf(rawToken));
+        if (plainToken != null) {
+            next.put("accessTokenCipher", secrets.encrypt(plainToken));
+        } else if (existingMap.containsKey("accessTokenCipher")) {
+            next.put("accessTokenCipher", existingMap.get("accessTokenCipher"));
+            if (!next.containsKey("accessTokenExpireTime") && existingMap.containsKey("accessTokenExpireTime")) {
+                next.put("accessTokenExpireTime", existingMap.get("accessTokenExpireTime"));
+            }
+        }
+        next.remove("hasAccessToken");
+        return next;
+    }
+
+    private Map<String, Object> parseConfigMap(Object rawConfig) {
+        if (rawConfig == null || String.valueOf(rawConfig).isBlank()) {
+            return Map.of();
+        }
+        try {
+            String text = configText(rawConfig);
+            Object parsed = JSON.readValue(text, Object.class);
+            if (parsed instanceof String nested) {
+                parsed = JSON.readValue(nested, Object.class);
+            }
+            if (parsed instanceof Map<?, ?> map) {
+                Map<String, Object> copy = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    copy.put(String.valueOf(entry.getKey()), entry.getValue());
+                }
+                return copy;
+            }
+            return Map.of();
+        } catch (Exception exception) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "身份源协议参数损坏");
+        }
     }
 
     private String configText(Object raw) throws Exception {

@@ -392,57 +392,6 @@ export interface AuditRow {
 }
 
 export const listAudit = (limit = 200) => request<AuditRow[]>(`/api/v1/audit?limit=${limit}`);
-export const getAudit = (id: string) => request<AuditRow>(`/api/v1/audit/${id}`);
-
-export interface IamChannelRow {
-  id: string;
-  name: string;
-  organization?: string;
-  type: string;
-  scene: string;
-  endpoint?: string;
-  client_id?: string;
-  enabled: number;
-  state: string;
-  sync_state?: string;
-  sync_note?: string;
-  synced_at?: string;
-  last_note?: string;
-  last_checked_at?: string;
-  has_secret: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface IamChannelInput {
-  name: string;
-  type: string;
-  scene: string;
-  organization?: string;
-  endpoint?: string;
-  clientId?: string;
-  secret?: string;
-  enabled: boolean;
-}
-
-export interface FeishuSyncResult {
-  synced: boolean;
-  app_count: number;
-  message: string;
-}
-
-export const listIamChannels = () => request<IamChannelRow[]>('/api/v1/iam/channels');
-export const createIamChannel = (body: IamChannelInput) =>
-  request<IamChannelRow>('/api/v1/iam/channels', { method: 'POST', body: JSON.stringify(body) });
-export const updateIamChannel = (id: string, body: IamChannelInput) =>
-  request<IamChannelRow>(`/api/v1/iam/channels/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(body),
-  });
-export const deleteIamChannel = (id: string) =>
-  request<void>(`/api/v1/iam/channels/${id}`, { method: 'DELETE' });
-export const syncFeishuApps = () =>
-  request<FeishuSyncResult>('/api/v1/iam/channels/feishu/sync', { method: 'POST' });
 
 export interface IdpLoginChannelRow {
   id: string;
@@ -493,109 +442,6 @@ export const updateIdpLoginChannel = (id: string, body: IdpLoginChannelInput) =>
   });
 export const deleteIdpLoginChannel = (id: string) =>
   request<void>(`/api/v1/iam/login-channels/${id}`, { method: 'DELETE' });
-
-export interface OrganizationRow {
-  id: string;
-  code: string;
-  name: string;
-  short_name?: string;
-  unified_social_credit_code?: string;
-  status: string;
-  domain_count: number;
-  idp_count: number;
-  enabled_idp_count: number;
-  created_at: string;
-  updated_at: string;
-  version: number;
-}
-
-export interface OrganizationInput {
-  code: string;
-  name: string;
-  shortName?: string;
-  unifiedSocialCreditCode?: string;
-  status?: string;
-}
-
-export interface OrganizationIdpRow {
-  id: string;
-  organization_id: string;
-  name: string;
-  type: string;
-  mode: string;
-  endpoint?: string;
-  client_id?: string;
-  config: Record<string, unknown>;
-  priority: number;
-  is_default: number;
-  enabled: number;
-  state: string;
-  sync_state: string;
-  sync_note?: string;
-  synced_at?: string;
-  last_note?: string;
-  last_checked_at?: string;
-  has_secret: boolean;
-  created_at: string;
-  updated_at: string;
-  version: number;
-}
-
-export interface OrganizationIdpInput {
-  name: string;
-  type: string;
-  mode?: string;
-  endpoint?: string;
-  clientId?: string;
-  secret?: string;
-  config?: Record<string, unknown>;
-  priority?: number;
-  isDefault?: boolean;
-  enabled?: boolean;
-}
-
-export interface OrganizationSyncResult {
-  synced: boolean;
-  organization_count: number;
-  domain_count: number;
-  idp_count: number;
-  message: string;
-  synced_at?: string;
-}
-
-export const listOrganizations = () => request<OrganizationRow[]>('/api/v1/organizations');
-export const createOrganization = (body: OrganizationInput) =>
-  request<OrganizationRow>('/api/v1/organizations', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-export const syncOrganizations = () =>
-  request<OrganizationSyncResult>('/api/v1/organizations/sync', { method: 'POST' });
-export const listOrganizationIdps = (organizationId: string) =>
-  request<OrganizationIdpRow[]>(`/api/v1/organizations/${organizationId}/idps`);
-export const createOrganizationIdp = (organizationId: string, body: OrganizationIdpInput) =>
-  request<OrganizationIdpRow>(`/api/v1/organizations/${organizationId}/idps`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-export const updateOrganizationIdp = (
-  organizationId: string,
-  idpId: string,
-  body: OrganizationIdpInput,
-) =>
-  request<OrganizationIdpRow>(`/api/v1/organizations/${organizationId}/idps/${idpId}`, {
-    method: 'PUT',
-    body: JSON.stringify(body),
-  });
-export const deleteOrganizationIdp = (organizationId: string, idpId: string) =>
-  request<void>(`/api/v1/organizations/${organizationId}/idps/${idpId}`, {
-    method: 'DELETE',
-  });
-export const setDefaultOrganizationIdp = (organizationId: string, idpId: string) =>
-  request<OrganizationIdpRow>(
-    `/api/v1/organizations/${organizationId}/idps/${idpId}/default`,
-    { method: 'POST' },
-  );
 
 export interface NotifyChannelRow {
   id: string;
@@ -670,8 +516,27 @@ export const updateNotifyChannel = (id: string, body: NotifyChannelInput) =>
     method: 'PUT',
     body: JSON.stringify(body),
   });
+export interface NotifyTestRequest {
+  toEmail?: string;
+  message?: string;
+}
+
+export interface NotifyTestResult {
+  ok: boolean;
+  channelId: string;
+  type: string;
+  target: string;
+  latencyMs: number;
+  message: string;
+}
+
 export const deleteNotifyChannel = (id: string) =>
   request<void>(`/api/v1/notifications/${id}`, { method: 'DELETE' });
+export const testNotifyChannel = (id: string, body?: NotifyTestRequest) =>
+  request<NotifyTestResult>(`/api/v1/notifications/${id}/test`, {
+    method: 'POST',
+    body: JSON.stringify(body ?? {}),
+  });
 
 export type AlertMetric =
   | 'INSTANCE_DOWN'

@@ -26,6 +26,8 @@ public record SchedJob(
         String lastError,
         String nodeId,
         String poolId,
+        String instanceId,
+        String workspaceUrl,
         Instant createdAt,
         Instant updatedAt,
         Instant queuedAt,

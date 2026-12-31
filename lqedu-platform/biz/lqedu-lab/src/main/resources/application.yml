@@ -7,6 +7,11 @@ spring:
   config:
     import:
       - optional:file:./.env[.properties]
+      - optional:file:../../.env[.properties]
+  datasource:
+    url: ${LQEDU_LAB_DB_URL:${LQEDU_DB_URL:jdbc:postgresql://127.0.0.1:7432/lqedu_main}}
+    username: ${LQEDU_LAB_DB_USERNAME:${LQEDU_DB_USERNAME:postgres}}
+    password: ${LQEDU_LAB_DB_PASSWORD:${LQEDU_DB_PASSWORD:postgres}}
 
 management:
   endpoints:
@@ -21,3 +26,5 @@ lqedu:
   service:
     role: "business"
     td: "LQEDU-TD-2026-001"
+  lab:
+    scheduler-url: ${LQEDU_SCHEDULER_URL:http://127.0.0.1:8090}

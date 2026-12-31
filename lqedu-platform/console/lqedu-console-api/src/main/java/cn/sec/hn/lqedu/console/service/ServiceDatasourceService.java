@@ -3,16 +3,21 @@ package cn.sec.hn.lqedu.console.service;
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -39,6 +44,7 @@ public class ServiceDatasourceService {
     public record AssignmentItem(String datasourceId, String role) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(ServiceDatasourceService.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> ENGINES = List.of("POSTGRESQL", "KINGBASE");
     private static final List<String> ROLES = List.of("PRIMARY", "STANDBY");
@@ -56,6 +62,11 @@ public class ServiceDatasourceService {
         this.secrets = secrets;
         this.audit = audit;
         this.client = client;
+    }
+
+    @PreDestroy
+    void shutdownExecutor() {
+        executor.shutdownNow();
     }
 
     public Map<String, Object> get(String serviceCode) {
@@ -82,12 +93,69 @@ public class ServiceDatasourceService {
 
     public Map<String, Object> selfCheck(String serviceCode) {
         requireIam(serviceCode);
-        return client.selfCheck();
+        long start = System.nanoTime();
+        try {
+            Map<String, Object> response = client.selfCheck();
+            if (response == null || response.isEmpty()) {
+                return failedSelfCheck(start, "IAM 服务未返回自检结果（" + client.adminUrl() + "）");
+            }
+            return response;
+        } catch (RestClientResponseException exception) {
+            String detail = describeHttpError(exception);
+            log.warn("IAM datasource self-check failed ({}): {}", client.adminUrl(), detail);
+            return failedSelfCheck(start, detail);
+        } catch (ResourceAccessException exception) {
+            String detail = describeConnectionError(exception);
+            log.warn("IAM datasource self-check unreachable ({}): {}", client.adminUrl(), detail);
+            return failedSelfCheck(start, detail);
+        } catch (RestClientException exception) {
+            String detail = "调用 IAM 服务自检失败（" + client.adminUrl() + "）：" + rootMessage(exception);
+            log.warn("IAM datasource self-check error ({}): {}", client.adminUrl(), detail);
+            return failedSelfCheck(start, detail);
+        }
     }
 
     public Map<String, Object> runtime(String serviceCode) {
         requireIam(serviceCode);
-        return client.runtime();
+        try {
+            return client.runtime();
+        } catch (RestClientResponseException exception) {
+            String detail = describeHttpError(exception);
+            log.warn("IAM datasource runtime query failed ({}): {}", client.adminUrl(), detail);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, detail);
+        } catch (ResourceAccessException exception) {
+            String detail = describeConnectionError(exception);
+            log.warn("IAM datasource runtime query unreachable ({}): {}", client.adminUrl(), detail);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, detail);
+        } catch (RestClientException exception) {
+            String detail = "获取 IAM 运行期数据源状态失败（" + client.adminUrl() + "）：" + rootMessage(exception);
+            log.warn("IAM datasource runtime query error ({}): {}", client.adminUrl(), detail);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, detail);
+        }
+    }
+
+    private Map<String, Object> failedSelfCheck(long startNanos, String message) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("ok", false);
+        result.put("latencyMs", (System.nanoTime() - startNanos) / 1_000_000);
+        result.put("message", message);
+        return result;
+    }
+
+    private String describeConnectionError(ResourceAccessException exception) {
+        return "无法连接 IAM 服务（" + client.adminUrl() + "）：" + rootMessage(exception)
+                + "，请确认 lqedu-iam 已启动且 lqedu.iam.admin-url 配置正确";
+    }
+
+    private String describeHttpError(RestClientResponseException exception) {
+        int code = exception.getStatusCode().value();
+        if (code == 401 || code == 403) {
+            return "IAM 管理接口认证失败（HTTP " + code + "，" + client.adminUrl()
+                    + "），请检查 lqedu.iam.admin-username / admin-password 配置";
+        }
+        String body = exception.getResponseBodyAsString();
+        String detail = body != null && !body.isBlank() ? truncate(body.trim()) : exception.getStatusText();
+        return "IAM 服务返回异常（HTTP " + code + "，" + client.adminUrl() + "）：" + detail;
     }
 
     private void requireIam(String serviceCode) {
@@ -469,9 +537,15 @@ public class ServiceDatasourceService {
                         setReadTimeout(Duration.ofSeconds(15));
                     }})
                     .build();
-            this.adminUrl = adminUrl.endsWith("/") ? adminUrl.substring(0, adminUrl.length() - 1) : adminUrl;
+            this.adminUrl = (adminUrl == null || adminUrl.isBlank())
+                    ? "http://127.0.0.1:8081"
+                    : (adminUrl.endsWith("/") ? adminUrl.substring(0, adminUrl.length() - 1) : adminUrl);
             this.username = username;
             this.password = password;
+        }
+
+        public String adminUrl() {
+            return adminUrl;
         }
 
         public Map<String, Object> selfCheck() {

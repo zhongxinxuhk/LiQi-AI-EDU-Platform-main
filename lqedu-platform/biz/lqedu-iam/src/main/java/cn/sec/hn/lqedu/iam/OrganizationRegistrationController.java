@@ -48,4 +48,9 @@ public class OrganizationRegistrationController {
             @RequestBody OrganizationRegistrationService.IdpCredentialRequest request) {
         return registrationService.upsertIdp(organization, type, request);
     }
+
+    @PostMapping("/{organization}/idps/CHAOXING/access-token")
+    public Map<String, Object> fetchChaoxingAccessToken(@PathVariable String organization) {
+        return registrationService.fetchChaoxingAccessToken(organization);
+    }
 }

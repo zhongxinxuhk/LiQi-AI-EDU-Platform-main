@@ -173,13 +173,14 @@ public class IdpChannelController {
         if (protocol == null || !PROTOCOLS.contains(protocol)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "渠道协议不合法");
         }
-        String authorizationUrl = mergeUrl(request.authorizationUrl(), existing, "authorization_url");
+        boolean isLdap = "LDAP".equals(protocol);
+        String authorizationUrl = mergeUrl(request.authorizationUrl(), existing, "authorization_url", isLdap);
         if (authorizationUrl == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "授权地址不能为空");
+            throw new ApiException(HttpStatus.BAD_REQUEST, isLdap ? "LDAP 服务地址不能为空" : "授权地址不能为空");
         }
-        String tokenUrl = mergeUrl(request.tokenUrl(), existing, "token_url");
-        String userinfoUrl = mergeUrl(request.userinfoUrl(), existing, "userinfo_url");
-        String qrLoginUrl = mergeUrl(request.qrLoginUrl(), existing, "qr_login_url");
+        String tokenUrl = mergeUrl(request.tokenUrl(), existing, "token_url", false);
+        String userinfoUrl = mergeUrl(request.userinfoUrl(), existing, "userinfo_url", false);
+        String qrLoginUrl = mergeUrl(request.qrLoginUrl(), existing, "qr_login_url", false);
         String scopes = mergeText(request.scopes(), existing, "scopes");
         String icon = mergeText(request.icon(), existing, "icon");
         String description = mergeText(request.description(), existing, "description");
@@ -205,13 +206,18 @@ public class IdpChannelController {
         return code;
     }
 
-    private String mergeUrl(String value, Map<String, Object> existing, String column) {
+    private String mergeUrl(String value, Map<String, Object> existing, String column, boolean allowLdap) {
         String url = mergeText(value, existing, column);
         if (url == null) {
             return null;
         }
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "渠道地址必须是 http(s) URL");
+        String lower = url.toLowerCase(Locale.ROOT);
+        boolean validHttp = lower.startsWith("https://") || lower.startsWith("http://");
+        boolean validLdap = allowLdap && (lower.startsWith("ldap://") || lower.startsWith("ldaps://"));
+        if (!validHttp && !validLdap) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    allowLdap ? "LDAP 渠道地址必须是 ldap(s):// 或 http(s):// URL"
+                            : "渠道地址必须是 http(s) URL");
         }
         if (url.length() > 2048) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "渠道地址过长");

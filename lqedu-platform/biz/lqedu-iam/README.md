@@ -125,6 +125,7 @@ sequenceDiagram
 | `FEISHU` | 飞书 OAuth，按 `orgCode + idpId` 选择组织应用 |
 | `GITHUB` | GitHub OAuth App，`read:user user:email` |
 | `GITEE` | Gitee OAuth 应用，`user_info` |
+| `CHAOXING` | 超星学习通开放平台，`appid` + `secret`（APPKEY），支持 `getUserByTokenNew`/`getUserByTokenFormMooc`/`getUserinfoByTokenV2` 及基础 `access_token` |
 | `DOUYIN` | 抖音网站应用，`client_key` + `client_secret`，`user_info` |
 | `ALIPAY` | 支付宝网页授权，App ID + PKCS#8 RSA 私钥，`auth_user` |
 | `MODELSCOPE` | 魔搭社区 OAuth，`openid profile email` |

@@ -2,7 +2,7 @@ import { LogoutOutlined } from '@ant-design/icons';
 import type { RunTimeLayoutConfig } from '@umijs/max';
 import { history, useLocation } from '@umijs/max';
 import { Button, message, Modal } from 'antd';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import TaskPanel from '@/components/TaskPanel';
 import { SYSTEM_INFO } from '@/constants/system';
 import { clearToken, fetchMe, getToken } from '@/services/auth';
@@ -13,15 +13,60 @@ export interface InitialState {
   token?: string;
 }
 
+let routesPrefetched = false;
+
+/** 空闲时预热各菜单页异步分包，避免首次点击菜单时出现白屏或加载态闪烁 */
+function prefetchConsoleRoutes() {
+  if (routesPrefetched) return;
+  routesPrefetched = true;
+  const loaders = [
+    () => import('@/pages/Services'),
+    () => import('@/pages/IdpProviders'),
+    () => import('@/pages/Notifications'),
+    () => import('@/pages/Datasource'),
+    () => import('@/pages/Middleware'),
+    () => import('@/pages/Compute'),
+    () => import('@/pages/Storage'),
+    () => import('@/pages/Tasks'),
+    () => import('@/pages/Alerts'),
+    () => import('@/pages/Audit'),
+    () => import('@/pages/SystemAdmin'),
+    () => import('@/pages/SystemInfo'),
+  ];
+  loaders.forEach((load) => {
+    void load().catch(() => {});
+  });
+}
+
 function ConsoleContent({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const isTaskCenter = pathname === '/tasks' || pathname.startsWith('/tasks/');
   const isSystemInfo = pathname === '/system-info' || pathname.startsWith('/system-info/');
   const reserveTaskPanel = !isTaskCenter && !isSystemInfo;
+  const [taskPanelHeight, setTaskPanelHeight] = useState(36);
+
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => prefetchConsoleRoutes(), { timeout: 1500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchConsoleRoutes, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="lqedu-console-content" style={{ paddingBottom: reserveTaskPanel ? 250 : 0 }}>
-      {children}
-      {reserveTaskPanel && <TaskPanel />}
+    <div
+      className="lqedu-console-content"
+      style={{ paddingBottom: reserveTaskPanel ? taskPanelHeight + 4 : 0 }}
+    >
+      <div key={pathname} className="lqedu-page-stage">
+        {children}
+      </div>
+      {reserveTaskPanel && <TaskPanel onHeightChange={setTaskPanelHeight} />}
     </div>
   );
 }
@@ -55,8 +100,15 @@ export const layout: RunTimeLayoutConfig = ({ initialState, setInitialState }) =
   pageTitleRender: () => 'FORGE AI LAB 砺器 · 人工智能实验室',
   // 关闭 Umi 布局插件默认的右上角头像/用户名，退出入口统一放在侧边栏底部
   rightContentRender: false,
+  breadcrumbRender: false,
   siderWidth: 256,
   menu: { locale: false },
+  token: {
+    pageContainer: {
+      paddingInlinePageContainerContent: 16,
+      paddingBlockPageContainerContent: 10,
+    },
+  },
   // 未登录统一跳转登录页；登录页自身不再拦截
   onPageChange: (location) => {
     const publicPaths = ['/user/login', '/system-info'];

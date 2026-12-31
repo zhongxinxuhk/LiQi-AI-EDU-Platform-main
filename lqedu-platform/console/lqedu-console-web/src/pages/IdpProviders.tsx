@@ -1,15 +1,14 @@
-import { PlusOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import {
   PageContainer,
   ProTable,
-  type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
 import {
-  Alert,
   Button,
   Col,
   Divider,
+  Empty,
   Form,
   Input,
   InputNumber,
@@ -24,7 +23,7 @@ import {
   Typography,
   message,
 } from 'antd';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   createIdpLoginChannel,
   deleteIdpLoginChannel,
@@ -34,7 +33,7 @@ import {
   type IdpLoginChannelRow,
 } from '@/services/platform';
 
-const { Text, Paragraph } = Typography;
+const { Text } = Typography;
 
 const PROTOCOL_OPTIONS = [
   { value: 'FEISHU', label: '飞书开放平台' },
@@ -96,11 +95,34 @@ function toInput(row: IdpLoginChannelRow, overrides: Partial<IdpLoginChannelInpu
 }
 
 export default function IdpProvidersPage() {
-  const actionRef = useRef<ActionType>();
   const [form] = Form.useForm<ChannelFormValues>();
+  const watchedProtocol = Form.useWatch('protocol', form);
+  const isLdap = watchedProtocol === 'LDAP';
+  const isCas = watchedProtocol === 'CAS';
+  const isSaml = watchedProtocol === 'SAML';
+  const [rows, setRows] = useState<IdpLoginChannelRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<IdpLoginChannelRow | null>(null);
+
+  const loadChannels = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await listIdpLoginChannels();
+      setRows(data);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '加载渠道列表失败');
+    } finally {
+      setLoading(false);
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadChannels();
+  }, [loadChannels]);
 
   const openCreate = () => {
     setEditing(null);
@@ -144,7 +166,7 @@ export default function IdpProvidersPage() {
         message.success('渠道已创建');
       }
       setOpen(false);
-      actionRef.current?.reload();
+      await loadChannels();
     } catch (error) {
       message.error(error instanceof Error ? error.message : '保存渠道失败');
     } finally {
@@ -156,7 +178,7 @@ export default function IdpProvidersPage() {
     try {
       await updateIdpLoginChannel(row.id, toInput(row, { enabled }));
       message.success(enabled ? '渠道已启用' : '渠道已停用');
-      actionRef.current?.reload();
+      await loadChannels();
     } catch (error) {
       message.error(error instanceof Error ? error.message : '更新渠道状态失败');
     }
@@ -166,7 +188,7 @@ export default function IdpProvidersPage() {
     try {
       await deleteIdpLoginChannel(row.id);
       message.success('渠道已删除');
-      actionRef.current?.reload();
+      await loadChannels();
     } catch (error) {
       message.error(error instanceof Error ? error.message : '删除渠道失败');
     }
@@ -233,8 +255,7 @@ export default function IdpProvidersPage() {
     {
       title: '状态',
       dataIndex: 'enabled',
-      width: 90,
-      fixed: 'right',
+      width: 96,
       render: (_, row) => (
         <Switch
           checked={row.enabled === 1}
@@ -247,8 +268,7 @@ export default function IdpProvidersPage() {
     {
       title: '操作',
       valueType: 'option',
-      width: 140,
-      fixed: 'right',
+      width: 120,
       render: (_, row) => [
         <Button key="edit" type="link" size="small" onClick={() => openEdit(row)}>
           编辑
@@ -277,42 +297,33 @@ export default function IdpProvidersPage() {
 
   return (
     <PageContainer
-      header={{
-        title: '身份供应商',
-        subTitle: '维护第三方登录渠道的默认接口地址；应用 ID 与密钥由组织通过 IAM 自行维护',
-      }}
+      title="身份供应商"
+      subTitle="第三方登录渠道默认配置"
+      extra={[
+        <Button key="create" type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+          新增渠道
+        </Button>,
+      ]}
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="控制台只维护“渠道”，不再维护组织应用凭据"
-        description={
-          <Paragraph style={{ marginBottom: 0 }}>
-            飞书、GitHub、Gitee、抖音、支付宝、魔搭社区等渠道的授权地址、Token 地址、用户信息地址和扫码入口由平台统一内置并可在此调整。
-            组织机构注册后，使用 IAM 服务开放的组织身份源接口填写自己的 <Text code>client_id</Text>、
-            <Text code>client_secret</Text> 及回调地址；控制台不保存这些凭据。
-          </Paragraph>
-        }
-      />
-
       <ProTable<IdpLoginChannelRow>
         rowKey="id"
-        actionRef={actionRef}
         columns={columns}
+        dataSource={rows}
+        loading={loading}
         search={false}
         options={false}
+        toolBarRender={false}
         pagination={false}
-        scroll={{ x: 1100 }}
-        request={async () => {
-          const data = await listIdpLoginChannels();
-          return { data, success: true };
+        cardProps={{ bodyStyle: { padding: 0 } }}
+        tableLayout="fixed"
+        scroll={{ x: 960 }}
+        locale={{
+          emptyText: loaded ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无身份供应商渠道" />
+          ) : (
+            <div className="lqedu-table-placeholder" />
+          ),
         }}
-        toolBarRender={() => [
-          <Button key="create" type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            新增渠道
-          </Button>,
-        ]}
       />
 
       <Modal
@@ -326,13 +337,6 @@ export default function IdpProvidersPage() {
         onOk={submit}
         destroyOnClose
       >
-        <Alert
-          type="warning"
-          showIcon
-          icon={<SafetyCertificateOutlined />}
-          style={{ marginBottom: 16 }}
-          message="这里只填写渠道默认信息，不要填写任何组织的应用 ID 或密钥"
-        />
         <Form<ChannelFormValues> form={form} layout="vertical" initialValues={DEFAULT_FORM}>
           <Row gutter={16}>
             <Col span={12}>
@@ -393,42 +397,84 @@ export default function IdpProvidersPage() {
           </Divider>
           <Form.Item
             name="authorizationUrl"
-            label="登录 / 授权接口 URL"
+            label={
+              isLdap
+                ? 'LDAP 目录服务 URL'
+                : isCas
+                  ? 'CAS 登录地址 URL'
+                  : isSaml
+                    ? 'SAML IdP SSO 地址 URL'
+                    : '登录 / 授权接口 URL'
+            }
             rules={[
-              { required: true, message: '请输入授权地址' },
-              { pattern: /^https?:\/\//i, message: '必须是 http(s) 地址' },
+              { required: true, message: isLdap ? '请输入 LDAP 服务地址' : '请输入授权地址' },
+              {
+                pattern: isLdap ? /^(ldaps?|https?):\/\//i : /^https?:\/\//i,
+                message: isLdap ? '必须是 ldap(s):// 或 http(s):// 地址' : '必须是 http(s) 地址',
+              },
             ]}
+            extra={
+              isLdap
+                ? 'LDAP 采用 FORM 账号密码认证；Bind DN、口令与 Base DN 由组织在 IAM 中维护。'
+                : undefined
+            }
           >
-            <Input placeholder="https://example.com/oauth/authorize" />
+            <Input
+              placeholder={
+                isLdap
+                  ? 'ldaps://ldap.example.edu:636'
+                  : isCas
+                    ? 'https://cas.example.edu/cas/login'
+                    : isSaml
+                      ? 'https://idp.example.edu/saml2/sso'
+                      : 'https://example.com/oauth/authorize'
+              }
+            />
           </Form.Item>
-          <Row gutter={16}>
-            <Col span={12}>
+          {!isLdap && (
+            <>
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item
+                    name="tokenUrl"
+                    label={
+                      isCas
+                        ? 'CAS 票据校验 URL（serviceValidate）'
+                        : isSaml
+                          ? 'IdP Metadata URL（可选）'
+                          : 'Token 接口 URL'
+                    }
+                    rules={[{ pattern: /^https?:\/\//i, message: '必须是 http(s) 地址' }]}
+                  >
+                    <Input
+                      placeholder={
+                        isCas
+                          ? 'https://cas.example.edu/cas/serviceValidate'
+                          : 'https://example.com/oauth/token'
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item
+                    name="userinfoUrl"
+                    label={isCas || isSaml ? '扩展属性接口 URL（可选）' : '用户信息接口 URL'}
+                    rules={[{ pattern: /^https?:\/\//i, message: '必须是 http(s) 地址' }]}
+                  >
+                    <Input placeholder="https://example.com/api/user" />
+                  </Form.Item>
+                </Col>
+              </Row>
               <Form.Item
-                name="tokenUrl"
-                label="Token 接口 URL"
+                name="qrLoginUrl"
+                label="扫码登录 URL"
                 rules={[{ pattern: /^https?:\/\//i, message: '必须是 http(s) 地址' }]}
+                extra="可使用 {clientId}、{redirectUri} 占位符；组织实际凭据由 IAM 在跳转时填充。"
               >
-                <Input placeholder="https://example.com/oauth/token" />
+                <Input placeholder="https://example.com/login?app_id={clientId}" />
               </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="userinfoUrl"
-                label="用户信息接口 URL"
-                rules={[{ pattern: /^https?:\/\//i, message: '必须是 http(s) 地址' }]}
-              >
-                <Input placeholder="https://example.com/api/user" />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Form.Item
-            name="qrLoginUrl"
-            label="扫码登录 URL"
-            rules={[{ pattern: /^https?:\/\//i, message: '必须是 http(s) 地址' }]}
-            extra="可使用 {clientId}、{redirectUri} 占位符；组织实际凭据由 IAM 在跳转时填充。"
-          >
-            <Input placeholder="https://example.com/login?app_id={clientId}" />
-          </Form.Item>
+            </>
+          )}
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item name="scopes" label="默认 Scope">

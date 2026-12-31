@@ -1,0 +1,64 @@
+name: FORGE AI LAB CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  version-consistency:
+    name: Version Consistency Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all 12 service versions match
+        run: bash scripts/check-version-consistency.sh
+
+  backend-test:
+    name: Backend Maven Test (11 Modules)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run Maven unit and contract tests
+        working-directory: lqedu-platform
+        run: ./mvnw -B test
+
+  console-web-build:
+    name: Console Web TypeCheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: lqedu-platform/console/lqedu-console-web/package-lock.json
+      - name: Install dependencies
+        working-directory: lqedu-platform/console/lqedu-console-web
+        run: npm ci
+      - name: TypeScript typecheck & production build
+        working-directory: lqedu-platform/console/lqedu-console-web
+        run: npx tsc --noEmit && npm run build
+
+  frontend-build:
+    name: Teaching Frontend TypeCheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: lqedu-frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: lqedu-frontend
+        run: npm ci
+      - name: TypeScript typecheck & Next.js build
+        working-directory: lqedu-frontend
+        run: npx tsc --noEmit && npm run build

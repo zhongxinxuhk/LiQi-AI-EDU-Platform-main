@@ -4,6 +4,7 @@ import {
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
+  SendOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import {
@@ -19,17 +20,21 @@ import {
   type ProColumns,
 } from '@ant-design/pro-components';
 import {
+  Alert,
   Button,
   Card,
   Col,
   Empty,
+  Form,
   Input,
+  Modal,
   Popconfirm,
   Row,
   Segmented,
   Space,
   Statistic,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -40,13 +45,14 @@ import {
   listNotifyChannels,
   listNotifyPools,
   listServices,
+  testNotifyChannel,
   updateNotifyChannel,
   type NotifyChannelInput,
   type NotifyChannelRow,
   type NotifyPool,
+  type NotifyTestResult,
   type ServiceRow,
 } from '@/services/platform';
-import { formatLocalTime } from '@/utils/time';
 
 const typeMeta: Record<string, { label: string; color: string; icon: ReactNode }> = {
   FEISHU_WEBHOOK: { label: '飞书 WebHook', color: 'blue', icon: <ThunderboltOutlined /> },
@@ -79,6 +85,10 @@ export default function Notifications() {
   const [keyword, setKeyword] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<NotifyChannelRow>();
+  const [testTarget, setTestTarget] = useState<NotifyChannelRow>();
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<NotifyTestResult>();
+  const [testForm] = Form.useForm<{ toEmail?: string; message?: string }>();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -148,6 +158,36 @@ export default function Notifications() {
     actionRef.current?.reload();
     await load();
     return true;
+  };
+
+  const openTest = (row: NotifyChannelRow) => {
+    setTestTarget(row);
+    setTestResult(undefined);
+    testForm.setFieldsValue({
+      toEmail: row.type === 'EMAIL' ? row.from_address : undefined,
+      message: `FORGE AI LAB 通知渠道「${row.name}」连通性测试消息`,
+    });
+  };
+
+  const runTest = async () => {
+    if (!testTarget) return;
+    const values = await testForm.validateFields();
+    setTesting(true);
+    setTestResult(undefined);
+    try {
+      const res = await testNotifyChannel(testTarget.id, values);
+      setTestResult(res);
+      if (res.ok) {
+        message.success(res.message);
+      } else {
+        message.warning(res.message);
+      }
+      await load();
+    } catch (error) {
+      message.error(`测试调用失败：${(error as Error).message}`);
+    } finally {
+      setTesting(false);
+    }
   };
 
   const columns: ProColumns<NotifyChannelRow>[] = [
@@ -237,18 +277,23 @@ export default function Notifications() {
     {
       title: '状态',
       dataIndex: 'state',
-      width: 90,
+      width: 100,
       render: (_, row) => (
-        <Tag color={row.enabled === 1 ? 'green' : 'default'}>
-          {row.enabled === 1 ? '已启用' : '已停用'}
-        </Tag>
+        <Tooltip title={row.last_note || undefined}>
+          <Tag color={row.enabled === 1 ? (row.state === 'UNKNOWN' ? 'orange' : 'green') : 'default'}>
+            {row.enabled === 1 ? (row.state === 'UNKNOWN' ? '异常' : '已启用') : '已停用'}
+          </Tag>
+        </Tooltip>
       ),
     },
     {
       title: '操作',
       valueType: 'option',
-      width: 120,
+      width: 165,
       render: (_, row) => [
+        <a key="test" onClick={() => openTest(row)}>
+          测试
+        </a>,
         <a
           key="edit"
           onClick={() => {
@@ -278,7 +323,32 @@ export default function Notifications() {
   return (
     <PageContainer
       title="通知管理"
-      subTitle="飞书 WebHook 与邮件服务统一配置；同一服务的多个邮件账号自动组成资源池"
+      subTitle="飞书 WebHook 与邮件渠道"
+      extra={[
+        <Input
+          key="search"
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="搜索名称、发件邮箱或服务"
+          style={{ width: 240 }}
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+        />,
+        <Button key="refresh" icon={<ReloadOutlined />} onClick={load}>
+          刷新
+        </Button>,
+        <Button
+          key="add"
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => {
+            setEditing(undefined);
+            setOpen(true);
+          }}
+        >
+          新增通知渠道
+        </Button>,
+      ]}
     >
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         {[
@@ -311,10 +381,6 @@ export default function Notifications() {
           value={typeFilter}
           onChange={(value) => setTypeFilter(String(value))}
         />
-        <div style={{ flex: 1 }} />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          同一服务绑定两个以上邮件账号后，按优先级和剩余额度组成发送资源池
-        </Typography.Text>
       </div>
 
       <ProTable<NotifyChannelRow>
@@ -322,35 +388,11 @@ export default function Notifications() {
         actionRef={actionRef}
         search={false}
         options={false}
+        toolBarRender={false}
         loading={loading}
         dataSource={filtered}
         columns={columns}
         pagination={false}
-        toolBarRender={() => [
-          <Input
-            key="search"
-            allowClear
-            prefix={<SearchOutlined />}
-            placeholder="搜索名称、发件邮箱或服务"
-            style={{ width: 280 }}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />,
-          <Button key="refresh" icon={<ReloadOutlined />} onClick={load}>
-            刷新
-          </Button>,
-          <Button
-            key="add"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(undefined);
-              setOpen(true);
-            }}
-          >
-            新增通知渠道
-          </Button>,
-        ]}
         locale={{
           emptyText: (
             <Empty
@@ -485,7 +527,7 @@ export default function Notifications() {
                     <ProFormDigit name="smtpPort" label="端口" min={1} max={65535} />
                   </div>
                   <div className="lqedu-field">
-                    <ProFormText name="smtpUsername" label="SMTP 用户名" />
+                    <ProFormText name="smtpUsername" label="SMTP 用户名" placeholder="留空默认使用发件邮箱" />
                   </div>
                   <div className="lqedu-field lqedu-field-span-2">
                     <ProFormText.Password
@@ -565,6 +607,55 @@ export default function Notifications() {
           </div>
         </div>
       </ModalForm>
+
+      <Modal
+        title={
+          <Space>
+            <SendOutlined />
+            {testTarget
+              ? `测试通知渠道 · ${testTarget.name}（${typeMeta[testTarget.type]?.label ?? testTarget.type}）`
+              : '测试通知渠道'}
+          </Space>
+        }
+        open={Boolean(testTarget)}
+        onCancel={() => {
+          setTestTarget(undefined);
+          setTestResult(undefined);
+        }}
+        onOk={runTest}
+        okText={testTarget?.type === 'EMAIL' ? '发送测试邮件' : '发送测试消息'}
+        cancelText="关闭"
+        confirmLoading={testing}
+        destroyOnHidden
+      >
+        <Form form={testForm} layout="vertical">
+          {testTarget?.type === 'EMAIL' && (
+            <Form.Item
+              name="toEmail"
+              label="测试收件邮箱"
+              rules={[
+                { required: true, message: '请输入测试收件邮箱' },
+                { type: 'email', message: '请输入合法的邮箱地址' },
+              ]}
+              extra={`将通过 ${testTarget.smtp_host}:${testTarget.smtp_port}（发件人 ${testTarget.from_address}）真实发送一封测试邮件`}
+            >
+              <Input placeholder="recipient@example.com" />
+            </Form.Item>
+          )}
+          <Form.Item name="message" label="测试消息内容">
+            <Input.TextArea rows={3} maxLength={500} showCount />
+          </Form.Item>
+        </Form>
+
+        {testResult && (
+          <Alert
+            type={testResult.ok ? 'success' : 'error'}
+            showIcon
+            message={testResult.ok ? `测试通过（耗时 ${testResult.latencyMs} ms）` : `测试失败（耗时 ${testResult.latencyMs} ms）`}
+            description={testResult.message}
+          />
+        )}
+      </Modal>
     </PageContainer>
   );
 }

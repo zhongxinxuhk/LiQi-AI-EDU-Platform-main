@@ -96,13 +96,13 @@ export default function Storage() {
   return (
     <PageContainer
       title="对象存储"
-      subTitle="AWS S3 / MinIO 独立接入、实验模板压缩包上传、对象列表与预签名下载（ACR-13）"
+      subTitle="S3 / MinIO 存储与对象管理"
     >
       <Tabs
         items={[
           {
             key: 'configs',
-            label: '存储实例接入 (UI-10a)',
+            label: '存储实例接入',
             children: (
               <InfraManager
                 title="对象存储"
@@ -120,7 +120,7 @@ export default function Storage() {
           },
           {
             key: 'objects',
-            label: '实验模板与对象浏览 (ACR-13)',
+            label: '实验模板与对象浏览',
             children: (
               <Card size="small">
                 <Space direction="vertical" size={16} style={{ width: '100%' }}>

@@ -55,7 +55,7 @@ class OrganizationControllerTest {
     void organizationDomainAndIdpLifecycle() throws Exception {
         mockMvc.perform(get("/api/v1/ping"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.schema").value("15"));
+                .andExpect(jsonPath("$.schema").value("16"));
 
         MvcResult created = mockMvc.perform(post("/api/v1/organizations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -287,16 +287,26 @@ class OrganizationControllerTest {
     void loginChannelCatalogContainsBuiltinsAndNoCredentials() throws Exception {
         mockMvc.perform(get("/api/v1/iam/login-channels"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$.length()").value(7))
                 .andExpect(jsonPath("$[0].code").value("FEISHU"))
                 .andExpect(jsonPath("$[0].builtin").value(1))
                 .andExpect(jsonPath("$[0].authorization_url")
                         .value("https://accounts.feishu.cn/open-apis/authen/v1/authorize"))
                 .andExpect(jsonPath("$[0].client_id").doesNotExist())
-                .andExpect(jsonPath("$[1].code").value("GITHUB"))
+                .andExpect(jsonPath("$[1].code").value("CHAOXING"))
+                .andExpect(jsonPath("$[1].name").value("学习通"))
+                .andExpect(jsonPath("$[1].builtin").value(1))
                 .andExpect(jsonPath("$[1].authorization_url")
+                        .value("https://auth.chaoxing.com/connect/oauth2/authorize"))
+                .andExpect(jsonPath("$[1].token_url")
+                        .value("https://auth.chaoxing.com/sns/oauth2/access_token/v1.0"))
+                .andExpect(jsonPath("$[1].userinfo_url")
+                        .value("https://v1.chaoxing.com/backSchool/user/getUserByTokenNew"))
+                .andExpect(jsonPath("$[1].client_id").doesNotExist())
+                .andExpect(jsonPath("$[2].code").value("GITHUB"))
+                .andExpect(jsonPath("$[2].authorization_url")
                         .value("https://github.com/login/oauth/authorize"))
-                .andExpect(jsonPath("$[5].code").value("MODELSCOPE"));
+                .andExpect(jsonPath("$[6].code").value("MODELSCOPE"));
 
         MvcResult created = mockMvc.perform(post("/api/v1/iam/login-channels")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -330,6 +340,57 @@ class OrganizationControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(delete("/api/v1/iam/login-channels/{id}", id))
                 .andExpect(status().isNoContent());
+
+        // 验证 LDAP（支持 ldaps://）、CAS、SAML 渠道可正常添加、更新与删除，且非 LDAP 拒绝 ldap://
+        MvcResult ldapCreated = mockMvc.perform(post("/api/v1/iam/login-channels")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"CAMPUS_LDAP","name":"校园目录 LDAP","protocol":"LDAP",
+                                 "authorizationUrl":"ldaps://ldap.example.edu:636","sortOrder":80}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("CAMPUS_LDAP"))
+                .andExpect(jsonPath("$.protocol").value("LDAP"))
+                .andExpect(jsonPath("$.authorization_url").value("ldaps://ldap.example.edu:636"))
+                .andReturn();
+        String ldapId = body(ldapCreated).get("id").asText();
+
+        MvcResult casCreated = mockMvc.perform(post("/api/v1/iam/login-channels")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"CAMPUS_CAS","name":"校园统一认证 CAS","protocol":"CAS",
+                                 "authorizationUrl":"https://cas.example.edu/cas/login",
+                                 "tokenUrl":"https://cas.example.edu/cas/serviceValidate","sortOrder":81}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.protocol").value("CAS"))
+                .andExpect(jsonPath("$.token_url").value("https://cas.example.edu/cas/serviceValidate"))
+                .andReturn();
+        String casId = body(casCreated).get("id").asText();
+
+        MvcResult samlCreated = mockMvc.perform(post("/api/v1/iam/login-channels")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"CAMPUS_SAML","name":"校园 SAML2","protocol":"SAML",
+                                 "authorizationUrl":"https://idp.example.edu/saml2/sso","sortOrder":82}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.protocol").value("SAML"))
+                .andReturn();
+        String samlId = body(samlCreated).get("id").asText();
+
+        // 非 LDAP 协议不允许 ldap:// 地址
+        mockMvc.perform(post("/api/v1/iam/login-channels")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"BAD_CAS","name":"错误 CAS","protocol":"CAS",
+                                 "authorizationUrl":"ldap://cas.example.edu:389"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(delete("/api/v1/iam/login-channels/{id}", ldapId)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/v1/iam/login-channels/{id}", casId)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/v1/iam/login-channels/{id}", samlId)).andExpect(status().isNoContent());
     }
 
     private JsonNode body(MvcResult result) throws Exception {

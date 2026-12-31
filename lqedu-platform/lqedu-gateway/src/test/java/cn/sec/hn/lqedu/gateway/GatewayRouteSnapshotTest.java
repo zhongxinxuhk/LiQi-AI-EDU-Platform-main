@@ -59,6 +59,8 @@ class GatewayRouteSnapshotTest {
                 () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
         registry.add("spring.cloud.gateway.server.webmvc.routes-map.scheduler.uri",
                 () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
+        registry.add("spring.cloud.gateway.server.webmvc.routes-map.lab.uri",
+                () -> "http://127.0.0.1:" + UPSTREAM.getAddress().getPort());
     }
 
     @AfterAll
@@ -83,8 +85,17 @@ class GatewayRouteSnapshotTest {
     @DisplayName("路由快照包含业务、计算与底座入口")
     void snapshotContainsExpectedRoutes() {
         assertThat(gatewayProperties.getRoutesMap()).containsOnlyKeys(
-                "iam-auth", "iam-admin", "academic", "audit",
-                "workspaces", "scheduler", "console-legacy", "console");
+                "iam-auth", "iam-admin", "academic", "audit", "lab",
+                "workspaces", "provisioner-jobs", "scheduler", "console-legacy", "console");
+    }
+
+    @Test
+    @DisplayName("无 lab 实例时按本地快照转发实验服务路由")
+    void forwardsLabRouteWithLocalSnapshot() throws Exception {
+        HttpResponse<String> response = get("/api/labs/templates");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("X-Upstream")).contains("stub");
+        assertThat(response.body()).contains("\"path\":\"/api/labs/templates\"");
     }
 
     @Test

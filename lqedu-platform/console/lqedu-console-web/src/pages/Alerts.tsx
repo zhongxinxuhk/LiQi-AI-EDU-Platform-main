@@ -1,7 +1,4 @@
 import {
-  AlertOutlined,
-  CheckOutlined,
-  PauseCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   ThunderboltOutlined,
@@ -577,7 +574,7 @@ export default function Alerts() {
   return (
     <PageContainer
       title="告警与 SLO"
-      subTitle="规则在底座编辑；事件按“规则 + 服务”归并，支持确认与静默；SLO 基于主动探测分钟聚合"
+      subTitle="告警规则、事件与 SLO"
       extra={[
         <Button key="eval" type="primary" icon={<ThunderboltOutlined />} onClick={runEvaluate}>
           立即评估

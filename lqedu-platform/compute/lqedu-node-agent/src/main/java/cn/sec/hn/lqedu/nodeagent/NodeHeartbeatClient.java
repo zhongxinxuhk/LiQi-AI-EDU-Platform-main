@@ -34,6 +34,10 @@ public class NodeHeartbeatClient {
     @Scheduled(fixedDelayString = "${lqedu.node-agent.heartbeat-interval-ms:5000}",
             initialDelayString = "${lqedu.node-agent.heartbeat-initial-delay-ms:1000}")
     public void heartbeat() {
+        sendHeartbeatNow();
+    }
+
+    public boolean sendHeartbeatNow() {
         try {
             client.post()
                     .uri("/api/scheduler/nodes/heartbeat")
@@ -45,11 +49,13 @@ public class NodeHeartbeatClient {
                 log.info("节点心跳已恢复");
             }
             lastFailed = false;
+            return true;
         } catch (RestClientException error) {
             if (!lastFailed) {
                 log.warn("节点心跳发送失败：{}", error.getMessage());
             }
             lastFailed = true;
+            return false;
         }
     }
 }

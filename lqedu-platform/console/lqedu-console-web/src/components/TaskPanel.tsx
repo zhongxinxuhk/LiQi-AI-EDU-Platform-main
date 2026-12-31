@@ -16,11 +16,17 @@ import { useTaskStream } from '@/hooks/useTaskStream';
 import { formatLocalTime } from '@/utils/time';
 import { listTasks, type TaskRow } from '@/services/platform';
 
-export default function TaskPanel() {
+export default function TaskPanel({
+  defaultCollapsed = true,
+  onHeightChange,
+}: {
+  defaultCollapsed?: boolean;
+  onHeightChange?: (height: number) => void;
+}) {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
-  const [height, setHeight] = useState(230);
+  const [height, setHeight] = useState(210);
   const [panelLeft, setPanelLeft] = useState(256);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [detail, setDetail] = useState<TaskRow>();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drag = useRef<{ startY: number; startHeight: number }>();
@@ -95,7 +101,11 @@ export default function TaskPanel() {
     setDrawerOpen(true);
   };
 
-  const panelHeight = collapsed ? 42 : height;
+  const panelHeight = collapsed ? 36 : height;
+
+  useEffect(() => {
+    onHeightChange?.(panelHeight);
+  }, [onHeightChange, panelHeight]);
 
   return (
     <>
@@ -119,7 +129,7 @@ export default function TaskPanel() {
         <div
           onMouseDown={collapsed ? undefined : startDrag}
           style={{
-            height: 5,
+            height: 4,
             cursor: collapsed ? 'default' : 'ns-resize',
             background: 'linear-gradient(90deg, transparent, #dbe4ee, transparent)',
           }}
@@ -130,7 +140,7 @@ export default function TaskPanel() {
             alignItems: 'center',
             gap: 10,
             padding: '0 16px',
-            height: 37,
+            height: 32,
             borderBottom: collapsed ? 'none' : '1px solid #f0f3f7',
           }}
         >

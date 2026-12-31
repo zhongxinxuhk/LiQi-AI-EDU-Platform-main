@@ -59,6 +59,16 @@ spring:
               metadata:
                 owner: audit
                 stage: P7
+            lab:
+              uri: ${LQEDU_LAB_URI:http://127.0.0.1:8083}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/labs/**"
+              metadata:
+                owner: lab
+                stage: P7
             workspaces:
               uri: ${LQEDU_PROVISIONER_URI:http://127.0.0.1:8091}
               order: 0
@@ -66,6 +76,16 @@ spring:
                 - name: Path
                   args:
                     pattern: "/api/workspaces/**"
+              metadata:
+                owner: provisioner
+                stage: P6
+            provisioner-jobs:
+              uri: ${LQEDU_PROVISIONER_URI:http://127.0.0.1:8091}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/provisioner/**"
               metadata:
                 owner: provisioner
                 stage: P6

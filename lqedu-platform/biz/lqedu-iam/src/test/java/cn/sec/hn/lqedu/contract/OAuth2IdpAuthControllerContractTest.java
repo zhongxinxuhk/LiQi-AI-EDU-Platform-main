@@ -1,9 +1,11 @@
 package cn.sec.hn.lqedu.contract;
 
 import cn.sec.hn.lqedu.audit.AuditLogService;
+import cn.sec.hn.lqedu.common.dto.AuthRole;
 import cn.sec.hn.lqedu.common.dto.IdentityResponse;
 import cn.sec.hn.lqedu.iam.AlipayService;
 import cn.sec.hn.lqedu.iam.AuthenticatedIdentity;
+import cn.sec.hn.lqedu.iam.ChaoxingService;
 import cn.sec.hn.lqedu.iam.DouyinService;
 import cn.sec.hn.lqedu.iam.ExternalIdentityLoginService;
 import cn.sec.hn.lqedu.iam.GiteeService;
@@ -71,6 +73,7 @@ class OAuth2IdpAuthControllerContractTest {
     private AuditLogService auditLogService;
     private MockMvc mockMvc;
     private IdpContext currentIdp;
+    private ChaoxingService chaoxingService;
 
     @BeforeEach
     void setUp() {
@@ -82,12 +85,14 @@ class OAuth2IdpAuthControllerContractTest {
 
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
+        chaoxingService = new ChaoxingService(builder, objectMapper);
         List<IdpAuthenticator> adapters = List.of(
                 new GithubService(builder, objectMapper),
                 new GiteeService(builder, objectMapper),
                 new DouyinService(builder, objectMapper),
                 new AlipayService(builder, objectMapper),
-                new ModelScopeService(builder, objectMapper)
+                new ModelScopeService(builder, objectMapper),
+                chaoxingService
         );
         OrganizationAuthService authService = new OrganizationAuthService(
                 mock(JdbcTemplate.class), idpResolver, loginService, adapters);
@@ -286,6 +291,105 @@ class OAuth2IdpAuthControllerContractTest {
         assertThat(identity.usernameSeed()).isEqualTo("modeler");
         assertThat(identity.displayName()).isEqualTo("Modeler");
         assertThat(identity.displayLabel()).isEqualTo("魔搭社区");
+        server.verify();
+    }
+
+    @Test
+    void chaoxingUsesAppIdAppKeyAndBackSchoolRoleUserInfo() throws Exception {
+        currentIdp = idp("CHAOXING", "cx-appid", "cx-appkey+1", Map.of("fid", "1385"));
+
+        Map<String, String> query = authorize("1385");
+        assertThat(query.get("appid")).isEqualTo("cx-appid");
+        assertThat(query.get("response_type")).isEqualTo("code");
+        assertThat(query.get("scope")).isEqualTo("snsapi_base");
+        assertThat(query.get("state")).isEqualTo("1385");
+        assertThat(query.get("redirect_uri")).isEqualTo(redirectUri);
+
+        server.expect(requestTo("https://auth.chaoxing.com/sns/oauth2/access_token/v1.0"
+                        + "?appid=cx-appid&secret=cx-appkey%2B1&code=code-cx&grant_type=authorization_code"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"access_token":"cx-token+raw","expires_time":"2026-12-31 18:00:00",
+                         "refresh_token":"cx-refresh","openid":"cx-open-1","scope":"snsapi_base"}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://v1.chaoxing.com/backSchool/user/getUserByTokenNew"
+                        + "?access_token=cx-token%2Braw&openid=cx-open-1&state=1385"
+                        + "&expires_time=2026-12-31+18%3A00%3A00"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"status":true,"userInfo":{"uid":"21025027","name":"20240001",
+                         "displayName":"张老师","fid":"1385","orgName":"湖南大学",
+                         "role":[{"roleId":"2","roleName":"教师"}],"loginNames":["20240001"]}}
+                        """, MediaType.APPLICATION_JSON));
+
+        callback("code-cx", "1385");
+
+        AuthenticatedIdentity identity = capturedIdentity();
+        assertThat(identity.provider()).isEqualTo("chaoxing");
+        assertThat(identity.externalSubjectId()).isEqualTo("21025027");
+        assertThat(identity.openId()).isEqualTo("cx-open-1");
+        assertThat(identity.usernameSeed()).isEqualTo("20240001");
+        assertThat(identity.displayName()).isEqualTo("张老师");
+        assertThat(identity.departmentInfo()).isEqualTo("湖南大学 / FID:1385");
+        assertThat(identity.role()).isEqualTo(AuthRole.teacher);
+        assertThat(identity.displayLabel()).isEqualTo("学习通");
+        server.verify();
+    }
+
+    @Test
+    void chaoxingSupportsPassportV2AndBasicAndRefreshTokens() throws Exception {
+        currentIdp = idp("CHAOXING", "cx-app2", "cx-key2", Map.of(
+                "userinfoUrl", "https://passport2-api.chaoxing.com/api/getUserinfoByTokenV2",
+                "fid", "1385"));
+
+        server.expect(requestTo("https://auth.chaoxing.com/sns/oauth2/access_token/v1.0"
+                        + "?appid=cx-app2&secret=cx-key2&code=code-v2&grant_type=authorization_code"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"access_token":"tok-v2","expires_time":"2026-12-31 19:00:00",
+                         "refresh_token":"ref-v2","openid":"uid-999","scope":"snsapi_base"}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://passport2-api.chaoxing.com/api/getUserinfoByTokenV2"
+                        + "?uid=uid-999&access_token=tok-v2&appid=cx-app2"
+                        + "&expireTime=2026-12-31+19%3A00%3A00&state=1385&scope=snsapi_base"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"result":1,"uid":12345,"realname":"李同学","studentcode":"20250101",
+                         "schoolname":"测试大学","phone":"13800138000","email":"li@edu.cn"}
+                        """, MediaType.APPLICATION_JSON));
+
+        callback("code-v2", "1385");
+
+        AuthenticatedIdentity identity = capturedIdentity();
+        assertThat(identity.provider()).isEqualTo("chaoxing");
+        assertThat(identity.externalSubjectId()).isEqualTo("12345");
+        assertThat(identity.usernameSeed()).isEqualTo("20250101");
+        assertThat(identity.displayName()).isEqualTo("李同学");
+        assertThat(identity.mobile()).isEqualTo("13800138000");
+        assertThat(identity.email()).isEqualTo("li@edu.cn");
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo("https://auth.chaoxing.com/sns/oauth2/refresh_token/v1.0"
+                        + "?appid=cx-app2&grant_type=refresh_token&refresh_token=ref-v2"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"access_token":"tok-refreshed","expires_time":"2027-01-01 00:00:00",
+                         "refresh_token":"ref-v3","openid":"uid-999","scope":"snsapi_base"}
+                        """, MediaType.APPLICATION_JSON));
+        ChaoxingService.RefreshedToken refreshed = chaoxingService.refreshAccessToken(currentIdp, "ref-v2");
+        assertThat(refreshed.accessToken()).isEqualTo("tok-refreshed");
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo("https://v1.chaoxing.com/openInter/getAccessToken?appid=cx-app2&appkey=cx-key2"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {"status":true,"data":{"access_token":"basic-tok-1","expire_time":"2026-12-31 20:00:00"}}
+                        """, MediaType.APPLICATION_JSON));
+        ChaoxingService.BasicAccessToken basic = chaoxingService.fetchBasicAccessToken(currentIdp);
+        assertThat(basic.accessToken()).isEqualTo("basic-tok-1");
+        assertThat(basic.expireTime()).isEqualTo("2026-12-31 20:00:00");
         server.verify();
     }
 

@@ -122,13 +122,13 @@ export default function Compute() {
   return (
     <PageContainer
       title="计算资源"
-      subTitle="统一管理 OpenStack/PVE 算力节点（UI-10）、算力池预留与借用策略（UI-11）及加速卡 κ 算力当量标定（UI-12）"
+      subTitle="算力节点、算力池与加速卡配置"
     >
       <Tabs
         items={[
           {
             key: 'nodes',
-            label: '算力节点 (UI-10)',
+            label: '算力节点',
             children: (
               <InfraManager
                 title="算力节点"
@@ -148,7 +148,7 @@ export default function Compute() {
           },
           {
             key: 'pools',
-            label: `算力池 (${pools.length}) (UI-11)`,
+            label: `算力池 (${pools.length})`,
             children: (
               <Card
                 size="small"
@@ -283,13 +283,13 @@ export default function Compute() {
           },
           {
             key: 'gpu',
-            label: `加速卡型号与 κ 标定 (${gpus.length}) (UI-12)`,
+            label: `加速卡与 κ 标定 (${gpus.length})`,
             children: (
               <Space direction="vertical" size={12} style={{ width: '100%' }}>
                 <Alert
                   type="info"
                   showIcon
-                  message="混合 GPU 算力当量公式：κi = α·(Ci/C0) + β·(Mi/M0) + γ·(Bi/B0)，其中 α+β+γ=1；C0/M0/B0 取基准型号的 FP16 算力、显存容量与显存带宽。"
+                  message="当量公式：κi = α(Ci/C0) + β(Mi/M0) + γ(Bi/B0)"
                 />
                 <Card
                   size="small"

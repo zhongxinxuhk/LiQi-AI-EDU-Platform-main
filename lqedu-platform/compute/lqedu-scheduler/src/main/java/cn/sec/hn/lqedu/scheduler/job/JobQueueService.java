@@ -77,7 +77,7 @@ public class JobQueueService {
         SchedJob submitted = new SchedJob(
                 id, JobStatus.SUBMITTED, jobType, userId, labId, imageId, priority,
                 Boolean.TRUE.equals(request.interruptible()), cpuCores, memoryMb, gpuCount,
-                request.deadline(), 0, null, null, null, null, null, null,
+                request.deadline(), 0, null, null, null, null, null, null, null, null,
                 now, now, null, null, null, null, 0);
         jobs.insert(submitted);
         jobs.recordEvent(id, null, JobStatus.SUBMITTED, "user:" + userId, "提交作业", now);
@@ -113,6 +113,34 @@ public class JobQueueService {
         }
         JobStatus target = JobStatus.parse(request.targetStatus());
         return transition(id, target, request.reason(), "api");
+    }
+
+    @Transactional
+    public SchedJob reportRuntime(UUID id, JobRuntimeReportRequest request) {
+        if (request == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "运行态回调请求不能为空。");
+        }
+        JobStatus target = JobStatus.parse(request.status());
+        SchedJob current = jobs.findByIdForUpdate(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "作业不存在。"));
+        // 幂等处理：若目标状态已与当前一致且实例/地址相同，直接返回
+        if (current.status() == target) {
+            return current;
+        }
+        JobStateMachine.requireTransition(current.status(), target);
+        Instant now = Instant.now();
+        String normalizedReason = optionalText(request.reason(), "回调说明", 500);
+        String actor = (request.actor() == null || request.actor().isBlank())
+                ? "provisioner" : request.actor().trim();
+        int updated = jobs.updateRuntimeStatus(
+                current, target, now, request.instanceId(), request.workspaceUrl(), normalizedReason);
+        if (updated != 1) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "非法状态迁移：" + current.status() + " → " + target + "（SYS-1009）");
+        }
+        jobs.recordEvent(current.id(), current.status(), target, actor,
+                normalizedReason == null ? "运行态回写" : normalizedReason, now);
+        return get(id);
     }
 
     @Transactional

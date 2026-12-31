@@ -232,7 +232,7 @@ export default function DatasourceAdvancedDrawer({ datasource, open, onClose, on
 
                   <Card
                     size="small"
-                    title="物理节点列表（主库唯一 SYS-1005 · 备库读权重）"
+                    title="物理节点列表"
                     extra={
                       <Button
                         type="primary"
@@ -359,7 +359,7 @@ export default function DatasourceAdvancedDrawer({ datasource, open, onClose, on
             },
             {
               key: 'replication',
-              label: '主备复制与延迟 (UI-06)',
+              label: '主备复制与延迟',
               children: (
                 <Space direction="vertical" size={16} style={{ width: '100%' }}>
                   <Alert

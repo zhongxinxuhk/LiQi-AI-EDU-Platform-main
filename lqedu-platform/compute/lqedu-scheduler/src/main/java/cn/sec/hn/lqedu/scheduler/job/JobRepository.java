@@ -26,6 +26,7 @@ public class JobRepository {
             SELECT id, status, job_type, user_id, lab_id, image_id, priority, interruptible,
                    cpu_cores, memory_mb, gpu_count, deadline, attempt, checkpoint_uri,
                    lease_owner, lease_until, last_error, node_id, pool_id,
+                   instance_id, workspace_url,
                    created_at, updated_at, queued_at,
                    placed_at, started_at, finished_at, version
             FROM sched.job
@@ -43,13 +44,13 @@ public class JobRepository {
                 INSERT INTO sched.job(
                     id, status, job_type, user_id, lab_id, image_id, priority, interruptible,
                     cpu_cores, memory_mb, gpu_count, deadline, attempt, checkpoint_uri,
-                    node_id, pool_id, created_at, updated_at, version)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    node_id, pool_id, instance_id, workspace_url, created_at, updated_at, version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, job.id(), job.status().name(), job.jobType(), job.userId(), job.labId(),
                 job.imageId(), job.priority(), job.interruptible(), job.cpuCores(),
                 job.memoryMb(), job.gpuCount(), timestamp(job.deadline()), job.attempt(),
-                job.checkpointUri(), job.nodeId(), job.poolId(), timestamp(job.createdAt()),
-                timestamp(job.updatedAt()), job.version());
+                job.checkpointUri(), job.nodeId(), job.poolId(), job.instanceId(), job.workspaceUrl(),
+                timestamp(job.createdAt()), timestamp(job.updatedAt()), job.version());
     }
 
     public Optional<SchedJob> findById(UUID id) {
@@ -113,6 +114,36 @@ public class JobRepository {
                 clearPlacement ? null : current.poolId(),
                 timestamp(queuedAt), timestamp(placedAt), timestamp(startedAt),
                 timestamp(finishedAt), timestamp(now), current.id(), current.status().name());
+    }
+
+    /**
+     * 更新状态并回写运行实例与工作区代理地址（Provisioner 回调专用）。
+     */
+    public int updateRuntimeStatus(SchedJob current, JobStatus target, Instant now,
+                                   String instanceId, String workspaceUrl, String lastError) {
+        boolean clearLease = target.terminal() || target == JobStatus.QUEUED;
+        boolean clearPlacement = target == JobStatus.QUEUED;
+        Instant startedAt = target == JobStatus.RUNNING ? now : current.startedAt();
+        Instant finishedAt = target.terminal() ? now : current.finishedAt();
+        String effectiveError = target == JobStatus.FAILED ? lastError : current.lastError();
+        String effectiveInstance = (instanceId == null || instanceId.isBlank())
+                ? current.instanceId() : instanceId.trim();
+        String effectiveUrl = (workspaceUrl == null || workspaceUrl.isBlank())
+                ? current.workspaceUrl() : workspaceUrl.trim();
+        return jdbc.update("""
+                UPDATE sched.job
+                   SET status = ?, lease_owner = ?, lease_until = ?,
+                       last_error = ?, node_id = ?, pool_id = ?,
+                       instance_id = ?, workspace_url = ?,
+                       started_at = ?, finished_at = ?, updated_at = ?, version = version + 1
+                 WHERE id = ? AND status = ?
+                """, target.name(), clearLease ? null : current.leaseOwner(),
+                timestamp(clearLease ? null : current.leaseUntil()), effectiveError,
+                clearPlacement ? null : current.nodeId(),
+                clearPlacement ? null : current.poolId(),
+                effectiveInstance, effectiveUrl,
+                timestamp(startedAt), timestamp(finishedAt), timestamp(now),
+                current.id(), current.status().name());
     }
 
     /**
@@ -195,6 +226,8 @@ public class JobRepository {
                 rs.getString("last_error"),
                 rs.getString("node_id"),
                 rs.getString("pool_id"),
+                rs.getString("instance_id"),
+                rs.getString("workspace_url"),
                 instant(rs, "created_at"),
                 instant(rs, "updated_at"),
                 instant(rs, "queued_at"),

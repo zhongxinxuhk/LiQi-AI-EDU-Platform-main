@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { FeishuIdpSettings } from "@/components/admin/feishu-idp-settings";
+import { ChaoxingIdpSettings } from "@/components/admin/chaoxing-idp-settings";
 import { TodayCampusIdpSettings } from "@/components/admin/today-campus-idp-settings";
 import { SmtpMailSettings } from "@/components/admin/smtp-mail-settings";
 import { AccountProfileSettings } from "@/components/account/account-profile-settings";
@@ -137,6 +138,7 @@ function SettingsContent({ identity }: { identity: AuthenticatedIdentity | null 
       </Card>
 
       <FeishuIdpSettings />
+      <ChaoxingIdpSettings />
       <TodayCampusIdpSettings />
       <SmtpMailSettings />
 

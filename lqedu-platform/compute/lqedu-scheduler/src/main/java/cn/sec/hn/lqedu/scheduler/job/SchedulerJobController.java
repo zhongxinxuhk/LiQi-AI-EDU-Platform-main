@@ -63,6 +63,12 @@ public class SchedulerJobController {
         return queue.transition(id, request);
     }
 
+    @PostMapping("/jobs/{id}/runtime")
+    public SchedJob reportRuntime(@PathVariable UUID id,
+                                  @RequestBody JobRuntimeReportRequest request) {
+        return queue.reportRuntime(id, request);
+    }
+
     @PostMapping("/jobs/{id}/cancel")
     public SchedJob cancel(@PathVariable UUID id,
                            @RequestBody(required = false) JobCancelRequest request) {

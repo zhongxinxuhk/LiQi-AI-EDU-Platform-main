@@ -272,6 +272,20 @@ export default function InfraManager({
     },
   ];
 
+  const addButton = (
+    <Button
+      key="add"
+      type="primary"
+      icon={<PlusOutlined />}
+      onClick={() => {
+        setEditing(undefined);
+        setOpen(true);
+      }}
+    >
+      {addText}
+    </Button>
+  );
+
   const content = (
     <>
       <ProTable<MiddlewareRow>
@@ -287,19 +301,7 @@ export default function InfraManager({
           return { data, success: true };
         }}
         columns={columns}
-        toolBarRender={() => [
-          <Button
-            key="add"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(undefined);
-              setOpen(true);
-            }}
-          >
-            {addText}
-          </Button>,
-        ]}
+        toolBarRender={embedded ? () => [addButton] : false}
       />
 
       <ModalForm<MiddlewareInput>
@@ -549,7 +551,7 @@ export default function InfraManager({
   }
 
   return (
-    <PageContainer title={title} subTitle={subTitle}>
+    <PageContainer title={title} subTitle={subTitle} extra={[addButton]}>
       {content}
     </PageContainer>
   );

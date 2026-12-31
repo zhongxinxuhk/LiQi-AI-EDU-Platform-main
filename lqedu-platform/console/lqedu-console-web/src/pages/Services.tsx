@@ -1,4 +1,4 @@
-import { DatabaseOutlined, EditOutlined, MonitorOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { DatabaseOutlined, EditOutlined, MonitorOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
   PageContainer,
   ProTable,
@@ -145,7 +145,9 @@ export default function Services() {
         message.error(result.message || '切换自检失败');
       }
     } catch (error) {
-      message.error((error as Error).message);
+      const errMsg = (error as Error).message || '切换自检失败';
+      setDsCheck({ ok: false, message: errMsg });
+      message.error(errMsg);
     } finally {
       setDsChecking(false);
     }
@@ -287,7 +289,12 @@ export default function Services() {
     <PageContainer
       className="lqedu-services-page"
       title="服务项"
-      subTitle="服务契约与实例健康矩阵：manifest 自动同步，实例心跳 + 15 秒主动探测"
+      subTitle="服务目录与实例状态"
+      extra={[
+        <Button key="refresh" icon={<ReloadOutlined />} onClick={() => actionRef.current?.reload()}>
+          刷新
+        </Button>,
+      ]}
     >
       <div className="lqedu-service-summary">
         <strong>运行概览</strong>
@@ -316,6 +323,7 @@ export default function Services() {
         actionRef={actionRef}
         search={false}
         options={false}
+        toolBarRender={false}
         pagination={false}
         polling={10000}
         scroll={{ x: 1090 }}

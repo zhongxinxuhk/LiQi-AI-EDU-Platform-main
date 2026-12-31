@@ -4,7 +4,7 @@ export default function Middleware() {
   return (
     <InfraManager
       title="中间件"
-      subTitle="Redis / RabbitMQ 接入；连接信息存于底座库，使用登记凭据做协议级探测"
+      subTitle="Redis / RabbitMQ"
       kinds={[
         { value: 'REDIS', label: 'Redis' },
         { value: 'RABBITMQ', label: 'RabbitMQ' },

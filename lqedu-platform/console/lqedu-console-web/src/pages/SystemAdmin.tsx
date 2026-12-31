@@ -143,7 +143,7 @@ export default function SystemAdmin() {
   return (
     <PageContainer
       title="系统管理"
-      subTitle="底座独立账号与 RBAC 角色、SM4 密钥版本与在线轮换、SQLite 在线备份恢复与日志汇流 LogSink（UI-18）"
+      subTitle="账号、密钥、备份与日志"
       extra={
         <Button icon={<ReloadOutlined />} onClick={loadAll} loading={loading}>
           刷新
@@ -450,7 +450,7 @@ export default function SystemAdmin() {
           },
           {
             key: 'logsink',
-            label: '日志汇流 LogSink (ACR-11)',
+            label: '日志汇流 LogSink',
             children: (
               <Space direction="vertical" size={16} style={{ width: '100%' }}>
                 <Alert

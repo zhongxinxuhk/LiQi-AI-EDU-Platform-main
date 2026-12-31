@@ -10,7 +10,6 @@ import {
   Progress,
   Row,
   Segmented,
-  Space,
   Statistic,
   Switch,
   Table,
@@ -255,13 +254,27 @@ export default function Tasks() {
   return (
     <PageContainer
       title="任务中心"
-      subTitle="查看并控制服务探测、数据源探测、自动迁移等后台任务及队列并发度（UI-14 / UI-15）"
+      subTitle="后台任务与队列控制"
+      extra={[
+        <Input
+          key="search"
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="搜索任务名称、类型或结果"
+          style={{ width: 240 }}
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+        />,
+        <Button key="refresh" icon={<ReloadOutlined />} onClick={() => load()}>
+          刷新
+        </Button>,
+      ]}
     >
       <Tabs
         items={[
           {
             key: 'tasks',
-            label: `任务记录 (${counts.ALL}) (UI-14)`,
+            label: `任务记录 (${counts.ALL})`,
             children: (
               <>
                 <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
@@ -311,6 +324,7 @@ export default function Tasks() {
                   rowKey="id"
                   search={false}
                   options={false}
+                  toolBarRender={false}
                   columns={columns}
                   dataSource={filtered}
                   loading={loading}
@@ -320,28 +334,6 @@ export default function Tasks() {
                     showSizeChanger: false,
                     showTotal: (total) => `共 ${total} 条`,
                   }}
-                  headerTitle={
-                    <Space>
-                      <Typography.Text strong>任务记录</Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        最近 100 条
-                      </Typography.Text>
-                    </Space>
-                  }
-                  toolBarRender={() => [
-                    <Input
-                      key="search"
-                      allowClear
-                      prefix={<SearchOutlined />}
-                      placeholder="搜索任务名称、类型或结果"
-                      style={{ width: 300 }}
-                      value={keyword}
-                      onChange={(event) => setKeyword(event.target.value)}
-                    />,
-                    <Button key="refresh" icon={<ReloadOutlined />} onClick={() => load()}>
-                      刷新
-                    </Button>,
-                  ]}
                   locale={{
                     emptyText: (
                       <Empty
@@ -368,7 +360,7 @@ export default function Tasks() {
           },
           {
             key: 'queues',
-            label: `队列配置 (${queues.length}) (UI-15)`,
+            label: `队列配置 (${queues.length})`,
             children: (
               <Card
                 size="small"

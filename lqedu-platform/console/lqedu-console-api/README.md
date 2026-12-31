@@ -79,7 +79,7 @@ curl -H "X-LQEdu-Internal-Token: $LQEDU_CONSOLE_INTERNAL_TOKEN" \
 
 控制台 `/iam` 页面只维护登录渠道，不维护组织应用凭据：
 
-- 内置 `FEISHU`、`GITHUB`、`GITEE`、`DOUYIN`、`ALIPAY`、`MODELSCOPE`，预置授权/Token/用户信息 URL、扫码登录 URL 和默认 scope。
+- 内置 `FEISHU`、`CHAOXING`、`GITHUB`、`GITEE`、`DOUYIN`、`ALIPAY`、`MODELSCOPE`，预置授权/Token/用户信息 URL、扫码登录 URL 和默认 scope。
 - `GET/POST /api/v1/iam/login-channels`、`PUT/DELETE /api/v1/iam/login-channels/{id}` 只接受渠道默认信息；内置渠道不可删除，可停用。
 - 组织机构通过 IAM `POST /api/admin/iam/organizations/register` 注册，再用 IAM 组织身份源接口维护自己的 `client_id`/`client_secret`。
 

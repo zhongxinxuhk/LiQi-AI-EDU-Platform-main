@@ -1,5 +1,7 @@
 import { defineConfig } from '@umijs/max';
 import { existsSync, readFileSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import { resolve } from 'node:path';
 
 // 只读取本前端模块的环境变量，服务间不再共享仓库根配置
@@ -19,8 +21,33 @@ function loadLocalEnv() {
 loadLocalEnv();
 
 const apiTarget = process.env.LQEDU_CONSOLE_API_TARGET || 'http://127.0.0.1:8099';
-const port = Number(process.env.LQEDU_CONSOLE_WEB_PORT || 8088);
 const loginBaseUrl = process.env.LQEDU_LOGIN_BASE_URL || 'http://127.0.0.1:3000';
+
+// 禁用上游代理连接池复用，避免 Node 20+ 与 Spring Boot Tomcat keep-alive 竞态触发 ECONNRESET / socket hang up
+const proxyAgent = apiTarget.startsWith('https://')
+  ? new https.Agent({ keepAlive: false })
+  : new http.Agent({ keepAlive: false });
+
+const proxyOptions = {
+  target: apiTarget,
+  changeOrigin: true,
+  agent: proxyAgent,
+  timeout: 30000,
+  proxyTimeout: 30000,
+  onError(err: Error, _req: http.IncomingMessage, res: http.ServerResponse) {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+    }
+    if (!res.writableEnded) {
+      res.end(
+        JSON.stringify({
+          code: 'CONSOLE_UPSTREAM_UNAVAILABLE',
+          message: `基座控制服务暂不可达（${err.message}），请确认 lqedu-console-api (${apiTarget}) 已启动`,
+        }),
+      );
+    }
+  },
+};
 
 export default defineConfig({
   define: {
@@ -28,16 +55,23 @@ export default defineConfig({
   },
   title: 'FORGE AI LAB 砺器 · 人工智能实验室',
   favicons: ['/favicon.svg'],
-  antd: {},
+  antd: {
+    configProvider: {
+      theme: {
+        token: { colorPrimary: '#1677ff', borderRadius: 8 },
+      },
+    },
+    // 使用 low hashPriority (:where)，避免 AntD v5 / ProComponents 运行时 CSS-in-JS 覆盖或闪跳全局样式
+    styleProvider: {
+      hashPriority: 'low',
+    },
+  },
   access: {},
   model: {},
   initialState: {},
   layout: {
     title: 'FORGE AI LAB 砺器 · 人工智能实验室',
     locale: false,
-  },
-  theme: {
-    token: { colorPrimary: '#1677ff', borderRadius: 8 },
   },
   // MFSU eager 会把 antd 暴露成绝对路径，而入口仍按 ./antd 加载，导致白屏。
   // 控制台页面量不大，关闭 MFSU 换取稳定的开发启动。
@@ -64,8 +98,8 @@ export default defineConfig({
     { name: '系统信息', path: '/system-info', component: './SystemInfo', icon: 'InfoCircleOutlined' },
   ],
   proxy: {
-    '/api': { target: apiTarget, changeOrigin: true },
-    '/actuator': { target: apiTarget, changeOrigin: true },
+    '/api': proxyOptions,
+    '/actuator': proxyOptions,
   },
   npmClient: 'npm',
   hash: true,
