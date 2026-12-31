@@ -1,3 +1,4 @@
+import { apiUrl } from '@/config/env';
 import { authHeaders } from './auth';
 
 export interface PingResponse {
@@ -19,7 +20,7 @@ export interface HealthResponse {
 }
 
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { Accept: 'application/json', ...authHeaders() } });
+  const res = await fetch(apiUrl(url), { headers: { Accept: 'application/json', ...authHeaders() } });
   // 健康检查在 DOWN 时返回 503，但正文仍是可用 JSON，这里照常解析
   return (await res.json()) as T;
 }

@@ -1,3 +1,5 @@
+import { apiUrl } from '@/config/env';
+
 const TOKEN_KEY = 'lqedu_console_token';
 
 export interface LoginResult {
@@ -31,14 +33,14 @@ export function authHeaders(): Record<string, string> {
 }
 
 export async function fetchPublicKey(): Promise<string> {
-  const res = await fetch('/api/v1/auth/public-key');
+  const res = await fetch(apiUrl('/api/v1/auth/public-key'));
   if (!res.ok) throw new Error('无法获取加密公钥');
   const data = (await res.json()) as { publicKey: string };
   return data.publicKey;
 }
 
 export async function login(username: string, passwordCipher: string): Promise<LoginResult> {
-  const res = await fetch('/api/v1/auth/login', {
+  const res = await fetch(apiUrl('/api/v1/auth/login'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password: passwordCipher }),
@@ -49,7 +51,7 @@ export async function login(username: string, passwordCipher: string): Promise<L
 }
 
 export async function fetchMe(): Promise<Profile> {
-  const res = await fetch('/api/v1/auth/me', { headers: authHeaders() });
+  const res = await fetch(apiUrl('/api/v1/auth/me'), { headers: authHeaders() });
   if (!res.ok) throw new Error('登录状态已失效');
   return (await res.json()) as Profile;
 }

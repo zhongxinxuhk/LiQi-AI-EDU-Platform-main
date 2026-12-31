@@ -1,35 +1,13 @@
 import { defineConfig } from '@umijs/max';
-import { existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
-import https from 'node:https';
-import { resolve } from 'node:path';
 
-// 只读取本前端模块的环境变量，服务间不再共享仓库根配置
-function loadLocalEnv() {
-  const file = resolve(process.cwd(), '.env');
-  if (!existsSync(file)) return;
-  for (const raw of readFileSync(file, 'utf8').split('\n')) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('=');
-    if (eq <= 0) continue;
-    const key = line.slice(0, eq).trim();
-    const value = line.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
-    if (process.env[key] === undefined) process.env[key] = value;
-  }
-}
-loadLocalEnv();
-
-const apiTarget = process.env.LQEDU_CONSOLE_API_TARGET || 'http://127.0.0.1:8099';
-const loginBaseUrl = process.env.LQEDU_LOGIN_BASE_URL || 'http://127.0.0.1:3000';
+const API_TARGET = 'http://127.0.0.1:8099';
 
 // 禁用上游代理连接池复用，避免 Node 20+ 与 Spring Boot Tomcat keep-alive 竞态触发 ECONNRESET / socket hang up
-const proxyAgent = apiTarget.startsWith('https://')
-  ? new https.Agent({ keepAlive: false })
-  : new http.Agent({ keepAlive: false });
+const proxyAgent = new http.Agent({ keepAlive: false });
 
 const proxyOptions = {
-  target: apiTarget,
+  target: API_TARGET,
   changeOrigin: true,
   agent: proxyAgent,
   timeout: 30000,
@@ -42,7 +20,7 @@ const proxyOptions = {
       res.end(
         JSON.stringify({
           code: 'CONSOLE_UPSTREAM_UNAVAILABLE',
-          message: `基座控制服务暂不可达（${err.message}），请确认 lqedu-console-api (${apiTarget}) 已启动`,
+          message: `基座控制服务暂不可达（${err.message}），请确认 lqedu-console-api (${API_TARGET}) 已启动`,
         }),
       );
     }
@@ -50,11 +28,10 @@ const proxyOptions = {
 };
 
 export default defineConfig({
-  define: {
-    LQEDU_LOGIN_BASE_URL: loginBaseUrl,
-  },
   title: 'FORGE AI LAB 砺器 · 人工智能实验室',
   favicons: ['/favicon.svg'],
+  // 运行时后端地址配置，构建后可直接修改 dist/env.js
+  headScripts: ['/env.js'],
   antd: {
     configProvider: {
       theme: {

@@ -27,7 +27,7 @@ public class ServiceDirectory {
             created_at, updated_at, version, app_id, domain, tier, owner,
             git_sha, build_time, api_prefix, openapi_url, health_url,
             metrics_url, event_topics, manifest_json, drift_state, lifecycle,
-            registered_at
+            registered_at, auth_type, auth_username, auth_secret_cipher, auth_header
             """;
 
     private final JdbcTemplate jdbc;
@@ -91,6 +91,12 @@ public class ServiceDirectory {
         }
         view.put("host", host);
         view.put("configured", host != null && !host.isBlank());
+        Object secretCipher = view.remove("auth_secret_cipher");
+        view.put("has_auth_secret", secretCipher != null && !String.valueOf(secretCipher).isBlank());
+        Object authType = view.get("auth_type");
+        if (authType == null || String.valueOf(authType).isBlank()) {
+            view.put("auth_type", "NONE");
+        }
         Object code = row.get("code");
         view.put("datasources", code == null ? List.of() : datasources.summary(String.valueOf(code)));
         view.putAll(instanceSummary(String.valueOf(row.get("id"))));

@@ -3,13 +3,16 @@ package cn.sec.hn.lqedu.console.web;
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.audit.AuditService;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
+import cn.sec.hn.lqedu.console.service.ServiceCredentialResolver;
 import cn.sec.hn.lqedu.console.service.ServiceDatasourceService;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -30,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -70,6 +74,9 @@ class ServiceDatasourceControllerTest {
 
     @Autowired
     private AuditService audit;
+
+    @Autowired
+    private ServiceCredentialResolver credentialResolver;
 
     @Test
     void selfCheckReturnsStructuredFailureWhenIamIsUnreachable() throws Exception {
@@ -144,5 +151,67 @@ class ServiceDatasourceControllerTest {
         } finally {
             iamStub.stop(0);
         }
+    }
+
+    @Test
+    void serviceAuthCredentialsCanBeManagedFromApiForBasicAndTokenModes() throws Exception {
+        // 1. 配置 Basic 用户名密码并加密落库，不回传密文
+        mockMvc.perform(put("/api/v1/services/iam")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"host":"127.0.0.1","authType":"BASIC",
+                                 "authUsername":"ui-admin","authSecret":"ui-secret-123"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.auth_type").value("BASIC"))
+                .andExpect(jsonPath("$.auth_username").value("ui-admin"))
+                .andExpect(jsonPath("$.has_auth_secret").value(true))
+                .andExpect(jsonPath("$.auth_secret_cipher").doesNotExist());
+
+        ServiceCredentialResolver.Target basicTarget = credentialResolver.resolve(
+                "iam", "http://127.0.0.1:8081", "fallback", "fallback");
+        assertThat(basicTarget.baseUrl()).isEqualTo("http://127.0.0.1:8081");
+        HttpHeaders basicHeaders = new HttpHeaders();
+        basicTarget.applyAuth(basicHeaders);
+        assertThat(basicHeaders.getFirst(HttpHeaders.AUTHORIZATION)).isEqualTo(
+                "Basic " + Base64.getEncoder().encodeToString("ui-admin:ui-secret-123".getBytes(StandardCharsets.UTF_8)));
+
+        // 2. 留空密码再次保存应保留原加密凭据
+        mockMvc.perform(put("/api/v1/services/iam")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"host":"127.0.0.1","authType":"BASIC","authUsername":"ui-admin"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.has_auth_secret").value(true));
+        assertThat(credentialResolver.resolve("iam", "http://127.0.0.1:8081", null, null).secret())
+                .isEqualTo("ui-secret-123");
+
+        // 3. 切换为 Token 认证模式并验证动态解析
+        mockMvc.perform(put("/api/v1/services/iam")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"host":"127.0.0.1","authType":"TOKEN",
+                                 "authHeader":"X-LQEdu-Internal-Token","authSecret":"svc-tok-xyz"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.auth_type").value("TOKEN"))
+                .andExpect(jsonPath("$.auth_header").value("X-LQEdu-Internal-Token"))
+                .andExpect(jsonPath("$.has_auth_secret").value(true));
+
+        ServiceCredentialResolver.Target tokenTarget = credentialResolver.resolve(
+                "iam", "http://127.0.0.1:8081", null, null);
+        HttpHeaders tokenHeaders = new HttpHeaders();
+        tokenTarget.applyAuth(tokenHeaders);
+        assertThat(tokenHeaders.getFirst("X-LQEdu-Internal-Token")).isEqualTo("svc-tok-xyz");
+
+        // 4. 恢复 NONE 清理表内凭据，避免污染同上下文其他用例
+        mockMvc.perform(put("/api/v1/services/iam")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"host\":\"127.0.0.1\",\"authType\":\"NONE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.auth_type").value("NONE"))
+                .andExpect(jsonPath("$.has_auth_secret").value(false));
+        jdbc.update("UPDATE sys_service SET endpoint = '' WHERE code = 'iam'");
     }
 }

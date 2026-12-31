@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.console.iam;
 
 import cn.sec.hn.lqedu.console.security.SecretCodec;
+import cn.sec.hn.lqedu.console.service.ServiceCredentialResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,10 +11,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -38,6 +37,7 @@ public class FeishuAppSyncService {
 
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
+    private final ServiceCredentialResolver credentials;
     private final RestClient restClient;
     private final String adminUrl;
     private final String username;
@@ -46,12 +46,14 @@ public class FeishuAppSyncService {
     public FeishuAppSyncService(
             JdbcTemplate jdbc,
             SecretCodec secrets,
+            ServiceCredentialResolver credentials,
             @Value("${lqedu.iam.admin-url:http://127.0.0.1:8081}") String adminUrl,
             @Value("${lqedu.iam.admin-username:${LQEDU_ADMIN_USERNAME:admin}}") String username,
             @Value("${lqedu.iam.admin-password:${LQEDU_ADMIN_PASSWORD:admin}}") String password
     ) {
         this.jdbc = jdbc;
         this.secrets = secrets;
+        this.credentials = credentials;
         this.adminUrl = trimTrailingSlash(adminUrl);
         this.username = username;
         this.password = password;
@@ -65,17 +67,11 @@ public class FeishuAppSyncService {
     public SyncResult syncAll() {
         try {
             List<SyncItem> items = collectItems();
+            ServiceCredentialResolver.Target target = credentials.resolve("iam", adminUrl, username, password);
             restClient.put()
-                    .uri(adminUrl + "/api/admin/iam/idp/feishu/apps")
+                    .uri(target.baseUrl() + "/api/admin/iam/idp/feishu/apps")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .headers(headers -> {
-                        if (username != null && !username.isBlank()
-                                && password != null && !password.isBlank()) {
-                            String token = Base64.getEncoder().encodeToString(
-                                    (username + ":" + password).getBytes(StandardCharsets.UTF_8));
-                            headers.set("Authorization", "Basic " + token);
-                        }
-                    })
+                    .headers(target::applyAuth)
                     .body(items)
                     .retrieve()
                     .toBodilessEntity();

@@ -23,10 +23,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 快速 Schema 迁移入口：变更日志指纹未变化时完全跳过 Liquibase，
@@ -58,6 +61,7 @@ public class SchemaMigrationRunner implements InitializingBean {
 
         try (Connection connection = dataSource.getConnection()) {
             if (fingerprint.equals(readMarker(connection)) && hasAppliedChanges(connection)) {
+                ensureServiceAuthColumns(connection);
                 log.info("Schema changelog unchanged ({}); Liquibase skipped in {} ms",
                         fingerprint.substring(0, 12), System.currentTimeMillis() - started);
                 return;
@@ -68,6 +72,7 @@ public class SchemaMigrationRunner implements InitializingBean {
                     .findCorrectDatabaseImplementation(new JdbcConnection(connection));
             Liquibase liquibase = new Liquibase(CHANGELOG, new ClassLoaderResourceAccessor(), database);
             liquibase.update(new Contexts(), new LabelExpression());
+            ensureServiceAuthColumns(connection);
             writeMarker(connection, fingerprint);
             database.close();
             log.info("Schema migration completed in {} ms", System.currentTimeMillis() - started);
@@ -114,6 +119,33 @@ public class SchemaMigrationRunner implements InitializingBean {
             }
         } catch (SQLException ignored) {
             return false;
+        }
+    }
+
+    private void ensureServiceAuthColumns(Connection connection) throws SQLException {
+        Set<String> columns = new HashSet<>();
+        try (PreparedStatement statement = connection.prepareStatement("PRAGMA table_info(sys_service)");
+             ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                columns.add(result.getString("name"));
+            }
+        }
+        if (columns.isEmpty()) {
+            return;
+        }
+        try (Statement ddl = connection.createStatement()) {
+            if (!columns.contains("auth_type")) {
+                ddl.execute("ALTER TABLE sys_service ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'NONE'");
+            }
+            if (!columns.contains("auth_username")) {
+                ddl.execute("ALTER TABLE sys_service ADD COLUMN auth_username TEXT");
+            }
+            if (!columns.contains("auth_secret_cipher")) {
+                ddl.execute("ALTER TABLE sys_service ADD COLUMN auth_secret_cipher TEXT");
+            }
+            if (!columns.contains("auth_header")) {
+                ddl.execute("ALTER TABLE sys_service ADD COLUMN auth_header TEXT");
+            }
         }
     }
 

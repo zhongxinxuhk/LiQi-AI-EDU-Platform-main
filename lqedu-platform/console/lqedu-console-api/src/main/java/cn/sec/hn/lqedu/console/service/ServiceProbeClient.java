@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.console.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -12,7 +13,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * 服务探活：HTTP GET 健康路径，返回可达性、版本与时延。
+ * 服务探活：HTTP GET 健康路径，返回可达性、版本与时延，并支持携带 Basic/Token 凭据验证。
  */
 @Component
 public class ServiceProbeClient {
@@ -27,22 +28,40 @@ public class ServiceProbeClient {
     private final ObjectMapper mapper = new ObjectMapper();
 
     public Result probe(ServiceCatalog.Entry entry, String host) {
-        return probeUrl(compose(entry, host));
+        return probeUrl(compose(entry, host), null);
     }
 
     public Result probeUrl(String endpoint) {
+        return probeUrl(endpoint, null);
+    }
+
+    public Result probeUrl(String endpoint, HttpHeaders authHeaders) {
         long start = System.nanoTime();
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(endpoint))
                     .timeout(Duration.ofSeconds(5))
-                    .GET()
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                    .GET();
+            if (authHeaders != null) {
+                authHeaders.forEach((name, values) -> {
+                    for (String value : values) {
+                        builder.header(name, value);
+                    }
+                });
+            }
+            HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             long latency = (System.nanoTime() - start) / 1_000_000;
-            boolean ok = response.statusCode() < 400;
+            int status = response.statusCode();
+            boolean ok = status < 400;
             String version = extractVersion(response.body());
-            String message = ok ? "连接成功" : "HTTP " + response.statusCode();
-            return new Result(ok, response.statusCode(), version, latency, message, endpoint);
+            String message;
+            if (ok) {
+                message = "连接成功";
+            } else if (status == 401 || status == 403) {
+                message = "认证失败（HTTP " + status + "），请检查通信用户名/密码或令牌";
+            } else {
+                message = "HTTP " + status;
+            }
+            return new Result(ok, status, version, latency, message, endpoint);
         } catch (Exception e) {
             long latency = (System.nanoTime() - start) / 1_000_000;
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();

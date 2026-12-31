@@ -1,3 +1,4 @@
+import { apiUrl } from '@/config/env';
 import { authHeaders } from './auth';
 
 export type TaskStreamState = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'offline';
@@ -116,7 +117,7 @@ async function connect() {
   }
 
   try {
-    const response = await fetch('/api/v1/tasks/stream', {
+    const response = await fetch(apiUrl('/api/v1/tasks/stream'), {
       headers,
       signal: current.signal,
       cache: 'no-store',

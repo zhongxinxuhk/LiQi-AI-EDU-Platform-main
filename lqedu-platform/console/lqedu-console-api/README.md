@@ -55,7 +55,7 @@ IDEA：运行配置 `lqedu-console-api`（已随仓库提供，Spring Boot 类�
 
 | 方向 | 发起方 | 配置 | 说明 |
 | --- | --- | --- | --- |
-| 控制台 → IAM | 控制台 | `LQEDU_IAM_ADMIN_URL`、`LQEDU_IAM_ADMIN_USERNAME`、`LQEDU_IAM_ADMIN_PASSWORD` | 分配变更/运行期切换，使用 Basic 认证 |
+| 控制台 → IAM | 控制台 | 控制台「服务项」页面配置主机与认证（Basic 用户名密码或 Token 令牌，加密落库） | 分配变更、组织同步与运行期自检，修改即时生效 |
 | IAM → 控制台 | IAM | `LQEDU_CONSOLE_BASE_URL` | 指向控制台 API，默认 `http://127.0.0.1:8099` |
 | IAM → 控制台 | IAM | `LQEDU_CONSOLE_INTERNAL_TOKEN` | 必须与控制台的同名变量完全一致 |
 | 控制台内部接口 | 控制台 | `LQEDU_CONSOLE_INTERNAL_TOKEN` | 映射 `lqedu.console.internal-token`；生产必须覆盖开发默认值 |

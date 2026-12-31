@@ -30,27 +30,28 @@ vCenter 风格的运维台：左侧清单树、主区对象摘要与表格、底
 
 | 路径 | 说明 |
 |---|---|
-| `config/config.ts` | 路由、菜单、dev 代理、环境变量读取 |
-| `src/app.tsx` | 运行时布局（Logo、标题、头像） |
+| `config/config.ts` | 路由、菜单、默认端口配置 |
+| `public/env.js` | 运行时后端接口地址配置（构建后可直接修改 `dist/env.js`） |
+| `src/app.tsx` | 运行时布局（Logo、标题、退出入口） |
 | `src/pages/` | 概览与各功能页 |
 | `src/services/console.ts` | 底座 API 封装 |
-| `scripts/dev.mjs` | 从仓库根 `.env` 取端口后启动 `max dev` |
+| `scripts/dev.mjs` | 固定 `127.0.0.1:8088` 启动 `max dev` |
 
 ## 运行
 
 ```bash
 cd lqedu-platform/console/lqedu-console-web
 npm install
-npm run dev     # http://127.0.0.1:8088，端口取 .env 的 LQEDU_CONSOLE_WEB_PORT
-npm run build   # 产物在 dist/，生产由 nginx 托管并反代 /api
+npm run dev     # 固定启动在 http://127.0.0.1:8088
+npm run build   # 产物在 dist/，可直接修改 dist/env.js 指向后端地址
 ```
 
 IDEA：运行配置 `lqedu-console-web (dev)`（npm 类型，支持 Debug）。
 
 ## 与底座通信
 
-- 开发期：`/api` 与 `/actuator` 由 umi dev proxy 转发到 `LQEDU_CONSOLE_API_TARGET`（默认 `http://127.0.0.1:8099`）。
-- 生产：nginx 托管 `dist/`，同域反代 `/api` 与 `/actuator` 到 console-api。
+- 后端接口地址统一由 `public/env.js`（打包后位于 `dist/env.js`）中的 `window.__LQEDU_ENV__.apiBaseUrl` 指定，默认直连 `http://127.0.0.1:8099`，无需配置 `.env` 环境变量。
+- 如需部署到独立服务器或修改端口，直接编辑 `dist/env.js` 即可生效，无需重新编译。
 
 ## 当前状态
 

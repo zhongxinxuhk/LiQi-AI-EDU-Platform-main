@@ -5,7 +5,7 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Alert, Badge, Button, Descriptions, Empty, Form, Input, Modal, Select, Space, Tag, Typography, message } from 'antd';
+import { Alert, Badge, Button, Descriptions, Divider, Empty, Form, Input, Modal, Segmented, Select, Space, Tag, Typography, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import ServiceHealthDrawer from '@/components/ServiceHealthDrawer';
 import { formatLocalTime } from '@/utils/time';
@@ -20,11 +20,13 @@ import {
   type ServiceDatasourceSelfCheck,
   type ServiceRow,
   type ServiceTestResult,
+  type ServiceUpdateInput,
 } from '@/services/platform';
 
 export default function Services() {
   const actionRef = useRef<ActionType>();
-  const [form] = Form.useForm<{ host: string }>();
+  const [form] = Form.useForm<ServiceUpdateInput>();
+  const watchedAuthType = Form.useWatch('authType', form) ?? 'NONE';
   const [editing, setEditing] = useState<ServiceRow>();
   const [open, setOpen] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -45,7 +47,13 @@ export default function Services() {
 
   useEffect(() => {
     if (open) {
-      form.setFieldsValue({ host: editing?.host ?? '' });
+      form.setFieldsValue({
+        host: editing?.host ?? '',
+        authType: (editing?.auth_type as ServiceUpdateInput['authType']) || 'NONE',
+        authUsername: editing?.auth_username ?? '',
+        authSecret: '',
+        authHeader: editing?.auth_header || 'X-LQEdu-Internal-Token',
+      });
       setTestResult(undefined);
     }
   }, [open, editing, form]);
@@ -57,10 +65,18 @@ export default function Services() {
 
   const runTest = async () => {
     if (!editing) return;
-    const { host } = await form.validateFields();
+    const values = await form.validateFields();
     setTesting(true);
     try {
-      setTestResult(await testServiceHost(editing.code, host));
+      setTestResult(
+        await testServiceHost(editing.code, {
+          host: values.host,
+          authType: values.authType || 'NONE',
+          authUsername: values.authType === 'BASIC' ? values.authUsername : undefined,
+          authSecret: values.authType !== 'NONE' && values.authSecret ? values.authSecret : undefined,
+          authHeader: values.authType === 'TOKEN' ? values.authHeader : undefined,
+        }),
+      );
     } catch (error) {
       setTestResult({
         ok: false,
@@ -76,13 +92,21 @@ export default function Services() {
 
   const save = async () => {
     if (!editing) return;
-    const { host } = await form.validateFields();
+    const values = await form.validateFields();
     setSaving(true);
     try {
-      await updateServiceHost(editing.code, host);
-      message.success('已保存，后台探测任务已启动');
+      await updateServiceHost(editing.code, {
+        host: values.host,
+        authType: values.authType || 'NONE',
+        authUsername: values.authType === 'BASIC' ? values.authUsername : undefined,
+        authSecret: values.authType !== 'NONE' && values.authSecret ? values.authSecret : undefined,
+        authHeader: values.authType === 'TOKEN' ? values.authHeader : undefined,
+      });
+      message.success('已保存，服务配置与后台探测已更新');
       setOpen(false);
       actionRef.current?.reload();
+    } catch (error) {
+      message.error((error as Error).message || '保存服务配置失败');
     } finally {
       setSaving(false);
     }
@@ -175,6 +199,16 @@ export default function Services() {
               <Tag color={lifecycleMeta.color} bordered={false}>
                 {lifecycleMeta.text}
               </Tag>
+              {row.auth_type === 'BASIC' && (
+                <Tag color="blue" bordered={false}>
+                  Basic
+                </Tag>
+              )}
+              {row.auth_type === 'TOKEN' && (
+                <Tag color="cyan" bordered={false}>
+                  Token
+                </Tag>
+              )}
             </Space>
             <div style={{ color: '#8c96a8', fontSize: 12 }}>
               {row.code} · {row.protocol} :{row.port}
@@ -375,6 +409,95 @@ export default function Services() {
             >
               <Input placeholder="例如 127.0.0.1 或 lqedu-api.internal" allowClear />
             </Form.Item>
+
+            <Divider orientation="left" plain style={{ margin: '8px 0 12px' }}>
+              服务间通信认证（加密存储，修改即生效）
+            </Divider>
+
+            <Form.Item name="authType" label="认证方式">
+              <Segmented
+                block
+                options={[
+                  { label: '无需认证', value: 'NONE' },
+                  { label: '用户名 / 密码（Basic）', value: 'BASIC' },
+                  { label: '服务令牌（Token）', value: 'TOKEN' },
+                ]}
+              />
+            </Form.Item>
+
+            {watchedAuthType === 'BASIC' && (
+              <>
+                <Form.Item
+                  name="authUsername"
+                  label="通信用户名"
+                  rules={[{ required: true, message: '请填写通信用户名' }]}
+                >
+                  <Input placeholder="例如 admin" autoComplete="off" />
+                </Form.Item>
+                <Form.Item
+                  name="authSecret"
+                  label="通信密码"
+                  rules={
+                    editing?.has_auth_secret && editing?.auth_type === 'BASIC'
+                      ? []
+                      : [{ required: true, message: '请填写通信密码' }]
+                  }
+                  extra={
+                    editing?.has_auth_secret && editing?.auth_type === 'BASIC'
+                      ? '已加密保存密码；留空则保持原密码不变'
+                      : '将使用底座主密钥加密落库，用于控制台主动推送配置与自检'
+                  }
+                >
+                  <Input.Password
+                    placeholder={
+                      editing?.has_auth_secret && editing?.auth_type === 'BASIC'
+                        ? '留空保持原密码不变'
+                        : '请输入目标服务管理密码'
+                    }
+                    autoComplete="new-password"
+                  />
+                </Form.Item>
+              </>
+            )}
+
+            {watchedAuthType === 'TOKEN' && (
+              <>
+                <Form.Item
+                  name="authHeader"
+                  label="令牌请求头"
+                  extra="填写 Authorization 时自动按 Bearer 方式携带；其他名称直接传令牌值"
+                  rules={[
+                    { required: true, message: '请填写请求头名称' },
+                    { pattern: /^[A-Za-z0-9-]+$/, message: '仅支持字母、数字与连字符' },
+                  ]}
+                >
+                  <Input placeholder="X-LQEdu-Internal-Token 或 Authorization" />
+                </Form.Item>
+                <Form.Item
+                  name="authSecret"
+                  label="通信令牌"
+                  rules={
+                    editing?.has_auth_secret && editing?.auth_type === 'TOKEN'
+                      ? []
+                      : [{ required: true, message: '请填写通信令牌' }]
+                  }
+                  extra={
+                    editing?.has_auth_secret && editing?.auth_type === 'TOKEN'
+                      ? '已加密保存令牌；留空则保持原令牌不变'
+                      : '推荐使用高强度随机令牌，支持单服务独立轮换'
+                  }
+                >
+                  <Input.Password
+                    placeholder={
+                      editing?.has_auth_secret && editing?.auth_type === 'TOKEN'
+                        ? '留空保持原令牌不变'
+                        : '请输入服务间共享令牌'
+                    }
+                    autoComplete="new-password"
+                  />
+                </Form.Item>
+              </>
+            )}
           </Form>
           {testResult &&
             (testResult.ok ? (

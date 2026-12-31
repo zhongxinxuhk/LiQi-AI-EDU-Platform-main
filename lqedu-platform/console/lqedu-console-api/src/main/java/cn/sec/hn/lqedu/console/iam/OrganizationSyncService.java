@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.console.iam;
 
 import cn.sec.hn.lqedu.common.dto.OrganizationSnapshot;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
+import cn.sec.hn.lqedu.console.service.ServiceCredentialResolver;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -38,6 +39,7 @@ public class OrganizationSyncService {
 
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
+    private final ServiceCredentialResolver credentials;
     private final RestClient restClient;
     private final String adminUrl;
     private final String username;
@@ -46,12 +48,14 @@ public class OrganizationSyncService {
     public OrganizationSyncService(
             JdbcTemplate jdbc,
             SecretCodec secrets,
+            ServiceCredentialResolver credentials,
             @Value("${lqedu.iam.admin-url:http://127.0.0.1:8081}") String adminUrl,
             @Value("${lqedu.iam.admin-username:${LQEDU_IAM_ADMIN_USERNAME:admin}}") String username,
             @Value("${lqedu.iam.admin-password:${LQEDU_IAM_ADMIN_PASSWORD:admin}}") String password
     ) {
         this.jdbc = jdbc;
         this.secrets = secrets;
+        this.credentials = credentials;
         this.adminUrl = trimTrailingSlash(adminUrl);
         this.username = username;
         this.password = password;
@@ -146,14 +150,11 @@ public class OrganizationSyncService {
     }
 
     private void push(OrganizationSnapshot snapshot) {
+        ServiceCredentialResolver.Target target = credentials.resolve("iam", adminUrl, username, password);
         restClient.put()
-                .uri(adminUrl + "/api/admin/iam/organizations")
+                .uri(target.baseUrl() + "/api/admin/iam/organizations")
                 .contentType(MediaType.APPLICATION_JSON)
-                .headers(headers -> {
-                    if (hasText(username) && hasText(password)) {
-                        headers.setBasicAuth(username, password);
-                    }
-                })
+                .headers(target::applyAuth)
                 .body(snapshot)
                 .retrieve()
                 .toBodilessEntity();

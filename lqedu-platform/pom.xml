@@ -138,6 +138,17 @@
                         <!-- 保留原始 jar 供模块间依赖，可执行包加 -exec 后缀 -->
                         <classifier>exec</classifier>
                     </configuration>
+                    <executions>
+                        <!-- 平台按标准 JVM 打包运行（含 SQLite/Liquibase 与动态多引擎 JDBC），屏蔽父 POM 的 AOT 阶段，避免 IDEA 勾选 native/nativeTest 时卡住 -->
+                        <execution>
+                            <id>process-aot</id>
+                            <phase>none</phase>
+                        </execution>
+                        <execution>
+                            <id>process-test-aot</id>
+                            <phase>none</phase>
+                        </execution>
+                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>

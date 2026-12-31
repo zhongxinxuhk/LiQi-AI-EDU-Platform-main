@@ -54,7 +54,11 @@ public class ServiceDatasourceService {
     private final SecretCodec secrets;
     private final AuditService audit;
     private final ServiceDatasourceClient client;
-    private final ExecutorService executor = Executors.newFixedThreadPool(2);
+    private final ExecutorService executor = Executors.newFixedThreadPool(2, runnable -> {
+        Thread thread = new Thread(runnable, "lqedu-ds-sync-worker");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public ServiceDatasourceService(JdbcTemplate jdbc, SecretCodec secrets, AuditService audit,
                                     ServiceDatasourceClient client) {
@@ -512,7 +516,7 @@ public class ServiceDatasourceService {
     }
 
     /**
-     * 推送客户端单独拆出，便于测试时替换 IAM 地址/认证。
+     * 推送客户端单独拆出，便于测试时替换 IAM 地址/认证；运行期优先从「服务项」动态解析凭据。
      */
     @Service
     public static class ServiceDatasourceClient {
@@ -523,11 +527,14 @@ public class ServiceDatasourceService {
         }
 
         private final RestClient restClient;
-        private final String adminUrl;
-        private final String username;
-        private final String password;
+        private final ServiceCredentialResolver credentials;
+        private final String fallbackUrl;
+        private final String fallbackUsername;
+        private final String fallbackPassword;
 
+        @org.springframework.beans.factory.annotation.Autowired
         public ServiceDatasourceClient(
+                ServiceCredentialResolver credentials,
                 @Value("${lqedu.iam.admin-url:http://127.0.0.1:8081}") String adminUrl,
                 @Value("${lqedu.iam.admin-username:${LQEDU_IAM_ADMIN_USERNAME:admin}}") String username,
                 @Value("${lqedu.iam.admin-password:${LQEDU_IAM_ADMIN_PASSWORD:admin}}") String password) {
@@ -537,15 +544,29 @@ public class ServiceDatasourceService {
                         setReadTimeout(Duration.ofSeconds(15));
                     }})
                     .build();
-            this.adminUrl = (adminUrl == null || adminUrl.isBlank())
+            this.credentials = credentials;
+            this.fallbackUrl = (adminUrl == null || adminUrl.isBlank())
                     ? "http://127.0.0.1:8081"
                     : (adminUrl.endsWith("/") ? adminUrl.substring(0, adminUrl.length() - 1) : adminUrl);
-            this.username = username;
-            this.password = password;
+            this.fallbackUsername = username;
+            this.fallbackPassword = password;
+        }
+
+        public ServiceDatasourceClient(String adminUrl, String username, String password) {
+            this(null, adminUrl, username, password);
+        }
+
+        private ServiceCredentialResolver.Target target() {
+            if (credentials != null) {
+                return credentials.resolve("iam", fallbackUrl, fallbackUsername, fallbackPassword);
+            }
+            String authType = (fallbackUsername != null && !fallbackUsername.isBlank()
+                    && fallbackPassword != null && !fallbackPassword.isBlank()) ? "BASIC" : "NONE";
+            return new ServiceCredentialResolver.Target(fallbackUrl, authType, fallbackUsername, fallbackPassword, null);
         }
 
         public String adminUrl() {
-            return adminUrl;
+            return target().baseUrl();
         }
 
         public Map<String, Object> selfCheck() {
@@ -557,9 +578,10 @@ public class ServiceDatasourceService {
         }
 
         public Map<String, Object> reset() {
+            ServiceCredentialResolver.Target resolved = target();
             Map<String, Object> response = restClient.delete()
-                    .uri(adminUrl + "/api/admin/iam/datasources")
-                    .headers(headers -> basicAuth(headers))
+                    .uri(resolved.baseUrl() + "/api/admin/iam/datasources")
+                    .headers(resolved::applyAuth)
                     .retrieve()
                     .body(new org.springframework.core.ParameterizedTypeReference<>() {
                     });
@@ -567,9 +589,10 @@ public class ServiceDatasourceService {
         }
 
         private Map<String, Object> post(String path) {
+            ServiceCredentialResolver.Target resolved = target();
             Map<String, Object> response = restClient.post()
-                    .uri(adminUrl + path)
-                    .headers(headers -> basicAuth(headers))
+                    .uri(resolved.baseUrl() + path)
+                    .headers(resolved::applyAuth)
                     .retrieve()
                     .body(new org.springframework.core.ParameterizedTypeReference<>() {
                     });
@@ -577,26 +600,22 @@ public class ServiceDatasourceService {
         }
 
         private Map<String, Object> get(String path) {
+            ServiceCredentialResolver.Target resolved = target();
             Map<String, Object> response = restClient.get()
-                    .uri(adminUrl + path)
-                    .headers(headers -> basicAuth(headers))
+                    .uri(resolved.baseUrl() + path)
+                    .headers(resolved::applyAuth)
                     .retrieve()
                     .body(new org.springframework.core.ParameterizedTypeReference<>() {
                     });
             return response == null ? Map.of() : response;
         }
 
-        private void basicAuth(org.springframework.http.HttpHeaders headers) {
-            if (username != null && !username.isBlank() && password != null && !password.isBlank()) {
-                headers.setBasicAuth(username, password);
-            }
-        }
-
         public Result register(Map<String, Object> payload) {
+            ServiceCredentialResolver.Target resolved = target();
             Map<String, Object> response = restClient.put()
-                    .uri(adminUrl + "/api/admin/iam/datasources")
+                    .uri(resolved.baseUrl() + "/api/admin/iam/datasources")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .headers(this::basicAuth)
+                    .headers(resolved::applyAuth)
                     .body(payload)
                     .retrieve()
                     .body(new org.springframework.core.ParameterizedTypeReference<>() {

@@ -1,3 +1,4 @@
+import { apiUrl } from '@/config/env';
 import { authHeaders } from './auth';
 
 export class ApiRequestError extends Error {
@@ -19,7 +20,7 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   if (options.body) {
     headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(apiUrl(url), { ...options, headers });
   if (res.status === 204) {
     return undefined as T;
   }
@@ -69,7 +70,19 @@ export interface ServiceRow {
   instance_down?: number;
   last_seen_at?: string;
   health_state?: string;
+  auth_type?: 'NONE' | 'BASIC' | 'TOKEN' | string;
+  auth_username?: string;
+  auth_header?: string;
+  has_auth_secret?: boolean;
   datasources?: ServiceDatasourceBinding[];
+}
+
+export interface ServiceUpdateInput {
+  host: string;
+  authType?: 'NONE' | 'BASIC' | 'TOKEN';
+  authUsername?: string;
+  authSecret?: string;
+  authHeader?: string;
 }
 
 export interface ServiceInstance {
@@ -198,15 +211,15 @@ export interface ServiceTestResult {
 }
 
 export const listServices = () => request<ServiceRow[]>('/api/v1/services');
-export const updateServiceHost = (code: string, host: string) =>
+export const updateServiceHost = (code: string, payload: ServiceUpdateInput) =>
   request<ServiceRow>(`/api/v1/services/${code}`, {
     method: 'PUT',
-    body: JSON.stringify({ host }),
+    body: JSON.stringify(payload),
   });
-export const testServiceHost = (code: string, host: string) =>
+export const testServiceHost = (code: string, payload: ServiceUpdateInput) =>
   request<ServiceTestResult>(`/api/v1/services/${code}/test`, {
     method: 'POST',
-    body: JSON.stringify({ host }),
+    body: JSON.stringify(payload),
   });
 export const getServiceHealth = (code: string, minutes = 60) =>
   request<ServiceHealthResponse>(`/api/v1/services/${code}/health?minutes=${minutes}`);
@@ -977,7 +990,7 @@ export async function uploadStorageObject(
   if (params.labId) formData.append('labId', params.labId);
   if (params.version) formData.append('version', params.version);
   if (params.prefix) formData.append('prefix', params.prefix);
-  const res = await fetch(`/api/v1/storage/${infraId}/objects/upload`, {
+  const res = await fetch(apiUrl(`/api/v1/storage/${infraId}/objects/upload`), {
     method: 'POST',
     headers: { Accept: 'application/json', ...authHeaders() },
     body: formData,
