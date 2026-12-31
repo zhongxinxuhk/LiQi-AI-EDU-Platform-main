@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSession } from "@/lib/session";
 import { auditForwardHeaders, backendJson } from "@/lib/backend-api";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 import { getDefaultRole, type AuthenticatedIdentity } from "@/lib/auth/identity";
-
-const CHAOXING_OAUTH_URL = process.env.CHAOXING_OAUTH_URL;
 
 interface OrganizationAuthView {
   id: string;
@@ -18,9 +17,12 @@ interface OrganizationAuthView {
   }>;
 }
 
-const PROVIDER_AUTH_URL: Record<string, string | undefined> = {
-  chaoxing: CHAOXING_OAUTH_URL,
-};
+function getStaticProviderAuthUrl(provider: string): string | undefined {
+  if (provider === "chaoxing") {
+    return getRuntimeConfig().chaoxingOauthUrl || undefined;
+  }
+  return undefined;
+}
 
 const MANAGED_OAUTH_PROVIDERS = {
   feishu: {
@@ -141,7 +143,7 @@ export async function GET(
     }
   }
 
-  const authUrl = PROVIDER_AUTH_URL[provider];
+  const authUrl = getStaticProviderAuthUrl(provider);
 
   if (!authUrl) {
     return NextResponse.json(
@@ -252,8 +254,9 @@ async function handleChaoxingOAuth(
   try {
     const target = await resolveChaoxingOrgIdp(requestedOrg);
     if (!target) {
-      if (CHAOXING_OAUTH_URL) {
-        const fallback = new URL(CHAOXING_OAUTH_URL);
+      const chaoxingFallback = getStaticProviderAuthUrl("chaoxing");
+      if (chaoxingFallback) {
+        const fallback = new URL(chaoxingFallback);
         fallback.searchParams.set("role", role);
         return NextResponse.redirect(fallback);
       }

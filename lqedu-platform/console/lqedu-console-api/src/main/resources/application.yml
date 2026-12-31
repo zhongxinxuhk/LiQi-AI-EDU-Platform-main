@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: lqedu-console-api
+  jmx:
+    enabled: false
   config:
     import:
       - optional:file:./.env[.properties]
@@ -13,9 +15,6 @@ spring:
     hikari:
       maximum-pool-size: 1
       connection-timeout: 5000
-  liquibase:
-    # 由 SchemaMigrationRunner 在指纹变化时才执行，避免每次启动固定付出 Liquibase 解析成本
-    enabled: false
 
 management:
   endpoints:

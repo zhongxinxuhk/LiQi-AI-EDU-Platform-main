@@ -1,5 +1,5 @@
 import { sm2, sm3, sm4 } from "sm-crypto";
-import { requiredServerEnv } from "@/lib/server-env";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 import type { LoginRole, SecureLoginEnvelope } from "@/lib/auth/secure-login";
 
 interface ChallengeRecord {
@@ -21,14 +21,16 @@ export interface DecryptedCredentialPayload {
   issuedAt: string;
 }
 
-const AUTH_SM2_SEED = process.env.AUTH_SM2_SEED;
+let cachedSeed: string | undefined;
 let keypair: { publicKey: string; privateKey: string } | undefined;
 const challenges = new Map<string, ChallengeRecord>();
 
 function getKeypair() {
-  keypair ??= sm2.generateKeyPairHex(
-    requiredServerEnv(AUTH_SM2_SEED, "AUTH_SM2_SEED", "lqedu-auth-dev-sm2-seed"),
-  );
+  const seed = getRuntimeConfig().authSm2Seed;
+  if (!keypair || cachedSeed !== seed) {
+    cachedSeed = seed;
+    keypair = sm2.generateKeyPairHex(seed);
+  }
   return keypair;
 }
 

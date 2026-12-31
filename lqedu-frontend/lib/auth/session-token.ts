@@ -1,9 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { JWTPayload } from "jose";
-import { requiredServerEnv } from "@/lib/server-env";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 import type { SessionPayload, UserRole } from "@/shared/types/auth";
 
-const SESSION_SECRET = process.env.SESSION_SECRET;
+let cachedSecret: string | undefined;
 let encodedKey: Uint8Array | undefined;
 
 export const SESSION_COOKIE_NAME = "session";
@@ -64,9 +64,11 @@ function normalizePayload(payload: RawSessionPayload): SessionPayload | null {
 }
 
 function getEncodedKey() {
-  encodedKey ??= new TextEncoder().encode(
-    requiredServerEnv(SESSION_SECRET, "SESSION_SECRET", "lqedu-dev-secret-key-change-in-production"),
-  );
+  const secret = getRuntimeConfig().sessionSecret;
+  if (!encodedKey || cachedSecret !== secret) {
+    cachedSecret = secret;
+    encodedKey = new TextEncoder().encode(secret);
+  }
   return encodedKey;
 }
 

@@ -1,18 +1,11 @@
 package cn.sec.hn.lqedu.console.config;
 
-import liquibase.Contexts;
-import liquibase.LabelExpression;
-import liquibase.Liquibase;
-import liquibase.database.Database;
-import liquibase.database.DatabaseFactory;
-import liquibase.database.jvm.JdbcConnection;
-import liquibase.resource.ClassLoaderResourceAccessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.io.support.EncodedResource;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
@@ -24,26 +17,23 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Set;
 
 /**
- * 快速 Schema 迁移入口：变更日志指纹未变化时完全跳过 Liquibase，
- * 避免每次启动都付出约 4 秒的 Liquibase 类加载与 changelog 解析成本。
+ * 极速幂等 Schema 初始化器：直接通过 JDBC 事务执行单文件 {@code 001-sys-init.sql}，
+ * 并通过 SHA-256 指纹缓存实现二次启动毫秒级跳过；彻底免除 Liquibase 约 4 秒的类加载、
+ * 解析开销与历史校验和冲突问题。
  */
 @Component
 public class SchemaMigrationRunner implements InitializingBean {
 
     private static final Logger log = LoggerFactory.getLogger(SchemaMigrationRunner.class);
-    private static final String CHANGELOG = "db/changelog/db.changelog-master.yaml";
+    private static final String INIT_SQL = "db/changelog/sql/001-sys-init.sql";
     private static final String HASH_KEY = "schema.changelog.sha";
 
     private final DataSource dataSource;
-    private final PathMatchingResourcePatternResolver resources = new PathMatchingResourcePatternResolver();
 
     public SchemaMigrationRunner(DataSource dataSource) {
         this.dataSource = dataSource;
@@ -52,50 +42,53 @@ public class SchemaMigrationRunner implements InitializingBean {
     @Override
     public void afterPropertiesSet() {
         long started = System.currentTimeMillis();
+        ClassPathResource script = new ClassPathResource(INIT_SQL);
         String fingerprint;
         try {
-            fingerprint = fingerprint();
+            fingerprint = fingerprint(script);
         } catch (Exception exception) {
-            throw new IllegalStateException("无法计算数据库变更日志指纹", exception);
+            throw new IllegalStateException("无法计算数据库初始化脚本指纹", exception);
         }
 
         try (Connection connection = dataSource.getConnection()) {
-            if (fingerprint.equals(readMarker(connection)) && hasAppliedChanges(connection)) {
+            if (fingerprint.equals(readMarker(connection)) && hasCoreSchema(connection)) {
                 ensureServiceAuthColumns(connection);
-                log.info("Schema changelog unchanged ({}); Liquibase skipped in {} ms",
+                log.info("Schema unchanged ({}); skipped in {} ms",
                         fingerprint.substring(0, 12), System.currentTimeMillis() - started);
                 return;
             }
 
-            log.info("Schema changelog changed or first run; applying Liquibase changelog");
-            Database database = DatabaseFactory.getInstance()
-                    .findCorrectDatabaseImplementation(new JdbcConnection(connection));
-            Liquibase liquibase = new Liquibase(CHANGELOG, new ClassLoaderResourceAccessor(), database);
-            liquibase.update(new Contexts(), new LabelExpression());
-            ensureServiceAuthColumns(connection);
-            writeMarker(connection, fingerprint);
-            database.close();
-            log.info("Schema migration completed in {} ms", System.currentTimeMillis() - started);
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                ScriptUtils.executeSqlScript(connection, new EncodedResource(script, StandardCharsets.UTF_8));
+                ensureServiceAuthColumns(connection);
+                writeMarker(connection, fingerprint);
+                connection.commit();
+            } catch (Exception exception) {
+                try {
+                    connection.rollback();
+                } catch (SQLException ignored) {
+                }
+                throw exception;
+            } finally {
+                connection.setAutoCommit(previousAutoCommit);
+            }
+            log.info("Schema initialized ({}) in {} ms",
+                    fingerprint.substring(0, 12), System.currentTimeMillis() - started);
         } catch (Exception exception) {
-            throw new IllegalStateException("数据库 Schema 迁移失败", exception);
+            throw new IllegalStateException("数据库 Schema 初始化失败", exception);
         }
     }
 
-    private String fingerprint() throws Exception {
+    private String fingerprint(ClassPathResource resource) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        updateDigest(digest, new ClassPathResource(CHANGELOG));
-
-        List<Resource> sqlFiles = new ArrayList<>(List.of(
-                resources.getResources("classpath*:db/changelog/sql/*.sql")));
-        sqlFiles.sort(Comparator.comparing(resource -> String.valueOf(resource.getFilename())));
-        for (Resource resource : sqlFiles) {
-            updateDigest(digest, resource);
-        }
+        updateDigest(digest, resource);
         return HexFormat.of().formatHex(digest.digest());
     }
 
-    private void updateDigest(MessageDigest digest, Resource resource) throws IOException {
-        digest.update(String.valueOf(resource.getFilename()).getBytes(StandardCharsets.UTF_8));
+    private void updateDigest(MessageDigest digest, ClassPathResource resource) throws IOException {
+        digest.update(INIT_SQL.getBytes(StandardCharsets.UTF_8));
         digest.update(resource.getInputStream().readAllBytes());
     }
 
@@ -111,11 +104,11 @@ public class SchemaMigrationRunner implements InitializingBean {
         }
     }
 
-    private boolean hasAppliedChanges(Connection connection) {
+    private boolean hasCoreSchema(Connection connection) {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT COUNT(*) FROM DATABASECHANGELOG")) {
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sys_service'")) {
             try (ResultSet result = statement.executeQuery()) {
-                return result.next() && result.getInt(1) > 0;
+                return result.next();
             }
         } catch (SQLException ignored) {
             return false;

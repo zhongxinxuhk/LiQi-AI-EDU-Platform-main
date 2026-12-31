@@ -1,0 +1,8 @@
+{
+  "backendApiUrl": "http://127.0.0.1:8080",
+  "backendAdminUsername": "admin",
+  "backendAdminPassword": "admin",
+  "sessionSecret": "lqedu-dev-secret-key-change-in-production",
+  "authSm2Seed": "lqedu-auth-dev-sm2-seed",
+  "chaoxingOauthUrl": ""
+}
