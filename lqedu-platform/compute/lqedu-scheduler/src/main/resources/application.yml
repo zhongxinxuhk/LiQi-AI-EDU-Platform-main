@@ -37,3 +37,15 @@ lqedu:
     lease-seconds: ${LQEDU_SCHED_LEASE_SECONDS:60}
     lease-recovery-ms: ${LQEDU_SCHED_LEASE_RECOVERY_MS:30000}
     lease-initial-delay-ms: ${LQEDU_SCHED_LEASE_INITIAL_DELAY_MS:15000}
+  registry:
+    enabled: ${LQEDU_REGISTRY_ENABLED:true}
+    console-url: ${LQEDU_CONSOLE_BASE_URL:http://127.0.0.1:8099}
+    internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
+    service-code: scheduler
+    service-name: 调度服务
+    version: ${LQEDU_SCHEDULER_VERSION:0.1.0}
+    advertise-host: ${LQEDU_REGISTRY_ADVERTISE_HOST:127.0.0.1}
+    health-path: /actuator/health
+    domain: compute
+    tier: CORE
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:5000}

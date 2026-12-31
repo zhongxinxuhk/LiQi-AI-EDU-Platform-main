@@ -51,3 +51,15 @@ lqedu:
     memory-mb: ${LQEDU_WORKSPACE_MEMORY_MB:4096}
     startup-timeout: ${LQEDU_WORKSPACE_STARTUP_TIMEOUT:PT30S}
     command-timeout: ${LQEDU_DOCKER_COMMAND_TIMEOUT:PT60S}
+  registry:
+    enabled: ${LQEDU_REGISTRY_ENABLED:true}
+    console-url: ${LQEDU_CONSOLE_BASE_URL:http://127.0.0.1:8099}
+    internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
+    service-code: provisioner
+    service-name: 资源供给
+    version: ${LQEDU_PROVISIONER_VERSION:0.1.0}
+    advertise-host: ${LQEDU_REGISTRY_ADVERTISE_HOST:127.0.0.1}
+    health-path: /actuator/health
+    domain: compute
+    tier: CORE
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:5000}

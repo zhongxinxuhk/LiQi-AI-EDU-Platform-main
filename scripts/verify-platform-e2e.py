@@ -102,6 +102,7 @@ def verify_frontend_standalone():
             assert st in (200, 302, 307, 308), f"Unexpected status on {route}: {st}"
 
         protected_pages = [
+            "/onboarding",
             "/student/dashboard",
             "/student/courses",
             "/student/notifications",
