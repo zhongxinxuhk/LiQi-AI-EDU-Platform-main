@@ -15,6 +15,7 @@ import {
   Code,
   Cpu,
   Database,
+  ExternalLink,
   Play,
   RefreshCw,
   Search,
@@ -132,6 +133,30 @@ export default function LabContent() {
     }
   };
 
+  const handleSyncWorkspace = async (submissionId: string) => {
+    setBusyId(submissionId);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/labs/submissions/${encodeURIComponent(submissionId)}?syncJob=true`, {
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.message || "同步工作区状态失败");
+      const updated = json as LiveSubmission;
+      setActiveSubmission(updated);
+      setNotice(
+        updated.workspaceUrl
+          ? `工作区已就绪（状态：${updated.jobStatus ?? "RUNNING"}），可直接打开。`
+          : `已同步调度状态：${updated.jobStatus ?? updated.status}`
+      );
+      await loadLive();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "同步工作区状态失败");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleSubmitAndEvaluate = async () => {
     if (!activeSubmission) return;
     setBusyId(activeSubmission.id);
@@ -212,9 +237,32 @@ export default function LabContent() {
                 {activeSubmission.score != null ? ` · 得分 ${activeSubmission.score}/${activeSubmission.maxScore}` : ""}
               </p>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => setActiveSubmission(null)}>
-              收起
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busyId === activeSubmission.id}
+                onClick={() => void handleSyncWorkspace(activeSubmission.id)}
+                className="gap-1.5"
+              >
+                <RefreshCw className={`size-3.5 ${busyId === activeSubmission.id ? "animate-spin" : ""}`} />
+                同步工作区
+              </Button>
+              {activeSubmission.workspaceUrl && (
+                <a
+                  href={activeSubmission.workspaceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90"
+                >
+                  <ExternalLink className="size-3.5" />
+                  打开工作区
+                </a>
+              )}
+              <Button variant="ghost" size="sm" onClick={() => setActiveSubmission(null)}>
+                收起
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-3">
             <textarea
