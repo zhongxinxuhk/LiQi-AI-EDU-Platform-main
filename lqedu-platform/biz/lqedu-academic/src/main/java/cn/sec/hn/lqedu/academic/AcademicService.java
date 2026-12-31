@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.academic;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,9 +14,16 @@ import java.util.UUID;
 @Service
 public class AcademicService {
     private final AcademicRepository repository;
+    private final AcademicIamClient iamClient;
 
     public AcademicService(AcademicRepository repository) {
+        this(repository, null);
+    }
+
+    @Autowired
+    public AcademicService(AcademicRepository repository, AcademicIamClient iamClient) {
         this.repository = repository;
+        this.iamClient = iamClient;
     }
 
     public ClassPageResponse listClasses(String query, String status, int page, int pageSize) {
@@ -73,9 +81,13 @@ public class AcademicService {
 
     @Transactional
     public ClassResponse inviteStudents(UUID classId, ClassMembersUpdateRequest request) {
-        getClass(classId);
+        ClassResponse cls = getClass(classId);
         ensureTeacherOwnsClassIfPresent(classId, request.operatorId());
-        repository.inviteStudents(classId, normalizeUserIds(request.userIds()), request.operatorId());
+        List<UUID> userIds = normalizeUserIds(request.userIds());
+        if (iamClient != null && cls.schoolId() != null) {
+            iamClient.assertStudentsEligible(cls.schoolId(), userIds);
+        }
+        repository.inviteStudents(classId, userIds, request.operatorId());
         return getClass(classId);
     }
 
@@ -111,6 +123,12 @@ public class AcademicService {
         if (!Boolean.TRUE.equals(targetClass.joinEnabled())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "该班级未开放编号加入。");
         }
+        if (iamClient != null && targetClass.schoolId() != null) {
+            iamClient.assertStudentsEligible(targetClass.schoolId(), List.of(request.studentId()));
+            if ("DIRECT".equals(targetClass.joinMode())) {
+                iamClient.bindStudentIfUnassigned(targetClass.schoolId(), request.studentId());
+            }
+        }
         String status = "DIRECT".equals(targetClass.joinMode()) ? "ACTIVE" : "JOIN_PENDING_TEACHER";
         String source = "DIRECT".equals(targetClass.joinMode()) ? "JOIN_CODE_DIRECT" : "JOIN_CODE_REVIEW";
         return toMembershipResponse(repository.requestJoinByCode(
@@ -123,10 +141,13 @@ public class AcademicService {
     }
 
     public ClassMembershipResponse acceptInvitation(UUID classId, UUID studentId, ClassMembershipActionRequest request) {
-        getClass(classId);
+        ClassResponse cls = getClass(classId);
         UUID actor = request.operatorId() == null ? studentId : request.operatorId();
         if (!studentId.equals(actor)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "只能由学生本人确认班级邀请。");
+        }
+        if (iamClient != null && cls.schoolId() != null) {
+            iamClient.bindStudentIfUnassigned(cls.schoolId(), studentId);
         }
         return toMembershipResponse(repository.acceptInvitation(classId, studentId, request.responseMessage()));
     }
@@ -141,11 +162,14 @@ public class AcademicService {
     }
 
     public ClassMembershipResponse approveJoinRequest(UUID classId, UUID studentId, ClassMembershipActionRequest request) {
-        getClass(classId);
+        ClassResponse cls = getClass(classId);
         if (request.operatorId() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "审核教师不能为空。");
         }
         ensureTeacherOwnsClassIfPresent(classId, request.operatorId());
+        if (iamClient != null && cls.schoolId() != null) {
+            iamClient.bindStudentIfUnassigned(cls.schoolId(), studentId);
+        }
         return toMembershipResponse(repository.approveJoinRequest(classId, studentId, request.operatorId(), request.responseMessage()));
     }
 

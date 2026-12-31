@@ -39,6 +39,16 @@ spring:
               metadata:
                 owner: iam
                 stage: P7
+            iam-org-domain:
+              uri: ${LQEDU_IAM_URI:http://127.0.0.1:8081}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/iam/**"
+              metadata:
+                owner: iam
+                stage: P7
             academic:
               uri: ${LQEDU_ACADEMIC_URI:http://127.0.0.1:8082}
               order: 0

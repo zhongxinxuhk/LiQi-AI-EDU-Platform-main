@@ -114,17 +114,20 @@ public class IamService {
 
     private IdentityResponse registerAdditionalRole(UserRecord user, AuthRole requestedRole) {
         List<AuthRole> currentRoles = repository.findRoles(user.id());
-        if (requestedRole == AuthRole.student) {
-            if (currentRoles.contains(AuthRole.teacher)) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "教师账号不能再注册为学生身份。");
-            }
+        if (currentRoles.contains(requestedRole)) {
             return toIdentity(user);
         }
-        if (requestedRole == AuthRole.teacher) {
-            repository.ensureRole(user.id(), AuthRole.teacher);
-            return toIdentity(user);
+        if (currentRoles.contains(AuthRole.student) && requestedRole == AuthRole.teacher) {
+            throw new ApiException(HttpStatus.CONFLICT, "学生账号不能增加或转为教师角色，如毕业返聘请使用教工号重新注册新账号。");
         }
-        throw new ApiException(HttpStatus.BAD_REQUEST, "注册角色只能选择学生或教师。");
+        if (currentRoles.contains(AuthRole.teacher) && requestedRole == AuthRole.student) {
+            throw new ApiException(HttpStatus.CONFLICT, "教师账号不能再增加学生身份。");
+        }
+        if (!currentRoles.isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "单个账号仅允许拥有一个角色，严禁同时叠加多个角色。");
+        }
+        repository.ensureRole(user.id(), requestedRole);
+        return toIdentity(user);
     }
 
     public UserPageResponse listUsers(
@@ -264,7 +267,7 @@ public class IamService {
         List<AuthRole> roles = normalizeRoles(request.roles());
         ensureAdminRoleNotRemoved(id, roles);
         ensureRootAdminRoleNotRemoved(id, roles);
-        ensureTeacherCannotAddStudent(id, roles);
+        ensureSingleRoleExclusivity(id, roles);
         repository.replaceRoles(id, roles);
         return toIdentity(user);
     }
@@ -452,6 +455,9 @@ public class IamService {
         if (normalized.isEmpty()) {
             normalized.add(AuthRole.student);
         }
+        if (normalized.size() > 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "一个用户不能同时拥有多个角色，请仅选择单一角色。");
+        }
         return List.copyOf(normalized);
     }
 
@@ -489,12 +495,19 @@ public class IamService {
         }
     }
 
-    private void ensureTeacherCannotAddStudent(UUID userId, List<AuthRole> newRoles) {
+    private void ensureSingleRoleExclusivity(UUID userId, List<AuthRole> newRoles) {
         List<AuthRole> currentRoles = repository.findRoles(userId);
-        if (currentRoles.contains(AuthRole.teacher)
+        if (currentRoles.isEmpty() || newRoles.isEmpty()) {
+            return;
+        }
+        AuthRole target = newRoles.get(0);
+        if (currentRoles.contains(AuthRole.student) && target != AuthRole.student) {
+            throw new ApiException(HttpStatus.CONFLICT, "学生账号禁止增加或转为教师/管理员角色，如毕业返聘请使用教工号重新注册新账号。");
+        }
+        if ((currentRoles.contains(AuthRole.teacher) || currentRoles.contains(AuthRole.admin))
                 && !currentRoles.contains(AuthRole.student)
-                && newRoles.contains(AuthRole.student)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "教师账号不能再增加学生身份。");
+                && target == AuthRole.student) {
+            throw new ApiException(HttpStatus.CONFLICT, "教师或管理员账号禁止降格为学生身份。");
         }
     }
 
