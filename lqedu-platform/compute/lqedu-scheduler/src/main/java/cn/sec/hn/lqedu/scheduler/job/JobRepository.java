@@ -26,7 +26,7 @@ public class JobRepository {
             SELECT id, status, job_type, user_id, lab_id, image_id, priority, interruptible,
                    cpu_cores, memory_mb, gpu_count, deadline, attempt, checkpoint_uri,
                    lease_owner, lease_until, last_error, node_id, pool_id,
-                   instance_id, workspace_url,
+                   instance_id, workspace_url, traceparent,
                    created_at, updated_at, queued_at,
                    placed_at, started_at, finished_at, version
             FROM sched.job
@@ -44,13 +44,13 @@ public class JobRepository {
                 INSERT INTO sched.job(
                     id, status, job_type, user_id, lab_id, image_id, priority, interruptible,
                     cpu_cores, memory_mb, gpu_count, deadline, attempt, checkpoint_uri,
-                    node_id, pool_id, instance_id, workspace_url, created_at, updated_at, version)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    node_id, pool_id, instance_id, workspace_url, traceparent, created_at, updated_at, version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, job.id(), job.status().name(), job.jobType(), job.userId(), job.labId(),
                 job.imageId(), job.priority(), job.interruptible(), job.cpuCores(),
                 job.memoryMb(), job.gpuCount(), timestamp(job.deadline()), job.attempt(),
                 job.checkpointUri(), job.nodeId(), job.poolId(), job.instanceId(), job.workspaceUrl(),
-                timestamp(job.createdAt()), timestamp(job.updatedAt()), job.version());
+                job.traceparent(), timestamp(job.createdAt()), timestamp(job.updatedAt()), job.version());
     }
 
     public Optional<SchedJob> findById(UUID id) {
@@ -228,6 +228,7 @@ public class JobRepository {
                 rs.getString("pool_id"),
                 rs.getString("instance_id"),
                 rs.getString("workspace_url"),
+                rs.getString("traceparent"),
                 instant(rs, "created_at"),
                 instant(rs, "updated_at"),
                 instant(rs, "queued_at"),

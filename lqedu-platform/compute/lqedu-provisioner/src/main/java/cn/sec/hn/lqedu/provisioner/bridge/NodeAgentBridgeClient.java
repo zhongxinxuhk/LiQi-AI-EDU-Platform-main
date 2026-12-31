@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.provisioner.bridge;
 
+import cn.sec.hn.lqedu.common.tracing.TracePropagationInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -44,7 +45,10 @@ class HttpNodeAgentBridgeClient implements NodeAgentBridgeClient {
             @Value("${lqedu.provisioner.node-agent-enabled:false}") boolean enabled,
             @Value("${lqedu.provisioner.node-agent-url:http://127.0.0.1:9100}") String nodeAgentUrl) {
         this.enabled = enabled;
-        this.client = RestClient.builder().baseUrl(nodeAgentUrl).build();
+        this.client = RestClient.builder()
+                .baseUrl(nodeAgentUrl)
+                .requestInterceptor(TracePropagationInterceptor.INSTANCE)
+                .build();
     }
 
     @Override

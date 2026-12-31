@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.lab;
 
+import cn.sec.hn.lqedu.common.tracing.TracePropagationInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -39,7 +40,10 @@ class HttpLabSchedulerClient implements LabSchedulerClient {
 
     HttpLabSchedulerClient(
             @Value("${lqedu.lab.scheduler-url:http://127.0.0.1:8090}") String schedulerUrl) {
-        this.client = RestClient.builder().baseUrl(schedulerUrl).build();
+        this.client = RestClient.builder()
+                .baseUrl(schedulerUrl)
+                .requestInterceptor(TracePropagationInterceptor.INSTANCE)
+                .build();
     }
 
     @Override

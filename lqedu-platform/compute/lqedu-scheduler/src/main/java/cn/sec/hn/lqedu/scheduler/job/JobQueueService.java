@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.scheduler.job;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.common.tracing.TraceContext;
 import cn.sec.hn.lqedu.scheduler.placement.PlacementChoice;
 import cn.sec.hn.lqedu.scheduler.placement.PlacementDecisionView;
 import cn.sec.hn.lqedu.scheduler.placement.PlacementService;
@@ -78,6 +79,7 @@ public class JobQueueService {
                 id, JobStatus.SUBMITTED, jobType, userId, labId, imageId, priority,
                 Boolean.TRUE.equals(request.interruptible()), cpuCores, memoryMb, gpuCount,
                 request.deadline(), 0, null, null, null, null, null, null, null, null,
+                TraceContext.currentTraceparent(),
                 now, now, null, null, null, null, 0);
         jobs.insert(submitted);
         jobs.recordEvent(id, null, JobStatus.SUBMITTED, "user:" + userId, "提交作业", now);

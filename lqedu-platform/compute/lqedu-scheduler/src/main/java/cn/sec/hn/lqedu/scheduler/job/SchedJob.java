@@ -28,6 +28,7 @@ public record SchedJob(
         String poolId,
         String instanceId,
         String workspaceUrl,
+        String traceparent,
         Instant createdAt,
         Instant updatedAt,
         Instant queuedAt,

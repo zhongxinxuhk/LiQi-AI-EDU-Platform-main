@@ -1,6 +1,8 @@
 package cn.sec.hn.lqedu.provisioner.bridge;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.common.tracing.OtlpSpanExporter;
+import cn.sec.hn.lqedu.common.tracing.TraceContext;
 import cn.sec.hn.lqedu.provider.ComputeProvider;
 import cn.sec.hn.lqedu.provider.Endpoint;
 import cn.sec.hn.lqedu.provider.InstanceRef;
@@ -8,13 +10,18 @@ import cn.sec.hn.lqedu.provider.LaunchResult;
 import cn.sec.hn.lqedu.provider.LaunchSpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,22 +42,52 @@ public class JobProvisioningBridge {
     private final NodeAgentBridgeClient nodeAgent;
     private final ComputeProvider computeProvider;
     private final JobAttemptRepository attempts;
+    private final OtlpSpanExporter spanExporter;
     private final boolean pollEnabled;
     private final String workerId;
     private final int leaseSeconds;
+
+    @Autowired
+    public JobProvisioningBridge(
+            SchedulerBridgeClient scheduler,
+            NodeAgentBridgeClient nodeAgent,
+            ComputeProvider computeProvider,
+            JobAttemptRepository attempts,
+            ObjectProvider<OtlpSpanExporter> spanExporterProvider,
+            @Value("${lqedu.provisioner.scheduler-poll-enabled:false}") boolean pollEnabled,
+            @Value("${lqedu.provisioner.worker-id:provisioner-local}") String workerId,
+            @Value("${lqedu.provisioner.lease-seconds:120}") int leaseSeconds) {
+        this(scheduler, nodeAgent, computeProvider, attempts,
+                spanExporterProvider == null ? null : spanExporterProvider.getIfAvailable(),
+                pollEnabled, workerId, leaseSeconds);
+    }
 
     public JobProvisioningBridge(
             SchedulerBridgeClient scheduler,
             NodeAgentBridgeClient nodeAgent,
             ComputeProvider computeProvider,
             JobAttemptRepository attempts,
-            @Value("${lqedu.provisioner.scheduler-poll-enabled:false}") boolean pollEnabled,
-            @Value("${lqedu.provisioner.worker-id:provisioner-local}") String workerId,
-            @Value("${lqedu.provisioner.lease-seconds:120}") int leaseSeconds) {
+            boolean pollEnabled,
+            String workerId,
+            int leaseSeconds) {
+        this(scheduler, nodeAgent, computeProvider, attempts, (OtlpSpanExporter) null,
+                pollEnabled, workerId, leaseSeconds);
+    }
+
+    private JobProvisioningBridge(
+            SchedulerBridgeClient scheduler,
+            NodeAgentBridgeClient nodeAgent,
+            ComputeProvider computeProvider,
+            JobAttemptRepository attempts,
+            OtlpSpanExporter spanExporter,
+            boolean pollEnabled,
+            String workerId,
+            int leaseSeconds) {
         this.scheduler = scheduler;
         this.nodeAgent = nodeAgent;
         this.computeProvider = computeProvider;
         this.attempts = attempts;
+        this.spanExporter = spanExporter;
         this.pollEnabled = pollEnabled;
         this.workerId = workerId;
         this.leaseSeconds = leaseSeconds;
@@ -82,23 +119,56 @@ public class JobProvisioningBridge {
     }
 
     public JobAttemptRepository.JobAttempt provisionClaimedJob(SchedulerBridgeClient.ClaimedJob job) {
-        UUID attemptId = attempts.find(job.id())
-                .map(JobAttemptRepository.JobAttempt::attemptId)
-                .orElseGet(UUID::randomUUID);
-        JobAttemptRepository.JobAttempt saved = attempts.upsertProvisioning(
-                job.id(),
-                attemptId,
-                Math.max(1, job.attempt()),
-                job.userId(),
-                job.labId(),
-                job.imageId(),
-                Math.max(1, job.cpuCores()),
-                Math.max(512, job.memoryMb()),
-                job.nodeId(),
-                job.poolId());
-        scheduler.reportRuntime(job.id(), "PROVISIONING", null, null,
-                "供给器已接单 attemptId=" + attemptId + " node=" + job.nodeId());
-        return executeAttempt(saved);
+        TraceContext ctx = TraceContext.fromIncoming(job.traceparent(), null);
+        long startNano = nowUnixNano();
+        int statusCode = 200;
+        try (TraceContext.Scope ignored = TraceContext.openScope(ctx)) {
+            UUID attemptId = attempts.find(job.id())
+                    .map(JobAttemptRepository.JobAttempt::attemptId)
+                    .orElseGet(UUID::randomUUID);
+            JobAttemptRepository.JobAttempt saved = attempts.upsertProvisioning(
+                    job.id(),
+                    attemptId,
+                    Math.max(1, job.attempt()),
+                    job.userId(),
+                    job.labId(),
+                    job.imageId(),
+                    Math.max(1, job.cpuCores()),
+                    Math.max(512, job.memoryMb()),
+                    job.nodeId(),
+                    job.poolId());
+            scheduler.reportRuntime(job.id(), "PROVISIONING", null, null,
+                    "供给器已接单 attemptId=" + attemptId + " node=" + job.nodeId());
+            JobAttemptRepository.JobAttempt result = executeAttempt(saved);
+            if ("FAILED".equals(result.status())) {
+                statusCode = 500;
+            }
+            return result;
+        } finally {
+            if (spanExporter != null) {
+                long endNano = Math.max(startNano + 1, nowUnixNano());
+                Map<String, String> attrs = new LinkedHashMap<>();
+                attrs.put("lqedu.job_id", String.valueOf(job.id()));
+                attrs.put("lqedu.lab_id", job.labId() == null ? "" : job.labId());
+                attrs.put("lqedu.node_id", job.nodeId() == null ? "" : job.nodeId());
+                spanExporter.export(new OtlpSpanExporter.SpanRecord(
+                        spanExporter.serviceName(),
+                        ctx.traceId(),
+                        ctx.spanId(),
+                        ctx.parentSpanId(),
+                        "provisioner.provisionClaimedJob",
+                        5, // SPAN_KIND_CONSUMER
+                        startNano,
+                        endNano,
+                        statusCode,
+                        attrs));
+            }
+        }
+    }
+
+    private static long nowUnixNano() {
+        Instant now = Instant.now();
+        return now.getEpochSecond() * 1_000_000_000L + now.getNano();
     }
 
     /**

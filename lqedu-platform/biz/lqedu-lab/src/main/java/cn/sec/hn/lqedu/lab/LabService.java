@@ -59,10 +59,12 @@ public class LabService {
 
     private final LabRepository repo;
     private final LabSchedulerClient scheduler;
+    private final LabAuditClient audit;
 
-    public LabService(LabRepository repo, LabSchedulerClient scheduler) {
+    public LabService(LabRepository repo, LabSchedulerClient scheduler, LabAuditClient audit) {
         this.repo = repo;
         this.scheduler = scheduler;
+        this.audit = audit;
     }
 
     // ==================== 实验模板与用例 ====================
@@ -225,6 +227,8 @@ public class LabService {
                 now,
                 now);
         repo.insertSubmission(submission);
+        audit.recordEvent(req.userId(), "LAB_START", "lab:" + template.code(),
+                "submissionId=" + submission.id() + ", jobId=" + job.id());
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("submission", submission);
@@ -257,7 +261,10 @@ public class LabService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "提交代码内容不能为空。");
         }
         repo.updateSubmissionContent(submissionId, req.codeContent(), trimOrNull(req.reportSummary()), Instant.now());
-        return requireSubmission(submissionId);
+        LabRepository.LabSubmission updated = requireSubmission(submissionId);
+        audit.recordEvent(updated.userId(), "LAB_SUBMIT", "submission:" + submissionId,
+                "templateId=" + updated.templateId());
+        return updated;
     }
 
     /**
@@ -297,7 +304,10 @@ public class LabService {
                 ? "无评测用例，默认通过（100/100）。"
                 : "自动评测完成：通过 " + passedCount + "/" + cases.size() + " 项用例，得分 " + score + "/" + maxScore + "。";
         repo.updateSubmissionGrade(submissionId, score, maxScore, "auto-evaluator", feedback, Instant.now());
-        return new EvaluationResponse(requireSubmission(submissionId), score, maxScore, results);
+        LabRepository.LabSubmission graded = requireSubmission(submissionId);
+        audit.recordEvent(graded.userId(), "LAB_EVALUATE", "submission:" + submissionId,
+                "score=" + score + "/" + maxScore);
+        return new EvaluationResponse(graded, score, maxScore, results);
     }
 
     @Transactional

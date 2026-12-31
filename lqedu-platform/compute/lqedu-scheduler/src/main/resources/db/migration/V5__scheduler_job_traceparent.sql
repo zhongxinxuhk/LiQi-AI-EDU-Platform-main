@@ -1,0 +1,1 @@
+ALTER TABLE sched.job ADD COLUMN IF NOT EXISTS traceparent VARCHAR(128);

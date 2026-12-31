@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.provisioner.bridge;
 
+import cn.sec.hn.lqedu.common.tracing.TracePropagationInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +27,14 @@ public interface SchedulerBridgeClient {
             int memoryMb,
             int attempt,
             String nodeId,
-            String poolId) {
+            String poolId,
+            String traceparent) {
+
+        public ClaimedJob(UUID id, String status, String jobType, UUID userId, String labId,
+                          String imageId, int cpuCores, int memoryMb, int attempt,
+                          String nodeId, String poolId) {
+            this(id, status, jobType, userId, labId, imageId, cpuCores, memoryMb, attempt, nodeId, poolId, null);
+        }
     }
 
     Optional<ClaimedJob> claimNext(String workerId, int leaseSeconds);
@@ -41,7 +49,10 @@ class HttpSchedulerBridgeClient implements SchedulerBridgeClient {
 
     HttpSchedulerBridgeClient(
             @Value("${lqedu.provisioner.scheduler-url:http://127.0.0.1:8090}") String schedulerUrl) {
-        this.client = RestClient.builder().baseUrl(schedulerUrl).build();
+        this.client = RestClient.builder()
+                .baseUrl(schedulerUrl)
+                .requestInterceptor(TracePropagationInterceptor.INSTANCE)
+                .build();
     }
 
     @Override

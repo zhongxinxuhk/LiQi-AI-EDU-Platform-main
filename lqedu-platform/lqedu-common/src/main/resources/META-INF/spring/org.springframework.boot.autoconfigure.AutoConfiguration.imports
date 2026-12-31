@@ -1,1 +1,2 @@
 cn.sec.hn.lqedu.common.registry.RegistryClientAutoConfiguration
+cn.sec.hn.lqedu.common.tracing.TracingAutoConfiguration

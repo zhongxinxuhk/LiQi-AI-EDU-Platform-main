@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.nodeagent;
 
+import cn.sec.hn.lqedu.common.tracing.TracePropagationInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +29,10 @@ public class NodeHeartbeatClient {
             NodeResourceSampler sampler,
             @Value("${lqedu.node-agent.scheduler-url:http://127.0.0.1:8090}") String schedulerUrl) {
         this.sampler = sampler;
-        this.client = RestClient.builder().baseUrl(schedulerUrl).build();
+        this.client = RestClient.builder()
+                .baseUrl(schedulerUrl)
+                .requestInterceptor(TracePropagationInterceptor.INSTANCE)
+                .build();
     }
 
     @Scheduled(fixedDelayString = "${lqedu.node-agent.heartbeat-interval-ms:5000}",
