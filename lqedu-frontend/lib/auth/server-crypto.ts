@@ -1,4 +1,4 @@
-import { sm2, sm3, sm4 } from "sm-crypto";
+import { sm2, sm3, sm4 } from "sm-crypto-v2";
 import { getRuntimeConfig } from "@/lib/runtime-config";
 import type { LoginRole, SecureLoginEnvelope } from "@/lib/auth/secure-login";
 
@@ -29,7 +29,8 @@ function getKeypair() {
   const seed = getRuntimeConfig().authSm2Seed;
   if (!keypair || cachedSeed !== seed) {
     cachedSeed = seed;
-    keypair = sm2.generateKeyPairHex(seed);
+    // sm-crypto-v2 的自定义随机数透传给 BigInt 构造器，通过 SM3 派生为 256-bit 十六进制整数
+    keypair = sm2.generateKeyPairHex(`0x${sm3(seed)}`);
   }
   return keypair;
 }

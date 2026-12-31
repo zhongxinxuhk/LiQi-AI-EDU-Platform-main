@@ -66,7 +66,7 @@ npm run start
 | tw-animate-css | Tailwind 动画扩展 | https://github.com/Wombosvideo/tw-animate-css |
 | lucide-react | 图标 | https://github.com/lucide-icons/lucide |
 | jose | JWT / JWE | https://github.com/panva/jose |
-| sm-crypto | SM2 / SM4 | https://github.com/JuneAndGreen/sm-crypto |
+| sm-crypto-v2 | SM2 / SM3 / SM4 | https://github.com/Cubelrti/sm-crypto-v2 |
 | class-variance-authority | 组件变体样式 | https://github.com/joe-bell/cva |
 | clsx | className 合并 | https://github.com/lukeed/clsx |
 | tailwind-merge | Tailwind 类名合并 | https://github.com/dcastil/tailwind-merge |

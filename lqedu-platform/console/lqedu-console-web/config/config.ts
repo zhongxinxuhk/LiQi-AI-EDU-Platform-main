@@ -80,4 +80,5 @@ export default defineConfig({
   },
   npmClient: 'npm',
   hash: true,
+  esbuildMinifyIIFE: true,
 });

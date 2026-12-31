@@ -1,6 +1,6 @@
 "use client";
 
-import { sm2, sm3, sm4 } from "sm-crypto";
+import { sm2, sm3, sm4 } from "sm-crypto-v2";
 import type { UserRole } from "@/shared/types/auth";
 
 export type LoginRole = Extract<UserRole, "student" | "teacher" | "admin">;

@@ -247,12 +247,8 @@ public class IamDatasourceProvisioner {
     private Map<String, Object> copyAll(Map<String, Object> result, Connection from, Connection to,
                                         String sourceSchema, String targetSchema) throws Exception {
         long started = System.nanoTime();
-        try (Statement statement = from.createStatement()) {
-            statement.execute("SET search_path TO " + quote(sourceSchema));
-        }
-        try (Statement statement = to.createStatement()) {
-            statement.execute("SET search_path TO " + quote(targetSchema));
-        }
+        setSearchPath(from, sourceSchema);
+        setSearchPath(to, targetSchema);
         Map<String, Integer> copied = new LinkedHashMap<>();
         copied.put("users", copyUsers(from, to));
         copied.put("profiles", copyProfiles(from, to));
@@ -516,10 +512,10 @@ public class IamDatasourceProvisioner {
             DriverManager.setLoginTimeout(8);
             try (Connection connection = DriverManager.getConnection(url, properties)) {
                 connection.setAutoCommit(true);
+                createSchemaIfNotExists(connection, schema);
+                setSearchPath(connection, schema);
                 try (Statement statement = connection.createStatement()) {
                     statement.setQueryTimeout(8);
-                    statement.execute("CREATE SCHEMA IF NOT EXISTS " + quote(schema));
-                    statement.execute("SET search_path TO " + quote(schema));
                     for (String ddl : DDL) {
                         statement.execute(ddl);
                     }
@@ -566,9 +562,18 @@ public class IamDatasourceProvisioner {
 
     private String jdbcUrl(String engine, Node node) {
         String host = require(node.host(), "主机");
+        if (!host.matches("[a-zA-Z0-9._:\\[\\]-]{1,255}")) {
+            throw new IllegalArgumentException("主机地址不合法");
+        }
         String database = require(node.databaseName(), "库名");
+        if (!database.matches("[a-zA-Z0-9_.-]{1,128}")) {
+            throw new IllegalArgumentException("数据库名称不合法");
+        }
         int port = node.port() == null || node.port() <= 0
                 ? ("KINGBASE".equals(engine) ? 54321 : 5432) : node.port();
+        if (port > 65535) {
+            throw new IllegalArgumentException("端口号不合法");
+        }
         return ("KINGBASE".equals(engine) ? "jdbc:kingbase8://" : "jdbc:postgresql://")
                 + host + ":" + port + "/" + database;
     }
@@ -582,8 +587,27 @@ public class IamDatasourceProvisioner {
         return value;
     }
 
-    private String quote(String identifier) {
-        return "\"" + identifier.replace("\"", "\"\"") + "\"";
+    private void createSchemaIfNotExists(Connection connection, String schema) throws Exception {
+        try (PreparedStatement setCfg = connection.prepareStatement(
+                "SELECT set_config('lqedu.provision_schema', ?, false)")) {
+            setCfg.setQueryTimeout(8);
+            setCfg.setString(1, schema);
+            setCfg.execute();
+        }
+        try (Statement statement = connection.createStatement()) {
+            statement.setQueryTimeout(8);
+            statement.execute("DO $$ BEGIN EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I', "
+                    + "current_setting('lqedu.provision_schema')); END $$;");
+        }
+    }
+
+    private void setSearchPath(Connection connection, String schema) throws Exception {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT set_config('search_path', format('%I', ?), false)")) {
+            statement.setQueryTimeout(8);
+            statement.setString(1, schema);
+            statement.execute();
+        }
     }
 
     private String require(String value, String label) {

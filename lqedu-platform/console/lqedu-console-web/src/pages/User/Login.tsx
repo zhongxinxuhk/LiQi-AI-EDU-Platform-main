@@ -2,7 +2,7 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { history, useModel } from '@umijs/max';
 import { message } from 'antd';
-import { sm2 } from 'sm-crypto';
+import { sm2 } from 'sm-crypto-v2';
 import { useEffect, useState } from 'react';
 import { SYSTEM_INFO } from '@/constants/system';
 import { fetchPublicKey, login, setToken } from '@/services/auth';
@@ -35,7 +35,7 @@ export default function Login() {
   const handleFinish = async (values: LoginValues) => {
     try {
       const publicKey = await fetchPublicKey();
-      // sm-crypto 返回 C1C3C2（不含未压缩点前缀 04），补齐后与 BC SM2Engine 对齐
+      // sm-crypto-v2 返回 C1C3C2（不含未压缩点前缀 04），补齐后与 BC SM2Engine 对齐
       const cipher = `04${sm2.doEncrypt(values.password, publicKey, 1)}`;
       const result = await login(values.username, cipher);
       setToken(result.token);

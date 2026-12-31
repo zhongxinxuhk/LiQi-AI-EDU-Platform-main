@@ -81,6 +81,6 @@ IDEA：运行配置 `lqedu-console-web (dev)`（npm 类型，支持 Debug）。
 | Ant Design | 基础组件库 | https://github.com/ant-design/ant-design |
 | Ant Design Icons | 图标 | https://github.com/ant-design/ant-design-icons |
 | React / React DOM | UI 运行时 | https://github.com/facebook/react |
-| sm-crypto | 登录口令 SM2 加密 | https://github.com/JuneAndGreen/sm-crypto |
+| sm-crypto-v2 | 登录口令 SM2 加密 | https://github.com/Cubelrti/sm-crypto-v2 |
 
 `TypeScript` 与 `@types/*` 仅用于开发和构建，未在上表逐项展开。
