@@ -1,0 +1,315 @@
+name: forge-ai-lab
+
+x-tracing-env: &tracing-env
+  LQEDU_TRACING_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+  TZ: Asia/Shanghai
+
+services:
+  # ==================== 1. 基础设施层 ====================
+  postgres:
+    image: postgres:17-alpine
+    container_name: lqedu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${LQEDU_PG_DB:-lqedu}
+      POSTGRES_USER: ${LQEDU_PG_USER:-lqedu}
+      POSTGRES_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LQEDU_PG_USER:-lqedu}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [lqedu-net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: lqedu-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks: [lqedu-net]
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: lqedu-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${LQEDU_MQ_USER:-lqedu}
+      RABBITMQ_DEFAULT_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks: [lqedu-net]
+
+  minio:
+    image: minio/minio:latest
+    container_name: lqedu-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${LQEDU_S3_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${LQEDU_S3_PASS:-change-me-in-prod}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks: [lqedu-net]
+
+  tempo:
+    image: grafana/tempo:latest
+    container_name: lqedu-tempo
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/tmp/tempo
+    ports:
+      - "3200:3200"
+      - "4318:4318"
+    networks: [lqedu-net]
+
+  # ==================== 2. 基座控制面 ====================
+  console-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/console/lqedu-console-api/target/lqedu-console-api-0.1.0-exec.jar
+        SERVICE_PORT: 8099
+    container_name: lqedu-console-api
+    restart: unless-stopped
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8099
+      LQEDU_SYS_DB_PATH: /data/lqedu-console-sys.db
+      LQEDU_CONSOLE_MASTER_KEY: ${LQEDU_CONSOLE_MASTER_KEY:-replace-with-32-byte-prod-master-key!}
+    ports:
+      - "8099:8099"
+    volumes:
+      - console_data:/data
+    networks: [lqedu-net]
+
+  console-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.console-web
+    container_name: lqedu-console-web
+    restart: unless-stopped
+    depends_on:
+      - console-api
+    ports:
+      - "8088:8088"
+    networks: [lqedu-net]
+
+  # ==================== 3. 核心业务微服务 ====================
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/lqedu-gateway/target/lqedu-gateway-0.1.0-exec.jar
+        SERVICE_PORT: 8080
+    container_name: lqedu-gateway
+    restart: unless-stopped
+    depends_on:
+      - iam
+      - academic
+      - lab
+      - audit
+      - scheduler
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8080
+      LQEDU_IAM_BASE_URL: http://iam:8081
+      LQEDU_ACADEMIC_BASE_URL: http://academic:8082
+      LQEDU_LAB_BASE_URL: http://lab:8083
+      LQEDU_AUDIT_BASE_URL: http://audit:8084
+      LQEDU_SCHEDULER_BASE_URL: http://scheduler:8090
+      LQEDU_PROVISIONER_BASE_URL: http://provisioner:8091
+    ports:
+      - "8080:8080"
+    networks: [lqedu-net]
+
+  iam:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-iam/target/lqedu-iam-0.1.0-exec.jar
+        SERVICE_PORT: 8081
+    container_name: lqedu-iam
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      SPRING_DATASOURCE_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      SPRING_DATASOURCE_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+    ports:
+      - "8081:8081"
+    networks: [lqedu-net]
+
+  academic:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-academic/target/lqedu-academic-0.1.0-exec.jar
+        SERVICE_PORT: 8082
+    container_name: lqedu-academic
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      SPRING_DATASOURCE_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      SPRING_DATASOURCE_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+    ports:
+      - "8082:8082"
+    networks: [lqedu-net]
+
+  lab:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-lab/target/lqedu-lab-0.1.0-exec.jar
+        SERVICE_PORT: 8083
+    container_name: lqedu-lab
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      SPRING_DATASOURCE_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      SPRING_DATASOURCE_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_SCHEDULER_BASE_URL: http://scheduler:8090
+      LQEDU_AUDIT_BASE_URL: http://audit:8084
+    ports:
+      - "8083:8083"
+    networks: [lqedu-net]
+
+  audit:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-audit/target/lqedu-audit-0.1.0-exec.jar
+        SERVICE_PORT: 8084
+    container_name: lqedu-audit
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      SPRING_DATASOURCE_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      SPRING_DATASOURCE_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+    ports:
+      - "8084:8084"
+    networks: [lqedu-net]
+
+  # ==================== 4. 异构算力与容器供给面 ====================
+  scheduler:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/compute/lqedu-scheduler/target/lqedu-scheduler-0.1.0-exec.jar
+        SERVICE_PORT: 8090
+    container_name: lqedu-scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8090
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      SPRING_DATASOURCE_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      SPRING_DATASOURCE_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+    ports:
+      - "8090:8090"
+    networks: [lqedu-net]
+
+  provisioner:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/compute/lqedu-provisioner/target/lqedu-provisioner-0.1.0-exec.jar
+        SERVICE_PORT: 8091
+    container_name: lqedu-provisioner
+    restart: unless-stopped
+    depends_on:
+      - scheduler
+      - node-agent
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 8091
+      LQEDU_SCHEDULER_BASE_URL: http://scheduler:8090
+      LQEDU_NODE_AGENT_BASE_URL: http://node-agent:9100
+    ports:
+      - "8091:8091"
+    networks: [lqedu-net]
+
+  node-agent:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/compute/lqedu-node-agent/target/lqedu-node-agent-0.1.0-exec.jar
+        SERVICE_PORT: 9100
+    container_name: lqedu-node-agent
+    restart: unless-stopped
+    environment:
+      <<: *tracing-env
+      SERVER_PORT: 9100
+    ports:
+      - "9100:9100"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [lqedu-net]
+
+  # ==================== 5. 教学三端前端 ====================
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    container_name: lqedu-frontend
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    ports:
+      - "3000:3000"
+    networks: [lqedu-net]
+
+networks:
+  lqedu-net:
+    driver: bridge
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:
+  tempo_data:
+  console_data:

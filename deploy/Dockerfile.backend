@@ -1,0 +1,27 @@
+# FORGE AI LAB 砺器 · 统一 Java 21 + Spring Boot 4.2.1 + Jetty 12 服务镜像
+# 构建前请先在宿主机执行：mvn -f lqedu-platform/pom.xml package -DskipTests
+# 示例：docker build -f deploy/Dockerfile.backend --build-arg JAR_FILE=lqedu-platform/console/lqedu-console-api/target/lqedu-console-api-0.1.0-exec.jar -t lqedu/console-api:0.1.0 .
+FROM eclipse-temurin:21-jre-alpine
+
+ARG JAR_FILE
+ARG SERVICE_PORT=8080
+
+RUN apk add --no-cache curl tzdata \
+    && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
+    && echo "Asia/Shanghai" > /etc/timezone \
+    && addgroup -S lqedu && adduser -S lqedu -G lqedu \
+    && mkdir -p /app /data && chown -R lqedu:lqedu /app /data
+
+WORKDIR /app
+COPY --chown=lqedu:lqedu ${JAR_FILE} /app/app.jar
+
+USER lqedu
+ENV SERVER_PORT=${SERVICE_PORT}
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8"
+
+EXPOSE ${SERVICE_PORT}
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=4 \
+  CMD curl -fsS "http://127.0.0.1:${SERVER_PORT}/actuator/health" >/dev/null || exit 1
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
