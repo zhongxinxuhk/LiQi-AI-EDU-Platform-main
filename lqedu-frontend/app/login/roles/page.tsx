@@ -18,7 +18,7 @@ export default async function RoleSelectionPage() {
 
   const roles = session.roles.filter(isSelectableRole);
   if (roles.length === 0) {
-    redirect("/login");
+    redirect("/onboarding");
   }
 
   if (roles.length === 1) {
