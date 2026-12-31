@@ -1,9 +1,11 @@
 package cn.sec.hn.lqedu.gateway;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,11 +36,20 @@ public class GatewayRouteGovernanceController {
     }
 
     private final GatewayMvcProperties gatewayProperties;
+    private final GatewayTokenVersionGuard tokenVersionGuard;
     private final Set<String> registeredServices = ConcurrentHashMap.newKeySet();
     private final Map<String, Map<String, Object>> publishedRoutes = new ConcurrentHashMap<>();
 
     public GatewayRouteGovernanceController(GatewayMvcProperties gatewayProperties) {
+        this(gatewayProperties, null);
+    }
+
+    @Autowired
+    public GatewayRouteGovernanceController(
+            GatewayMvcProperties gatewayProperties,
+            GatewayTokenVersionGuard tokenVersionGuard) {
         this.gatewayProperties = gatewayProperties;
+        this.tokenVersionGuard = tokenVersionGuard;
         registeredServices.addAll(List.of(
                 "iam", "academic", "lab", "audit",
                 "scheduler", "provisioner", "node-agent", "console-api"));
@@ -95,5 +106,16 @@ public class GatewayRouteGovernanceController {
         route.put("publishedAt", Instant.now().toString());
         publishedRoutes.put(routeId, route);
         return ResponseEntity.status(HttpStatus.CREATED).body(route);
+    }
+
+    /**
+     * 供 IAM 在账号冻结或角色提权后主动触发网关令牌缓存失效，实现毫秒级踢下线。
+     */
+    @PostMapping("/token-version/evict/{userId}")
+    public ResponseEntity<Map<String, Object>> evictTokenVersion(@PathVariable String userId) {
+        if (tokenVersionGuard != null) {
+            tokenVersionGuard.evict(userId);
+        }
+        return ResponseEntity.ok(Map.of("evicted", true, "userId", userId));
     }
 }

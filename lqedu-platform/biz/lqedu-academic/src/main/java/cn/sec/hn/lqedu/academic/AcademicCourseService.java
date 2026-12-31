@@ -226,6 +226,14 @@ public class AcademicCourseService {
         return repository.listClassesByStudent(studentId);
     }
 
+    public boolean canStudentAccessCourse(UUID studentId, String courseCode) {
+        String code = clean(courseCode);
+        if (studentId == null || code == null) {
+            return false;
+        }
+        return repository.canStudentAccessCourse(studentId, code);
+    }
+
     private AcademicCourseRepository.CourseRow ensureCourseExists(UUID courseId) {
         return repository.findCourseById(courseId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "课程不存在。"));

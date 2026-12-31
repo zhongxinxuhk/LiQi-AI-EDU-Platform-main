@@ -134,6 +134,11 @@ services:
       LQEDU_AUDIT_BASE_URL: http://audit:8084
       LQEDU_SCHEDULER_BASE_URL: http://scheduler:8090
       LQEDU_PROVISIONER_BASE_URL: http://provisioner:8091
+      LQEDU_GATEWAY_RATE_LIMIT_REDIS_ENABLED: "true"
+      LQEDU_GATEWAY_RATE_LIMIT_REDIS_HOST: redis
+      LQEDU_GATEWAY_RATE_LIMIT_REDIS_PORT: "6379"
+      LQEDU_GATEWAY_AUTH_TOKEN_VERSION_CHECK: "true"
+      LQEDU_REGISTRY_CONSOLE_URL: http://console-api:8099
     ports:
       - "8080:8080"
     networks: [lqedu-net]
@@ -202,6 +207,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
       LQEDU_SCHEDULER_BASE_URL: http://scheduler:8090
       LQEDU_AUDIT_BASE_URL: http://audit:8084
+      LQEDU_ACADEMIC_BASE_URL: http://academic:8082
+      LQEDU_LAB_ENFORCE_ENROLLMENT: "true"
+      LQEDU_LAB_EVALUATOR_MODE: SUBPROCESS
+      LQEDU_REGISTRY_CONSOLE_URL: http://console-api:8099
     ports:
       - "8083:8083"
     networks: [lqedu-net]
@@ -247,6 +256,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
       SPRING_DATASOURCE_USERNAME: ${LQEDU_PG_USER:-lqedu}
       SPRING_DATASOURCE_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_SCHEDULER_OUTBOX_MODE: RABBITMQ_HTTP
+      LQEDU_SCHEDULER_OUTBOX_RABBITMQ_HTTP_URL: http://rabbitmq:15672
+      LQEDU_SCHEDULER_OUTBOX_RABBITMQ_USERNAME: ${LQEDU_MQ_USER:-lqedu}
+      LQEDU_SCHEDULER_OUTBOX_RABBITMQ_PASSWORD: ${LQEDU_MQ_PASS:-change-me-in-prod}
+      LQEDU_REGISTRY_CONSOLE_URL: http://console-api:8099
     ports:
       - "8090:8090"
     networks: [lqedu-net]
@@ -284,6 +298,9 @@ services:
     environment:
       <<: *tracing-env
       SERVER_PORT: 9100
+      LQEDU_NODE_AGENT_RUNTIME_MODE: DOCKER
+      LQEDU_NODE_AGENT_GPU_PROBE_ENABLED: "true"
+      LQEDU_REGISTRY_CONSOLE_URL: http://console-api:8099
     ports:
       - "9100:9100"
     volumes:

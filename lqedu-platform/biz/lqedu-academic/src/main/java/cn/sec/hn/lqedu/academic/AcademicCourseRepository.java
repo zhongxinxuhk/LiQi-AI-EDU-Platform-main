@@ -346,6 +346,20 @@ public class AcademicCourseRepository {
         }, studentId);
     }
 
+    public boolean canStudentAccessCourse(UUID studentId, String courseCode) {
+        Long count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                  FROM edu_class_student cs
+                  JOIN edu_course_class cc ON cc.class_id = cs.class_id
+                  JOIN edu_course c ON c.id = cc.course_id
+                 WHERE cs.student_id = ?
+                   AND cs.status = 'ACTIVE'
+                   AND lower(c.code) = lower(?)
+                   AND c.status <> 'ARCHIVED'
+                """, Long.class, studentId, courseCode);
+        return count != null && count > 0;
+    }
+
     private String buildCourseWhere(String q, String semester, String status, UUID teacherId, List<Object> args) {
         List<String> clauses = new ArrayList<>();
         if (q != null && !q.isBlank()) {

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -113,5 +114,14 @@ public class AcademicCourseController {
     @GetMapping("/students/{studentId}/classes")
     public List<AcademicCourseRepository.StudentClassSummary> listStudentClasses(@PathVariable UUID studentId) {
         return courseService.listStudentClasses(studentId);
+    }
+
+    @GetMapping("/students/{studentId}/can-access-course")
+    public Map<String, Object> canStudentAccessCourse(
+            @PathVariable UUID studentId,
+            @RequestParam String courseCode
+    ) {
+        boolean authorized = courseService.canStudentAccessCourse(studentId, courseCode);
+        return Map.of("studentId", studentId, "courseCode", courseCode, "authorized", authorized);
     }
 }

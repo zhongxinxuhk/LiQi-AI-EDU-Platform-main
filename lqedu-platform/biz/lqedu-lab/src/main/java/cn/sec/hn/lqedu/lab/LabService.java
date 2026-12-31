@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.lab;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,11 +77,26 @@ public class LabService {
     private final LabRepository repo;
     private final LabSchedulerClient scheduler;
     private final LabAuditClient audit;
+    private final LabSandboxEvaluator sandboxEvaluator;
+    private final LabAcademicClient academicClient;
 
     public LabService(LabRepository repo, LabSchedulerClient scheduler, LabAuditClient audit) {
+        this(repo, scheduler, audit, new LabSandboxEvaluator("SUBPROCESS", "docker", "python:3.12-alpine", "python3", 8L), null);
+    }
+
+    @Autowired
+    public LabService(
+            LabRepository repo,
+            LabSchedulerClient scheduler,
+            LabAuditClient audit,
+            LabSandboxEvaluator sandboxEvaluator,
+            LabAcademicClient academicClient
+    ) {
         this.repo = repo;
         this.scheduler = scheduler;
         this.audit = audit;
+        this.sandboxEvaluator = sandboxEvaluator;
+        this.academicClient = academicClient;
     }
 
     // ==================== 实验模板与用例 ====================
@@ -201,6 +217,9 @@ public class LabService {
         if (req == null || req.userId() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "用户编号（userId）不能为空。");
         }
+        if (academicClient != null) {
+            academicClient.assertStudentCanAccessCourse(req.userId(), template.courseCode());
+        }
         int priority = bounded(req.priority(), 60, 0, 100);
 
         LabSchedulerClient.SubmittedJob job;
@@ -294,7 +313,6 @@ public class LabService {
             throw new ApiException(HttpStatus.CONFLICT, "尚未提交实验代码，无法执行自动评测。");
         }
         List<LabRepository.LabTestCase> cases = repo.listCases(submission.templateId());
-        String lowerCode = code.toLowerCase(Locale.ROOT);
         List<CaseResult> results = new ArrayList<>();
         int score = 0;
         int maxScore = 0;
@@ -307,7 +325,8 @@ public class LabService {
         } else {
             for (LabRepository.LabTestCase c : cases) {
                 maxScore += c.weight();
-                boolean passed = lowerCode.contains(c.expectedKeyword().toLowerCase(Locale.ROOT));
+                LabSandboxEvaluator.ExecutionOutcome outcome = sandboxEvaluator.evaluateCase(code, c.expectedKeyword());
+                boolean passed = outcome.passed();
                 if (passed) {
                     score += c.weight();
                     passedCount++;

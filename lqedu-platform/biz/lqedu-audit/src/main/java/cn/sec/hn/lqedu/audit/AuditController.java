@@ -29,26 +29,43 @@ public class AuditController {
     public AuditLogPageResponse listLogs(
             @RequestParam(required = false) AuditEventType type,
             @RequestParam(required = false) UUID actorUserId,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestHeader(name = "X-LQEdu-Org-Id", required = false) UUID headerOrgId,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize
     ) {
-        return auditLogService.list(type, actorUserId, q, page, pageSize);
+        UUID effectiveOrgId = organizationId != null ? organizationId : headerOrgId;
+        return effectiveOrgId == null
+                ? auditLogService.list(type, actorUserId, q, page, pageSize)
+                : auditLogService.list(type, actorUserId, effectiveOrgId, q, page, pageSize);
     }
 
     @GetMapping("/stats")
-    public Map<String, Object> stats(@RequestParam(defaultValue = "500") int sampleSize) {
-        return auditLogService.summarize(sampleSize);
+    public Map<String, Object> stats(
+            @RequestParam(required = false) UUID organizationId,
+            @RequestHeader(name = "X-LQEdu-Org-Id", required = false) UUID headerOrgId,
+            @RequestParam(defaultValue = "500") int sampleSize
+    ) {
+        UUID effectiveOrgId = organizationId != null ? organizationId : headerOrgId;
+        return effectiveOrgId == null
+                ? auditLogService.summarize(sampleSize)
+                : auditLogService.summarize(effectiveOrgId, sampleSize);
     }
 
     @GetMapping(value = "/logs/export", produces = "text/csv;charset=UTF-8")
     public ResponseEntity<byte[]> exportCsv(
             @RequestParam(required = false) AuditEventType type,
             @RequestParam(required = false) UUID actorUserId,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestHeader(name = "X-LQEdu-Org-Id", required = false) UUID headerOrgId,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "500") int limit
     ) {
-        String csv = auditLogService.exportCsv(type, actorUserId, q, limit);
+        UUID effectiveOrgId = organizationId != null ? organizationId : headerOrgId;
+        String csv = effectiveOrgId == null
+                ? auditLogService.exportCsv(type, actorUserId, q, limit)
+                : auditLogService.exportCsv(type, actorUserId, effectiveOrgId, q, limit);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"lqedu-audit-logs.csv\"")
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))

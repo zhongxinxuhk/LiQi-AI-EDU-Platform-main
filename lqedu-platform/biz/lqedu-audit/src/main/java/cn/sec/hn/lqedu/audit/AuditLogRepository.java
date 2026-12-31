@@ -42,8 +42,12 @@ public class AuditLogRepository {
     }
 
     public List<AuditLogRecord> list(AuditEventType eventType, UUID actorUserId, String query, int limit, int offset) {
+        return list(eventType, actorUserId, null, query, limit, offset);
+    }
+
+    public List<AuditLogRecord> list(AuditEventType eventType, UUID actorUserId, UUID organizationId, String query, int limit, int offset) {
         ArrayList<Object> args = new ArrayList<>();
-        String where = buildWhere(eventType, actorUserId, query, args);
+        String where = buildWhere(eventType, actorUserId, organizationId, query, args);
         args.add(limit);
         args.add(offset);
         return jdbcTemplate.query("""
@@ -60,8 +64,12 @@ public class AuditLogRepository {
     }
 
     public long count(AuditEventType eventType, UUID actorUserId, String query) {
+        return count(eventType, actorUserId, null, query);
+    }
+
+    public long count(AuditEventType eventType, UUID actorUserId, UUID organizationId, String query) {
         ArrayList<Object> args = new ArrayList<>();
-        String where = buildWhere(eventType, actorUserId, query, args);
+        String where = buildWhere(eventType, actorUserId, organizationId, query, args);
         Long total = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                   FROM audit_log l
@@ -70,7 +78,7 @@ public class AuditLogRepository {
         return total == null ? 0 : total;
     }
 
-    private String buildWhere(AuditEventType eventType, UUID actorUserId, String query, ArrayList<Object> args) {
+    private String buildWhere(AuditEventType eventType, UUID actorUserId, UUID organizationId, String query, ArrayList<Object> args) {
         ArrayList<String> clauses = new ArrayList<>();
         if (eventType != null) {
             clauses.add("l.event_type = ?");
@@ -79,6 +87,10 @@ public class AuditLogRepository {
         if (actorUserId != null) {
             clauses.add("l.actor_user_id = ?");
             args.add(actorUserId);
+        }
+        if (organizationId != null) {
+            clauses.add("l.organization_id = ?");
+            args.add(organizationId);
         }
         if (query != null && !query.isBlank()) {
             clauses.add("""

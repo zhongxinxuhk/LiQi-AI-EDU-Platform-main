@@ -2,6 +2,8 @@ package cn.sec.hn.lqedu.nodeagent;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -187,6 +189,76 @@ public class NodeWorkloadManager {
         return all.size() <= limit ? all : all.subList(all.size() - limit, all.size());
     }
 
+    /**
+     * Agent 启动后自动扫描宿主机存活的受管容器并重新纳入内存追踪，避免进程重启丢失句柄。
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void reconcileOnStartup() {
+        if ("DOCKER".equals(runtimeMode)) {
+            reconcileRunningContainers();
+        }
+    }
+
+    public int reconcileRunningContainers() {
+        if (!"DOCKER".equals(runtimeMode)) {
+            return 0;
+        }
+        try {
+            String out = exec(List.of(
+                    dockerCommand, "ps",
+                    "--filter", "label=lqedu.managed=true",
+                    "--format", "{{.ID}}|{{.Image}}|{{.Label \"lqedu.attempt-id\"}}|{{.Label \"lqedu.job-id\"}}|{{.Label \"lqedu.lab-id\"}}"
+            ), 10);
+            return adoptReconciledLines(out);
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
+    }
+
+    int adoptReconciledLines(String dockerPsOutput) {
+        if (dockerPsOutput == null || dockerPsOutput.isBlank()) {
+            return 0;
+        }
+        int adopted = 0;
+        Instant now = Instant.now();
+        for (String rawLine : dockerPsOutput.lines().toList()) {
+            String line = rawLine.trim();
+            if (line.isEmpty()) continue;
+            String[] parts = line.split("\\|", -1);
+            if (parts.length < 5 || parts[2].isBlank()) continue;
+            try {
+                String containerId = parts[0].trim();
+                String image = parts[1].trim();
+                UUID attemptId = UUID.fromString(parts[2].trim());
+                UUID jobId = parts[3].isBlank() ? null : UUID.fromString(parts[3].trim());
+                String labId = parts[4].trim();
+                if (workloads.containsKey(attemptId)) {
+                    continue;
+                }
+                int port = "DOCKER".equals(runtimeMode) ? safeResolveDockerPort(containerId) : 0;
+                String basePath = "/api/workspaces/" + attemptId + "/jupyter";
+                workloads.put(attemptId, new WorkloadRecord(
+                        attemptId, jobId, labId, image, containerId, advertiseHost, port,
+                        "http://" + advertiseHost + ":" + port + basePath + "/lab",
+                        "RUNNING", "DOCKER", now, now
+                ));
+                appendLog(attemptId, "[RECONCILE] 重新接管存活容器 containerId=" + containerId);
+                adopted++;
+            } catch (IllegalArgumentException ignored) {
+                // skip malformed label rows
+            }
+        }
+        return adopted;
+    }
+
+    private int safeResolveDockerPort(String containerId) {
+        try {
+            return resolveDockerPort(containerId);
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
+    }
+
     private void appendLog(UUID attemptId, String line) {
         Deque<String> queue = logs.computeIfAbsent(attemptId, ignored -> new ConcurrentLinkedDeque<>());
         queue.addLast(Instant.now() + " " + line);
@@ -200,6 +272,10 @@ public class NodeWorkloadManager {
         List<String> args = List.of(
                 dockerCommand, "run", "-d", "--rm",
                 "--name", name,
+                "--label", "lqedu.managed=true",
+                "--label", "lqedu.attempt-id=" + command.attemptId(),
+                "--label", "lqedu.job-id=" + (command.jobId() == null ? "" : command.jobId()),
+                "--label", "lqedu.lab-id=" + (command.labId() == null ? "" : command.labId()),
                 "-p", "127.0.0.1::8888",
                 "--cpus", String.valueOf(Math.max(1, command.cpuCores())),
                 "--memory", Math.max(512, command.memoryMb()) + "m",

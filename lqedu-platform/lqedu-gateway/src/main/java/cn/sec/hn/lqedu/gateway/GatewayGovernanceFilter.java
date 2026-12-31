@@ -52,6 +52,7 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
     private final boolean authEnforce;
     private final byte[] jwtSecret;
     private final GatewayTokenVersionGuard tokenVersionGuard;
+    private final GatewayRateLimiter rateLimiter;
     private final Map<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
     public GatewayGovernanceFilter(
@@ -59,7 +60,16 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
             int requestsPerMinute,
             boolean authEnforce,
             String jwtSecret) {
-        this(rateLimitEnabled, requestsPerMinute, authEnforce, jwtSecret, null);
+        this(rateLimitEnabled, requestsPerMinute, authEnforce, jwtSecret, null, null);
+    }
+
+    public GatewayGovernanceFilter(
+            boolean rateLimitEnabled,
+            int requestsPerMinute,
+            boolean authEnforce,
+            String jwtSecret,
+            GatewayTokenVersionGuard tokenVersionGuard) {
+        this(rateLimitEnabled, requestsPerMinute, authEnforce, jwtSecret, tokenVersionGuard, null);
     }
 
     @Autowired
@@ -68,12 +78,14 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
             @Value("${lqedu.gateway.rate-limit.requests-per-minute:600}") int requestsPerMinute,
             @Value("${lqedu.gateway.auth.enforce:false}") boolean authEnforce,
             @Value("${lqedu.gateway.auth.jwt-secret:lqedu-gateway-dev-jwt-secret-change-in-prod}") String jwtSecret,
-            GatewayTokenVersionGuard tokenVersionGuard) {
+            GatewayTokenVersionGuard tokenVersionGuard,
+            GatewayRateLimiter rateLimiter) {
         this.rateLimitEnabled = rateLimitEnabled;
         this.requestsPerMinute = Math.max(1, requestsPerMinute);
         this.authEnforce = authEnforce;
         this.jwtSecret = jwtSecret.getBytes(StandardCharsets.UTF_8);
         this.tokenVersionGuard = tokenVersionGuard;
+        this.rateLimiter = rateLimiter;
     }
 
     @Override
@@ -183,6 +195,9 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
     }
 
     private boolean tryAcquire(String key) {
+        if (rateLimiter != null) {
+            return rateLimiter.tryAcquire(key, requestsPerMinute);
+        }
         long minute = Instant.now().getEpochSecond() / 60;
         WindowCounter counter = counters.compute(key, (k, existing) -> {
             if (existing == null || existing.minute != minute) {

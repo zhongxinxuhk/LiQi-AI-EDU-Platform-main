@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.nodeagent;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -7,6 +8,7 @@ import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 采集本机 CPU/内存与配置的 GPU/镜像信息，形成调度心跳。
@@ -23,7 +25,21 @@ public class NodeResourceSampler {
     private final int usedGpuCount;
     private final String gpuModel;
     private final List<String> imageIds;
+    private final GpuTelemetryProbe gpuProbe;
 
+    public NodeResourceSampler(
+            String nodeId,
+            String poolId,
+            String provider,
+            String status,
+            int totalGpuCount,
+            int usedGpuCount,
+            String gpuModel,
+            String imageIds) {
+        this(nodeId, poolId, provider, status, totalGpuCount, usedGpuCount, gpuModel, imageIds, null);
+    }
+
+    @Autowired
     public NodeResourceSampler(
             @Value("${lqedu.node-agent.node-id:}") String nodeId,
             @Value("${lqedu.node-agent.pool-id:default}") String poolId,
@@ -32,7 +48,8 @@ public class NodeResourceSampler {
             @Value("${lqedu.node-agent.total-gpu-count:0}") int totalGpuCount,
             @Value("${lqedu.node-agent.used-gpu-count:0}") int usedGpuCount,
             @Value("${lqedu.node-agent.gpu-model:}") String gpuModel,
-            @Value("${lqedu.node-agent.image-ids:}") String imageIds) {
+            @Value("${lqedu.node-agent.image-ids:}") String imageIds,
+            GpuTelemetryProbe gpuProbe) {
         this.hostname = hostname();
         this.nodeId = nodeId == null || nodeId.isBlank() ? this.hostname : nodeId.trim();
         this.poolId = poolId;
@@ -42,6 +59,7 @@ public class NodeResourceSampler {
         this.usedGpuCount = usedGpuCount;
         this.gpuModel = gpuModel;
         this.imageIds = parseImages(imageIds);
+        this.gpuProbe = gpuProbe;
     }
 
     public NodeHeartbeatRequest sample() {
@@ -66,10 +84,15 @@ public class NodeResourceSampler {
             }
         }
 
+        Optional<GpuTelemetryProbe.GpuSnapshot> liveGpu = gpuProbe == null ? Optional.empty() : gpuProbe.probe();
+        int effectiveTotalGpu = liveGpu.map(GpuTelemetryProbe.GpuSnapshot::totalGpus).orElse(totalGpuCount);
+        int effectiveUsedGpu = liveGpu.map(GpuTelemetryProbe.GpuSnapshot::usedGpus).orElse(usedGpuCount);
+        String effectiveGpuModel = liveGpu.map(GpuTelemetryProbe.GpuSnapshot::gpuModel).orElse(blankToNull(gpuModel));
+
         return new NodeHeartbeatRequest(
                 nodeId, poolId, hostname, provider, status,
                 totalCpu, usedCpu, totalMemoryMb, usedMemoryMb,
-                totalGpuCount, usedGpuCount, blankToNull(gpuModel), imageIds);
+                effectiveTotalGpu, effectiveUsedGpu, effectiveGpuModel, imageIds);
     }
 
     private static List<String> parseImages(String value) {

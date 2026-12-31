@@ -72,4 +72,10 @@ public class NodeAgentController {
     public Map<String, Object> destroy(@PathVariable UUID attemptId) {
         return workloads.destroy(attemptId);
     }
+
+    @PostMapping("/reconcile")
+    public Map<String, Object> reconcile() {
+        int adopted = workloads.reconcileRunningContainers();
+        return Map.of("adopted", adopted, "totalTracked", workloads.list().size());
+    }
 }

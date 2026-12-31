@@ -5,10 +5,12 @@ import cn.sec.hn.lqedu.common.tracing.TraceContext;
 import cn.sec.hn.lqedu.scheduler.placement.PlacementChoice;
 import cn.sec.hn.lqedu.scheduler.placement.PlacementDecisionView;
 import cn.sec.hn.lqedu.scheduler.placement.PlacementService;
+import cn.sec.hn.lqedu.scheduler.quota.TenantQuotaService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -42,18 +44,33 @@ public class JobQueueService {
     private final PlacementService placement;
     private final ObjectMapper objectMapper;
     private final int defaultLeaseSeconds;
+    private final TenantQuotaService tenantQuotaService;
 
     public JobQueueService(JobRepository jobs, PlacementService placement,
                            ObjectMapper objectMapper,
-                           @Value("${lqedu.scheduler.lease-seconds:60}") int defaultLeaseSeconds) {
+                           int defaultLeaseSeconds) {
+        this(jobs, placement, objectMapper, defaultLeaseSeconds, null);
+    }
+
+    @Autowired
+    public JobQueueService(JobRepository jobs, PlacementService placement,
+                           ObjectMapper objectMapper,
+                           @Value("${lqedu.scheduler.lease-seconds:60}") int defaultLeaseSeconds,
+                           TenantQuotaService tenantQuotaService) {
         this.jobs = jobs;
         this.placement = placement;
         this.objectMapper = objectMapper;
         this.defaultLeaseSeconds = defaultLeaseSeconds;
+        this.tenantQuotaService = tenantQuotaService;
     }
 
     @Transactional
     public SchedJob submit(JobSubmitRequest request) {
+        return submit(request, null);
+    }
+
+    @Transactional
+    public SchedJob submit(JobSubmitRequest request, UUID organizationId) {
         if (request == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "作业请求不能为空。");
         }
@@ -73,6 +90,9 @@ public class JobQueueService {
         if (request.deadline() != null && !request.deadline().isAfter(now)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "截止时间必须晚于当前时间。");
         }
+        if (tenantQuotaService != null && organizationId != null) {
+            tenantQuotaService.enforceBeforeSubmit(organizationId, cpuCores, gpuCount);
+        }
 
         UUID id = UUID.randomUUID();
         SchedJob submitted = new SchedJob(
@@ -82,6 +102,9 @@ public class JobQueueService {
                 TraceContext.currentTraceparent(),
                 now, now, null, null, null, null, 0);
         jobs.insert(submitted);
+        if (tenantQuotaService != null && organizationId != null) {
+            tenantQuotaService.bindJobOrganization(id, organizationId);
+        }
         jobs.recordEvent(id, null, JobStatus.SUBMITTED, "user:" + userId, "提交作业", now);
         jobs.appendOutbox(id, "job.submitted", submittedPayload(submitted), now);
 

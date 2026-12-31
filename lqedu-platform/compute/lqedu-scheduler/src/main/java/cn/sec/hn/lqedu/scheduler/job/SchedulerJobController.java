@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,8 +30,10 @@ public class SchedulerJobController {
     }
 
     @PostMapping("/jobs")
-    public ResponseEntity<SchedJob> submit(@RequestBody JobSubmitRequest request) {
-        SchedJob job = queue.submit(request);
+    public ResponseEntity<SchedJob> submit(
+            @RequestBody JobSubmitRequest request,
+            @RequestHeader(name = "X-LQEdu-Org-Id", required = false) UUID organizationId) {
+        SchedJob job = queue.submit(request, organizationId);
         return ResponseEntity.accepted()
                 .location(URI.create("/api/scheduler/jobs/" + job.id()))
                 .body(job);

@@ -119,23 +119,40 @@ public class AuditLogService {
     }
 
     public AuditLogPageResponse list(AuditEventType eventType, UUID actorUserId, String query, int page, int pageSize) {
+        return list(eventType, actorUserId, null, query, page, pageSize);
+    }
+
+    public AuditLogPageResponse list(AuditEventType eventType, UUID actorUserId, UUID organizationId, String query, int page, int pageSize) {
         int normalizedPage = Math.max(page, 1);
         int normalizedPageSize = Math.min(Math.max(pageSize, 10), 100);
         int offset = (normalizedPage - 1) * normalizedPageSize;
-        List<AuditLogResponse> items = repository.list(eventType, actorUserId, clean(query), normalizedPageSize, offset)
+        List<AuditLogResponse> items = (organizationId == null
+                ? repository.list(eventType, actorUserId, clean(query), normalizedPageSize, offset)
+                : repository.list(eventType, actorUserId, organizationId, clean(query), normalizedPageSize, offset))
                 .stream()
                 .map(this::toResponse)
                 .toList();
-        long total = repository.count(eventType, actorUserId, clean(query));
+        long total = organizationId == null
+                ? repository.count(eventType, actorUserId, clean(query))
+                : repository.count(eventType, actorUserId, organizationId, clean(query));
         return new AuditLogPageResponse(items, total, normalizedPage, normalizedPageSize);
     }
 
     public Map<String, Object> summarize(int limit) {
+        return summarize(null, limit);
+    }
+
+    public Map<String, Object> summarize(UUID organizationId, int limit) {
         int sampleSize = Math.min(Math.max(limit, 50), 1000);
-        List<AuditLogResponse> items = repository.list(null, null, null, sampleSize, 0).stream()
+        List<AuditLogResponse> items = (organizationId == null
+                ? repository.list(null, null, null, sampleSize, 0)
+                : repository.list(null, null, organizationId, null, sampleSize, 0))
+                .stream()
                 .map(this::toResponse)
                 .toList();
-        long totalAll = repository.count(null, null, null);
+        long totalAll = organizationId == null
+                ? repository.count(null, null, null)
+                : repository.count(null, null, organizationId, null);
         long successCount = items.stream().filter(AuditLogResponse::success).count();
         long failureCount = items.size() - successCount;
         long loginFailures = items.stream()
@@ -157,8 +174,15 @@ public class AuditLogService {
     }
 
     public String exportCsv(AuditEventType eventType, UUID actorUserId, String query, int limit) {
+        return exportCsv(eventType, actorUserId, null, query, limit);
+    }
+
+    public String exportCsv(AuditEventType eventType, UUID actorUserId, UUID organizationId, String query, int limit) {
         int safeLimit = Math.min(Math.max(limit, 1), 1000);
-        List<AuditLogResponse> items = repository.list(eventType, actorUserId, clean(query), safeLimit, 0).stream()
+        List<AuditLogResponse> items = (organizationId == null
+                ? repository.list(eventType, actorUserId, clean(query), safeLimit, 0)
+                : repository.list(eventType, actorUserId, organizationId, clean(query), safeLimit, 0))
+                .stream()
                 .map(this::toResponse)
                 .toList();
         StringBuilder sb = new StringBuilder("\uFEFF");
