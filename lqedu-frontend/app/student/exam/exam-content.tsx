@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "@/lib/navigation";
 import { useTranslations } from "@/lib/static-translations";
 import {
   ClipboardCheck,
@@ -9,6 +11,7 @@ import {
   Calendar,
   Award,
   ArrowRight,
+  RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,71 +19,42 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-/* ── 类型定义 ── */
 type ExamStatus = "upcoming" | "inProgress" | "completed" | "grading";
 
-interface Exam {
+interface ExamItem {
   id: string;
+  templateId: string;
   name: string;
+  courseCode: string;
   duration: number;
   totalScore: number;
   status: ExamStatus;
   date?: string;
-  score?: number;
+  score?: number | null;
+  feedback?: string | null;
 }
 
-/* ── 模拟考试数据 ── */
-const EXAMS: Exam[] = [
-  {
-    id: "1",
-    name: "深度学习期末考试",
-    duration: 120,
-    totalScore: 100,
-    status: "upcoming",
-    date: "2026-07-05",
-  },
-  {
-    id: "2",
-    name: "Python 编程测验",
-    duration: 60,
-    totalScore: 50,
-    status: "inProgress",
-    date: "2026-06-27",
-  },
-  {
-    id: "3",
-    name: "机器学习期中考试",
-    duration: 90,
-    totalScore: 100,
-    status: "completed",
-    score: 87,
-  },
-  {
-    id: "4",
-    name: "大模型应用开发报告",
-    duration: 180,
-    totalScore: 100,
-    status: "completed",
-    score: 92,
-  },
-  {
-    id: "5",
-    name: "计算机视觉实验考核",
-    duration: 90,
-    totalScore: 50,
-    status: "upcoming",
-    date: "2026-07-10",
-  },
-  {
-    id: "6",
-    name: "NLP 综合实训评估",
-    duration: 120,
-    totalScore: 100,
-    status: "grading",
-  },
-];
+interface LabTemplateDto {
+  id: string;
+  title: string;
+  courseCode: string;
+  ttlMinutes: number;
+}
 
-/* ── 筛选项配置 ── */
+interface LabSubmissionDto {
+  id: string;
+  templateId: string;
+  templateTitle: string;
+  courseCode: string;
+  status: string;
+  score: number | null;
+  maxScore: number;
+  feedback: string | null;
+  submittedAt: string | null;
+  evaluatedAt: string | null;
+  createdAt: string;
+}
+
 const FILTERS: { key: string; status: ExamStatus | "all" }[] = [
   { key: "exam.filter.all", status: "all" },
   { key: "exam.filter.upcoming", status: "upcoming" },
@@ -88,15 +62,11 @@ const FILTERS: { key: string; status: ExamStatus | "all" }[] = [
   { key: "exam.filter.completed", status: "completed" },
 ];
 
-/* ── 状态 → Badge 样式映射 ── */
 const STATUS_STYLE: Record<ExamStatus, string> = {
   upcoming: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-  inProgress:
-    "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300",
-  completed:
-    "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  grading:
-    "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  inProgress: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300",
+  completed: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
+  grading: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
 };
 
 const STATUS_LABEL: Record<ExamStatus, string> = {
@@ -106,31 +76,144 @@ const STATUS_LABEL: Record<ExamStatus, string> = {
   grading: "exam.status.grading",
 };
 
-/* ── 主组件 ── */
+function formatDate(iso?: string | null): string | undefined {
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function ExamContent() {
   const t = useTranslations("Student");
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<ExamStatus | "all">("all");
+  const [exams, setExams] = useState<ExamItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [startingId, setStartingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  /* 筛选逻辑 */
-  const filtered = EXAMS.filter((exam) => {
-    const matchSearch = exam.name.toLowerCase().includes(search.toLowerCase());
-    const matchFilter =
-      activeFilter === "all" || exam.status === activeFilter;
-    return matchSearch && matchFilter;
-  });
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  /* 统计卡片 */
-  const stats = {
-    total: EXAMS.length,
-    upcoming: EXAMS.filter((e) => e.status === "upcoming").length,
-    inProgress: EXAMS.filter((e) => e.status === "inProgress").length,
-    completed: EXAMS.filter((e) => e.status === "completed").length,
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/dashboard/student", { cache: "no-store" });
+        if (!res.ok) {
+          if (active) setError(`加载实训考核数据失败 (${res.status})`);
+          return;
+        }
+        const payload = (await res.json()) as {
+          templates?: LabTemplateDto[];
+          submissions?: LabSubmissionDto[];
+        };
+
+        const templates = payload.templates ?? [];
+        const submissions = payload.submissions ?? [];
+        const latestByTemplate = new Map<string, LabSubmissionDto>();
+
+        for (const sub of submissions) {
+          const existing = latestByTemplate.get(sub.templateId);
+          if (!existing || new Date(sub.createdAt).getTime() > new Date(existing.createdAt).getTime()) {
+            latestByTemplate.set(sub.templateId, sub);
+          }
+        }
+
+        const derived: ExamItem[] = templates.map((tpl) => {
+          const sub = latestByTemplate.get(tpl.id);
+          let status: ExamStatus = "upcoming";
+          if (sub) {
+            if (sub.status === "GRADED") status = "completed";
+            else if (sub.status === "SUBMITTED") status = "grading";
+            else status = "inProgress";
+          }
+          return {
+            id: sub ? sub.id : tpl.id,
+            templateId: tpl.id,
+            name: tpl.title,
+            courseCode: tpl.courseCode,
+            duration: tpl.ttlMinutes || 90,
+            totalScore: sub?.maxScore || 100,
+            status,
+            date: formatDate(sub?.evaluatedAt || sub?.submittedAt || sub?.createdAt),
+            score: sub?.score ?? null,
+            feedback: sub?.feedback ?? null,
+          };
+        });
+
+        if (active) {
+          setExams(derived);
+          setError(null);
+        }
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "加载考核列表失败");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [refreshTick]);
+
+  const handleRefresh = () => {
+    setLoading(true);
+    setError(null);
+    setRefreshTick((t) => t + 1);
   };
+
+  const handleStartExam = async (templateId: string) => {
+    setStartingId(templateId);
+    setError(null);
+    try {
+      const res = await fetch(`/api/labs/templates/${encodeURIComponent(templateId)}/start`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(err.message || `初始化考核环境失败 (${res.status})`);
+      }
+      router.push(`/student/lab/${templateId}/workspace`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "进入考核失败");
+    } finally {
+      setStartingId(null);
+    }
+  };
+
+  const filtered = useMemo(
+    () =>
+      exams.filter((exam) => {
+        const q = search.trim().toLowerCase();
+        const matchSearch =
+          !q ||
+          exam.name.toLowerCase().includes(q) ||
+          exam.courseCode.toLowerCase().includes(q);
+        const matchFilter = activeFilter === "all" || exam.status === activeFilter;
+        return matchSearch && matchFilter;
+      }),
+    [exams, search, activeFilter]
+  );
+
+  const stats = useMemo(
+    () => ({
+      total: exams.length,
+      upcoming: exams.filter((e) => e.status === "upcoming").length,
+      inProgress: exams.filter((e) => e.status === "inProgress" || e.status === "grading").length,
+      completed: exams.filter((e) => e.status === "completed").length,
+    }),
+    [exams]
+  );
 
   return (
     <div className="space-y-6">
-      {/* ── 统计概览 ── */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
           { label: t("exam.stats.total"), value: stats.total, color: "text-foreground" },
@@ -141,9 +224,7 @@ export function ExamContent() {
           <Card key={stat.label} size="sm">
             <CardContent className="flex items-center gap-3">
               <div>
-                <p className={cn("text-2xl font-bold", stat.color)}>
-                  {stat.value}
-                </p>
+                <p className={cn("text-2xl font-bold", stat.color)}>{stat.value}</p>
                 <p className="text-xs text-muted-foreground">{stat.label}</p>
               </div>
             </CardContent>
@@ -151,9 +232,13 @@ export function ExamContent() {
         ))}
       </div>
 
-      {/* ── 搜索 + 筛选 ── */}
+      {error && (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* 搜索框 */}
         <div className="relative max-w-sm flex-1">
           <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -164,8 +249,7 @@ export function ExamContent() {
           />
         </div>
 
-        {/* 筛选标签 */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {FILTERS.map((f) => (
             <Button
               key={f.status}
@@ -176,142 +260,135 @@ export function ExamContent() {
               {t(f.key)}
             </Button>
           ))}
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading}>
+            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+          </Button>
         </div>
       </div>
 
-      {/* ── 考试列表 ── */}
-      {filtered.length === 0 ? (
+      {loading ? (
+        <Card>
+          <CardContent className="flex items-center justify-center py-16 text-sm text-muted-foreground">
+            <RefreshCw className="mr-2 size-4 animate-spin" />
+            正在同步在线实训考核任务...
+          </CardContent>
+        </Card>
+      ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
             <ClipboardCheck className="mb-3 size-10 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              {t("exam.empty")}
-            </p>
+            <p className="text-sm text-muted-foreground">{t("exam.empty")}</p>
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((exam) => (
-            <ExamCard key={exam.id} exam={exam} t={t} />
-          ))}
+          {filtered.map((exam) => {
+            const statusLabel = t(STATUS_LABEL[exam.status]);
+            const isStarting = startingId === exam.templateId;
+            return (
+              <Card
+                key={exam.id}
+                className={cn(
+                  "transition-shadow hover:shadow-md",
+                  exam.status === "inProgress" && "ring-2 ring-green-500/30"
+                )}
+              >
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <CardTitle className="text-base leading-snug">{exam.name}</CardTitle>
+                      <p className="mt-1 text-xs text-muted-foreground">{exam.courseCode}</p>
+                    </div>
+                    <Badge className={cn("shrink-0 text-[11px]", STATUS_STYLE[exam.status])}>
+                      {statusLabel}
+                    </Badge>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Clock className="size-3.5 shrink-0" />
+                      <span>
+                        {exam.duration}
+                        {t("exam.unit.minutes")}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Award className="size-3.5 shrink-0" />
+                      <span>
+                        {t("exam.label.totalScore")} {exam.totalScore}
+                        {t("exam.unit.points")}
+                      </span>
+                    </div>
+
+                    <div className="col-span-2 flex items-center gap-2 text-sm text-muted-foreground">
+                      {exam.status === "completed" ? (
+                        <>
+                          <Award className="size-3.5 shrink-0 text-amber-500" />
+                          <span className="font-medium text-foreground">
+                            {t("exam.label.score")}{" "}
+                            <span className="text-lg text-primary">{exam.score ?? 0}</span>
+                            <span className="text-muted-foreground">
+                              {" "}
+                              / {exam.totalScore}
+                              {t("exam.unit.points")}
+                            </span>
+                          </span>
+                        </>
+                      ) : exam.status === "grading" ? (
+                        <>
+                          <Clock className="size-3.5 shrink-0 text-amber-500" />
+                          <span>{t("exam.label.pendingReview")}</span>
+                        </>
+                      ) : exam.date ? (
+                        <>
+                          <Calendar className="size-3.5 shrink-0" />
+                          <span>最近活动：{exam.date}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Calendar className="size-3.5 shrink-0" />
+                          <span>已开放，随时可进入作答</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {exam.status === "upcoming" && (
+                    <Button
+                      className="w-full"
+                      size="sm"
+                      disabled={isStarting}
+                      onClick={() => void handleStartExam(exam.templateId)}
+                    >
+                      {isStarting ? "启动环境中..." : t("exam.action.enter")}
+                      <ArrowRight className="ml-1 size-3.5" />
+                    </Button>
+                  )}
+                  {exam.status === "inProgress" && (
+                    <Link href={`/student/lab/${exam.templateId}/workspace`} className="block">
+                      <Button className="w-full" size="sm">
+                        继续考核作答
+                        <ArrowRight className="ml-1 size-3.5" />
+                      </Button>
+                    </Link>
+                  )}
+                  {(exam.status === "completed" || exam.status === "grading") && (
+                    <Link href={`/student/lab/${exam.templateId}`} className="block">
+                      <Button variant="outline" className="w-full" size="sm">
+                        {exam.status === "completed" ? t("exam.action.viewResult") : "查看提交状态"}
+                        <ArrowRight className="ml-1 size-3.5" />
+                      </Button>
+                    </Link>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
-  );
-}
-
-/* ── 单张考试卡片 ── */
-function ExamCard({
-  exam,
-  t,
-}: {
-  exam: Exam;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  const statusLabel = t(STATUS_LABEL[exam.status]);
-
-  return (
-    <Card
-      className={cn(
-        "transition-shadow hover:shadow-md",
-        exam.status === "inProgress" && "ring-2 ring-green-500/30"
-      )}
-    >
-      <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base leading-snug">
-            {exam.name}
-          </CardTitle>
-          <Badge
-            className={cn(
-              "shrink-0 text-[11px]",
-              STATUS_STYLE[exam.status]
-            )}
-          >
-            {statusLabel}
-          </Badge>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        {/* 考试信息行 */}
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* 时长 */}
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Clock className="size-3.5 shrink-0" />
-            <span>
-              {exam.duration}
-              {t("exam.unit.minutes")}
-            </span>
-          </div>
-
-          {/* 满分 */}
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Award className="size-3.5 shrink-0" />
-            <span>
-              {t("exam.label.totalScore")} {exam.totalScore}
-              {t("exam.unit.points")}
-            </span>
-          </div>
-
-          {/* 日期 / 得分 */}
-          <div className="col-span-2 flex items-center gap-2 text-sm text-muted-foreground">
-            {exam.status === "completed" ? (
-              <>
-                <Award className="size-3.5 shrink-0 text-amber-500" />
-                <span className="font-medium text-foreground">
-                  {t("exam.label.score")}{" "}
-                  <span className="text-lg text-primary">
-                    {exam.score}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {" "}
-                    / {exam.totalScore}
-                    {t("exam.unit.points")}
-                  </span>
-                </span>
-              </>
-            ) : exam.status === "grading" ? (
-              <>
-                <Clock className="size-3.5 shrink-0 text-amber-500" />
-                <span>{t("exam.label.pendingReview")}</span>
-              </>
-            ) : exam.date ? (
-              <>
-                <Calendar className="size-3.5 shrink-0" />
-                <span>
-                  {t("exam.label.startTime")} {exam.date}
-                </span>
-              </>
-            ) : null}
-          </div>
-        </div>
-
-        {/* 操作按钮 */}
-        {exam.status === "upcoming" && (
-          <Button className="w-full" size="sm">
-            {t("exam.action.enter")}
-            <ArrowRight className="ml-1 size-3.5" />
-          </Button>
-        )}
-        {exam.status === "inProgress" && (
-          <Button className="w-full" size="sm">
-            {t("exam.action.enter")}
-            <ArrowRight className="ml-1 size-3.5" />
-          </Button>
-        )}
-        {exam.status === "completed" && (
-          <Button variant="outline" className="w-full" size="sm">
-            {t("exam.action.viewResult")}
-            <ArrowRight className="ml-1 size-3.5" />
-          </Button>
-        )}
-        {exam.status === "grading" && (
-          <Button disabled className="w-full" size="sm">
-            {t("exam.action.pending")}
-          </Button>
-        )}
-      </CardContent>
-    </Card>
   );
 }

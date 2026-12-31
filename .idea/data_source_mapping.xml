@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$PROJECT_DIR$/lqedu-platform/console/lqedu-console-api/src/main/java/cn/sec/hn/lqedu/console/service/ServiceDatasourceService.java" value="e8c85e08-196e-416f-9c1a-4c2d88c9186f" />
+    <file url="file://$PROJECT_DIR$/lqedu-platform/console/lqedu-console-api/src/main/java/cn/sec/hn/lqedu/console/web/LogSinkController.java" value="e8c85e08-196e-416f-9c1a-4c2d88c9186f" />
+  </component>
+</project>
