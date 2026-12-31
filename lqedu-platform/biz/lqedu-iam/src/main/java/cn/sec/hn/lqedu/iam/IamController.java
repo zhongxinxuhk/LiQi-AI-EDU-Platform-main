@@ -6,6 +6,7 @@ import cn.sec.hn.lqedu.common.dto.IdentityResponse;
 
 import cn.sec.hn.lqedu.audit.AuditLogService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,7 @@ public class IamController {
     private final SmtpMailService smtpMailService;
     private final EmailVerificationService emailVerificationService;
     private final AuditLogService auditLogService;
+    private final IamGovernanceService governanceService;
 
     public IamController(
             IamService iamService,
@@ -39,21 +41,46 @@ public class IamController {
             EmailVerificationService emailVerificationService,
             AuditLogService auditLogService
     ) {
+        this(iamService, feishuService, todayCampusService, smtpMailService, emailVerificationService, auditLogService, null);
+    }
+
+    @Autowired
+    public IamController(
+            IamService iamService,
+            FeishuService feishuService,
+            TodayCampusService todayCampusService,
+            SmtpMailService smtpMailService,
+            EmailVerificationService emailVerificationService,
+            AuditLogService auditLogService,
+            IamGovernanceService governanceService
+    ) {
         this.iamService = iamService;
         this.feishuService = feishuService;
         this.todayCampusService = todayCampusService;
         this.smtpMailService = smtpMailService;
         this.emailVerificationService = emailVerificationService;
         this.auditLogService = auditLogService;
+        this.governanceService = governanceService;
     }
 
     @PostMapping("/auth/password-login")
     public IdentityResponse passwordLogin(@RequestBody PasswordLoginRequest request, HttpServletRequest httpRequest) {
         try {
+            if (governanceService != null) {
+                governanceService.assertNotLocked(request.username());
+            }
             IdentityResponse identity = iamService.passwordLogin(request);
+            if (governanceService != null) {
+                governanceService.onPasswordLoginSucceeded(request.username());
+            }
             auditLogService.recordLogin(identity, "密码登录", true, null, request.username(), httpRequest);
             return identity;
         } catch (RuntimeException exception) {
+            if (governanceService != null
+                    && !(exception instanceof cn.sec.hn.lqedu.common.error.ApiException apiEx
+                    && apiEx.status() == org.springframework.http.HttpStatus.TOO_MANY_REQUESTS)) {
+                governanceService.onPasswordLoginFailed(request.username());
+            }
             auditLogService.recordLoginFailure("密码登录", request.username(), exception.getMessage(), httpRequest);
             throw exception;
         }
