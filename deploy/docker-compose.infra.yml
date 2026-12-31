@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: lqedu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${LQEDU_PG_DB:-lqedu}
+      POSTGRES_USER: ${LQEDU_PG_USER:-lqedu}
+      POSTGRES_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LQEDU_PG_USER:-lqedu}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: lqedu-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: lqedu-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${LQEDU_MQ_USER:-lqedu}
+      RABBITMQ_DEFAULT_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  minio:
+    image: minio/minio:latest
+    container_name: lqedu-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${LQEDU_S3_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${LQEDU_S3_PASS:-change-me-in-prod}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  tempo:
+    image: grafana/tempo:latest
+    container_name: lqedu-tempo
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/tmp/tempo
+    ports:
+      - "3200:3200" # Tempo HTTP query
+      - "4318:4318" # OTLP/HTTP (LQEDU_TRACING_OTLP_ENDPOINT=http://127.0.0.1:4318/v1/traces)
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:
+  tempo_data:
