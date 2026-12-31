@@ -47,6 +47,22 @@ public class LabService {
     public record ManualGradeRequest(Integer score, String evaluator, String feedback) {
     }
 
+    public record BatchGradeItem(UUID submissionId, Integer score, String feedback) {
+    }
+
+    public record BatchGradeRequest(String evaluator, List<BatchGradeItem> items) {
+    }
+
+    public record LeaderboardEntry(
+            int rank,
+            UUID userId,
+            UUID submissionId,
+            int score,
+            int maxScore,
+            double passRatio,
+            Instant evaluatedAt) {
+    }
+
     public record CaseResult(UUID caseId, String name, int weight, boolean passed) {
     }
 
@@ -339,6 +355,81 @@ public class LabService {
                     return m;
                 })
                 .toList();
+    }
+
+    /**
+     * 课程实训排行榜：按学生去重保留最高分，并按得分降序、评测时间升序排列。
+     */
+    public List<LeaderboardEntry> templateLeaderboard(UUID templateId, int limit) {
+        requireTemplate(templateId);
+        int safeLimit = Math.min(Math.max(limit, 1), 100);
+        Map<UUID, LabRepository.LabSubmission> bestByUser = new LinkedHashMap<>();
+        for (LabRepository.LabSubmission s : repo.listSubmissions(null, templateId, 500)) {
+            if (!"GRADED".equals(s.status()) || s.score() == null) {
+                continue;
+            }
+            LabRepository.LabSubmission existing = bestByUser.get(s.userId());
+            if (existing == null || s.score() > existing.score()) {
+                bestByUser.put(s.userId(), s);
+            }
+        }
+        List<LabRepository.LabSubmission> sorted = bestByUser.values().stream()
+                .sorted((a, b) -> {
+                    int cmp = Integer.compare(b.score() == null ? 0 : b.score(), a.score() == null ? 0 : a.score());
+                    if (cmp != 0) return cmp;
+                    Instant ta = a.evaluatedAt() == null ? Instant.MAX : a.evaluatedAt();
+                    Instant tb = b.evaluatedAt() == null ? Instant.MAX : b.evaluatedAt();
+                    return ta.compareTo(tb);
+                })
+                .limit(safeLimit)
+                .toList();
+
+        List<LeaderboardEntry> entries = new ArrayList<>(sorted.size());
+        for (int i = 0; i < sorted.size(); i++) {
+            LabRepository.LabSubmission s = sorted.get(i);
+            int score = s.score() == null ? 0 : s.score();
+            double ratio = s.maxScore() > 0 ? Math.round((score * 1000.0) / s.maxScore()) / 10.0 : 0.0;
+            entries.add(new LeaderboardEntry(i + 1, s.userId(), s.id(), score, s.maxScore(), ratio, s.evaluatedAt()));
+        }
+        return entries;
+    }
+
+    /**
+     * 教师批量打分：逐条校验分值范围，返回成功与失败统计明细。
+     */
+    @Transactional
+    public Map<String, Object> batchGrade(BatchGradeRequest request) {
+        if (request == null || request.items() == null || request.items().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "批量打分列表不能为空。");
+        }
+        String evaluator = isBlank(request.evaluator()) ? "teacher" : request.evaluator().trim();
+        int succeeded = 0;
+        int failed = 0;
+        List<Map<String, Object>> results = new ArrayList<>(request.items().size());
+        for (BatchGradeItem item : request.items()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("submissionId", item.submissionId());
+            try {
+                LabRepository.LabSubmission graded = manualGrade(
+                        item.submissionId(),
+                        new ManualGradeRequest(item.score(), evaluator, item.feedback())
+                );
+                succeeded++;
+                row.put("ok", true);
+                row.put("score", graded.score());
+            } catch (RuntimeException ex) {
+                failed++;
+                row.put("ok", false);
+                row.put("message", ex.getMessage());
+            }
+            results.add(row);
+        }
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("total", request.items().size());
+        resp.put("succeeded", succeeded);
+        resp.put("failed", failed);
+        resp.put("results", results);
+        return resp;
     }
 
     private LabRepository.LabTemplate requireTemplate(UUID id) {

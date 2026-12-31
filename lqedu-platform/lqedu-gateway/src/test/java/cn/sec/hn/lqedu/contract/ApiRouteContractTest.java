@@ -36,7 +36,7 @@ class ApiRouteContractTest {
             MiddlewareHealthController.class
     );
 
-    /** 基线：53 条路由。顺序无关，集合比较。 */
+    /** 基线：55 条路由。顺序无关，集合比较。 */
     private static final String EXPECTED = """
             ANY /api/workspaces/{sessionId}/proxy/{tool}/**
             DELETE /api/admin/academic/classes/{id}/students/{userId}
@@ -50,6 +50,8 @@ class ApiRouteContractTest {
             GET /api/admin/academic/students/search
             GET /api/admin/academic/teachers/{teacherId}/classes
             GET /api/admin/audit/logs
+            GET /api/admin/audit/logs/export
+            GET /api/admin/audit/stats
             GET /api/admin/iam/idp/feishu
             GET /api/admin/iam/idp/feishu/apps
             GET /api/admin/iam/idp/today-campus
@@ -94,7 +96,7 @@ class ApiRouteContractTest {
             """;
 
     @Test
-    @DisplayName("HTTP 路由表与基线一致（53 条）")
+    @DisplayName("HTTP 路由表与基线一致（55 条）")
     void routesMatchBaseline() {
         SortedSet<String> actual = new TreeSet<>();
         CONTROLLERS.forEach(controller -> actual.addAll(routesOf(controller)));
@@ -109,7 +111,7 @@ class ApiRouteContractTest {
 
         assertThat(newlyAdded).as("基线外的路由（需登记后更新本测试）").isEmpty();
         assertThat(removed).as("基线中已不存在的路由（破坏性变更）").isEmpty();
-        assertThat(actual).as("路由总数").hasSize(53);
+        assertThat(actual).as("路由总数").hasSize(55);
     }
 
     private static Set<String> routesOf(Class<?> controller) {

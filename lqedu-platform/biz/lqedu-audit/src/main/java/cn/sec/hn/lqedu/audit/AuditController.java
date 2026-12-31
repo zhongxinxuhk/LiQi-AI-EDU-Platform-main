@@ -7,9 +7,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -30,6 +34,25 @@ public class AuditController {
             @RequestParam(defaultValue = "20") int pageSize
     ) {
         return auditLogService.list(type, actorUserId, q, page, pageSize);
+    }
+
+    @GetMapping("/stats")
+    public Map<String, Object> stats(@RequestParam(defaultValue = "500") int sampleSize) {
+        return auditLogService.summarize(sampleSize);
+    }
+
+    @GetMapping(value = "/logs/export", produces = "text/csv;charset=UTF-8")
+    public ResponseEntity<byte[]> exportCsv(
+            @RequestParam(required = false) AuditEventType type,
+            @RequestParam(required = false) UUID actorUserId,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "500") int limit
+    ) {
+        String csv = auditLogService.exportCsv(type, actorUserId, q, limit);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"lqedu-audit-logs.csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 
     @PostMapping("/events")

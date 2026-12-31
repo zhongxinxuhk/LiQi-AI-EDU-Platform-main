@@ -28,3 +28,15 @@ lqedu:
     td: "LQEDU-TD-2026-001"
   lab:
     scheduler-url: ${LQEDU_SCHEDULER_URL:http://127.0.0.1:8090}
+  registry:
+    enabled: ${LQEDU_REGISTRY_ENABLED:true}
+    console-url: ${LQEDU_CONSOLE_BASE_URL:http://127.0.0.1:8099}
+    internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
+    service-code: lab
+    service-name: 实训服务
+    version: ${LQEDU_LAB_VERSION:0.1.0}
+    advertise-host: ${LQEDU_REGISTRY_ADVERTISE_HOST:127.0.0.1}
+    health-path: /actuator/health
+    domain: lab
+    tier: CORE
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:5000}

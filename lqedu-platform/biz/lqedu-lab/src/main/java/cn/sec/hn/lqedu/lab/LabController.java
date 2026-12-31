@@ -114,6 +114,18 @@ public class LabController {
         return labs.manualGrade(id, request);
     }
 
+    @PostMapping("/submissions/batch-grade")
+    public Map<String, Object> batchGrade(@RequestBody LabService.BatchGradeRequest request) {
+        return labs.batchGrade(request);
+    }
+
+    @GetMapping("/templates/{id}/leaderboard")
+    public List<LabService.LeaderboardEntry> leaderboard(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "20") int limit) {
+        return labs.templateLeaderboard(id, limit);
+    }
+
     @GetMapping("/grades")
     public List<Map<String, Object>> listGrades(
             @RequestParam(required = false) UUID userId,

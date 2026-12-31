@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -50,17 +51,29 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
     private final int requestsPerMinute;
     private final boolean authEnforce;
     private final byte[] jwtSecret;
+    private final GatewayTokenVersionGuard tokenVersionGuard;
     private final Map<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
+    public GatewayGovernanceFilter(
+            boolean rateLimitEnabled,
+            int requestsPerMinute,
+            boolean authEnforce,
+            String jwtSecret) {
+        this(rateLimitEnabled, requestsPerMinute, authEnforce, jwtSecret, null);
+    }
+
+    @Autowired
     public GatewayGovernanceFilter(
             @Value("${lqedu.gateway.rate-limit.enabled:true}") boolean rateLimitEnabled,
             @Value("${lqedu.gateway.rate-limit.requests-per-minute:600}") int requestsPerMinute,
             @Value("${lqedu.gateway.auth.enforce:false}") boolean authEnforce,
-            @Value("${lqedu.gateway.auth.jwt-secret:lqedu-gateway-dev-jwt-secret-change-in-prod}") String jwtSecret) {
+            @Value("${lqedu.gateway.auth.jwt-secret:lqedu-gateway-dev-jwt-secret-change-in-prod}") String jwtSecret,
+            GatewayTokenVersionGuard tokenVersionGuard) {
         this.rateLimitEnabled = rateLimitEnabled;
         this.requestsPerMinute = Math.max(1, requestsPerMinute);
         this.authEnforce = authEnforce;
         this.jwtSecret = jwtSecret.getBytes(StandardCharsets.UTF_8);
+        this.tokenVersionGuard = tokenVersionGuard;
     }
 
     @Override
@@ -93,7 +106,27 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
             }
             try {
                 Map<String, Object> claims = verifyJwt(authHeader.substring(7).trim());
-                extraHeaders.put("X-LQEdu-User-Id", String.valueOf(claims.getOrDefault("sub", "")));
+                String userId = String.valueOf(claims.getOrDefault("sub", ""));
+                Integer tv = claims.get("tv") instanceof Number n ? n.intValue() : null;
+                if (tokenVersionGuard != null) {
+                    GatewayTokenVersionGuard.ValidationResult tvResult = tokenVersionGuard.verify(userId, tv);
+                    if (!tvResult.valid()) {
+                        writeJsonError(response, 401, "SYS-1002", tvResult.reason());
+                        return;
+                    }
+                }
+                extraHeaders.put("X-LQEdu-User-Id", userId);
+                Object singleRole = claims.get("role");
+                if (singleRole != null) {
+                    extraHeaders.put("X-LQEdu-Role", String.valueOf(singleRole));
+                }
+                Object orgId = claims.get("orgId");
+                if (orgId != null) {
+                    extraHeaders.put("X-LQEdu-Org-Id", String.valueOf(orgId));
+                }
+                if (tv != null) {
+                    extraHeaders.put("X-LQEdu-Token-Version", String.valueOf(tv));
+                }
                 Object roles = claims.get("roles");
                 if (roles instanceof List<?> list) {
                     extraHeaders.put("X-LQEdu-Roles", String.join(",",

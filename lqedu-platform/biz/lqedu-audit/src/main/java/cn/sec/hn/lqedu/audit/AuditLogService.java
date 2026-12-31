@@ -4,7 +4,9 @@ import cn.sec.hn.lqedu.common.dto.IdentityResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -126,6 +128,69 @@ public class AuditLogService {
                 .toList();
         long total = repository.count(eventType, actorUserId, clean(query));
         return new AuditLogPageResponse(items, total, normalizedPage, normalizedPageSize);
+    }
+
+    public Map<String, Object> summarize(int limit) {
+        int sampleSize = Math.min(Math.max(limit, 50), 1000);
+        List<AuditLogResponse> items = repository.list(null, null, null, sampleSize, 0).stream()
+                .map(this::toResponse)
+                .toList();
+        long totalAll = repository.count(null, null, null);
+        long successCount = items.stream().filter(AuditLogResponse::success).count();
+        long failureCount = items.size() - successCount;
+        long loginFailures = items.stream()
+                .filter(i -> i.eventType() == AuditEventType.LOGIN && !i.success())
+                .count();
+        Map<String, Long> byType = new LinkedHashMap<>();
+        for (AuditLogResponse item : items) {
+            String key = item.eventType() == null ? "UNKNOWN" : item.eventType().name();
+            byType.merge(key, 1L, Long::sum);
+        }
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalCount", totalAll);
+        summary.put("sampledCount", items.size());
+        summary.put("successCount", successCount);
+        summary.put("failureCount", failureCount);
+        summary.put("loginFailureCount", loginFailures);
+        summary.put("byEventType", byType);
+        return summary;
+    }
+
+    public String exportCsv(AuditEventType eventType, UUID actorUserId, String query, int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), 1000);
+        List<AuditLogResponse> items = repository.list(eventType, actorUserId, clean(query), safeLimit, 0).stream()
+                .map(this::toResponse)
+                .toList();
+        StringBuilder sb = new StringBuilder("\uFEFF");
+        sb.append("id,eventType,actorUserId,actorRole,actorName,action,target,method,path,statusCode,success,ipAddress,detail,createdAt\n");
+        for (AuditLogResponse item : items) {
+            sb.append(csvCell(item.id())).append(',')
+                    .append(csvCell(item.eventType())).append(',')
+                    .append(csvCell(item.actorUserId())).append(',')
+                    .append(csvCell(item.actorRole())).append(',')
+                    .append(csvCell(item.actorName())).append(',')
+                    .append(csvCell(item.action())).append(',')
+                    .append(csvCell(item.target())).append(',')
+                    .append(csvCell(item.method())).append(',')
+                    .append(csvCell(item.path())).append(',')
+                    .append(csvCell(item.statusCode())).append(',')
+                    .append(csvCell(item.success())).append(',')
+                    .append(csvCell(item.ipAddress())).append(',')
+                    .append(csvCell(item.detail())).append(',')
+                    .append(csvCell(item.createdAt())).append('\n');
+        }
+        return sb.toString();
+    }
+
+    static String csvCell(Object raw) {
+        String s = raw == null ? "" : String.valueOf(raw);
+        if (!s.isEmpty()) {
+            char first = s.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                s = "'" + s;
+            }
+        }
+        return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 
     public static String clientIp(HttpServletRequest request) {
