@@ -1,4 +1,11 @@
-import { LockOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import {
+  ClusterOutlined,
+  LockOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SwapOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons';
 import {
   ModalForm,
   PageContainer,
@@ -12,32 +19,50 @@ import {
 import {
   Alert,
   Button,
+  Card,
   Checkbox,
   Form,
   Input,
+  InputNumber,
   Modal,
   Popconfirm,
+  Progress,
+  Select,
   Space,
+  Table,
+  Tabs,
   Tag,
   Tooltip,
+  Typography,
   message,
 } from 'antd';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import DatasourceAdvancedDrawer from '@/components/DatasourceAdvancedDrawer';
+import DatasourceWizardModal from '@/components/DatasourceWizardModal';
+import TaskActions from '@/components/TaskActions';
+import { taskPercent, taskStateMeta } from '@/components/TaskDetailDrawer';
 import {
   ApiRequestError,
   createDatasource,
+  createMigration,
   deleteDatasource,
   disableDatasource,
   enableDatasource,
+  listDatasourceChanges,
   listDatasources,
+  listMigrationCheckpoints,
+  listMigrations,
   lockDatasource,
   testDatasource,
   testDatasourceConnection,
   unlockDatasource,
   updateDatasource,
+  type DatasourceChangeRow,
   type DatasourceInput,
   type DatasourceRow,
   type DatasourceTestResult,
+  type MigrationTaskRow,
+  type TaskCheckpointRow,
 } from '@/services/platform';
 import { formatLocalTime } from '@/utils/time';
 
@@ -97,8 +122,39 @@ export default function Datasource() {
   const [busy, setBusy] = useState<string>();
   const [disableTarget, setDisableTarget] = useState<DatasourceRow>();
   const [disableReason, setDisableReason] = useState('');
+  const [disableConfirmName, setDisableConfirmName] = useState('');
   const [disableAcknowledged, setDisableAcknowledged] = useState(false);
   const [disabling, setDisabling] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [detailTarget, setDetailTarget] = useState<DatasourceRow>();
+  const [datasources, setDatasources] = useState<DatasourceRow[]>([]);
+  const [migrations, setMigrations] = useState<MigrationTaskRow[]>([]);
+  const [allChanges, setAllChanges] = useState<DatasourceChangeRow[]>([]);
+  const [migrationModalOpen, setMigrationModalOpen] = useState(false);
+  const [migrationForm] = Form.useForm();
+  const [checkpointModal, setCheckpointModal] = useState<{
+    task: MigrationTaskRow;
+    items: TaskCheckpointRow[];
+  }>();
+
+  const loadExtraTabs = useCallback(async () => {
+    try {
+      const [dsList, migList, changeList] = await Promise.all([
+        listDatasources(),
+        listMigrations(),
+        listDatasourceChanges(),
+      ]);
+      setDatasources(dsList);
+      setMigrations(migList);
+      setAllChanges(changeList);
+    } catch {
+      // ignore background tab refresh error
+    }
+  }, []);
+
+  useEffect(() => {
+    loadExtraTabs();
+  }, [loadExtraTabs]);
 
   const submit = async (values: DatasourceInput) => {
     const action = editing ? '更新' : '新增';
@@ -162,6 +218,7 @@ export default function Datasource() {
   const openDisable = (row: DatasourceRow) => {
     setDisableTarget(row);
     setDisableReason('');
+    setDisableConfirmName('');
     setDisableAcknowledged(false);
   };
 
@@ -169,13 +226,14 @@ export default function Datasource() {
     if (disabling) return;
     setDisableTarget(undefined);
     setDisableReason('');
+    setDisableConfirmName('');
     setDisableAcknowledged(false);
   };
 
   const submitDisable = async () => {
     if (!disableTarget) return;
     const reason = disableReason.trim();
-    if (!reason || !disableAcknowledged) return;
+    if (!reason || !disableAcknowledged || disableConfirmName.trim() !== disableTarget.name) return;
     setDisabling(true);
     try {
       await disableDatasource(disableTarget.id, { reason, confirm: true });
@@ -297,6 +355,14 @@ export default function Datasource() {
         const lockHint = locked ? '数据源已锁定，请先解锁' : undefined;
         return (
           <Space size={4} wrap>
+            <Button
+              type="link"
+              size="small"
+              style={ACTION_LINK_STYLE}
+              onClick={() => setDetailTarget(row)}
+            >
+              详情运维
+            </Button>
             <Button
               type="link"
               size="small"
@@ -437,31 +503,304 @@ export default function Datasource() {
   return (
     <PageContainer
       title="数据源"
-      subTitle="业务库登记与维护；兼容 PostgreSQL 18+ / MySQL 5.7+，保存后自动测试连接，连接口令加密存储"
+      subTitle="业务库与日志库全生命周期管理：7步向导、物理主备节点、复制脚本与延迟、双人审批工单与自动迁移校验"
     >
-      <ProTable<DatasourceRow>
-        rowKey="id"
-        actionRef={actionRef}
-        search={false}
-        options={false}
-        polling={5000}
-        request={async () => ({ data: await listDatasources(), success: true })}
-        columns={columns}
-        toolBarRender={() => [
-          <Button
-            key="add"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(undefined);
-              setTestResult(undefined);
-              setOpen(true);
-            }}
-          >
-            新增数据源
-          </Button>,
+      <Tabs
+        onChange={() => loadExtraTabs()}
+        items={[
+          {
+            key: 'list',
+            label: '逻辑数据源 (UI-02/03)',
+            children: (
+              <ProTable<DatasourceRow>
+                rowKey="id"
+                actionRef={actionRef}
+                search={false}
+                options={false}
+                polling={5000}
+                request={async () => {
+                  const data = await listDatasources();
+                  setDatasources(data);
+                  return { data, success: true };
+                }}
+                columns={columns}
+                toolBarRender={() => [
+                  <Button
+                    key="wizard"
+                    icon={<ClusterOutlined />}
+                    onClick={() => setWizardOpen(true)}
+                  >
+                    7 步向导新增
+                  </Button>,
+                  <Button
+                    key="add"
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setEditing(undefined);
+                      setTestResult(undefined);
+                      setOpen(true);
+                    }}
+                  >
+                    快速新增
+                  </Button>,
+                ]}
+              />
+            ),
+          },
+          {
+            key: 'migrations',
+            label: `自动迁移任务 (${migrations.length}) (UI-08)`,
+            children: (
+              <Card
+                size="small"
+                title="数据源自动迁移与 Checkpoint 断点续跑（ACR-9 / ACR-10）"
+                extra={
+                  <Space>
+                    <Button icon={<ReloadOutlined />} onClick={loadExtraTabs}>
+                      刷新
+                    </Button>
+                    <Button
+                      type="primary"
+                      icon={<SwapOutlined />}
+                      disabled={datasources.length < 2}
+                      onClick={() => {
+                        migrationForm.setFieldsValue({
+                          sourceDatasourceId: datasources[0]?.id,
+                          targetDatasourceId: datasources[1]?.id,
+                          schemaName: 'public',
+                          batchSize: 5000,
+                        });
+                        setMigrationModalOpen(true);
+                      }}
+                    >
+                      发起迁移任务
+                    </Button>
+                  </Space>
+                }
+              >
+                <Table<MigrationTaskRow>
+                  rowKey="id"
+                  size="small"
+                  dataSource={migrations}
+                  pagination={{ pageSize: 8 }}
+                  columns={[
+                    { title: '迁移任务', dataIndex: 'title', width: 260 },
+                    {
+                      title: '状态',
+                      dataIndex: 'state',
+                      width: 100,
+                      render: (s) => {
+                        const meta = taskStateMeta(s);
+                        return (
+                          <Tag color={meta.color} icon={meta.icon}>
+                            {meta.text}
+                          </Tag>
+                        );
+                      },
+                    },
+                    {
+                      title: '进度',
+                      width: 140,
+                      render: (_, t) => (
+                        <Progress
+                          percent={taskPercent(t)}
+                          size="small"
+                          status={t.state === 'FAILED' ? 'exception' : undefined}
+                        />
+                      ),
+                    },
+                    {
+                      title: '检查点数',
+                      dataIndex: 'checkpoint_count',
+                      width: 90,
+                      render: (v) => <Tag>{v ?? 0} 个</Tag>,
+                    },
+                    {
+                      title: '校验/结果摘要',
+                      render: (_, t) => (
+                        <Typography.Text type={t.error_detail ? 'danger' : undefined} ellipsis>
+                          {t.error_detail || t.message || '—'}
+                        </Typography.Text>
+                      ),
+                    },
+                    {
+                      title: '操作',
+                      width: 240,
+                      render: (_, t) => (
+                        <Space size={4}>
+                          <TaskActions
+                            task={t}
+                            mode="links"
+                            onChanged={loadExtraTabs}
+                            onRefresh={loadExtraTabs}
+                          />
+                          <Button
+                            type="link"
+                            size="small"
+                            onClick={async () => {
+                              const items = await listMigrationCheckpoints(t.id);
+                              setCheckpointModal({ task: t, items });
+                            }}
+                          >
+                            Checkpoint
+                          </Button>
+                        </Space>
+                      ),
+                    },
+                  ]}
+                />
+              </Card>
+            ),
+          },
+          {
+            key: 'tickets',
+            label: `全局变更工单 (${allChanges.length}) (UI-07)`,
+            children: (
+              <Card
+                size="small"
+                title="数据源变更工单台账（可在对应数据源「详情运维」中审批/执行/回滚）"
+                extra={
+                  <Button icon={<ReloadOutlined />} onClick={loadExtraTabs}>
+                    刷新
+                  </Button>
+                }
+              >
+                <Table<DatasourceChangeRow>
+                  rowKey="id"
+                  size="small"
+                  dataSource={allChanges}
+                  pagination={{ pageSize: 10 }}
+                  columns={[
+                    { title: '数据源', dataIndex: 'datasource_name', width: 160 },
+                    { title: '类型', dataIndex: 'kind', width: 120 },
+                    { title: '状态', dataIndex: 'state', width: 100 },
+                    { title: '提交人', dataIndex: 'requested_by', width: 100 },
+                    { title: '审批人', dataIndex: 'approved_by', width: 100, render: (v) => v || '—' },
+                    { title: '原因', dataIndex: 'reason', ellipsis: true },
+                    {
+                      title: '创建时间',
+                      dataIndex: 'created_at',
+                      width: 165,
+                      render: (v) => formatLocalTime(v),
+                    },
+                  ]}
+                />
+              </Card>
+            ),
+          },
         ]}
       />
+
+      <DatasourceWizardModal
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        onCreated={() => {
+          actionRef.current?.reload();
+          loadExtraTabs();
+        }}
+      />
+
+      <DatasourceAdvancedDrawer
+        datasource={detailTarget}
+        open={Boolean(detailTarget)}
+        onClose={() => setDetailTarget(undefined)}
+        onChanged={() => {
+          actionRef.current?.reload();
+          loadExtraTabs();
+        }}
+      />
+
+      <Modal
+        title="发起数据源自动迁移任务"
+        open={migrationModalOpen}
+        onOk={async () => {
+          const values = await migrationForm.validateFields();
+          try {
+            const tables = values.tablesText
+              ? String(values.tablesText)
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : undefined;
+            await createMigration({
+              sourceDatasourceId: values.sourceDatasourceId,
+              targetDatasourceId: values.targetDatasourceId,
+              serviceCode: values.serviceCode,
+              schemaName: values.schemaName,
+              tables,
+              batchSize: values.batchSize,
+            });
+            message.success('迁移任务已提交并开始执行');
+            setMigrationModalOpen(false);
+            loadExtraTabs();
+          } catch (e) {
+            message.error(`发起迁移失败：${(e as Error).message}`);
+          }
+        }}
+        onCancel={() => setMigrationModalOpen(false)}
+        destroyOnHidden
+      >
+        <Form form={migrationForm} layout="vertical">
+          <Form.Item name="sourceDatasourceId" label="源数据源" rules={[{ required: true }]}>
+            <Select
+              options={datasources.map((d) => ({
+                value: d.id,
+                label: `${d.name} (${d.engine})`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="targetDatasourceId" label="目标数据源" rules={[{ required: true }]}>
+            <Select
+              options={datasources.map((d) => ({
+                value: d.id,
+                label: `${d.name} (${d.engine})`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="serviceCode" label="关联服务编码（校验通过后自动切绑定，可选）">
+            <Input placeholder="例如：iam" />
+          </Form.Item>
+          <Form.Item name="schemaName" label="目标 Schema">
+            <Input placeholder="public" />
+          </Form.Item>
+          <Form.Item name="tablesText" label="迁移表清单（逗号分隔，留空使用默认）">
+            <Input placeholder="app_user, edu_class, edu_class_student" />
+          </Form.Item>
+          <Form.Item name="batchSize" label="分批行数">
+            <InputNumber min={100} max={50000} style={{ width: '100%' }} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={checkpointModal ? `迁移检查点 · ${checkpointModal.task.title}` : '检查点'}
+        open={Boolean(checkpointModal)}
+        onCancel={() => setCheckpointModal(undefined)}
+        footer={null}
+        width={680}
+      >
+        <Table<TaskCheckpointRow>
+          rowKey="seq"
+          size="small"
+          pagination={false}
+          dataSource={checkpointModal?.items ?? []}
+          columns={[
+            { title: '序号', dataIndex: 'seq', width: 65 },
+            {
+              title: '游标与校验结果',
+              dataIndex: 'cursor_json',
+              render: (v) => <code style={{ fontSize: 12 }}>{v}</code>,
+            },
+            {
+              title: '落盘时间',
+              dataIndex: 'created_at',
+              width: 165,
+              render: (v) => formatLocalTime(v),
+            },
+          ]}
+        />
+      </Modal>
 
       <Modal
         open={Boolean(disableTarget)}
@@ -470,7 +809,11 @@ export default function Datasource() {
         cancelText="取消"
         okButtonProps={{
           danger: true,
-          disabled: !disableReason.trim() || !disableAcknowledged,
+          disabled:
+            !disableReason.trim() ||
+            !disableAcknowledged ||
+            !disableTarget ||
+            disableConfirmName.trim() !== disableTarget.name,
         }}
         confirmLoading={disabling}
         onOk={submitDisable}
@@ -480,9 +823,17 @@ export default function Datasource() {
         <Alert
           type="warning"
           showIcon
-          message="禁用后该数据源不可用于新建绑定；已绑定服务继续使用最后快照。"
+          message="危险操作确认（ACR-20）：禁用后不可用于新建绑定；若存在运行中迁移任务系统将拒绝（SYS-1004）。"
         />
-        <div style={{ margin: '16px 0 8px', fontWeight: 500 }}>
+        <div style={{ margin: '14px 0 6px', fontWeight: 500 }}>
+          请输入数据源名称「{disableTarget?.name}」以确认 <span style={{ color: '#ff4d4f' }}>*</span>
+        </div>
+        <Input
+          placeholder={disableTarget?.name}
+          value={disableConfirmName}
+          onChange={(event) => setDisableConfirmName(event.target.value)}
+        />
+        <div style={{ margin: '14px 0 6px', fontWeight: 500 }}>
           禁用原因 <span style={{ color: '#ff4d4f' }}>*</span>
         </div>
         <Input.TextArea

@@ -36,7 +36,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class TaskService {
 
     private static final Logger log = LoggerFactory.getLogger(TaskService.class);
-    private static final Set<String> SUPPORTED_TYPES = Set.of("SERVICE_PROBE", "DATASOURCE_PROBE");
+    private static final Set<String> SUPPORTED_TYPES =
+            Set.of("SERVICE_PROBE", "DATASOURCE_PROBE", "MIGRATE_DATASOURCE");
     private static final Set<String> TERMINAL_STATES =
             Set.of("SUCCEEDED", "FAILED", "CANCELED");
     private static final int MAX_LIMIT = 100;
@@ -333,7 +334,7 @@ public class TaskService {
                         SELECT id, attempts FROM sys_task
                          WHERE state = 'QUEUED' AND queue_code = ?
                            AND scheduled_at <= datetime('now')
-                           AND type IN ('SERVICE_PROBE','DATASOURCE_PROBE')
+                           AND type IN ('SERVICE_PROBE','DATASOURCE_PROBE','MIGRATE_DATASOURCE')
                          ORDER BY priority, scheduled_at, created_at
                          LIMIT ?
                         """, code, capacity);
@@ -432,7 +433,9 @@ public class TaskService {
                 return;
             }
             TaskProbeRunner.Outcome outcome = runner.run(task);
-            if (outcome.ok()) {
+            if (outcome.paused()) {
+                pauseFromWorker(taskId, attempt);
+            } else if (outcome.ok()) {
                 finish(taskId, attempt, "SUCCEEDED", outcome.message(), null);
             } else {
                 finish(taskId, attempt, "FAILED", outcome.message(), outcome.error());

@@ -78,4 +78,4 @@ if [[ "$errors" -ne 0 ]]; then
   exit 1
 fi
 
-echo "OK: 所有服务版本号均为 $version（${#services[@]} 个 Version 文件）。"
+echo "OK: 所有服务版本号均为 ${version}（${#services[@]} 个 Version 文件）。"

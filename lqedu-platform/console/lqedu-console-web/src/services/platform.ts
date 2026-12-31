@@ -838,3 +838,490 @@ export const updateSlo = (id: string, body: SloInput) =>
   request<SloRow>(`/api/v1/slos/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 export const deleteSlo = (id: string) =>
   request<void>(`/api/v1/slos/${id}`, { method: 'DELETE' });
+
+// ==================== 数据源物理节点（ACR-3 / ACR-5） ====================
+
+export interface DatasourceNodeRow {
+  id: string;
+  datasource_id: string;
+  role: 'PRIMARY' | 'STANDBY';
+  host: string;
+  port: number;
+  database_name: string;
+  username: string;
+  has_password?: number;
+  extra_params?: string;
+  weight: number;
+  enabled: number;
+  state: string;
+  lag_seconds?: number | null;
+  last_seen_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DatasourceNodeInput {
+  role: 'PRIMARY' | 'STANDBY';
+  host: string;
+  port: number;
+  databaseName: string;
+  username: string;
+  password?: string;
+  weight?: number;
+  enabled?: boolean;
+  extraParams?: string;
+}
+
+export const listDatasourceNodes = (datasourceId: string) =>
+  request<DatasourceNodeRow[]>(`/api/v1/datasources/${datasourceId}/nodes`);
+export const createDatasourceNode = (datasourceId: string, body: DatasourceNodeInput) =>
+  request<DatasourceNodeRow>(`/api/v1/datasources/${datasourceId}/nodes`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const updateDatasourceNode = (
+  datasourceId: string,
+  nodeId: string,
+  body: Partial<DatasourceNodeInput>,
+) =>
+  request<DatasourceNodeRow>(`/api/v1/datasources/${datasourceId}/nodes/${nodeId}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const enableDatasourceNode = (datasourceId: string, nodeId: string) =>
+  request<DatasourceNodeRow>(`/api/v1/datasources/${datasourceId}/nodes/${nodeId}/enable`, {
+    method: 'POST',
+  });
+export const disableDatasourceNode = (datasourceId: string, nodeId: string) =>
+  request<DatasourceNodeRow>(`/api/v1/datasources/${datasourceId}/nodes/${nodeId}/disable`, {
+    method: 'POST',
+  });
+export const deleteDatasourceNode = (datasourceId: string, nodeId: string) =>
+  request<void>(`/api/v1/datasources/${datasourceId}/nodes/${nodeId}`, { method: 'DELETE' });
+
+// ==================== 主备复制与延迟（ACR-7 / UI-06） ====================
+
+export interface ReplicationRow {
+  id: string;
+  datasource_id: string;
+  mode: string;
+  config_json: string;
+  script_text?: string;
+  state: 'UNKNOWN' | 'HEALTHY' | 'LAGGING' | 'BROKEN' | string;
+  lag_seconds?: number | null;
+  checked_at?: string | null;
+  updated_at: string;
+}
+
+export interface ReplicationDetail {
+  datasource: DatasourceRow;
+  replication: ReplicationRow | null;
+  nodes: DatasourceNodeRow[];
+}
+
+export const getDatasourceReplication = (datasourceId: string) =>
+  request<ReplicationDetail>(`/api/v1/datasources/${datasourceId}/replication`);
+export const generateReplicationScript = (
+  datasourceId: string,
+  body?: {
+    mode?: string;
+    replicationUser?: string;
+    slotName?: string;
+    primaryHost?: string;
+    primaryPort?: number;
+    standbyHost?: string;
+    standbyPort?: number;
+  },
+) =>
+  request<ReplicationRow>(`/api/v1/datasources/${datasourceId}/replication/script`, {
+    method: 'POST',
+    body: JSON.stringify(body ?? {}),
+  });
+export const reportReplicationLag = (
+  datasourceId: string,
+  body: { lagSeconds?: number; broken?: boolean; nodeId?: string },
+) =>
+  request<ReplicationRow>(`/api/v1/datasources/${datasourceId}/replication/lag`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+
+// ==================== 数据源变更工单（ACR-8 / UI-07） ====================
+
+export interface DatasourceChangeRow {
+  id: string;
+  datasource_id: string;
+  datasource_name?: string;
+  datasource_engine?: string;
+  kind: 'SWITCH_ENGINE' | 'ADD_STANDBY' | 'PROMOTE' | 'MIGRATE' | 'PARAM' | string;
+  from_snapshot?: string;
+  to_snapshot?: string;
+  plan_json?: string;
+  state: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RUNNING' | 'DONE' | 'FAILED' | 'ROLLED_BACK' | string;
+  requested_by: string;
+  approved_by?: string | null;
+  reason: string;
+  cooldown_until?: string | null;
+  created_at: string;
+  approved_at?: string | null;
+  executed_at?: string | null;
+  finished_at?: string | null;
+}
+
+export const listDatasourceChanges = (datasourceId?: string) =>
+  request<DatasourceChangeRow[]>(
+    `/api/v1/datasource-changes${datasourceId ? `?datasourceId=${encodeURIComponent(datasourceId)}` : ''}`,
+  );
+export const createDatasourceChange = (body: {
+  datasourceId: string;
+  kind: string;
+  reason: string;
+  targetSpec?: Record<string, unknown>;
+  plan?: Record<string, unknown>;
+}) =>
+  request<DatasourceChangeRow>('/api/v1/datasource-changes', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const approveDatasourceChange = (id: string, note?: string) =>
+  request<DatasourceChangeRow>(`/api/v1/datasource-changes/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+export const rejectDatasourceChange = (id: string, note?: string) =>
+  request<DatasourceChangeRow>(`/api/v1/datasource-changes/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+export const executeDatasourceChange = (id: string, force = false) =>
+  request<DatasourceChangeRow>(`/api/v1/datasource-changes/${id}/execute`, {
+    method: 'POST',
+    body: JSON.stringify({ force }),
+  });
+export const rollbackDatasourceChange = (id: string) =>
+  request<DatasourceChangeRow>(`/api/v1/datasource-changes/${id}/rollback`, { method: 'POST' });
+
+// ==================== 自动迁移任务（ACR-9 / ACR-10 / UI-08） ====================
+
+export interface TaskCheckpointRow {
+  task_id: string;
+  seq: number;
+  cursor_json: string;
+  created_at: string;
+}
+
+export interface MigrationTaskRow extends TaskRow {
+  checkpoint_count?: number;
+  latest_checkpoint?: TaskCheckpointRow | null;
+}
+
+export const listMigrations = () => request<MigrationTaskRow[]>('/api/v1/migrations');
+export const listMigrationCheckpoints = (taskId: string) =>
+  request<TaskCheckpointRow[]>(`/api/v1/migrations/${taskId}/checkpoints`);
+export const createMigration = (body: {
+  sourceDatasourceId: string;
+  targetDatasourceId: string;
+  serviceCode?: string;
+  schemaName?: string;
+  tables?: string[];
+  batchSize?: number;
+  simulateChecksumMismatch?: boolean;
+}) =>
+  request<MigrationTaskRow>('/api/v1/migrations', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+
+// ==================== LogSink 与 ClickHouse Spill（ACR-11） ====================
+
+export interface LogSinkStatus {
+  mode: 'LOCAL' | 'CLICKHOUSE';
+  clickhouseConfigured: boolean;
+  clickhouseDatasource?: {
+    id: string;
+    name: string;
+    host: string;
+    port: number;
+    database_name: string;
+  } | null;
+  localEventCount: number;
+  spillFileCount: number;
+  spillEventCount: number;
+  spillDir: string;
+}
+
+export interface LogEventRow {
+  id: string;
+  ts: string;
+  level: string;
+  service: string;
+  instance?: string;
+  trace_id?: string;
+  action?: string;
+  message: string;
+}
+
+export const getLogSinkStatus = () => request<LogSinkStatus>('/api/v1/logsink/status');
+export const listLogSinkEvents = (limit = 50) =>
+  request<LogEventRow[]>(`/api/v1/logsink/events?limit=${limit}`);
+export const ingestLogSinkEvent = (body: {
+  level?: string;
+  service?: string;
+  action?: string;
+  message: string;
+}) =>
+  request<{ sink: string; id: string; spilled: boolean; spillFile?: string; reason?: string }>(
+    '/api/v1/logsink/ingest',
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+export const replayLogSinkSpill = (fallbackToLocal = false) =>
+  request<{ replayedEvents: number; filesCleared: number; target: string; errors: string[] }>(
+    `/api/v1/logsink/replay?fallbackToLocal=${fallbackToLocal}`,
+    { method: 'POST' },
+  );
+
+// ==================== 对象存储实验模板与预签名（ACR-13） ====================
+
+export interface StorageObjectRow {
+  key: string;
+  size: number;
+  lastModified?: string | null;
+  etag?: string | null;
+}
+
+export interface StorageObjectListResponse {
+  infraId: string;
+  bucket: string;
+  region: string;
+  prefix: string;
+  objects: StorageObjectRow[];
+}
+
+export const listStorageObjects = (infraId: string, prefix = 'templates/') =>
+  request<StorageObjectListResponse>(
+    `/api/v1/storage/${infraId}/objects?prefix=${encodeURIComponent(prefix)}`,
+  );
+
+export async function uploadStorageObject(
+  infraId: string,
+  file: File,
+  params: { labId?: string; version?: string; prefix?: string } = {},
+) {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (params.labId) formData.append('labId', params.labId);
+  if (params.version) formData.append('version', params.version);
+  if (params.prefix) formData.append('prefix', params.prefix);
+  const res = await fetch(`/api/v1/storage/${infraId}/objects/upload`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', ...authHeaders() },
+    body: formData,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiRequestError(
+      (data as { message?: string }).message || `上传失败（${res.status}）`,
+      res.status,
+    );
+  }
+  return data as { bucket: string; key: string; size: number };
+}
+
+export const presignStorageObject = (infraId: string, key: string, expiryMinutes = 15) =>
+  request<{ bucket: string; key: string; expiryMinutes: number; url: string }>(
+    `/api/v1/storage/${infraId}/objects/presign`,
+    { method: 'POST', body: JSON.stringify({ key, expiryMinutes }) },
+  );
+
+export const deleteStorageObject = (infraId: string, key: string) =>
+  request<void>(`/api/v1/storage/${infraId}/objects?key=${encodeURIComponent(key)}`, {
+    method: 'DELETE',
+  });
+
+// ==================== 任务队列配置（UI-15） ====================
+
+export interface TaskQueueRow {
+  code: string;
+  concurrency: number;
+  enabled: number;
+  paused: number;
+  updated_at: string;
+  queued_count: number;
+  running_count: number;
+  paused_count: number;
+  blocked_count: number;
+}
+
+export const listTaskQueues = () => request<TaskQueueRow[]>('/api/v1/task-queues');
+export const updateTaskQueue = (
+  code: string,
+  body: { concurrency?: number; enabled?: boolean; paused?: boolean },
+) =>
+  request<TaskQueueRow>(`/api/v1/task-queues/${code}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+
+// ==================== 算力池与加速卡型号 κ 标定（UI-11 / UI-12） ====================
+
+export interface ComputePoolRow {
+  id: string;
+  code: string;
+  name: string;
+  pool_type: 'TEACHING' | 'RESEARCH' | 'SHARED';
+  infra_id?: string | null;
+  infra_name?: string | null;
+  infra_kind?: string | null;
+  reserved_ratio: number;
+  borrow_threshold: number;
+  max_borrow_minutes: number;
+  preempt_enabled: number;
+  enabled: number;
+  description?: string | null;
+  updated_at: string;
+}
+
+export interface ComputePoolInput {
+  code: string;
+  name: string;
+  poolType: 'TEACHING' | 'RESEARCH' | 'SHARED';
+  infraId?: string;
+  reservedRatio?: number;
+  borrowThreshold?: number;
+  maxBorrowMinutes?: number;
+  preemptEnabled?: boolean;
+  enabled?: boolean;
+  description?: string;
+}
+
+export interface GpuModelRow {
+  id: string;
+  model_code: string;
+  name: string;
+  vendor: string;
+  fp16_tflops: number;
+  vram_gb: number;
+  bandwidth_gbps: number;
+  alpha: number;
+  beta: number;
+  gamma: number;
+  is_baseline: number;
+  kappa: number;
+  enabled: number;
+  updated_at: string;
+}
+
+export interface GpuModelInput {
+  modelCode: string;
+  name: string;
+  vendor?: string;
+  fp16Tflops: number;
+  vramGb: number;
+  bandwidthGbps: number;
+  alpha?: number;
+  beta?: number;
+  gamma?: number;
+  isBaseline?: boolean;
+  enabled?: boolean;
+}
+
+export const listComputePools = () => request<ComputePoolRow[]>('/api/v1/compute/pools');
+export const createComputePool = (body: ComputePoolInput) =>
+  request<ComputePoolRow>('/api/v1/compute/pools', { method: 'POST', body: JSON.stringify(body) });
+export const updateComputePool = (id: string, body: Partial<ComputePoolInput>) =>
+  request<ComputePoolRow>(`/api/v1/compute/pools/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteComputePool = (id: string) =>
+  request<void>(`/api/v1/compute/pools/${id}`, { method: 'DELETE' });
+
+export const listGpuModels = () => request<GpuModelRow[]>('/api/v1/compute/gpu-models');
+export const createGpuModel = (body: GpuModelInput) =>
+  request<GpuModelRow>('/api/v1/compute/gpu-models', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const updateGpuModel = (id: string, body: Partial<GpuModelInput>) =>
+  request<GpuModelRow>(`/api/v1/compute/gpu-models/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const deleteGpuModel = (id: string) =>
+  request<void>(`/api/v1/compute/gpu-models/${id}`, { method: 'DELETE' });
+export const recalibrateGpuModels = () =>
+  request<GpuModelRow[]>('/api/v1/compute/gpu-models/recalibrate', { method: 'POST' });
+
+// ==================== 系统底座运维：账号/密钥/备份（UI-18） ====================
+
+export interface SystemAdminRow {
+  id: string;
+  username: string;
+  enabled: number;
+  locked_until?: string | null;
+  failed_count: number;
+  roles: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SecretStatusResponse {
+  algorithm: string;
+  keyVersion: number;
+  lastRotatedAt?: string | null;
+  protectedCount: number;
+  breakdown: Record<string, number>;
+}
+
+export interface BackupRecordRow {
+  id: string;
+  file_name: string;
+  file_path: string;
+  size_bytes: number;
+  sha256?: string | null;
+  integrity_check: string;
+  state: string;
+  note?: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export const listSystemAdmins = () => request<SystemAdminRow[]>('/api/v1/system/admins');
+export const createSystemAdmin = (body: {
+  username: string;
+  password: string;
+  roles: string[];
+  enabled?: boolean;
+}) =>
+  request<SystemAdminRow>('/api/v1/system/admins', { method: 'POST', body: JSON.stringify(body) });
+export const updateSystemAdmin = (id: string, body: { roles?: string[]; enabled?: boolean }) =>
+  request<SystemAdminRow>(`/api/v1/system/admins/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const resetSystemAdminPassword = (id: string, newPassword: string) =>
+  request<{ ok: boolean }>(`/api/v1/system/admins/${id}/reset-password`, {
+    method: 'POST',
+    body: JSON.stringify({ newPassword }),
+  });
+export const unlockSystemAdmin = (id: string) =>
+  request<SystemAdminRow>(`/api/v1/system/admins/${id}/unlock`, { method: 'POST' });
+
+export const getSecretStatus = () => request<SecretStatusResponse>('/api/v1/system/secrets/status');
+export const rotateSecretKey = () =>
+  request<{ previousVersion: number; currentVersion: number; reencryptedCount: number }>(
+    '/api/v1/system/secrets/rotate',
+    { method: 'POST' },
+  );
+
+export const listBackups = () => request<BackupRecordRow[]>('/api/v1/system/backups');
+export const createBackup = (note?: string) =>
+  request<BackupRecordRow>('/api/v1/system/backups', {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+export const checkBackupIntegrity = () =>
+  request<{ ok: boolean; result: string; checkedAt: string }>(
+    '/api/v1/system/backups/integrity-check',
+    { method: 'POST' },
+  );

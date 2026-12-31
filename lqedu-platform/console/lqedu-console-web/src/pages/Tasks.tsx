@@ -6,11 +6,15 @@ import {
   Col,
   Empty,
   Input,
+  InputNumber,
   Progress,
   Row,
   Segmented,
   Space,
   Statistic,
+  Switch,
+  Table,
+  Tabs,
   Tag,
   Typography,
   message,
@@ -25,7 +29,13 @@ import TaskDetailDrawer, {
   taskStateMeta,
 } from '@/components/TaskDetailDrawer';
 import { useTaskStream } from '@/hooks/useTaskStream';
-import { listTasks, type TaskRow } from '@/services/platform';
+import {
+  listTaskQueues,
+  listTasks,
+  updateTaskQueue,
+  type TaskQueueRow,
+  type TaskRow,
+} from '@/services/platform';
 import { formatLocalTime } from '@/utils/time';
 
 const FILTERS = [
@@ -47,13 +57,24 @@ export default function Tasks() {
   const [lastUpdated, setLastUpdated] = useState<Date>();
   const [detail, setDetail] = useState<TaskRow>();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [queues, setQueues] = useState<TaskQueueRow[]>([]);
+  const [queueSaving, setQueueSaving] = useState<string>();
   const refreshTimer = useRef<number>();
+
+  const loadQueues = useCallback(async () => {
+    try {
+      setQueues(await listTaskQueues());
+    } catch {
+      // ignore background error
+    }
+  }, []);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const data = await listTasks(100);
+      const [data, queueList] = await Promise.all([listTasks(100), listTaskQueues()]);
       setTasks(data);
+      setQueues(queueList);
       setLastUpdated(new Date());
     } catch (error) {
       if (!silent) {
@@ -234,104 +255,228 @@ export default function Tasks() {
   return (
     <PageContainer
       title="任务中心"
-      subTitle="查看并控制服务探测、数据源探测等后台任务；SSE 实时推送，5 秒轮询兜底"
+      subTitle="查看并控制服务探测、数据源探测、自动迁移等后台任务及队列并发度（UI-14 / UI-15）"
     >
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {[
-          { label: '任务总数', value: counts.ALL, color: undefined },
-          { label: '执行中', value: counts.RUNNING, color: '#1677ff' },
-          { label: '排队中', value: counts.QUEUED, color: '#8c8c8c' },
-          { label: '成功', value: counts.SUCCEEDED, color: '#389e0d' },
-          { label: '失败', value: counts.FAILED, color: '#cf1322' },
-        ].map((item) => (
-          <Col key={item.label} flex="1 1 160px">
-            <Card size="small">
-              <Statistic
-                title={item.label}
-                value={item.value}
-                valueStyle={item.color ? { color: item.color } : undefined}
-              />
-            </Card>
-          </Col>
-        ))}
-      </Row>
+      <Tabs
+        items={[
+          {
+            key: 'tasks',
+            label: `任务记录 (${counts.ALL}) (UI-14)`,
+            children: (
+              <>
+                <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+                  {[
+                    { label: '任务总数', value: counts.ALL, color: undefined },
+                    { label: '执行中', value: counts.RUNNING, color: '#1677ff' },
+                    { label: '排队中', value: counts.QUEUED, color: '#8c8c8c' },
+                    { label: '成功', value: counts.SUCCEEDED, color: '#389e0d' },
+                    { label: '失败', value: counts.FAILED, color: '#cf1322' },
+                  ].map((item) => (
+                    <Col key={item.label} flex="1 1 160px">
+                      <Card size="small">
+                        <Statistic
+                          title={item.label}
+                          value={item.value}
+                          valueStyle={item.color ? { color: item.color } : undefined}
+                        />
+                      </Card>
+                    </Col>
+                  ))}
+                </Row>
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap',
-          marginBottom: 12,
-        }}
-      >
-        <Segmented
-          options={filterOptions}
-          value={stateFilter}
-          onChange={(value) => setStateFilter(String(value))}
-        />
-        <div style={{ flex: 1 }} />
-        <TaskStreamStatus state={streamState} />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {lastUpdated ? `最近刷新 ${lastUpdated.toLocaleTimeString('zh-CN', { hour12: false })}` : '尚未刷新'}
-        </Typography.Text>
-      </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                    marginBottom: 12,
+                  }}
+                >
+                  <Segmented
+                    options={filterOptions}
+                    value={stateFilter}
+                    onChange={(value) => setStateFilter(String(value))}
+                  />
+                  <div style={{ flex: 1 }} />
+                  <TaskStreamStatus state={streamState} />
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {lastUpdated
+                      ? `最近刷新 ${lastUpdated.toLocaleTimeString('zh-CN', { hour12: false })}`
+                      : '尚未刷新'}
+                  </Typography.Text>
+                </div>
 
-      <ProTable<TaskRow>
-        rowKey="id"
-        search={false}
-        options={false}
-        columns={columns}
-        dataSource={filtered}
-        loading={loading}
-        scroll={{ x: 1085 }}
-        pagination={{
-          pageSize: 10,
-          showSizeChanger: false,
-          showTotal: (total) => `共 ${total} 条`,
-        }}
-        headerTitle={
-          <Space>
-            <Typography.Text strong>任务记录</Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              最近 100 条
-            </Typography.Text>
-          </Space>
-        }
-        toolBarRender={() => [
-          <Input
-            key="search"
-            allowClear
-            prefix={<SearchOutlined />}
-            placeholder="搜索任务名称、类型或结果"
-            style={{ width: 300 }}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />,
-          <Button key="refresh" icon={<ReloadOutlined />} onClick={() => load()}>
-            刷新
-          </Button>,
+                <ProTable<TaskRow>
+                  rowKey="id"
+                  search={false}
+                  options={false}
+                  columns={columns}
+                  dataSource={filtered}
+                  loading={loading}
+                  scroll={{ x: 1085 }}
+                  pagination={{
+                    pageSize: 10,
+                    showSizeChanger: false,
+                    showTotal: (total) => `共 ${total} 条`,
+                  }}
+                  headerTitle={
+                    <Space>
+                      <Typography.Text strong>任务记录</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        最近 100 条
+                      </Typography.Text>
+                    </Space>
+                  }
+                  toolBarRender={() => [
+                    <Input
+                      key="search"
+                      allowClear
+                      prefix={<SearchOutlined />}
+                      placeholder="搜索任务名称、类型或结果"
+                      style={{ width: 300 }}
+                      value={keyword}
+                      onChange={(event) => setKeyword(event.target.value)}
+                    />,
+                    <Button key="refresh" icon={<ReloadOutlined />} onClick={() => load()}>
+                      刷新
+                    </Button>,
+                  ]}
+                  locale={{
+                    emptyText: (
+                      <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description={
+                          keyword || stateFilter !== 'ALL'
+                            ? '没有符合筛选条件的任务'
+                            : '暂无任务；服务或数据源探测完成后会显示在这里'
+                        }
+                      >
+                        <Button size="small" onClick={() => load()}>
+                          刷新
+                        </Button>
+                      </Empty>
+                    ),
+                  }}
+                  onRow={(task) => ({
+                    onClick: () => openDetail(task),
+                    style: { cursor: 'pointer' },
+                  })}
+                />
+              </>
+            ),
+          },
+          {
+            key: 'queues',
+            label: `队列配置 (${queues.length}) (UI-15)`,
+            children: (
+              <Card
+                size="small"
+                title="后台任务队列并发度与启停控制"
+                extra={
+                  <Button icon={<ReloadOutlined />} onClick={loadQueues}>
+                    刷新
+                  </Button>
+                }
+              >
+                <Table<TaskQueueRow>
+                  rowKey="code"
+                  size="small"
+                  pagination={false}
+                  dataSource={queues}
+                  columns={[
+                    {
+                      title: '队列编码',
+                      dataIndex: 'code',
+                      width: 140,
+                      render: (v) => <Tag color="blue">{v}</Tag>,
+                    },
+                    {
+                      title: '并发度 (1-32)',
+                      dataIndex: 'concurrency',
+                      width: 160,
+                      render: (val, row) => (
+                        <InputNumber
+                          min={1}
+                          max={32}
+                          value={val}
+                          disabled={queueSaving === row.code}
+                          onChange={async (next) => {
+                            if (!next) return;
+                            setQueueSaving(row.code);
+                            try {
+                              await updateTaskQueue(row.code, { concurrency: Number(next) });
+                              message.success(`队列 ${row.code} 并发度已更新为 ${next}`);
+                              loadQueues();
+                            } catch (e) {
+                              message.error((e as Error).message);
+                            } finally {
+                              setQueueSaving(undefined);
+                            }
+                          }}
+                        />
+                      ),
+                    },
+                    {
+                      title: '启用队列',
+                      width: 110,
+                      render: (_, row) => (
+                        <Switch
+                          checked={row.enabled === 1}
+                          loading={queueSaving === row.code}
+                          onChange={async (checked) => {
+                            setQueueSaving(row.code);
+                            try {
+                              await updateTaskQueue(row.code, { enabled: checked });
+                              message.success(`队列 ${row.code} 已${checked ? '启用' : '停用'}`);
+                              loadQueues();
+                            } catch (e) {
+                              message.error((e as Error).message);
+                            } finally {
+                              setQueueSaving(undefined);
+                            }
+                          }}
+                        />
+                      ),
+                    },
+                    {
+                      title: '暂停调度',
+                      width: 110,
+                      render: (_, row) => (
+                        <Switch
+                          checked={row.paused === 1}
+                          loading={queueSaving === row.code}
+                          onChange={async (checked) => {
+                            setQueueSaving(row.code);
+                            try {
+                              await updateTaskQueue(row.code, { paused: checked });
+                              message.success(`队列 ${row.code} 已${checked ? '暂停' : '恢复'}调度`);
+                              loadQueues();
+                            } catch (e) {
+                              message.error((e as Error).message);
+                            } finally {
+                              setQueueSaving(undefined);
+                            }
+                          }}
+                        />
+                      ),
+                    },
+                    { title: '排队中', dataIndex: 'queued_count', width: 90 },
+                    { title: '执行中', dataIndex: 'running_count', width: 90 },
+                    { title: '已暂停', dataIndex: 'paused_count', width: 90 },
+                    { title: '已阻塞', dataIndex: 'blocked_count', width: 90 },
+                    {
+                      title: '更新时间',
+                      dataIndex: 'updated_at',
+                      width: 165,
+                      render: (v) => formatLocalTime(v),
+                    },
+                  ]}
+                />
+              </Card>
+            ),
+          },
         ]}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={
-                keyword || stateFilter !== 'ALL'
-                  ? '没有符合筛选条件的任务'
-                  : '暂无任务；服务或数据源探测完成后会显示在这里'
-              }
-            >
-              <Button size="small" onClick={() => load()}>
-                刷新
-              </Button>
-            </Empty>
-          ),
-        }}
-        onRow={(task) => ({
-          onClick: () => openDetail(task),
-          style: { cursor: 'pointer' },
-        })}
       />
 
       <TaskDetailDrawer

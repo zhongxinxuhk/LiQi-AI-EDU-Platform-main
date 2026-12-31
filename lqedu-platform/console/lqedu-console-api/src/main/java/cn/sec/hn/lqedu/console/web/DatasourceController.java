@@ -154,6 +154,15 @@ public class DatasourceController {
         }
         boolean confirm = request != null && Boolean.TRUE.equals(request.confirm());
         String reason = request == null ? null : trim(request.reason());
+        Integer runningMigrations = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM sys_task
+                 WHERE type = 'MIGRATE_DATASOURCE' AND state = 'RUNNING'
+                   AND payload_json LIKE ?
+                """, Integer.class, "%" + id + "%");
+        if (runningMigrations != null && runningMigrations > 0) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "存在运行中的迁移任务，禁止禁用数据源（SYS-1004）");
+        }
         Integer activeBindings = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_datasource_binding WHERE datasource_id = ? AND enabled = 1",
                 Integer.class, id);
@@ -300,6 +309,15 @@ public class DatasourceController {
         Map<String, Object> existing = get(id);
         requireUnlocked(existing, "删除");
         Map<String, Object> before = safe(existing);
+        Integer runningMigrations = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM sys_task
+                 WHERE type = 'MIGRATE_DATASOURCE' AND state = 'RUNNING'
+                   AND payload_json LIKE ?
+                """, Integer.class, "%" + id + "%");
+        if (runningMigrations != null && runningMigrations > 0) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "存在运行中的迁移任务，禁止禁用数据源（SYS-1004）");
+        }
         Integer activeBindings = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_datasource_binding WHERE datasource_id = ? AND enabled = 1",
                 Integer.class, id);
@@ -374,7 +392,7 @@ public class DatasourceController {
     private void requireUnlocked(Map<String, Object> row, String action) {
         if (number(row.get("locked")) == 1) {
             throw new ApiException(HttpStatus.CONFLICT,
-                    "数据源已锁定，不能" + action + "；请先通过审批解锁");
+                    "数据源已锁定，不能" + action + "；请先通过审批解锁（SYS-1003）");
         }
     }
 

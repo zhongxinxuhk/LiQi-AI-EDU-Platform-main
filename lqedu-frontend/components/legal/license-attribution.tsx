@@ -32,7 +32,7 @@ export function LicenseAttribution({
         <span className={styles.sep} aria-hidden="true">
           ·
         </span>
-        <span>开发者 XU ZHONGXIN</span>
+        <span>开发者 XU ZHONGXIN、Lifan Yang</span>
         <span className={styles.sep} aria-hidden="true">
           ·
         </span>

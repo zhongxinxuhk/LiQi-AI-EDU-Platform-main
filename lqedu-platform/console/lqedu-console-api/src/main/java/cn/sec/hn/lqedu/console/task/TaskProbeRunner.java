@@ -31,26 +31,32 @@ import java.util.Properties;
 @Component
 class TaskProbeRunner {
 
-    record Outcome(boolean ok, String message, String error) {
+    record Outcome(boolean ok, boolean paused, String message, String error) {
         static Outcome success(String message) {
-            return new Outcome(true, message, null);
+            return new Outcome(true, false, message, null);
+        }
+
+        static Outcome paused(String message) {
+            return new Outcome(false, true, message, null);
         }
 
         static Outcome failure(String message, String error) {
-            return new Outcome(false, message, error);
+            return new Outcome(false, false, message, error);
         }
     }
 
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
+    private final DatasourceMigrationService migrations;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
 
-    TaskProbeRunner(JdbcTemplate jdbc, SecretCodec secrets) {
+    TaskProbeRunner(JdbcTemplate jdbc, SecretCodec secrets, DatasourceMigrationService migrations) {
         this.jdbc = jdbc;
         this.secrets = secrets;
+        this.migrations = migrations;
     }
 
     Outcome run(Map<String, Object> task) throws Exception {
@@ -58,6 +64,7 @@ class TaskProbeRunner {
         return switch (type) {
             case "SERVICE_PROBE" -> runServiceProbe(payloadId(task, "serviceId"));
             case "DATASOURCE_PROBE" -> runDatasourceProbe(payloadId(task, "datasourceId"));
+            case "MIGRATE_DATASOURCE" -> migrations.runMigration(task);
             default -> throw new IllegalArgumentException("不支持的任务类型：" + type);
         };
     }

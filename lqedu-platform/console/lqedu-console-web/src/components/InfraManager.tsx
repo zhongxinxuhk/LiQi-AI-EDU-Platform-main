@@ -118,6 +118,7 @@ interface InfraManagerProps {
   s3Fields?: boolean;
   middlewareFields?: boolean;
   computeFields?: boolean;
+  embedded?: boolean;
 }
 
 export default function InfraManager({
@@ -134,6 +135,7 @@ export default function InfraManager({
   s3Fields = false,
   middlewareFields = false,
   computeFields = false,
+  embedded = false,
 }: InfraManagerProps) {
   const actionRef = useRef<ActionType>();
   const [open, setOpen] = useState(false);
@@ -270,8 +272,8 @@ export default function InfraManager({
     },
   ];
 
-  return (
-    <PageContainer title={title} subTitle={subTitle}>
+  const content = (
+    <>
       <ProTable<MiddlewareRow>
         rowKey="id"
         actionRef={actionRef}
@@ -539,6 +541,16 @@ export default function InfraManager({
           )}
         </div>
       </ModalForm>
+    </>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <PageContainer title={title} subTitle={subTitle}>
+      {content}
     </PageContainer>
   );
 }

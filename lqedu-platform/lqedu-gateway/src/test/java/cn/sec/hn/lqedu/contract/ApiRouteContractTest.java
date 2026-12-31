@@ -36,13 +36,15 @@ class ApiRouteContractTest {
             MiddlewareHealthController.class
     );
 
-    /** 基线：52 条路由。顺序无关，集合比较。 */
+    /** 基线：53 条路由。顺序无关，集合比较。 */
     private static final String EXPECTED = """
+            ANY /api/workspaces/{sessionId}/proxy/{tool}/**
             DELETE /api/admin/academic/classes/{id}/students/{userId}
             DELETE /api/admin/academic/classes/{id}/teachers/{userId}
             DELETE /api/admin/iam/users
             DELETE /api/admin/iam/users/{id}
             DELETE /api/admin/iam/users/{id}/external-identities/{identityId}
+            DELETE /api/workspaces/{sessionId}
             GET /api/admin/academic/classes
             GET /api/admin/academic/classes/{id}
             GET /api/admin/academic/students/search
@@ -57,7 +59,6 @@ class ApiRouteContractTest {
             GET /api/auth/feishu/apps
             GET /api/auth/health
             GET /api/system/middleware/health
-            GET /api/workspaces/{sessionId}/proxy/{tool}/**
             POST /api/admin/academic/classes
             POST /api/admin/academic/classes/join
             POST /api/admin/academic/classes/{id}/archive
@@ -93,7 +94,7 @@ class ApiRouteContractTest {
             """;
 
     @Test
-    @DisplayName("HTTP 路由表与基线一致（52 条）")
+    @DisplayName("HTTP 路由表与基线一致（53 条）")
     void routesMatchBaseline() {
         SortedSet<String> actual = new TreeSet<>();
         CONTROLLERS.forEach(controller -> actual.addAll(routesOf(controller)));
@@ -108,7 +109,7 @@ class ApiRouteContractTest {
 
         assertThat(newlyAdded).as("基线外的路由（需登记后更新本测试）").isEmpty();
         assertThat(removed).as("基线中已不存在的路由（破坏性变更）").isEmpty();
-        assertThat(actual).as("路由总数").hasSize(52);
+        assertThat(actual).as("路由总数").hasSize(53);
     }
 
     private static Set<String> routesOf(Class<?> controller) {
@@ -122,9 +123,15 @@ class ApiRouteContractTest {
                 continue;
             }
             String[] paths = mapping.path().length == 0 ? new String[]{""} : mapping.path();
-            for (RequestMethod verb : mapping.method()) {
+            if (mapping.method().length == 0) {
                 for (String path : paths) {
-                    routes.add(verb.name() + " " + join(prefix, path));
+                    routes.add("ANY " + join(prefix, path));
+                }
+            } else {
+                for (RequestMethod verb : mapping.method()) {
+                    for (String path : paths) {
+                        routes.add(verb.name() + " " + join(prefix, path));
+                    }
                 }
             }
         }

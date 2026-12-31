@@ -10,7 +10,7 @@ export const SYSTEM_INFO = {
   repoUrl: 'https://github.com/zhongxinxuhk/LiQi-AI-EDU-Platform-main',
   licenseName: 'FORGE AI LAB Source-Available License 1.1',
   licenseShortName: 'Source-Available License 1.1',
-  developer: 'XU ZHONGXIN',
+  developer: 'XU ZHONGXIN、Lifan Yang',
   copyright: '© 2025-2026 海口希灵赛斯网络科技有限责任公司 × 通用人工智能安全研究院',
   contact: 'mail@sec.hn.cn',
 } as const;

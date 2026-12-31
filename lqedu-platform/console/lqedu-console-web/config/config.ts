@@ -60,6 +60,7 @@ export default defineConfig({
     { name: '任务中心', path: '/tasks', component: './Tasks', icon: 'DeploymentUnitOutlined' },
     { name: '告警与 SLO', path: '/alerts', component: './Alerts', icon: 'AlertOutlined' },
     { name: '审计与密钥', path: '/audit', component: './Audit', icon: 'AuditOutlined' },
+    { name: '系统管理', path: '/system-admin', component: './SystemAdmin', icon: 'SettingOutlined' },
     { name: '系统信息', path: '/system-info', component: './SystemInfo', icon: 'InfoCircleOutlined' },
   ],
   proxy: {
