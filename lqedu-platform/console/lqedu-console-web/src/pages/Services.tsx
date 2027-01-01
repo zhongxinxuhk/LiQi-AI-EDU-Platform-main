@@ -2,6 +2,7 @@ import {
   ContainerOutlined,
   DatabaseOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EditOutlined,
   MonitorOutlined,
   PlayCircleOutlined,
@@ -43,6 +44,7 @@ import { useEffect, useRef, useState } from 'react';
 import ServiceHealthDrawer from '@/components/ServiceHealthDrawer';
 import {
   deleteDockerContainer,
+  downloadDockerContainerLogs,
   fetchDockerOverview,
   replaceDockerContainer,
   restartDockerContainer,
@@ -919,6 +921,14 @@ export default function Services() {
                           </Popconfirm>
                         </>
                       )}
+                      <Button
+                        size="small"
+                        type="link"
+                        icon={<DownloadOutlined />}
+                        onClick={() => void downloadDockerContainerLogs(r.id, r.name, 500).then(() => message.success(`已导出 ${r.name}.log`)).catch((e: Error) => message.error(e.message))}
+                      >
+                        日志
+                      </Button>
                     </Space>
                   ),
                 },

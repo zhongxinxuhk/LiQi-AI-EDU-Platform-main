@@ -382,6 +382,7 @@ public class DockerOrchestrationService {
                 actions.add(item);
                 audit.record(req, "docker.autofailover.recovered", "docker_service", svc,
                         Map.of("runningBefore", running.size()), item);
+                recordFailoverAlertEvent(svc, spawned, newlyRetained);
             }
         } catch (IOException ex) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "执行自动顶替巡检失败：" + ex.getMessage());
@@ -443,6 +444,78 @@ public class DockerOrchestrationService {
             );
         } catch (IOException ex) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, ex.getMessage());
+        }
+    }
+
+    /**
+     * 容器深度诊断（用于运维排查停止/保留容器的退出原因：OOMKilled、ExitCode、重启次数、起止时间等）。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> containerDiagnostics(String containerId) {
+        Map<String, Object> target = requireManagedContainer(containerId);
+        try {
+            Map<String, Object> raw = client.inspectContainer(String.valueOf(target.get("id")));
+            Map<String, Object> state = raw.get("State") instanceof Map<?, ?> m
+                    ? (Map<String, Object>) m : Map.of();
+            Map<String, Object> health = state.get("Health") instanceof Map<?, ?> m
+                    ? (Map<String, Object>) m : Map.of();
+            Object exitCodeObj = state.getOrDefault("ExitCode", 0);
+            int exitCode = exitCodeObj instanceof Number n ? n.intValue() : 0;
+            boolean oomKilled = Boolean.TRUE.equals(state.get("OOMKilled"));
+
+            String exitHint;
+            if (oomKilled || exitCode == 137) {
+                exitHint = "SIGKILL / OOM（可能内存超限被内核强杀）";
+            } else if (exitCode == 143) {
+                exitHint = "SIGTERM（优雅停机退出）";
+            } else if (exitCode == 0) {
+                exitHint = "正常退出";
+            } else {
+                exitHint = "异常退出（ExitCode=" + exitCode + "，建议提取日志排查）";
+            }
+
+            Map<String, Object> diag = new LinkedHashMap<>();
+            diag.put("id", target.get("id"));
+            diag.put("shortId", target.get("shortId"));
+            diag.put("name", target.get("name"));
+            diag.put("service", target.get("service"));
+            diag.put("image", target.get("image"));
+            diag.put("state", state.getOrDefault("Status", target.get("state")));
+            diag.put("running", Boolean.TRUE.equals(state.get("Running")));
+            diag.put("oomKilled", oomKilled);
+            diag.put("exitCode", exitCode);
+            diag.put("exitHint", exitHint);
+            diag.put("error", String.valueOf(state.getOrDefault("Error", "")));
+            diag.put("startedAt", String.valueOf(state.getOrDefault("StartedAt", "")));
+            diag.put("finishedAt", String.valueOf(state.getOrDefault("FinishedAt", "")));
+            diag.put("restartCount", raw.getOrDefault("RestartCount", 0));
+            diag.put("healthStatus", String.valueOf(health.getOrDefault("Status", "none")));
+            diag.put("networks", target.get("networks"));
+            return diag;
+        } catch (IOException ex) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "获取容器诊断信息失败：" + ex.getMessage());
+        }
+    }
+
+    private void recordFailoverAlertEvent(String serviceCode, List<String> spawned, List<String> retained) {
+        if (jdbc == null) {
+            return;
+        }
+        try {
+            String dedupKey = "docker-failover:" + serviceCode + ":" + (System.currentTimeMillis() / 60_000L);
+            String summary = "服务 [" + serviceCode + "] 容器停止已自动秒级顶替（新副本 " + spawned.size()
+                    + "，保留旧容器 " + retained.size() + " 待提取或删除）";
+            String detail = "spawned=" + spawned + "; retained=" + retained;
+            jdbc.update("""
+                    INSERT OR IGNORE INTO sys_alert_event(
+                        id, rule_id, service_id, service_code, severity, status, summary, detail,
+                        metric_value, dedup_key, started_at, last_seen_at, created_at, updated_at)
+                    VALUES (?, 'seed-instance-down', NULL, ?, 'WARNING', 'FIRING', ?, ?, ?, ?,
+                            datetime('now'), datetime('now'), datetime('now'), datetime('now'))
+                    """, UUID.randomUUID().toString(), serviceCode, summary, detail,
+                    (double) spawned.size(), dedupKey);
+        } catch (Exception ex) {
+            log.debug("写入自动顶替告警事件跳过: {}", ex.getMessage());
         }
     }
 

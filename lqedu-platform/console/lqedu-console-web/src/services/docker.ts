@@ -72,6 +72,25 @@ export interface DockerLogsResponse {
   logs: string;
 }
 
+export interface DockerContainerDiagnostics {
+  id: string;
+  shortId: string;
+  name: string;
+  service: string;
+  image: string;
+  state: string;
+  running: boolean;
+  oomKilled: boolean;
+  exitCode: number;
+  exitHint: string;
+  error: string;
+  startedAt: string;
+  finishedAt: string;
+  restartCount: number;
+  healthStatus: string;
+  networks: string[];
+}
+
 async function dockerReq<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -134,3 +153,23 @@ export const reconcileDockerFailover = () =>
 
 export const fetchDockerContainerLogs = (id: string, tail = 150) =>
   dockerReq<DockerLogsResponse>(`/api/v1/docker/containers/${encodeURIComponent(id)}/logs?tail=${tail}`);
+
+export const fetchDockerContainerDiagnostics = (id: string) =>
+  dockerReq<DockerContainerDiagnostics>(`/api/v1/docker/containers/${encodeURIComponent(id)}/inspect`);
+
+export async function downloadDockerContainerLogs(id: string, fileName: string, tail = 500) {
+  const res = await fetch(
+    apiUrl(`/api/v1/docker/containers/${encodeURIComponent(id)}/logs/download?tail=${tail}`),
+    { headers: { ...authHeaders() } },
+  );
+  if (!res.ok) {
+    throw new Error(`下载容器日志失败（${res.status}）`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${fileName.replace(/[^a-zA-Z0-9._-]/g, '_')}.log`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

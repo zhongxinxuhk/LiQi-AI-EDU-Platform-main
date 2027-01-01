@@ -1,6 +1,9 @@
 package cn.sec.hn.lqedu.console.docker;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -10,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -90,11 +94,30 @@ public class DockerOrchestrationController {
         return orchestrationService.reconcileAutoFailover(request);
     }
 
+    @GetMapping("/containers/{id}/inspect")
+    public Map<String, Object> inspect(@PathVariable String id) {
+        return orchestrationService.containerDiagnostics(id);
+    }
+
     @GetMapping("/containers/{id}/logs")
     public Map<String, Object> logs(
             @PathVariable String id,
             @RequestParam(defaultValue = "120") int tail
     ) {
         return orchestrationService.containerLogs(id, tail);
+    }
+
+    @GetMapping(value = "/containers/{id}/logs/download", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<byte[]> downloadLogs(
+            @PathVariable String id,
+            @RequestParam(defaultValue = "500") int tail
+    ) {
+        Map<String, Object> result = orchestrationService.containerLogs(id, tail);
+        String name = String.valueOf(result.getOrDefault("name", id)).replaceAll("[^a-zA-Z0-9._-]", "_");
+        String logs = String.valueOf(result.getOrDefault("logs", ""));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + ".log\"")
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                .body(logs.getBytes(StandardCharsets.UTF_8));
     }
 }

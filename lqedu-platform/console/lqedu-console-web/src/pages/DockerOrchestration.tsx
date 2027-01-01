@@ -1,5 +1,7 @@
 import {
+  BugOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   FileTextOutlined,
   PlayCircleOutlined,
   PoweroffOutlined,
@@ -16,6 +18,7 @@ import {
   Button,
   Card,
   Col,
+  Descriptions,
   Drawer,
   InputNumber,
   Modal,
@@ -33,6 +36,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import {
   deleteDockerContainer,
+  downloadDockerContainerLogs,
+  fetchDockerContainerDiagnostics,
   fetchDockerContainerLogs,
   fetchDockerOverview,
   reconcileDockerFailover,
@@ -41,6 +46,7 @@ import {
   scaleDockerService,
   startDockerContainer,
   stopDockerContainer,
+  type DockerContainerDiagnostics,
   type DockerContainerRow,
   type DockerOverviewResponse,
   type DockerServiceGroup,
@@ -62,8 +68,14 @@ export default function DockerOrchestration() {
   // Logs drawer
   const [logOpen, setLogOpen] = useState(false);
   const [logLoading, setLogLoading] = useState(false);
+  const [logTarget, setLogTarget] = useState<DockerContainerRow>();
   const [logTitle, setLogTitle] = useState('');
   const [logContent, setLogContent] = useState('');
+
+  // Diagnostics modal (OOM / ExitCode)
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagLoading, setDiagLoading] = useState(false);
+  const [diagData, setDiagData] = useState<DockerContainerDiagnostics>();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -156,6 +168,7 @@ export default function DockerOrchestration() {
   };
 
   const openLogs = async (row: DockerContainerRow) => {
+    setLogTarget(row);
     setLogTitle(`${row.name} (${row.service})`);
     setLogOpen(true);
     setLogLoading(true);
@@ -167,6 +180,28 @@ export default function DockerOrchestration() {
       setLogContent(`拉取日志失败：${(err as Error).message}`);
     } finally {
       setLogLoading(false);
+    }
+  };
+
+  const openDiagnostics = async (row: DockerContainerRow) => {
+    setDiagOpen(true);
+    setDiagLoading(true);
+    setDiagData(undefined);
+    try {
+      setDiagData(await fetchDockerContainerDiagnostics(row.id));
+    } catch (err) {
+      message.error((err as Error).message || '读取容器诊断信息失败');
+    } finally {
+      setDiagLoading(false);
+    }
+  };
+
+  const handleDownloadLogs = async (row: DockerContainerRow) => {
+    try {
+      await downloadDockerContainerLogs(row.id, row.name, 500);
+      message.success(`已导出 ${row.name}.log`);
+    } catch (err) {
+      message.error((err as Error).message || '导出日志失败');
     }
   };
 
@@ -451,6 +486,9 @@ export default function DockerOrchestration() {
                       </Popconfirm>
                     </>
                   )}
+                  <Button size="small" type="link" icon={<BugOutlined />} onClick={() => void openDiagnostics(r)}>
+                    诊断
+                  </Button>
                   <Button size="small" type="link" icon={<FileTextOutlined />} onClick={() => void openLogs(r)}>
                     提取日志
                   </Button>
@@ -510,6 +548,17 @@ export default function DockerOrchestration() {
         width={760}
         open={logOpen}
         onClose={() => setLogOpen(false)}
+        extra={
+          logTarget && (
+            <Button
+              size="small"
+              icon={<DownloadOutlined />}
+              onClick={() => void handleDownloadLogs(logTarget)}
+            >
+              下载 .log 归档
+            </Button>
+          )
+        }
       >
         <pre
           style={{
@@ -529,6 +578,38 @@ export default function DockerOrchestration() {
           {logLoading ? '正在提取最新 200 行日志...' : logContent}
         </pre>
       </Drawer>
+
+      <Modal
+        title={diagData ? `容器停机/运行诊断 · ${diagData.name}` : '容器诊断'}
+        open={diagOpen}
+        onCancel={() => setDiagOpen(false)}
+        footer={null}
+        width={620}
+      >
+        {diagLoading ? (
+          <Typography.Text type="secondary">正在读取 Docker Inspect 诊断状态...</Typography.Text>
+        ) : diagData ? (
+          <Descriptions bordered size="small" column={2}>
+            <Descriptions.Item label="所属服务">{diagData.service}</Descriptions.Item>
+            <Descriptions.Item label="当前状态">
+              <Tag color={diagData.running ? 'success' : 'warning'}>{diagData.state}</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="退出码 (ExitCode)">
+              <Tag color={diagData.exitCode === 0 ? 'green' : 'red'}>{diagData.exitCode}</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="OOM 被内核强杀">
+              {diagData.oomKilled ? <Tag color="red">是（OOMKilled）</Tag> : <Tag color="green">否</Tag>}
+            </Descriptions.Item>
+            <Descriptions.Item label="停机原因分析" span={2}>
+              {diagData.exitHint}
+            </Descriptions.Item>
+            <Descriptions.Item label="累计重启次数">{diagData.restartCount}</Descriptions.Item>
+            <Descriptions.Item label="健康探针">{diagData.healthStatus}</Descriptions.Item>
+            <Descriptions.Item label="启动时间" span={2}>{diagData.startedAt || '—'}</Descriptions.Item>
+            <Descriptions.Item label="停止时间" span={2}>{diagData.finishedAt || '—'}</Descriptions.Item>
+          </Descriptions>
+        ) : null}
+      </Modal>
     </PageContainer>
   );
 }

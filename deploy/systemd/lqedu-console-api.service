@@ -1,0 +1,38 @@
+# FORGE AI LAB 砺器 · 基座控制服务宿主机 systemd 守护进程配置
+# 安装指引（以 root 执行）：
+#   useradd -r -s /sbin/nologin lqedu || true
+#   usermod -aG docker lqedu
+#   mkdir -p /opt/lqedu-console/data && chown -R lqedu:lqedu /opt/lqedu-console
+#   cp deploy/systemd/lqedu-console-api.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now lqedu-console-api
+
+[Unit]
+Description=FORGE AI LAB Console Control Plane (Host-Native Docker Orchestrator)
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=simple
+User=lqedu
+Group=lqedu
+SupplementaryGroups=docker
+WorkingDirectory=/opt/lqedu-console
+Environment=SERVER_PORT=8099
+Environment=LQEDU_SYS_DB=/opt/lqedu-console/data/sys.db
+Environment=LQEDU_DOCKER_CONTROL_ENABLED=true
+Environment=LQEDU_DOCKER_SOCKET=/var/run/docker.sock
+Environment=LQEDU_DOCKER_COMPOSE_PROJECT=forge-ai-lab
+Environment=LQEDU_DOCKER_AUTO_RECONCILE=true
+EnvironmentFile=-/opt/lqedu-console/console.env
+ExecStart=/usr/bin/java -XX:+UseContainerSupport -Xms256m -Xmx512m -Dfile.encoding=UTF-8 -jar /opt/lqedu-console/lqedu-console-api-0.1.0-exec.jar
+Restart=always
+RestartSec=3
+TimeoutStopSec=25
+SuccessExitStatus=143
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/lqedu-console/data /var/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target

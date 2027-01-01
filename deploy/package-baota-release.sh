@@ -84,9 +84,15 @@ if [[ "$JAR_COUNT" -eq 0 ]]; then
   exit 1
 fi
 
-# 4. Nginx 模板与运维启停脚本
+# 4. Nginx 模板、systemd 单元、宿主机基座 Compose 编排与运维脚本
 cp "${ROOT_DIR}/deploy/nginx/baota-console.conf" "${BUNDLE_DIR}/nginx/"
 cp "${ROOT_DIR}/deploy/nginx/baota-frontend.conf" "${BUNDLE_DIR}/nginx/"
+cp "${ROOT_DIR}/deploy/nginx/baota-host-edge.conf" "${BUNDLE_DIR}/nginx/"
+cp "${ROOT_DIR}/deploy/nginx/edge-lb-host.conf" "${BUNDLE_DIR}/nginx/"
+mkdir -p "${BUNDLE_DIR}/systemd"
+cp "${ROOT_DIR}/deploy/systemd/lqedu-console-api.service" "${BUNDLE_DIR}/systemd/"
+cp "${ROOT_DIR}/deploy/docker-compose.host-console.yml" "${BUNDLE_DIR}/"
+cp "${ROOT_DIR}/deploy/.env.production.example" "${BUNDLE_DIR}/"
 cp "${ROOT_DIR}/deploy/README.md" "${BUNDLE_DIR}/"
 
 cat <<'EOF' > "${BUNDLE_DIR}/scripts/start-console-api.sh"

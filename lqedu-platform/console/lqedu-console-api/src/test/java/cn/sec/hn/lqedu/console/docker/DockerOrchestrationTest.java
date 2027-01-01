@@ -122,6 +122,8 @@ class DockerOrchestrationTest {
             if ("GET".equals(method) && path.endsWith("/json")) {
                 byte[] resp = """
                         {
+                          "RestartCount": 2,
+                          "State": {"Status":"exited","Running":false,"OOMKilled":true,"ExitCode":137,"Error":"","StartedAt":"2027-01-01T10:00:00Z","FinishedAt":"2027-01-01T14:54:00Z"},
                           "Config":{"Image":"forge-gateway:0.1.0","Env":["SERVER_PORT=8080"],"Labels":{"com.docker.compose.project":"forge-ai-lab","com.docker.compose.service":"gateway"}},
                           "HostConfig":{"RestartPolicy":{"Name":"unless-stopped"}},
                           "NetworkSettings":{"Networks":{"forge-ai-lab_lqedu-internal":{}}}
@@ -196,9 +198,13 @@ class DockerOrchestrationTest {
                     .isInstanceOf(ApiException.class)
                     .satisfies(e -> assertThat(((ApiException) e).status()).isEqualTo(HttpStatus.FORBIDDEN));
 
-            // 6. Log frame stripping
+            // 6. Log frame stripping & diagnostics (OOMKilled + ExitCode=137)
             assertThat(String.valueOf(service.containerLogs("aaa111222333444", 50).get("logs")))
                     .isEqualTo("2027-01-01T14:55:00Z replica healthy\n");
+            Map<String, Object> diag = service.containerDiagnostics("bbb111222333444");
+            assertThat(diag.get("oomKilled")).isEqualTo(true);
+            assertThat(diag.get("exitCode")).isEqualTo(137);
+            assertThat(String.valueOf(diag.get("exitHint"))).contains("OOM");
         } finally {
             mockDocker.stop(0);
         }
