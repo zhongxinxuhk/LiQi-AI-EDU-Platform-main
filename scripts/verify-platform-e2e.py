@@ -160,11 +160,11 @@ def main():
     run_step("2/5 基座控制面全量实机验收 (Jetty 12 + SQLite + SM2 + SSE + dist)", ["python3", "scripts/verify-console-acceptance.py"])
     verify_frontend_standalone()
     run_step(
-        "4/5 Docker Compose 生产编排配置校验 (infra + full)",
+        "4/5 Docker Compose 生产编排配置校验 (infra + full + ha)",
         [
             "bash",
             "-c",
-            "docker compose -f deploy/docker-compose.infra.yml config -q && docker compose -f deploy/docker-compose.full.yml config -q",
+            "docker compose -f deploy/docker-compose.infra.yml config -q && docker compose -f deploy/docker-compose.full.yml config -q && docker compose -f deploy/docker-compose.ha.yml config -q",
         ],
     )
     run_step("5/5 宝塔全量发布包归集校验", ["bash", "deploy/package-baota-release.sh"])

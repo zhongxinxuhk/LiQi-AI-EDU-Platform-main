@@ -101,6 +101,11 @@ services:
         SERVICE_PORT: 8099
     container_name: lqedu-console-api
     restart: unless-stopped
+    user: "0:0"
+    labels:
+      lqedu.managed: "true"
+      lqedu.tier: "control-plane"
+      lqedu.docker.controller: "true"
     environment:
       <<: *tracing-env
       SERVER_PORT: 8099
@@ -109,10 +114,14 @@ services:
       LQEDU_IAM_ADMIN_URL: http://iam:8081
       LQEDU_REGISTRY_CONSOLE_URL: http://127.0.0.1:8099
       LQEDU_REGISTRY_ADVERTISE_HOST: console-api
+      LQEDU_DOCKER_CONTROL_ENABLED: "true"
+      LQEDU_DOCKER_SOCKET: /var/run/docker.sock
+      LQEDU_DOCKER_COMPOSE_PROJECT: forge-ai-lab
     ports:
       - "8099:8099"
     volumes:
       - console_data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
     networks: [lqedu-net]
 
   console-web:

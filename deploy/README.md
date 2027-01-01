@@ -28,6 +28,17 @@ docker compose --env-file .env -f docker-compose.full.yml up -d --build
   export LQEDU_TRACING_OTLP_ENDPOINT=http://127.0.0.1:4318/v1/traces
   ```
 
+### 方式 C：高可用负载均衡 + 纯内网隔离编排（生产推荐，`docker-compose.ha.yml`）
+- **三网段零信任隔离**：`lqedu-internal`（`internal: true` 纯内网互访，零宿主机端口暴露）+ `lqedu-edge`（仅 `edge-lb` 对外暴露 `:80` 业务入口与 `:8088` 基座入口）+ `lqedu-egress`（供 `iam`/`console-api` 出向访问飞书/学习通/SMTP，无入向端口）。
+- **唯一 Docker 控制权**：仅基座 `console-api` 挂载 `/var/run/docker.sock`，通过基座控制台「容器编排」页面与 `/api/v1/docker/**` 统一管控集群启停、重启与日志（强校验 Compose 项目白名单，禁止越权操控无关容器）。
+- **多副本水平负载均衡**：`edge-lb`（[edge-lb.conf](./nginx/edge-lb.conf)）+ Docker 内置 DNS（5s 刷新）自动轮询分发流量至多副本 `gateway`、`iam`、`academic`、`lab`、`audit`、`scheduler`、`frontend`。
+```bash
+cp deploy/.env.production.example deploy/.env
+docker compose --env-file deploy/.env -f deploy/docker-compose.ha.yml up -d --build
+# 在线平滑扩缩容（例如将 gateway 扩至 3 副本）
+docker compose --env-file deploy/.env -f deploy/docker-compose.ha.yml up -d --scale gateway=3
+```
+
 ## 2. 宝塔（Baota）一键打包归集
 ```bash
 # 归集已编译产物（如需从零全量构建请附加 --build）

@@ -62,6 +62,7 @@ export default defineConfig({
     },
     { name: '概览', path: '/welcome', component: './Welcome', icon: 'DashboardOutlined' },
     { name: '服务项', path: '/services', component: './Services', icon: 'ApiOutlined' },
+    { name: '容器编排', path: '/docker', component: './DockerOrchestration', icon: 'ContainerOutlined' },
     { name: '身份供应商', path: '/iam', component: './IdpProviders', icon: 'SafetyCertificateOutlined' },
     { name: '通知管理', path: '/notifications', component: './Notifications', icon: 'BellOutlined' },
     { name: '数据源', path: '/datasource', component: './Datasource', icon: 'DatabaseOutlined' },

@@ -17,7 +17,7 @@ COPY --chown=lqedu:lqedu ${JAR_FILE} /app/app.jar
 
 USER lqedu
 ENV SERVER_PORT=${SERVICE_PORT}
-ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8"
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8 -Dsun.net.inetaddr.ttl=5"
 
 EXPOSE ${SERVICE_PORT}
 
