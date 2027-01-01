@@ -9,8 +9,10 @@ export default async function AdminAuditPage() {
       </div>
       <AuditLogViewer
         endpoint="/api/admin/audit/logs"
+        statsEndpoint="/api/admin/audit/stats"
+        exportEndpoint="/api/admin/audit/export"
         title="全量审计日志"
-        description="管理员可查看所有用户的登录日志和操作日志。"
+        description="管理员可查看所有用户的登录日志、操作审计统计并一键导出 CSV。"
         showActor
       />
     </div>

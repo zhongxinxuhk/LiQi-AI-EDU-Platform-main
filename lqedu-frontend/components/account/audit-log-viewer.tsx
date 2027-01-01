@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, ShieldCheck } from "lucide-react";
+import { Download, Search, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,19 +10,32 @@ import type { AuditEventType, AuditLogItem, AuditLogPage } from "@/lib/audit-log
 
 type AuditLogViewerProps = {
   endpoint: string;
+  statsEndpoint?: string;
+  exportEndpoint?: string;
   title?: string;
   description?: string;
   showActor?: boolean;
 };
 
+type AuditStats = {
+  totalCount?: number;
+  sampledCount?: number;
+  successCount?: number;
+  failureCount?: number;
+  loginFailureCount?: number;
+};
+
 export function AuditLogViewer({
   endpoint,
+  statsEndpoint,
+  exportEndpoint,
   title = "审计日志",
   description = "登录与关键操作记录。",
   showActor = false,
 }: AuditLogViewerProps) {
   const [items, setItems] = useState<AuditLogItem[]>([]);
   const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState<AuditStats | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize] = useState(15);
   const [type, setType] = useState<AuditEventType | "">("");
@@ -72,6 +85,33 @@ export function AuditLogViewer({
     return () => controller.abort();
   }, [endpoint, params]);
 
+  useEffect(() => {
+    if (!statsEndpoint) return;
+    const controller = new AbortController();
+    async function loadStats() {
+      try {
+        const res = await fetch(statsEndpoint!, { credentials: "include", signal: controller.signal });
+        if (res.ok) {
+          const data = (await res.json()) as AuditStats;
+          setStats(data);
+        }
+      } catch {
+        // non-blocking stats summary
+      }
+    }
+    void loadStats();
+    return () => controller.abort();
+  }, [statsEndpoint]);
+
+  function handleExportCsv() {
+    if (!exportEndpoint) return;
+    const exportParams = new URLSearchParams();
+    if (type) exportParams.set("type", type);
+    if (appliedQuery.trim()) exportParams.set("q", appliedQuery.trim());
+    exportParams.set("limit", "1000");
+    window.open(`${exportEndpoint}?${exportParams.toString()}`, "_blank");
+  }
+
   function applySearch() {
     setPage(1);
     setAppliedQuery(query);
@@ -93,18 +133,46 @@ export function AuditLogViewer({
             </CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           </div>
-          <select
-            value={type}
-            onChange={(event) => changeType(event.target.value as AuditEventType | "")}
-            className="h-9 rounded-md border bg-background px-3 text-sm"
-          >
-            <option value="">全部类型</option>
-            <option value="LOGIN">登录日志</option>
-            <option value="OPERATION">操作日志</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              value={type}
+              onChange={(event) => changeType(event.target.value as AuditEventType | "")}
+              className="h-9 rounded-md border bg-background px-3 text-sm"
+            >
+              <option value="">全部类型</option>
+              <option value="LOGIN">登录日志</option>
+              <option value="OPERATION">操作日志</option>
+            </select>
+            {exportEndpoint && (
+              <Button type="button" variant="outline" size="sm" onClick={handleExportCsv} className="h-9 gap-1.5">
+                <Download className="size-4" />
+                导出 CSV
+              </Button>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {stats && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">审计总记录</p>
+              <p className="mt-0.5 text-lg font-bold">{stats.totalCount ?? total}</p>
+            </div>
+            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">抽样成功</p>
+              <p className="mt-0.5 text-lg font-bold text-emerald-600">{stats.successCount ?? 0}</p>
+            </div>
+            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">抽样失败</p>
+              <p className="mt-0.5 text-lg font-bold text-amber-600">{stats.failureCount ?? 0}</p>
+            </div>
+            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">登录失败告警</p>
+              <p className="mt-0.5 text-lg font-bold text-destructive">{stats.loginFailureCount ?? 0}</p>
+            </div>
+          </div>
+        )}
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

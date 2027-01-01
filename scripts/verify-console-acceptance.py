@@ -82,9 +82,17 @@ def main():
         assert ping and ping.get("service") == "lqedu-console-api", "Console API failed to boot"
         print(f"[PASS] 1. Jetty 12 cold boot + SQLite init: {boot_ms}ms, tables={ping.get('tables')}")
 
-        # 2. Actuator health
-        st, _, health = req("GET", "/actuator/health")
-        assert st == 200 and health.get("status") == "UP", health
+        # 2. Actuator health (wait briefly for ReadinessState -> ACCEPTING_TRAFFIC)
+        health = None
+        st = 0
+        for _ in range(20):
+            try:
+                st, _, health = req("GET", "/actuator/health")
+                if st == 200 and health.get("status") == "UP":
+                    break
+            except Exception:
+                time.sleep(0.25)
+        assert st == 200 and health and health.get("status") == "UP", health
         print("[PASS] 2. /actuator/health UP")
 
         # 3. sm-crypto-v2 <-> BouncyCastle SM2 login

@@ -8,6 +8,7 @@ import cn.sec.hn.lqedu.common.dto.IdentityResponse;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -30,15 +31,27 @@ public class IamService {
     private final IamRepository repository;
     private final PasswordHashService passwordHashService;
     private final EmailVerificationService emailVerificationService;
+    private final GatewayEvictionClient gatewayEvictionClient;
 
     public IamService(
             IamRepository repository,
             PasswordHashService passwordHashService,
             EmailVerificationService emailVerificationService
     ) {
+        this(repository, passwordHashService, emailVerificationService, null);
+    }
+
+    @Autowired
+    public IamService(
+            IamRepository repository,
+            PasswordHashService passwordHashService,
+            EmailVerificationService emailVerificationService,
+            GatewayEvictionClient gatewayEvictionClient
+    ) {
         this.repository = repository;
         this.passwordHashService = passwordHashService;
         this.emailVerificationService = emailVerificationService;
+        this.gatewayEvictionClient = gatewayEvictionClient;
     }
 
     public IdentityResponse passwordLogin(PasswordLoginRequest request) {
@@ -222,6 +235,9 @@ public class IamService {
         ensureUserCanChangeStatus(id, actorUserId, "不能禁用自己的账户。");
         UserRecord user = repository.updateUserStatus(id, "FROZEN")
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "用户不存在。"));
+        if (gatewayEvictionClient != null) {
+            gatewayEvictionClient.evictUser(id);
+        }
         return toIdentity(user);
     }
 
@@ -269,6 +285,9 @@ public class IamService {
         ensureRootAdminRoleNotRemoved(id, roles);
         ensureSingleRoleExclusivity(id, roles);
         repository.replaceRoles(id, roles);
+        if (gatewayEvictionClient != null) {
+            gatewayEvictionClient.evictUser(id);
+        }
         return toIdentity(user);
     }
 

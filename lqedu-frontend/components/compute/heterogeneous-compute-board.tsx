@@ -53,6 +53,13 @@ interface ComputeOverviewPayload {
     queue_depth?: number;
     statuses?: Record<string, number>;
   };
+  outboxStats?: {
+    enabled?: boolean;
+    mode?: string;
+    pending?: number;
+    published?: number;
+    deadLetter?: number;
+  };
   reservations: Array<{
     id: string;
     pool_id?: string;
@@ -104,7 +111,15 @@ export function HeterogeneousComputeBoard() {
   const [borrowTo, setBorrowTo] = useState("pool-teaching");
   const [borrowKappa, setBorrowKappa] = useState(1.5);
 
+  // Tenant quota form
+  const [quotaOrgId, setQuotaOrgId] = useState("00000000-0000-0000-0000-000000000001");
+  const [quotaMaxJobs, setQuotaMaxJobs] = useState(50);
+  const [quotaMaxGpu, setQuotaMaxGpu] = useState(8);
+  const [quotaMaxCpu, setQuotaMaxCpu] = useState(128);
+  const [quotaUsage, setQuotaUsage] = useState<{ activeJobs: number; activeGpuCount: number; activeCpuCores: number } | null>(null);
+
   const load = useCallback(async () => {
+    await Promise.resolve();
     setLoading(true);
     setError(null);
     try {
@@ -112,15 +127,32 @@ export function HeterogeneousComputeBoard() {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.message || "加载算力视图失败");
       setData(json as ComputeOverviewPayload);
+      const qRes = await fetch(`/api/admin/compute/quotas?organizationId=${encodeURIComponent(quotaOrgId)}`, { cache: "no-store" }).catch(() => null);
+      if (qRes && qRes.ok) {
+        const qJson = await qRes.json().catch(() => null);
+        if (qJson && typeof qJson.maxConcurrentJobs === "number") {
+          setQuotaMaxJobs(qJson.maxConcurrentJobs);
+          setQuotaMaxGpu(qJson.maxGpuCount ?? 8);
+          setQuotaMaxCpu(qJson.maxCpuCores ?? 128);
+          setQuotaUsage({
+            activeJobs: qJson.activeJobs ?? 0,
+            activeGpuCount: qJson.activeGpuCount ?? 0,
+            activeCpuCores: qJson.activeCpuCores ?? 0,
+          });
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "加载算力视图失败");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [quotaOrgId]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const handleCreateReservation = async () => {
@@ -227,6 +259,49 @@ export function HeterogeneousComputeBoard() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "到期回收失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleFlushOutbox = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/compute/outbox/flush", { method: "POST" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.message || "冲刷 Outbox 失败");
+      setNotice(`Outbox 中继完成（${json.mode ?? "LOG"}）：已投递 ${json.published ?? 0} 条，失败 ${json.failed ?? 0} 条`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "冲刷 Outbox 失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveQuota = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/compute/quotas", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: quotaOrgId.trim(),
+          maxConcurrentJobs: Number(quotaMaxJobs) || 50,
+          maxGpuCount: Number(quotaMaxGpu) || 0,
+          maxCpuCores: Number(quotaMaxCpu) || 128,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.message || "更新租户配额失败");
+      setNotice(`已更新机构算力配额（并发 ${json.maxConcurrentJobs} 作业 / ${json.maxGpuCount} GPU / ${json.maxCpuCores} CPU）`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "更新租户配额失败");
     } finally {
       setBusy(false);
     }
@@ -482,6 +557,73 @@ export function HeterogeneousComputeBoard() {
                 ))}
               </div>
             )}
+          </CardContent>
+        </Card>
+      </div>
+      {/* 租户算力配额守卫 & Outbox 事务外发中继 */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">机构租户算力配额守卫（429 防护）</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">机构域 ID</label>
+              <Input value={quotaOrgId} onChange={(e) => setQuotaOrgId(e.target.value)} className="h-8 font-mono text-xs" />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <label className="text-[11px] text-muted-foreground">最大并发作业</label>
+                <Input type="number" min={1} value={quotaMaxJobs} onChange={(e) => setQuotaMaxJobs(Number(e.target.value))} className="h-8 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-muted-foreground">GPU 卡数上限</label>
+                <Input type="number" min={0} value={quotaMaxGpu} onChange={(e) => setQuotaMaxGpu(Number(e.target.value))} className="h-8 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-muted-foreground">CPU 核数上限</label>
+                <Input type="number" min={1} value={quotaMaxCpu} onChange={(e) => setQuotaMaxCpu(Number(e.target.value))} className="h-8 text-xs" />
+              </div>
+            </div>
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-muted-foreground">
+                {quotaUsage
+                  ? `当前活跃：${quotaUsage.activeJobs} 作业 · ${quotaUsage.activeGpuCount} GPU · ${quotaUsage.activeCpuCores}C CPU`
+                  : "提交作业时按 X-LQEdu-Org-Id 自动拦截超额请求"}
+              </span>
+              <Button size="sm" className="h-8 text-xs" disabled={busy} onClick={() => void handleSaveQuota()}>
+                保存配额
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <CardTitle className="text-base">调度 Outbox 事务外发中继</CardTitle>
+            <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={busy} onClick={() => void handleFlushOutbox()}>
+              <Zap className="size-3" />
+              立即冲刷
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="text-[11px] text-muted-foreground">待投递 Pending</p>
+                <p className="mt-0.5 text-lg font-bold">{data?.outboxStats?.pending ?? 0}</p>
+              </div>
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="text-[11px] text-muted-foreground">已投递 Published</p>
+                <p className="mt-0.5 text-lg font-bold text-emerald-600">{data?.outboxStats?.published ?? 0}</p>
+              </div>
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="text-[11px] text-muted-foreground">死信 Dead-Letter</p>
+                <p className="mt-0.5 text-lg font-bold text-destructive">{data?.outboxStats?.deadLetter ?? 0}</p>
+              </div>
+            </div>
+            <p className="mt-2.5 text-xs text-muted-foreground">
+              当前中继模式：<Badge variant="outline" className="ml-1 text-[10px]">{data?.outboxStats?.mode || "LOG"}</Badge>
+            </p>
           </CardContent>
         </Card>
       </div>

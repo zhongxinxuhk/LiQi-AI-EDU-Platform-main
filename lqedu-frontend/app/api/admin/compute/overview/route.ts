@@ -17,10 +17,11 @@ export async function GET() {
     return NextResponse.json({ message: "仅管理员或教师可查看异构算力视图。" }, { status: 403 });
   }
 
-  const [kappa, nodes, stats, reservations, borrows, providers] = await Promise.all([
+  const [kappa, nodes, stats, outbox, reservations, borrows, providers] = await Promise.all([
     safeGet<Record<string, unknown>>("/api/scheduler/kappa-view", {}),
     safeGet<unknown[]>("/api/scheduler/resource-view?includeStale=true", []),
-    safeGet<Record<string, unknown>>("/api/scheduler/jobs/stats", {}),
+    safeGet<Record<string, unknown>>("/api/scheduler/queue/stats", {}),
+    safeGet<Record<string, unknown>>("/api/scheduler/outbox/stats", {}),
     safeGet<unknown[]>("/api/scheduler/reservations", []),
     safeGet<unknown[]>("/api/scheduler/borrows", []),
     safeGet<unknown[]>("/api/provisioner/providers", []),
@@ -32,6 +33,7 @@ export async function GET() {
     kappaView: kappa.data,
     nodes: nodes.data,
     jobStats: stats.data,
+    outboxStats: outbox.data,
     reservations: reservations.data,
     borrows: borrows.data,
     providers: providers.data,

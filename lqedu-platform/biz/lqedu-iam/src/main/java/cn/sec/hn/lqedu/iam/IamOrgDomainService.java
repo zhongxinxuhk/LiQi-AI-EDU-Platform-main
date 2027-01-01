@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.iam;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -110,9 +111,22 @@ public class IamOrgDomainService {
     ) {}
 
     private final IamOrgDomainRepository repository;
+    private final GatewayEvictionClient gatewayEvictionClient;
 
     public IamOrgDomainService(IamOrgDomainRepository repository) {
+        this(repository, null);
+    }
+
+    @Autowired
+    public IamOrgDomainService(IamOrgDomainRepository repository, GatewayEvictionClient gatewayEvictionClient) {
         this.repository = repository;
+        this.gatewayEvictionClient = gatewayEvictionClient;
+    }
+
+    private void notifyGatewayEvict(UUID userId) {
+        if (gatewayEvictionClient != null && userId != null) {
+            gatewayEvictionClient.evictUser(userId);
+        }
     }
 
     public OrgMembershipResponse getMembership(UUID userId) {
@@ -163,6 +177,7 @@ public class IamOrgDomainService {
         repository.insertActiveMember(org.id(), actorUserId, ROLE_ORG_OWNER, clean(request.memberNo()), null);
         repository.syncAppUserSingleRole(actorUserId, "admin");
         int nextTv = repository.incrementTokenVersion(actorUserId);
+        notifyGatewayEvict(actorUserId);
 
         return new OrgMembershipResponse(
                 actorUserId, org.id(), org.code(), org.name(), ROLE_ORG_OWNER, "ACTIVE",
@@ -243,6 +258,7 @@ public class IamOrgDomainService {
         repository.syncAppUserSingleRole(actorUserId, toLegacyRole(targetRole));
         repository.consumeInvitation(inv.id(), inv.usedCount() + 1, inv.maxUses());
         int nextTv = repository.incrementTokenVersion(actorUserId);
+        notifyGatewayEvict(actorUserId);
 
         IamOrgDomainRepository.OrgRow org = repository.findOrganizationById(inv.organizationId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "机构域不存在。"));
@@ -318,6 +334,7 @@ public class IamOrgDomainService {
         repository.insertActiveMember(req.organizationId(), req.userId(), req.toRole(), preservedMemberNo, preservedDept);
         repository.syncAppUserSingleRole(req.userId(), toLegacyRole(req.toRole()));
         repository.incrementTokenVersion(req.userId());
+        notifyGatewayEvict(req.userId());
         repository.updateTransitionDecision(requestId, "APPROVED", reviewerUserId, clean(review == null ? null : review.comment()));
 
         return getMembership(req.userId());
@@ -362,6 +379,8 @@ public class IamOrgDomainService {
         repository.updateOrganizationOwner(orgId, request.targetUserId());
         repository.incrementTokenVersion(currentOwnerId);
         repository.incrementTokenVersion(request.targetUserId());
+        notifyGatewayEvict(currentOwnerId);
+        notifyGatewayEvict(request.targetUserId());
 
         return getMembership(request.targetUserId());
     }
@@ -441,6 +460,7 @@ public class IamOrgDomainService {
         repository.insertActiveMember(org.id(), request.userId(), ROLE_STUDENT, clean(request.memberNo()), null);
         repository.syncAppUserSingleRole(request.userId(), "student");
         int nextTv = repository.incrementTokenVersion(request.userId());
+        notifyGatewayEvict(request.userId());
 
         return new OrgMembershipResponse(
                 request.userId(), org.id(), org.code(), org.name(), ROLE_STUDENT, "ACTIVE",
