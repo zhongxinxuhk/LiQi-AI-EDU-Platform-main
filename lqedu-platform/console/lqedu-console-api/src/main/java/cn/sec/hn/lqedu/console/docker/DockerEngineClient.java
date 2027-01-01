@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.StandardProtocolFamily;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.UnixDomainSocketAddress;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -26,8 +27,8 @@ import java.util.Map;
 
 /**
  * 轻量零依赖 Docker Engine HTTP 客户端：
- * 1) 生产默认直连宿主机 Unix Domain Socket（/var/run/docker.sock），无需在基座容器内安装 docker CLI；
- * 2) 也支持配置 HTTP/TCP 端点（lqedu.docker.http-url），便于远程 Docker Socket Proxy 与集成单测。
+ * 1) 生产默认直连同宿主机 Unix Domain Socket（/var/run/docker.sock），免安装 docker CLI；
+ * 2) 也支持 HTTP/TCP 端点（lqedu.docker.http-url），便于远程代理与单元测试。
  */
 @Component
 public class DockerEngineClient {
@@ -79,39 +80,82 @@ public class DockerEngineClient {
     }
 
     public Map<String, Object> info() throws IOException {
-        RawResponse resp = request("GET", "/info");
+        RawResponse resp = request("GET", "/info", null);
         ensureSuccess(resp, "读取 Docker Engine 信息失败");
         return mapper.readValue(resp.body(), new TypeReference<>() {});
     }
 
     public List<Map<String, Object>> listContainers() throws IOException {
-        RawResponse resp = request("GET", "/containers/json?all=true");
+        RawResponse resp = request("GET", "/containers/json?all=true", null);
         ensureSuccess(resp, "查询 Docker 容器列表失败");
         return mapper.readValue(resp.body(), new TypeReference<>() {});
     }
 
+    public Map<String, Object> inspectContainer(String containerId) throws IOException {
+        RawResponse resp = request("GET", "/containers/" + enc(containerId) + "/json", null);
+        ensureSuccess(resp, "检查容器配置失败");
+        return mapper.readValue(resp.body(), new TypeReference<>() {});
+    }
+
+    public String createContainer(String containerName, Map<String, Object> createSpec) throws IOException {
+        byte[] payload = mapper.writeValueAsBytes(createSpec);
+        String path = (containerName == null || containerName.isBlank())
+                ? "/containers/create"
+                : "/containers/create?name=" + enc(containerName.trim());
+        RawResponse resp = request("POST", path, payload);
+        ensureSuccess(resp, "创建新容器失败");
+        Map<String, Object> body = mapper.readValue(resp.body(), new TypeReference<>() {});
+        Object id = body.get("Id");
+        if (id == null || String.valueOf(id).isBlank()) {
+            throw new IOException("Docker Engine 未返回新容器 ID");
+        }
+        return String.valueOf(id);
+    }
+
+    public void renameContainer(String containerId, String newName) throws IOException {
+        RawResponse resp = request("POST", "/containers/" + enc(containerId) + "/rename?name=" + enc(newName), null);
+        if (resp.statusCode() != 204 && resp.statusCode() != 200) {
+            throw new IOException("重命名容器失败（HTTP " + resp.statusCode() + "）：" + resp.bodyText());
+        }
+    }
+
+    public void disconnectNetwork(String networkName, String containerId) throws IOException {
+        byte[] payload = mapper.writeValueAsBytes(Map.of("Container", containerId, "Force", true));
+        RawResponse resp = request("POST", "/networks/" + enc(networkName) + "/disconnect", payload);
+        if (resp.statusCode() != 200 && resp.statusCode() != 204 && resp.statusCode() != 404) {
+            throw new IOException("断开容器网络失败（HTTP " + resp.statusCode() + "）：" + resp.bodyText());
+        }
+    }
+
+    public void removeContainer(String containerId, boolean force) throws IOException {
+        RawResponse resp = request("DELETE", "/containers/" + enc(containerId) + "?force=" + force + "&v=true", null);
+        if (resp.statusCode() != 204 && resp.statusCode() != 200) {
+            throw new IOException("删除容器失败（HTTP " + resp.statusCode() + "）：" + resp.bodyText());
+        }
+    }
+
     public List<Map<String, Object>> listNetworks() throws IOException {
-        RawResponse resp = request("GET", "/networks");
+        RawResponse resp = request("GET", "/networks", null);
         ensureSuccess(resp, "查询 Docker 网络列表失败");
         return mapper.readValue(resp.body(), new TypeReference<>() {});
     }
 
     public void startContainer(String containerId) throws IOException {
-        RawResponse resp = request("POST", "/containers/" + containerId + "/start");
+        RawResponse resp = request("POST", "/containers/" + enc(containerId) + "/start", null);
         if (resp.statusCode() != 204 && resp.statusCode() != 304 && resp.statusCode() != 200) {
             throw new IOException("启动容器失败（HTTP " + resp.statusCode() + "）：" + resp.bodyText());
         }
     }
 
     public void stopContainer(String containerId, int timeoutSeconds) throws IOException {
-        RawResponse resp = request("POST", "/containers/" + containerId + "/stop?t=" + Math.max(1, timeoutSeconds));
+        RawResponse resp = request("POST", "/containers/" + enc(containerId) + "/stop?t=" + Math.max(1, timeoutSeconds), null);
         if (resp.statusCode() != 204 && resp.statusCode() != 304 && resp.statusCode() != 200) {
             throw new IOException("停止容器失败（HTTP " + resp.statusCode() + "）：" + resp.bodyText());
         }
     }
 
     public void restartContainer(String containerId, int timeoutSeconds) throws IOException {
-        RawResponse resp = request("POST", "/containers/" + containerId + "/restart?t=" + Math.max(1, timeoutSeconds));
+        RawResponse resp = request("POST", "/containers/" + enc(containerId) + "/restart?t=" + Math.max(1, timeoutSeconds), null);
         if (resp.statusCode() != 204 && resp.statusCode() != 200) {
             throw new IOException("重启容器失败（HTTP " + resp.statusCode() + "）：" + resp.bodyText());
         }
@@ -119,25 +163,32 @@ public class DockerEngineClient {
 
     public String containerLogs(String containerId, int tail) throws IOException {
         int safeTail = Math.max(10, Math.min(tail, 500));
-        RawResponse resp = request("GET", "/containers/" + containerId
-                + "/logs?stdout=true&stderr=true&timestamps=true&tail=" + safeTail);
+        RawResponse resp = request("GET", "/containers/" + enc(containerId)
+                + "/logs?stdout=true&stderr=true&timestamps=true&tail=" + safeTail, null);
         ensureSuccess(resp, "拉取容器日志失败");
         return stripDockerLogHeaders(resp.body());
     }
 
-    RawResponse request(String method, String path) throws IOException {
+    RawResponse request(String method, String path, byte[] jsonBody) throws IOException {
         if (!httpUrl.isEmpty()) {
-            return requestOverHttp(method, path);
+            return requestOverHttp(method, path, jsonBody);
         }
-        return requestOverUnixSocket(method, path);
+        return requestOverUnixSocket(method, path, jsonBody);
     }
 
-    private RawResponse requestOverHttp(String method, String path) throws IOException {
+    private RawResponse requestOverHttp(String method, String path, byte[] jsonBody) throws IOException {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(httpUrl + path))
-                    .timeout(Duration.ofSeconds(15));
+                    .timeout(Duration.ofSeconds(20));
             if ("POST".equalsIgnoreCase(method)) {
-                builder.POST(HttpRequest.BodyPublishers.noBody());
+                if (jsonBody != null && jsonBody.length > 0) {
+                    builder.header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofByteArray(jsonBody));
+                } else {
+                    builder.POST(HttpRequest.BodyPublishers.noBody());
+                }
+            } else if ("DELETE".equalsIgnoreCase(method)) {
+                builder.DELETE();
             } else {
                 builder.GET();
             }
@@ -149,18 +200,29 @@ public class DockerEngineClient {
         }
     }
 
-    private RawResponse requestOverUnixSocket(String method, String path) throws IOException {
+    private RawResponse requestOverUnixSocket(String method, String path, byte[] jsonBody) throws IOException {
         Path sock = Path.of(socketPath);
         if (!Files.exists(sock)) {
-            throw new IOException("未检测到 Docker Socket：" + socketPath);
+            throw new IOException("未检测到宿主机 Docker Socket：" + socketPath);
         }
         try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
             channel.connect(UnixDomainSocketAddress.of(sock));
-            String req = method + " " + path + " HTTP/1.1\r\n"
-                    + "Host: localhost\r\n"
-                    + "User-Agent: lqedu-console-api/0.1.0\r\n"
-                    + "Connection: close\r\n\r\n";
-            ByteBuffer writeBuf = ByteBuffer.wrap(req.getBytes(StandardCharsets.US_ASCII));
+            StringBuilder header = new StringBuilder();
+            header.append(method).append(" ").append(path).append(" HTTP/1.1\r\n")
+                    .append("Host: localhost\r\n")
+                    .append("User-Agent: lqedu-console-api/0.1.0\r\n");
+            if (jsonBody != null && jsonBody.length > 0) {
+                header.append("Content-Type: application/json\r\n")
+                        .append("Content-Length: ").append(jsonBody.length).append("\r\n");
+            }
+            header.append("Connection: close\r\n\r\n");
+
+            ByteArrayOutputStream reqBytes = new ByteArrayOutputStream();
+            reqBytes.write(header.toString().getBytes(StandardCharsets.US_ASCII));
+            if (jsonBody != null && jsonBody.length > 0) {
+                reqBytes.write(jsonBody);
+            }
+            ByteBuffer writeBuf = ByteBuffer.wrap(reqBytes.toByteArray());
             while (writeBuf.hasRemaining()) {
                 channel.write(writeBuf);
             }
@@ -235,14 +297,10 @@ public class DockerEngineClient {
         return out.toByteArray();
     }
 
-    /**
-     * 剥离 Docker logs 接口返回的 8 字节多路复用帧头（[stream_type, 0, 0, 0, size_be32]）。
-     */
     static String stripDockerLogHeaders(byte[] raw) {
         if (raw == null || raw.length == 0) {
             return "";
         }
-        // 判断是否为 Docker multiplexed stream（首字节 0/1/2 且 1..3 字节为 0）
         if (raw.length >= 8 && (raw[0] == 1 || raw[0] == 2 || raw[0] == 0)
                 && raw[1] == 0 && raw[2] == 0 && raw[3] == 0) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -262,6 +320,10 @@ public class DockerEngineClient {
             return out.toString(StandardCharsets.UTF_8);
         }
         return new String(raw, StandardCharsets.UTF_8);
+    }
+
+    private static String enc(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     private void ensureSuccess(RawResponse resp, String msg) throws IOException {

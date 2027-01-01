@@ -144,6 +144,10 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
                     extraHeaders.put("X-LQEdu-Roles", String.join(",",
                             list.stream().map(String::valueOf).toList()));
                 }
+                if (isComputeAdminOnlyPath(path) && isStudentOnlyPrincipal(singleRole, roles)) {
+                    writeJsonError(response, 403, "SYS-1003", "学生账号无权直接操控底层算力调度与供给接口，请通过实训实验入口访问");
+                    return;
+                }
             } catch (IllegalArgumentException ex) {
                 writeJsonError(response, 401, "SYS-1001", ex.getMessage());
                 return;
@@ -213,6 +217,28 @@ public class GatewayGovernanceFilter extends OncePerRequestFilter {
             if (path.startsWith(prefix)) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    private boolean isComputeAdminOnlyPath(String path) {
+        return path.startsWith("/api/scheduler/") || path.startsWith("/api/provisioner/");
+    }
+
+    private boolean isStudentOnlyPrincipal(Object singleRole, Object roles) {
+        if (singleRole != null) {
+            return "STUDENT".equalsIgnoreCase(String.valueOf(singleRole).trim());
+        }
+        if (roles instanceof List<?> list && !list.isEmpty()) {
+            boolean hasPrivileged = list.stream().map(String::valueOf)
+                    .anyMatch(r -> r.equalsIgnoreCase("admin")
+                            || r.equalsIgnoreCase("teacher")
+                            || r.equalsIgnoreCase("ORG_OWNER")
+                            || r.equalsIgnoreCase("ORG_ADMIN")
+                            || r.equalsIgnoreCase("TEACHER"));
+            boolean hasStudent = list.stream().map(String::valueOf)
+                    .anyMatch(r -> r.equalsIgnoreCase("student"));
+            return hasStudent && !hasPrivileged;
         }
         return false;
     }

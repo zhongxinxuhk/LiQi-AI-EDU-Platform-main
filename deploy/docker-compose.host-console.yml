@@ -1,0 +1,403 @@
+# FORGE AI LAB 砺器 · 「宿主机基座 + 同机容器化负载均衡」专用生产编排
+# 架构设计：
+#   1. 基座控制面 (console-api:8099 + console-web:8088) 直接部署在 Linux 宿主机（systemd / 宝塔），
+#      脱离 Docker 故障域，全机仅宿主机基座进程有权操控 /var/run/docker.sock；
+#   2. 本编排仅包含基础设施 + 业务/算力微服务容器，全部运行于纯内网隔离桥 lqedu-internal，
+#      零宿主机端口暴露（仅 edge-lb 绑定 127.0.0.1:18080 供宿主机宝塔 Nginx 反代）；
+#   3. 所有微服务通过 host.docker.internal:8099（host-gateway）向宿主机基座实时上报心跳与实例注册；
+#   4. 扩展计算资源（独立 GPU 机 Docker / PVE LXC 集群）不跑在主控机，由 Gateway 精细鉴权后
+#      通过 scheduler + provisioner 经网络接口在远端算力节点创建和托管生命周期。
+# 启动示例：
+#   cp deploy/.env.production.example deploy/.env
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.host-console.yml up -d --build
+
+name: forge-ai-lab
+
+x-common-env: &common-env
+  LQEDU_TRACING_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+  LQEDU_CONSOLE_BASE_URL: http://host.docker.internal:8099
+  LQEDU_CONSOLE_INTERNAL_TOKEN: ${LQEDU_CONSOLE_INTERNAL_TOKEN:-forge-console-internal-dev-token}
+  TZ: Asia/Shanghai
+
+x-host-gateway: &host-gateway
+  - "host.docker.internal:host-gateway"
+
+x-managed-labels: &managed-labels
+  lqedu.managed: "true"
+  lqedu.project: "forge-ai-lab"
+
+services:
+  # ==================== 0. L7 统一负载均衡入口（仅绑定宿主机回环 127.0.0.1:18080） ====================
+  edge-lb:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "edge"
+      lqedu.role: "load-balancer"
+    depends_on:
+      - frontend
+      - gateway
+    volumes:
+      - ./nginx/edge-lb-host.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:${LQEDU_EDGE_LOCAL_PORT:-18080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/lb-health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    networks: [lqedu-edge, lqedu-internal]
+
+  # ==================== 1. 基础设施数据面（纯内网隔离，零端口裸露） ====================
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "infra"
+    environment:
+      POSTGRES_DB: ${LQEDU_PG_DB:-lqedu}
+      POSTGRES_USER: ${LQEDU_PG_USER:-lqedu}
+      POSTGRES_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LQEDU_PG_USER:-lqedu}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [lqedu-internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "infra"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [lqedu-internal]
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "infra"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${LQEDU_MQ_USER:-lqedu}
+      RABBITMQ_DEFAULT_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [lqedu-internal]
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "infra"
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${LQEDU_S3_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${LQEDU_S3_PASS:-change-me-in-prod}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [lqedu-internal]
+
+  tempo:
+    image: grafana/tempo:latest
+    restart: unless-stopped
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "infra"
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo_data:/tmp/tempo
+    networks: [lqedu-internal]
+
+  # ==================== 2. 负载均衡核心业务与网关集群 ====================
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/lqedu-gateway/target/lqedu-gateway-0.1.0-exec.jar
+        SERVICE_PORT: 8080
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    deploy:
+      replicas: ${LQEDU_GATEWAY_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "gateway"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+      iam:
+        condition: service_started
+      academic:
+        condition: service_started
+      lab:
+        condition: service_started
+      audit:
+        condition: service_started
+      scheduler:
+        condition: service_started
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8080
+      LQEDU_IAM_URI: http://iam:8081
+      LQEDU_ACADEMIC_URI: http://academic:8082
+      LQEDU_LAB_URI: http://lab:8083
+      LQEDU_AUDIT_URI: http://audit:8084
+      LQEDU_SCHEDULER_URI: http://scheduler:8090
+      LQEDU_PROVISIONER_URI: http://provisioner:8091
+      LQEDU_CONSOLE_API_URI: http://host.docker.internal:8099
+      LQEDU_REGISTRY_ADVERTISE_HOST: gateway
+      LQEDU_GATEWAY_RATE_LIMIT_REDIS_ENABLED: "true"
+      LQEDU_GATEWAY_RATE_LIMIT_REDIS_HOST: redis
+      LQEDU_GATEWAY_RATE_LIMIT_REDIS_PORT: "6379"
+      LQEDU_GATEWAY_AUTH_TOKEN_VERSION_CHECK: "true"
+      LQEDU_GATEWAY_AUTH_JWT_SECRET: ${LQEDU_GATEWAY_JWT_SECRET:-lqedu-gateway-dev-jwt-secret-change-in-prod}
+    networks: [lqedu-internal, lqedu-host-link]
+
+  iam:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-iam/target/lqedu-iam-0.1.0-exec.jar
+        SERVICE_PORT: 8081
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    deploy:
+      replicas: ${LQEDU_IAM_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "business"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8081
+      LQEDU_DB_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_FLYWAY_ENABLED: "true"
+      LQEDU_GATEWAY_URI: http://gateway:8080
+      LQEDU_GATEWAY_EVICT_ENABLED: "true"
+      LQEDU_REGISTRY_ADVERTISE_HOST: iam
+    networks: [lqedu-internal, lqedu-egress, lqedu-host-link]
+
+  academic:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-academic/target/lqedu-academic-0.1.0-exec.jar
+        SERVICE_PORT: 8082
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    deploy:
+      replicas: ${LQEDU_ACADEMIC_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "business"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8082
+      LQEDU_DB_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_FLYWAY_ENABLED: "true"
+      LQEDU_IAM_BASE_URL: http://iam:8081
+      LQEDU_REGISTRY_ADVERTISE_HOST: academic
+    networks: [lqedu-internal, lqedu-host-link]
+
+  lab:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-lab/target/lqedu-lab-0.1.0-exec.jar
+        SERVICE_PORT: 8083
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    deploy:
+      replicas: ${LQEDU_LAB_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "business"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8083
+      LQEDU_DB_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_SCHEDULER_URL: http://scheduler:8090
+      LQEDU_ACADEMIC_BASE_URL: http://academic:8082
+      LQEDU_LAB_ENFORCE_ENROLLMENT: "true"
+      LQEDU_LAB_EVALUATOR_MODE: SUBPROCESS
+      LQEDU_REGISTRY_ADVERTISE_HOST: lab
+    networks: [lqedu-internal, lqedu-host-link]
+
+  audit:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-audit/target/lqedu-audit-0.1.0-exec.jar
+        SERVICE_PORT: 8084
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    deploy:
+      replicas: ${LQEDU_AUDIT_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "business"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8084
+      LQEDU_DB_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_FLYWAY_ENABLED: "true"
+      LQEDU_REGISTRY_ADVERTISE_HOST: audit
+    networks: [lqedu-internal, lqedu-host-link]
+
+  # ==================== 3. 调度与外置算力供给桥接面（连接远端 Docker/PVE 算力机） ====================
+  scheduler:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/compute/lqedu-scheduler/target/lqedu-scheduler-0.1.0-exec.jar
+        SERVICE_PORT: 8090
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    deploy:
+      replicas: ${LQEDU_SCHEDULER_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "compute"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8090
+      LQEDU_SCHED_DB_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_FLYWAY_ENABLED: "true"
+      LQEDU_SCHEDULER_OUTBOX_MODE: RABBITMQ_HTTP
+      LQEDU_SCHEDULER_OUTBOX_RABBITMQ_HTTP_URL: http://rabbitmq:15672
+      LQEDU_SCHEDULER_OUTBOX_RABBITMQ_USERNAME: ${LQEDU_MQ_USER:-lqedu}
+      LQEDU_SCHEDULER_OUTBOX_RABBITMQ_PASSWORD: ${LQEDU_MQ_PASS:-change-me-in-prod}
+      LQEDU_REGISTRY_ADVERTISE_HOST: scheduler
+    networks: [lqedu-internal, lqedu-host-link]
+
+  provisioner:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/compute/lqedu-provisioner/target/lqedu-provisioner-0.1.0-exec.jar
+        SERVICE_PORT: 8091
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "compute"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      scheduler:
+        condition: service_started
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8091
+      LQEDU_DB_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_FLYWAY_ENABLED: "true"
+      LQEDU_SCHEDULER_URL: http://scheduler:8090
+      # 指向外置独立计算节点（Docker Node-Agent / PVE 集群），不在主控机跑实验容器
+      LQEDU_NODE_AGENT_URL: ${LQEDU_REMOTE_NODE_AGENT_URL:-http://10.10.0.21:9100}
+      LQEDU_REGISTRY_ADVERTISE_HOST: provisioner
+    networks: [lqedu-internal, lqedu-egress, lqedu-host-link]
+
+  # ==================== 4. 教学三端前端多副本负载均衡池 ====================
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    restart: unless-stopped
+    deploy:
+      replicas: ${LQEDU_FRONTEND_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "frontend"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      - gateway
+    environment:
+      TZ: Asia/Shanghai
+      LQEDU_BACKEND_API_URL: http://gateway:8080
+    networks: [lqedu-internal]
+
+networks:
+  # 宿主机边缘入口网段：仅 edge-lb 接入并绑定 127.0.0.1:18080
+  lqedu-edge:
+    driver: bridge
+  # 纯内网隔离桥：基础设施与微服务纯容器内网通信，零外泄
+  lqedu-internal:
+    driver: bridge
+    internal: true
+  # 仅出向网段（无入向端口）：供 iam 访问外部 OAuth/SMTP、provisioner 连接远端算力节点/PVE
+  lqedu-egress:
+    driver: bridge
+  # 回连宿主机基座心跳网段（host.docker.internal:8099）
+  lqedu-host-link:
+    driver: bridge
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:
+  tempo_data:

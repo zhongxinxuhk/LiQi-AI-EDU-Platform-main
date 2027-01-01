@@ -1,13 +1,57 @@
-import { DatabaseOutlined, EditOutlined, MonitorOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import {
+  ContainerOutlined,
+  DatabaseOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  MonitorOutlined,
+  PlayCircleOutlined,
+  PoweroffOutlined,
+  ReloadOutlined,
+  RetweetOutlined,
+  SyncOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons';
 import {
   PageContainer,
   ProTable,
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Alert, Badge, Button, Descriptions, Divider, Empty, Form, Input, Modal, Segmented, Select, Space, Tag, Typography, message } from 'antd';
+import {
+  Alert,
+  Badge,
+  Button,
+  Descriptions,
+  Divider,
+  Drawer,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Segmented,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import ServiceHealthDrawer from '@/components/ServiceHealthDrawer';
+import {
+  deleteDockerContainer,
+  fetchDockerOverview,
+  replaceDockerContainer,
+  restartDockerContainer,
+  scaleDockerService,
+  startDockerContainer,
+  stopDockerContainer,
+  type DockerContainerRow,
+  type DockerOverviewResponse,
+} from '@/services/docker';
 import { formatLocalTime } from '@/utils/time';
 import {
   getServiceDatasources,
@@ -44,6 +88,79 @@ export default function Services() {
   const [standbyId, setStandbyId] = useState<string>();
   const [healthService, setHealthService] = useState<ServiceRow>();
   const [healthOpen, setHealthOpen] = useState(false);
+
+  // 同宿主机 Docker 编排与负载均衡直控
+  const [dockerData, setDockerData] = useState<DockerOverviewResponse>();
+  const [dockerDrawerSvc, setDockerDrawerSvc] = useState<ServiceRow>();
+  const [dockerReplicas, setDockerReplicas] = useState(2);
+  const [dockerFailover, setDockerFailover] = useState(true);
+  const [dockerStrategy, setDockerStrategy] = useState('ROUND_ROBIN');
+  const [dockerBusy, setDockerBusy] = useState(false);
+
+  const reloadDocker = async () => {
+    try {
+      setDockerData(await fetchDockerOverview());
+    } catch {
+      // 非阻塞加载，不影响服务目录主表
+    }
+  };
+
+  const openDockerDrawer = (row: ServiceRow) => {
+    setDockerDrawerSvc(row);
+    const group = dockerData?.services?.find((s) => s.service === row.code);
+    const policy = dockerData?.policies?.find((p) => p.serviceCode === row.code);
+    setDockerReplicas(group?.desiredReplicas ?? policy?.desiredReplicas ?? 2);
+    setDockerFailover(group?.autoFailover ?? policy?.autoFailover ?? true);
+    setDockerStrategy(group?.lbStrategy ?? policy?.lbStrategy ?? 'ROUND_ROBIN');
+  };
+
+  const applyServiceScale = async () => {
+    if (!dockerDrawerSvc) return;
+    setDockerBusy(true);
+    try {
+      const res = await scaleDockerService(dockerDrawerSvc.code, {
+        desiredReplicas: dockerReplicas,
+        autoFailover: dockerFailover,
+        lbStrategy: dockerStrategy,
+      });
+      message.success(
+        `已落库至基座并应用：${dockerDrawerSvc.name} 期望 ${res.policy.desiredReplicas} 副本（新增 ${res.createdContainers.length}，停机保留 ${res.stoppedRetainedContainers.length}）`,
+      );
+      await reloadDocker();
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error((error as Error).message || '扩缩容操作失败');
+    } finally {
+      setDockerBusy(false);
+    }
+  };
+
+  const runContainerOp = async (
+    c: DockerContainerRow,
+    op: 'start' | 'stop' | 'restart' | 'replace' | 'delete',
+  ) => {
+    setDockerBusy(true);
+    try {
+      if (op === 'start') await startDockerContainer(c.id);
+      if (op === 'stop') await stopDockerContainer(c.id);
+      if (op === 'restart') await restartDockerContainer(c.id);
+      if (op === 'replace') {
+        const res = await replaceDockerContainer(c.id, '服务项面板零停机替换');
+        message.success(`新副本已顶替上线，旧容器已断网保留为 ${res.retainedOldContainer}`);
+      } else if (op === 'delete') {
+        await deleteDockerContainer(c.id);
+        message.success(`已删除保留容器 ${c.name}`);
+      } else {
+        message.success(`容器 ${c.name} 已执行 ${op}`);
+      }
+      await reloadDocker();
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error((error as Error).message || '容器操控失败');
+    } finally {
+      setDockerBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (open) {
@@ -292,9 +409,45 @@ export default function Services() {
         ),
     },
     {
+      title: '容器 / LB',
+      width: 150,
+      render: (_, row) => {
+        if (row.code === 'console-api' || row.code === 'console-web') {
+          return <Tag color="geekblue">宿主机进程</Tag>;
+        }
+        const group = dockerData?.services?.find((s) => s.service === row.code);
+        const policy = dockerData?.policies?.find((p) => p.serviceCode === row.code);
+        if (!group) {
+          return policy ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              期望 {policy.desiredReplicas} 副本
+            </Typography.Text>
+          ) : (
+            <Typography.Text type="secondary">—</Typography.Text>
+          );
+        }
+        return (
+          <Space direction="vertical" size={2}>
+            <Space size={4}>
+              <Badge
+                status={group.runningReplicas >= group.desiredReplicas && group.runningReplicas > 0 ? 'success' : 'warning'}
+                text={`${group.runningReplicas}/${group.desiredReplicas}`}
+              />
+              {group.loadBalanced && <Tag color="green">LB</Tag>}
+            </Space>
+            {group.retainedStoppedReplicas > 0 && (
+              <Tag color="orange" style={{ fontSize: 11 }}>
+                {group.retainedStoppedReplicas} 停机保留
+              </Tag>
+            )}
+          </Space>
+        );
+      },
+    },
+    {
       title: '操作',
       valueType: 'option',
-      width: 210,
+      width: 260,
       render: (_, row) => [
         <a
           key="health"
@@ -305,6 +458,13 @@ export default function Services() {
         >
           <MonitorOutlined /> 监控
         </a>,
+        ...(row.code !== 'console-api' && row.code !== 'console-web'
+          ? [
+              <a key="docker" onClick={() => openDockerDrawer(row)}>
+                <ContainerOutlined /> 容器/LB
+              </a>,
+            ]
+          : []),
         ...(row.code === 'iam'
           ? [
               <a key="datasource" onClick={() => void openDatasources(row)}>
@@ -360,9 +520,9 @@ export default function Services() {
         toolBarRender={false}
         pagination={false}
         polling={10000}
-        scroll={{ x: 1090 }}
+        scroll={{ x: 1240 }}
         request={async () => {
-          const data = await listServices();
+          const [data] = await Promise.all([listServices(), reloadDocker()]);
           setSummary(data);
           return { data, success: true };
         }}
@@ -630,6 +790,143 @@ export default function Services() {
         onClose={() => setHealthOpen(false)}
         onChanged={() => actionRef.current?.reload()}
       />
+
+      <Drawer
+        title={dockerDrawerSvc ? `宿主机 Docker 与负载均衡控制 · ${dockerDrawerSvc.name} (${dockerDrawerSvc.code})` : '容器控制'}
+        width={760}
+        open={Boolean(dockerDrawerSvc)}
+        onClose={() => setDockerDrawerSvc(undefined)}
+      >
+        {dockerDrawerSvc && (
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <Alert
+              type={dockerData?.connected ? 'info' : 'warning'}
+              showIcon
+              message={
+                dockerData?.connected
+                  ? `已直连同宿主机 Docker Engine v${dockerData.engineVersion} · 策略持久化至基座 SQLite 数据库`
+                  : dockerData?.message || '未检测到同宿主机 Docker Engine（请确认 /var/run/docker.sock 权限）'
+              }
+            />
+
+            <Descriptions bordered size="small" column={2}>
+              <Descriptions.Item label="期望副本数">
+                <InputNumber
+                  min={1}
+                  max={16}
+                  size="small"
+                  value={dockerReplicas}
+                  onChange={(v) => setDockerReplicas(Number(v) || 1)}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="负载均衡策略">
+                <Select
+                  size="small"
+                  value={dockerStrategy}
+                  onChange={setDockerStrategy}
+                  style={{ width: 170 }}
+                  options={[
+                    { value: 'ROUND_ROBIN', label: '轮询 ROUND_ROBIN' },
+                    { value: 'LEAST_CONN', label: '最少连接 LEAST_CONN' },
+                    { value: 'IP_HASH', label: '粘滞 IP_HASH' },
+                  ]}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="故障秒级自动顶替" span={2}>
+                <Space>
+                  <Switch checked={dockerFailover} onChange={setDockerFailover} />
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    容器主动或被动停止时自动启动全新副本顶替，并保留旧容器供人工提取或删除
+                  </Typography.Text>
+                </Space>
+              </Descriptions.Item>
+            </Descriptions>
+
+            <Space>
+              <Button type="primary" loading={dockerBusy} onClick={() => void applyServiceScale()}>
+                保存策略并应用扩缩容
+              </Button>
+              <Button
+                loading={dockerBusy}
+                onClick={() => {
+                  setDockerReplicas((prev) => Math.min(16, prev + 1));
+                }}
+              >
+                +1 负载均衡副本
+              </Button>
+            </Space>
+
+            <Divider style={{ margin: '4px 0' }} />
+
+            <Table<DockerContainerRow>
+              rowKey="id"
+              size="small"
+              pagination={false}
+              dataSource={(dockerData?.containers ?? []).filter((c) => c.service === dockerDrawerSvc.code)}
+              locale={{ emptyText: '宿主机 Docker 中暂无该服务的容器实例' }}
+              columns={[
+                {
+                  title: '容器',
+                  dataIndex: 'name',
+                  render: (v: string, r: DockerContainerRow) => (
+                    <Space direction="vertical" size={0}>
+                      <Space size={4}>
+                        <Typography.Text strong>{v}</Typography.Text>
+                        {r.state !== 'running' && <Tag color="orange">已停止保留</Tag>}
+                      </Space>
+                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                        {r.shortId} · {r.status}
+                      </Typography.Text>
+                    </Space>
+                  ),
+                },
+                {
+                  title: '状态',
+                  dataIndex: 'state',
+                  width: 90,
+                  render: (st: string) => <Tag color={st === 'running' ? 'success' : 'warning'}>{st}</Tag>,
+                },
+                {
+                  title: '操作',
+                  width: 240,
+                  render: (_: unknown, r: DockerContainerRow) => (
+                    <Space size={2}>
+                      {r.state !== 'running' ? (
+                        <>
+                          <Button size="small" type="link" icon={<PlayCircleOutlined />} loading={dockerBusy} onClick={() => void runContainerOp(r, 'start')}>
+                            启动
+                          </Button>
+                          <Popconfirm title={`彻底删除保留容器 ${r.name}？`} onConfirm={() => void runContainerOp(r, 'delete')}>
+                            <Button size="small" type="link" danger icon={<DeleteOutlined />} loading={dockerBusy}>
+                              删除
+                            </Button>
+                          </Popconfirm>
+                        </>
+                      ) : (
+                        <>
+                          <Popconfirm title="启动新容器顶替，并保留当前旧容器？" onConfirm={() => void runContainerOp(r, 'replace')}>
+                            <Button size="small" type="link" icon={<RetweetOutlined />} loading={dockerBusy}>
+                              替换
+                            </Button>
+                          </Popconfirm>
+                          <Button size="small" type="link" icon={<SyncOutlined />} loading={dockerBusy} onClick={() => void runContainerOp(r, 'restart')}>
+                            重启
+                          </Button>
+                          <Popconfirm title={`确认停止 ${r.name}？`} onConfirm={() => void runContainerOp(r, 'stop')}>
+                            <Button size="small" type="link" danger icon={<PoweroffOutlined />} loading={dockerBusy}>
+                              停止
+                            </Button>
+                          </Popconfirm>
+                        </>
+                      )}
+                    </Space>
+                  ),
+                },
+              ]}
+            />
+          </Space>
+        )}
+      </Drawer>
     </PageContainer>
   );
 }

@@ -788,6 +788,27 @@ VALUES
   ('gpu-4090', 'RTX-4090', 'NVIDIA RTX 4090 24GB', 'NVIDIA', 165.2, 24.0, 1008.0, 0.45, 0.35, 0.20, 0, 0.4421, 1, datetime('now'), datetime('now'), 0),
   ('gpu-910b', 'ASCEND-910B', '华为昇腾 Ascend 910B 64GB', 'HUAWEI', 320.0, 64.0, 1200.0, 0.45, 0.35, 0.20, 0, 0.8592, 1, datetime('now'), datetime('now'), 0);
 
+-- 9. 基座 Docker 服务副本与自动故障顶替策略（持久化在基座 SQLite，不回写 .env）
+CREATE TABLE IF NOT EXISTS sys_docker_policy (
+  service_code     TEXT PRIMARY KEY,
+  desired_replicas INTEGER NOT NULL DEFAULT 1 CHECK (desired_replicas BETWEEN 1 AND 16),
+  auto_failover    INTEGER NOT NULL DEFAULT 1 CHECK (auto_failover IN (0,1)),
+  lb_strategy      TEXT NOT NULL DEFAULT 'ROUND_ROBIN'
+                   CHECK (lb_strategy IN ('ROUND_ROBIN','LEAST_CONN','IP_HASH')),
+  updated_at       TEXT NOT NULL
+);
+
+INSERT OR IGNORE INTO sys_docker_policy(service_code, desired_replicas, auto_failover, lb_strategy, updated_at)
+VALUES
+  ('gateway',     2, 1, 'ROUND_ROBIN', datetime('now')),
+  ('iam',         2, 1, 'ROUND_ROBIN', datetime('now')),
+  ('academic',    2, 1, 'ROUND_ROBIN', datetime('now')),
+  ('lab',         2, 1, 'ROUND_ROBIN', datetime('now')),
+  ('audit',       2, 1, 'ROUND_ROBIN', datetime('now')),
+  ('scheduler',   2, 1, 'ROUND_ROBIN', datetime('now')),
+  ('provisioner', 1, 1, 'ROUND_ROBIN', datetime('now')),
+  ('frontend',    2, 1, 'ROUND_ROBIN', datetime('now'));
+
 INSERT OR IGNORE INTO sys_setting (key, value, updated_at)
 VALUES ('console.secret.key.version', '1', datetime('now'));
 

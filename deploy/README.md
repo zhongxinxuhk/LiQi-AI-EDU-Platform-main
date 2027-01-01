@@ -39,6 +39,15 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.ha.yml up -d --bu
 docker compose --env-file deploy/.env -f deploy/docker-compose.ha.yml up -d --scale gateway=3
 ```
 
+### 方式 D：宿主机基座 + 同机容器化业务负载均衡 + 外置扩展算力节点（`docker-compose.host-console.yml`，推荐生产）
+- **基座直跑宿主机**：`console-api`（`:8099`）与 `console-web`（`:8088`）直接部署在 Linux 宿主机（宝塔/systemd），脱离 Docker 故障域，全机仅宿主机基座进程有权访问 `/var/run/docker.sock`。
+- **数据库持久化的弹性扩缩容与秒级顶替**：期望副本数与自动顶替策略保存在基座 SQLite `sys_docker_policy`（**不回写 `.env`**）；容器主动/被动停止时自动启动新副本顶替上线并实时注册，旧容器断网保留供人工提取日志或手动删除。
+- **外置扩展计算资源**：学生 Docker / PVE LXC 实验容器经 Gateway 精细鉴权与配额控制后，由 `provisioner` 通过 `LQEDU_REMOTE_NODE_AGENT_URL` 在独立计算节点创建和托管。
+```bash
+cp deploy/.env.production.example deploy/.env
+docker compose --env-file deploy/.env -f deploy/docker-compose.host-console.yml up -d --build
+```
+
 ## 2. 宝塔（Baota）一键打包归集
 ```bash
 # 归集已编译产物（如需从零全量构建请附加 --build）

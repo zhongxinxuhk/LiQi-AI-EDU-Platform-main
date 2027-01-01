@@ -75,3 +75,4 @@ jobs:
           docker compose -f deploy/docker-compose.infra.yml config -q
           docker compose -f deploy/docker-compose.full.yml config -q
           docker compose -f deploy/docker-compose.ha.yml config -q
+          docker compose -f deploy/docker-compose.host-console.yml config -q

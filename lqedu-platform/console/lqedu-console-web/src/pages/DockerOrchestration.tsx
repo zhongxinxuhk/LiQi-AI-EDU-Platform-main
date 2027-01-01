@@ -1,9 +1,13 @@
 import {
+  DeleteOutlined,
   FileTextOutlined,
   PlayCircleOutlined,
   PoweroffOutlined,
   ReloadOutlined,
+  RetweetOutlined,
+  SettingOutlined,
   SyncOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import {
@@ -13,10 +17,14 @@ import {
   Card,
   Col,
   Drawer,
+  InputNumber,
+  Modal,
   Popconfirm,
   Row,
+  Select,
   Space,
   Statistic,
+  Switch,
   Table,
   Tag,
   Typography,
@@ -24,9 +32,13 @@ import {
 } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import {
+  deleteDockerContainer,
   fetchDockerContainerLogs,
   fetchDockerOverview,
+  reconcileDockerFailover,
+  replaceDockerContainer,
   restartDockerContainer,
+  scaleDockerService,
   startDockerContainer,
   stopDockerContainer,
   type DockerContainerRow,
@@ -38,6 +50,16 @@ export default function DockerOrchestration() {
   const [data, setData] = useState<DockerOverviewResponse>();
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string>();
+  const [reconciling, setReconciling] = useState(false);
+
+  // Scale & LB policy modal
+  const [scaleTarget, setScaleTarget] = useState<DockerServiceGroup>();
+  const [scaleReplicas, setScaleReplicas] = useState(2);
+  const [scaleFailover, setScaleFailover] = useState(true);
+  const [scaleStrategy, setScaleStrategy] = useState('ROUND_ROBIN');
+  const [scaling, setScaling] = useState(false);
+
+  // Logs drawer
   const [logOpen, setLogOpen] = useState(false);
   const [logLoading, setLogLoading] = useState(false);
   const [logTitle, setLogTitle] = useState('');
@@ -48,7 +70,7 @@ export default function DockerOrchestration() {
     try {
       setData(await fetchDockerOverview());
     } catch (err) {
-      message.error((err as Error).message || '读取 Docker 集群状态失败');
+      message.error((err as Error).message || '读取宿主机 Docker 集群状态失败');
     } finally {
       setLoading(false);
     }
@@ -58,12 +80,72 @@ export default function DockerOrchestration() {
     void load();
   }, [load]);
 
-  const act = async (row: DockerContainerRow, op: 'start' | 'stop' | 'restart') => {
+  const openScaleModal = (svc: DockerServiceGroup) => {
+    setScaleTarget(svc);
+    setScaleReplicas(svc.desiredReplicas || Math.max(1, svc.runningReplicas));
+    setScaleFailover(svc.autoFailover ?? true);
+    setScaleStrategy(svc.lbStrategy || 'ROUND_ROBIN');
+  };
+
+  const submitScale = async () => {
+    if (!scaleTarget) return;
+    setScaling(true);
+    try {
+      const res = await scaleDockerService(scaleTarget.service, {
+        desiredReplicas: scaleReplicas,
+        autoFailover: scaleFailover,
+        lbStrategy: scaleStrategy,
+      });
+      message.success(
+        `已落库并应用：期望 ${res.policy.desiredReplicas} 副本（新增 ${res.createdContainers.length}，停机保留 ${res.stoppedRetainedContainers.length}）`,
+      );
+      setScaleTarget(undefined);
+      await load();
+    } catch (err) {
+      message.error((err as Error).message || '扩缩容操作失败');
+    } finally {
+      setScaling(false);
+    }
+  };
+
+  const runReconcile = async () => {
+    setReconciling(true);
+    try {
+      const res = await reconcileDockerFailover();
+      message.success(
+        res.recoveredCount > 0
+          ? `自动顶替完成：已为 ${res.recoveredCount} 个服务补齐新副本，旧停止容器已保留待处理`
+          : '巡检完成：所有受管服务副本均满足数据库期望值',
+      );
+      await load();
+    } catch (err) {
+      message.error((err as Error).message || '巡检失败');
+    } finally {
+      setReconciling(false);
+    }
+  };
+
+  const act = async (
+    row: DockerContainerRow,
+    op: 'start' | 'stop' | 'restart' | 'replace' | 'delete',
+  ) => {
     setBusyId(row.id);
     try {
       if (op === 'start') await startDockerContainer(row.id);
       if (op === 'stop') await stopDockerContainer(row.id);
       if (op === 'restart') await restartDockerContainer(row.id);
+      if (op === 'replace') {
+        const res = await replaceDockerContainer(row.id, '基座人工触发零停机替换');
+        message.success(`新副本已启动顶替，旧容器已断网保留为 ${res.retainedOldContainer}`);
+        await load();
+        return;
+      }
+      if (op === 'delete') {
+        await deleteDockerContainer(row.id);
+        message.success(`已彻底删除保留容器 ${row.name}`);
+        await load();
+        return;
+      }
       message.success(`容器 ${row.name} 已执行 ${op}`);
       await load();
     } catch (err) {
@@ -79,7 +161,7 @@ export default function DockerOrchestration() {
     setLogLoading(true);
     setLogContent('');
     try {
-      const resp = await fetchDockerContainerLogs(row.id, 150);
+      const resp = await fetchDockerContainerLogs(row.id, 200);
       setLogContent(resp.logs || '（暂无输出日志）');
     } catch (err) {
       setLogContent(`拉取日志失败：${(err as Error).message}`);
@@ -96,8 +178,18 @@ export default function DockerOrchestration() {
     <PageContainer
       header={{
         title: '容器编排',
-        subTitle: data ? `受管项目 ${data.composeProject} · ${data.endpoint}` : 'Docker 集群与负载均衡控制',
+        subTitle: data
+          ? `宿主机直控 · 项目 ${data.composeProject} · ${data.endpoint}`
+          : '同宿主机 Docker 集群与负载均衡控制',
         extra: [
+          <Button
+            key="reconcile"
+            icon={<ThunderboltOutlined />}
+            loading={reconciling}
+            onClick={() => void runReconcile()}
+          >
+            立即故障顶替巡检
+          </Button>,
           <Button key="refresh" icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>
             刷新集群
           </Button>,
@@ -112,7 +204,7 @@ export default function DockerOrchestration() {
           message="宿主机 Docker Engine 未连接"
           description={
             data.message ||
-            '请通过 deploy/docker-compose.ha.yml 启动并确保仅基座 console-api 挂载 /var/run/docker.sock。'
+            '请确保基座进程对同宿主机 /var/run/docker.sock 有读写权限，并使用 deploy/docker-compose.host-console.yml 启动业务容器栈。'
           }
         />
       )}
@@ -130,8 +222,8 @@ export default function DockerOrchestration() {
         <Col xs={12} sm={6}>
           <Card size="small">
             <Statistic
-              title="运行中 / 受管容器"
-              value={`${data?.runningContainerCount ?? 0} / ${data?.managedContainerCount ?? 0}`}
+              title="运行中 / 待清理保留"
+              value={`${data?.runningContainerCount ?? 0} / ${data?.retainedStoppedCount ?? 0}`}
               valueStyle={{ fontSize: 18 }}
             />
           </Card>
@@ -149,7 +241,7 @@ export default function DockerOrchestration() {
         <Col xs={12} sm={6}>
           <Card size="small">
             <Statistic
-              title="宿主机资源"
+              title="宿主机算力"
               value={`${data?.hostCpus ?? 0}C / ${memGb}G`}
               valueStyle={{ fontSize: 18 }}
             />
@@ -162,14 +254,14 @@ export default function DockerOrchestration() {
           <Space wrap>
             {data?.networks.map((n) => (
               <Tag key={n.name} color={n.internal ? 'blue' : 'gold'}>
-                {n.name} · {n.internal ? '纯内网隔离' : '边缘/出向桥'} · {n.containerCount} 容器
+                {n.name} · {n.internal ? '纯内网隔离' : '边缘/宿主机桥'} · {n.containerCount} 容器
               </Tag>
             ))}
           </Space>
         </Card>
       )}
 
-      <Card size="small" title="微服务负载均衡副本矩阵" style={{ marginBottom: 16 }}>
+      <Card size="small" title="微服务负载均衡与自动顶替策略（持久化于基座数据库）" style={{ marginBottom: 16 }}>
         <Table<DockerServiceGroup>
           rowKey="service"
           size="small"
@@ -177,42 +269,62 @@ export default function DockerOrchestration() {
           pagination={false}
           dataSource={data?.services ?? []}
           columns={[
-            { title: '服务名', dataIndex: 'service', render: (v: string) => <Typography.Text strong>{v}</Typography.Text> },
+            {
+              title: '服务名',
+              dataIndex: 'service',
+              render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
+            },
             { title: '层级', dataIndex: 'tier', render: (v: string) => <Tag>{v}</Tag> },
             {
-              title: '在线副本',
+              title: '运行 / 期望副本',
               render: (_: unknown, r: DockerServiceGroup) => (
                 <Space size={6}>
-                  <Badge status={r.runningReplicas === r.totalReplicas && r.totalReplicas > 0 ? 'success' : 'warning'} />
+                  <Badge
+                    status={r.runningReplicas >= r.desiredReplicas && r.runningReplicas > 0 ? 'success' : 'warning'}
+                  />
                   <span>
-                    {r.runningReplicas} / {r.totalReplicas}
+                    {r.runningReplicas} / {r.desiredReplicas}
                   </span>
+                  {r.retainedStoppedReplicas > 0 && (
+                    <Tag color="orange">{r.retainedStoppedReplicas} 已停止保留</Tag>
+                  )}
                 </Space>
               ),
             },
             {
               title: '负载均衡',
-              dataIndex: 'loadBalanced',
-              render: (lb: boolean) => (lb ? <Tag color="green">多副本 LB</Tag> : <Tag>单实例</Tag>),
+              render: (_: unknown, r: DockerServiceGroup) => (
+                <Space size={4}>
+                  {r.loadBalanced ? <Tag color="green">多副本 LB</Tag> : <Tag>单实例</Tag>}
+                  <Tag bordered={false}>{r.lbStrategy || 'ROUND_ROBIN'}</Tag>
+                </Space>
+              ),
             },
             {
-              title: '所属网络',
-              dataIndex: 'networks',
-              render: (nets: string[]) => (
-                <Space size={4} wrap>
-                  {(nets || []).map((n) => (
-                    <Tag key={n} bordered={false}>
-                      {n}
-                    </Tag>
-                  ))}
-                </Space>
+              title: '故障秒级顶替',
+              dataIndex: 'autoFailover',
+              render: (on: boolean) => (on ? <Tag color="cyan">已开启</Tag> : <Tag>已关闭</Tag>),
+            },
+            {
+              title: '操作',
+              width: 140,
+              render: (_: unknown, r: DockerServiceGroup) => (
+                <Button
+                  size="small"
+                  type="link"
+                  icon={<SettingOutlined />}
+                  disabled={r.service === 'console-api' || r.service === 'edge-lb'}
+                  onClick={() => openScaleModal(r)}
+                >
+                  扩缩容 / LB
+                </Button>
               ),
             },
           ]}
         />
       </Card>
 
-      <Card size="small" title="受管容器实例控制（仅基座持有 Docker 操控权）">
+      <Card size="small" title="受管容器实例（停止容器默认断网保留，供人工提取日志或手动删除）">
         <Table<DockerContainerRow>
           rowKey="id"
           size="small"
@@ -225,7 +337,10 @@ export default function DockerOrchestration() {
               dataIndex: 'name',
               render: (v: string, r: DockerContainerRow) => (
                 <Space direction="vertical" size={0}>
-                  <Typography.Text strong>{v}</Typography.Text>
+                  <Space size={6}>
+                    <Typography.Text strong>{v}</Typography.Text>
+                    {r.retained && r.state !== 'running' && <Tag color="orange">已停止保留</Tag>}
+                  </Space>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {r.shortId} · {r.image}
                   </Typography.Text>
@@ -238,7 +353,7 @@ export default function DockerOrchestration() {
               dataIndex: 'state',
               render: (st: string, r: DockerContainerRow) => (
                 <Space direction="vertical" size={0}>
-                  <Tag color={st === 'running' ? 'success' : st === 'exited' ? 'default' : 'error'}>{st}</Tag>
+                  <Tag color={st === 'running' ? 'success' : st === 'exited' ? 'warning' : 'error'}>{st}</Tag>
                   <Typography.Text type="secondary" style={{ fontSize: 11 }}>
                     {r.status}
                   </Typography.Text>
@@ -263,48 +378,81 @@ export default function DockerOrchestration() {
             },
             {
               title: '操作',
-              width: 240,
+              width: 310,
               render: (_: unknown, r: DockerContainerRow) => (
-                <Space size={4}>
+                <Space size={2} wrap>
                   {r.state !== 'running' ? (
-                    <Button
-                      size="small"
-                      type="link"
-                      icon={<PlayCircleOutlined />}
-                      loading={busyId === r.id}
-                      onClick={() => void act(r, 'start')}
-                    >
-                      启动
-                    </Button>
-                  ) : (
-                    <Popconfirm
-                      title={`确认停止容器 ${r.name}？`}
-                      disabled={r.service === 'console-api'}
-                      onConfirm={() => void act(r, 'stop')}
-                    >
+                    <>
                       <Button
                         size="small"
                         type="link"
-                        danger
-                        icon={<PoweroffOutlined />}
-                        disabled={r.service === 'console-api'}
+                        icon={<PlayCircleOutlined />}
                         loading={busyId === r.id}
+                        onClick={() => void act(r, 'start')}
                       >
-                        停止
+                        启动
                       </Button>
-                    </Popconfirm>
+                      <Popconfirm
+                        title={`确认彻底删除已停止的保留容器 ${r.name}？`}
+                        onConfirm={() => void act(r, 'delete')}
+                      >
+                        <Button
+                          size="small"
+                          type="link"
+                          danger
+                          icon={<DeleteOutlined />}
+                          loading={busyId === r.id}
+                        >
+                          删除
+                        </Button>
+                      </Popconfirm>
+                    </>
+                  ) : (
+                    <>
+                      <Popconfirm
+                        title={`确认零停机替换 ${r.name}？（先拉起新副本顶替，旧容器断网停止保留）`}
+                        disabled={r.service === 'console-api'}
+                        onConfirm={() => void act(r, 'replace')}
+                      >
+                        <Button
+                          size="small"
+                          type="link"
+                          icon={<RetweetOutlined />}
+                          disabled={r.service === 'console-api'}
+                          loading={busyId === r.id}
+                        >
+                          替换
+                        </Button>
+                      </Popconfirm>
+                      <Button
+                        size="small"
+                        type="link"
+                        icon={<SyncOutlined />}
+                        loading={busyId === r.id}
+                        onClick={() => void act(r, 'restart')}
+                      >
+                        重启
+                      </Button>
+                      <Popconfirm
+                        title={`确认停止容器 ${r.name}？`}
+                        disabled={r.service === 'console-api'}
+                        onConfirm={() => void act(r, 'stop')}
+                      >
+                        <Button
+                          size="small"
+                          type="link"
+                          danger
+                          icon={<PoweroffOutlined />}
+                          disabled={r.service === 'console-api'}
+                          loading={busyId === r.id}
+                        >
+                          停止
+                        </Button>
+                      </Popconfirm>
+                    </>
                   )}
-                  <Button
-                    size="small"
-                    type="link"
-                    icon={<SyncOutlined />}
-                    loading={busyId === r.id}
-                    onClick={() => void act(r, 'restart')}
-                  >
-                    重启
-                  </Button>
                   <Button size="small" type="link" icon={<FileTextOutlined />} onClick={() => void openLogs(r)}>
-                    日志
+                    提取日志
                   </Button>
                 </Space>
               ),
@@ -313,8 +461,52 @@ export default function DockerOrchestration() {
         />
       </Card>
 
+      <Modal
+        title={scaleTarget ? `扩缩容与负载均衡配置 · ${scaleTarget.service}` : '扩缩容配置'}
+        open={Boolean(scaleTarget)}
+        onCancel={() => setScaleTarget(undefined)}
+        onOk={() => void submitScale()}
+        confirmLoading={scaling}
+        okText="保存至基座库并立即应用"
+      >
+        <Space direction="vertical" size={14} style={{ width: '100%', paddingTop: 8 }}>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 13 }}>期望副本数（1 ~ 16，多副本自动进入负载均衡）</div>
+            <InputNumber
+              min={1}
+              max={16}
+              value={scaleReplicas}
+              onChange={(v) => setScaleReplicas(Number(v) || 1)}
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 13 }}>负载均衡策略</div>
+            <Select
+              value={scaleStrategy}
+              onChange={setScaleStrategy}
+              style={{ width: '100%' }}
+              options={[
+                { value: 'ROUND_ROBIN', label: 'ROUND_ROBIN（轮询）' },
+                { value: 'LEAST_CONN', label: 'LEAST_CONN（最少连接）' },
+                { value: 'IP_HASH', label: 'IP_HASH（会话粘滞）' },
+              ]}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <div style={{ fontSize: 13 }}>容器停止秒级自动顶替</div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                副本主动/被动停止时自动启动新副本顶替，并保留停止旧容器供人工提取或删除
+              </Typography.Text>
+            </div>
+            <Switch checked={scaleFailover} onChange={setScaleFailover} />
+          </div>
+        </Space>
+      </Modal>
+
       <Drawer
-        title={`容器日志 · ${logTitle}`}
+        title={`容器日志提取 · ${logTitle}`}
         width={760}
         open={logOpen}
         onClose={() => setLogOpen(false)}
@@ -334,7 +526,7 @@ export default function DockerOrchestration() {
             wordBreak: 'break-all',
           }}
         >
-          {logLoading ? '正在拉取最新 150 行日志...' : logContent}
+          {logLoading ? '正在提取最新 200 行日志...' : logContent}
         </pre>
       </Drawer>
     </PageContainer>
