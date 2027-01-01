@@ -1,7 +1,10 @@
 server:
   port: ${LQEDU_IAM_PORT:8081}
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   application:
     name: lqedu-iam
   config:
@@ -26,7 +29,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       # 匿名探针仅能看到聚合状态，细节仍要求认证

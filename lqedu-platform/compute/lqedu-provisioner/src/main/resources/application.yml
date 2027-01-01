@@ -1,7 +1,10 @@
 server:
   port: ${LQEDU_PROVISIONER_PORT:8091}
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   application:
     name: lqedu-provisioner
   security:
@@ -29,7 +32,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       show-details: always

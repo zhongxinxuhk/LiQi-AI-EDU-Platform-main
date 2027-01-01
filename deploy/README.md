@@ -76,4 +76,9 @@ python3 scripts/verify-platform-e2e.py
 
 # PostgreSQL 自动化压缩备份与 14 天滚动留存（建议写入 crontab 每日凌晨执行）
 ./scripts/backup-postgres.sh
+
+# PostgreSQL 灾备校验与恢复（先校验 SHA256，附加 --yes 执行真实恢复）
+./scripts/restore-postgres.sh backups/lqedu-pg-lqedu-<TIMESTAMP>.sql.gz --yes
 ```
+
+> **可观测性**：`deploy/prometheus.yml` 提供全量微服务与 Tempo 的 Prometheus 抓取模板；全部 9 个微服务已统一启用 `server.shutdown: graceful`（20s 优雅停机宽限）与 Actuator `health,info,metrics`。

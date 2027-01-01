@@ -1,7 +1,10 @@
 server:
   port: ${LQEDU_NODE_AGENT_PORT:9100}
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   application:
     name: lqedu-node-agent
   grpc:
@@ -16,7 +19,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       show-details: always

@@ -1,7 +1,10 @@
 server:
   port: ${LQEDU_CONSOLE_PORT:8099}
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   application:
     name: lqedu-console-api
   jmx:

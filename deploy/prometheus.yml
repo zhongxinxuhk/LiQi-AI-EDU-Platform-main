@@ -1,0 +1,30 @@
+# FORGE AI LAB 砺器 · Prometheus 生产监控抓取配置（配合 docker-compose.full.yml 同网段使用）
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: lqedu-console-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["console-api:8099"]
+        labels:
+          service: console-api
+          tier: control-plane
+
+  - job_name: lqedu-microservices-health
+    metrics_path: /actuator/metrics
+    static_configs:
+      - targets:
+          - "gateway:8080"
+          - "iam:8081"
+          - "academic:8082"
+          - "lab:8083"
+          - "audit:8084"
+          - "scheduler:8090"
+          - "provisioner:8091"
+          - "node-agent:9100"
+
+  - job_name: tempo
+    static_configs:
+      - targets: ["tempo:3200"]

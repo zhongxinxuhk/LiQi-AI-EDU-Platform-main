@@ -1,7 +1,10 @@
 server:
   port: ${LQEDU_ACADEMIC_PORT:8082}
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   application:
     name: lqedu-academic
   config:
@@ -12,7 +15,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       show-details: always
