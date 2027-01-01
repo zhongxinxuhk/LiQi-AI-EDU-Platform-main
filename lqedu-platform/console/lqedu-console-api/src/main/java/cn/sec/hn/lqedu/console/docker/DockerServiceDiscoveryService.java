@@ -44,17 +44,18 @@ public class DockerServiceDiscoveryService {
             String image
     ) {}
 
-    private static final Map<String, String> COMPOSE_TO_CATALOG_CODE = Map.of(
-            "gateway", "gateway",
-            "iam", "iam",
-            "academic", "academic",
-            "lab", "lab",
-            "audit", "audit",
-            "scheduler", "scheduler",
-            "provisioner", "provisioner",
-            "node-agent", "node-agent",
-            "frontend", "teaching-web",
-            "teaching-web", "teaching-web"
+    private static final Map<String, String> COMPOSE_TO_CATALOG_CODE = Map.ofEntries(
+            Map.entry("gateway", "gateway"),
+            Map.entry("iam", "iam"),
+            Map.entry("academic", "academic"),
+            Map.entry("lab", "lab"),
+            Map.entry("audit", "audit"),
+            Map.entry("ops", "ops"),
+            Map.entry("scheduler", "scheduler"),
+            Map.entry("provisioner", "provisioner"),
+            Map.entry("node-agent", "node-agent"),
+            Map.entry("frontend", "teaching-web"),
+            Map.entry("teaching-web", "teaching-web")
     );
 
     private final DockerEngineClient client;

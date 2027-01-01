@@ -72,6 +72,16 @@ spring:
               metadata:
                 owner: audit
                 stage: P7
+            ops:
+              uri: ${LQEDU_OPS_URI:http://127.0.0.1:8085}
+              order: 0
+              predicates:
+                - name: Path
+                  args:
+                    pattern: "/api/ops/**"
+              metadata:
+                owner: ops
+                stage: P8
             lab:
               uri: ${LQEDU_LAB_URI:http://127.0.0.1:8083}
               order: 0

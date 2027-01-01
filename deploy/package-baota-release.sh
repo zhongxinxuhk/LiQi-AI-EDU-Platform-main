@@ -61,6 +61,7 @@ SERVICES=(
   "biz/lqedu-academic"
   "biz/lqedu-lab"
   "biz/lqedu-audit"
+  "biz/lqedu-ops"
   "compute/lqedu-scheduler"
   "compute/lqedu-provisioner"
   "compute/lqedu-node-agent"

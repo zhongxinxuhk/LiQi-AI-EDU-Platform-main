@@ -70,13 +70,24 @@ interface AuditPageResponse {
   items?: AuditLogItem[];
 }
 
+interface OpsAnnouncementDto {
+  id: string;
+  title: string;
+  content: string;
+  category?: string;
+  priority?: string;
+  pinned?: boolean;
+  publish_at?: string;
+  created_by?: string;
+}
+
 export async function GET() {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ message: "未登录。" }, { status: 401 });
   }
 
-  const [templatesRes, submissionsRes, auditRes] = await Promise.all([
+  const [templatesRes, submissionsRes, auditRes, opsAnnRes] = await Promise.all([
     safeJson<LabTemplateDto[]>("/api/labs/templates?enabledOnly=true", []),
     safeJson<LabSubmissionDto[]>(
       `/api/labs/submissions?userId=${encodeURIComponent(session.userId)}&limit=30`,
@@ -86,11 +97,13 @@ export async function GET() {
       `/api/admin/audit/logs?actorUserId=${encodeURIComponent(session.userId)}&page=1&pageSize=20`,
       { items: [] }
     ),
+    safeJson<OpsAnnouncementDto[]>("/api/ops/public/announcements", []),
   ]);
 
   const templates = Array.isArray(templatesRes.data) ? templatesRes.data : [];
   const submissions = Array.isArray(submissionsRes.data) ? submissionsRes.data : [];
   const auditLogs = auditRes.data.items ?? [];
+  const opsAnnouncements = Array.isArray(opsAnnRes.data) ? opsAnnRes.data : [];
   const templateMap = new Map(templates.map((t) => [t.id, t]));
 
   const items: StudentNotificationItem[] = [];
@@ -186,6 +199,24 @@ export async function GET() {
     });
   }
 
+  for (const ann of opsAnnouncements) {
+    items.push({
+      id: `ops-ann-${ann.id}`,
+      category: "service",
+      categoryLabel: "平台通知",
+      title: `${ann.pinned ? "[置顶] " : ""}${ann.title}`,
+      summary: ann.content,
+      sender: ann.created_by ? `平台运营 (${ann.created_by})` : "平台运营中心",
+      createdAt: ann.publish_at || new Date().toISOString(),
+      details: [
+        { label: "公告分类", value: ann.category || "SYSTEM" },
+        { label: "优先级", value: ann.priority || "NORMAL" },
+        { label: "发布方", value: ann.created_by || "平台运营中心" },
+        { label: "公告内容", value: ann.content },
+      ],
+    });
+  }
+
   items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   return NextResponse.json({
@@ -194,6 +225,7 @@ export async function GET() {
     sources: {
       lab: templatesRes.ok && submissionsRes.ok,
       audit: auditRes.ok,
+      ops: opsAnnRes.ok,
     },
     items,
   });

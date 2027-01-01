@@ -1,0 +1,48 @@
+server:
+  port: ${LQEDU_OPS_PORT:8085}
+  shutdown: graceful
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  application:
+    name: lqedu-ops
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../.env[.properties]
+  datasource:
+    url: ${LQEDU_OPS_DB_URL:${LQEDU_DB_URL:jdbc:postgresql://127.0.0.1:7432/lqedu_main}}
+    username: ${LQEDU_OPS_DB_USERNAME:${LQEDU_DB_USERNAME:lqedu}}
+    password: ${LQEDU_OPS_DB_PASSWORD:${LQEDU_DB_PASSWORD:}}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 6
+  flyway:
+    enabled: ${LQEDU_FLYWAY_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+lqedu:
+  service:
+    role: "operations"
+    td: "LQEDU-TD-2026-001"
+  registry:
+    enabled: ${LQEDU_REGISTRY_ENABLED:true}
+    console-url: ${LQEDU_CONSOLE_BASE_URL:http://127.0.0.1:8099}
+    internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
+    service-code: ops
+    service-name: 运营中后台
+    version: ${LQEDU_OPS_VERSION:0.1.0}
+    advertise-host: ${LQEDU_REGISTRY_ADVERTISE_HOST:auto}
+    health-path: /actuator/health
+    domain: operations
+    tier: CORE
+    heartbeat-ms: ${LQEDU_REGISTRY_HEARTBEAT_MS:5000}

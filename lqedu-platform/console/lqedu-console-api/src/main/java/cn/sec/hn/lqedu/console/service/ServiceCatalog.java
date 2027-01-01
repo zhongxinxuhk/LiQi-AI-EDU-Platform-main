@@ -18,6 +18,7 @@ public final class ServiceCatalog {
             new Entry("academic", "教务服务", "HTTP", 8082, "/actuator/health", "课程、班级与教学计划"),
             new Entry("lab", "实训服务", "HTTP", 8083, "/actuator/health", "实验环境与工作区"),
             new Entry("audit", "审计服务", "HTTP", 8084, "/actuator/health", "操作审计与留痕"),
+            new Entry("ops", "运营中后台", "HTTP", 8085, "/actuator/health", "机构租户、公告、内容审核与工单"),
             new Entry("scheduler", "调度服务", "HTTP", 8090, "/actuator/health", "作业调度与队列"),
             new Entry("provisioner", "资源供给", "HTTP", 8091, "/actuator/health", "容器与算力供给"),
             new Entry("node-agent", "节点代理", "HTTP", 9100, "/actuator/health", "节点注册与心跳"),

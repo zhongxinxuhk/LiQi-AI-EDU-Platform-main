@@ -187,6 +187,8 @@ services:
         condition: service_healthy
       audit:
         condition: service_healthy
+      ops:
+        condition: service_healthy
       scheduler:
         condition: service_healthy
       provisioner:
@@ -198,6 +200,7 @@ services:
       LQEDU_ACADEMIC_URI: http://academic:8082
       LQEDU_LAB_URI: http://lab:8083
       LQEDU_AUDIT_URI: http://audit:8084
+      LQEDU_OPS_URI: http://ops:8085
       LQEDU_SCHEDULER_URI: http://scheduler:8090
       LQEDU_PROVISIONER_URI: http://provisioner:8091
       LQEDU_CONSOLE_API_URI: http://host.docker.internal:8099
@@ -351,6 +354,40 @@ services:
       LQEDU_REGISTRY_SERVICE_CODE: audit
       LQEDU_REGISTRY_SERVICE_NAME: 审计服务
       LQEDU_REGISTRY_INTERNAL_HOST: audit
+    networks: [lqedu-internal, lqedu-host-link]
+
+  ops:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      args:
+        JAR_FILE: lqedu-platform/biz/lqedu-ops/target/lqedu-ops-0.1.0-exec.jar
+        SERVICE_PORT: 8085
+    restart: unless-stopped
+    extra_hosts: *host-gateway
+    deploy:
+      replicas: ${LQEDU_OPS_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "operations"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      SERVER_PORT: 8085
+      LQEDU_DB_URL: jdbc:postgresql://postgres:5432/${LQEDU_PG_DB:-lqedu}
+      LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
+      LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
+      LQEDU_FLYWAY_ENABLED: "true"
+      LQEDU_REGISTRY_SERVICE_CODE: ops
+      LQEDU_REGISTRY_SERVICE_NAME: 运营中后台
+      LQEDU_REGISTRY_INTERNAL_HOST: ops
     networks: [lqedu-internal, lqedu-host-link]
 
   # ==================== 3. 调度与外置算力供给桥接面（连接远端 Docker/PVE 算力机） ====================

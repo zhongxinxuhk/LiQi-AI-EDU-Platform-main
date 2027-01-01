@@ -102,11 +102,11 @@ def main():
     assert sync_res.get("syncedServices", 0) >= 8, f"Expected >=8 synced services, got {sync_res}"
 
     st, svcs = http_req("GET", f"{CONSOLE_API}/api/v1/services", token=token)
-    assert st == 200 and len(svcs) == 10, f"Expected 10 unified services, got {len(svcs)}"
+    assert st == 200 and len(svcs) == 11, f"Expected 11 unified services (incl. ops), got {len(svcs)}"
     by_code = {s["code"]: s for s in svcs}
     assert "console-web" not in by_code and by_code["console-api"]["name"] == "基座控制服务"
 
-    expected_auto = ["gateway", "iam", "academic", "lab", "audit", "scheduler", "provisioner", "teaching-web"]
+    expected_auto = ["gateway", "iam", "academic", "lab", "audit", "ops", "scheduler", "provisioner", "teaching-web"]
     for code in expected_auto:
         row = by_code[code]
         assert row.get("configured") is True, f"{code} not auto-configured: {row}"
@@ -116,10 +116,11 @@ def main():
 
     assert by_code["gateway"].get("instance_up", 0) >= 2, f"gateway should have >=2 replicas: {by_code['gateway']}"
     assert by_code["iam"].get("instance_up", 0) >= 2, f"iam should have >=2 replicas: {by_code['iam']}"
+    assert by_code["ops"].get("instance_up", 0) >= 2, f"ops should have >=2 replicas: {by_code['ops']}"
     print(
-        f"[PASS] 3. 服务项自动注册闭环完成：10 固定服务合并生效，8/8 容器服务全部 AUTO/UP "
-        f"(gateway={by_code['gateway']['instance_up']} 实例, iam={by_code['iam']['instance_up']} 实例, "
-        f"teaching-web={by_code['teaching-web']['internal_endpoint']})"
+        f"[PASS] 3. 服务项自动注册闭环完成：11 固定服务生效（基座合并+运营中后台），9/9 容器服务全部 AUTO/UP "
+        f"(gateway={by_code['gateway']['instance_up']}, iam={by_code['iam']['instance_up']}, "
+        f"ops={by_code['ops']['instance_up']}, teaching-web={by_code['teaching-web']['internal_endpoint']})"
     )
 
     # 4. 中间件实时性能监控（Redis + RabbitMQ 标准拓扑）
@@ -190,8 +191,52 @@ def main():
         f"health={diag.get('healthStatus')}，oomKilled=false）"
     )
 
+    # 7. 业务运营中后台 (lqedu-ops :8085) 真实端到端业务闭环：驾驶舱 + 公告发布/前台拉取 + 工单回复 + 内容审核
+    st, ops_ov = http_req("GET", f"{EDGE_LB}/gateway/api/ops/overview")
+    assert st == 200 and "tenants" in ops_ov and "announcements" in ops_ov, f"ops overview failed: {st} {ops_ov}"
+
+    st, created_ann = http_req("POST", f"{EDGE_LB}/gateway/api/ops/announcements", {
+        "title": "实机联调验收公告",
+        "content": "平台业务运营中后台 lqedu-ops 已上线并打通全端公告与工单闭环。",
+        "category": "SYSTEM",
+        "priority": "IMPORTANT",
+        "pinned": True,
+        "publishNow": True,
+    })
+    assert st == 200 and created_ann.get("status") == "PUBLISHED", f"ops create announcement failed: {st} {created_ann}"
+    st, pub_anns = http_req("GET", f"{EDGE_LB}/gateway/api/ops/public/announcements")
+    assert st == 200 and any(a.get("id") == created_ann["id"] for a in pub_anns), pub_anns
+
+    st, ticket = http_req("POST", f"{EDGE_LB}/gateway/api/ops/tickets", {
+        "title": "实机测试工单：申请 GPU 算力扩容",
+        "description": "课程实验高峰期需要临时增加 40 卡时。",
+        "category": "QUOTA",
+        "priority": "HIGH",
+    })
+    assert st == 200 and str(ticket.get("ticket_no", "")).startswith("TK-"), ticket
+    st, replied = http_req("POST", f"{EDGE_LB}/gateway/api/ops/tickets/{ticket['id']}/reply", {
+        "content": "已受理并完成配额审批。"
+    })
+    assert st == 200 and replied.get("status") == "IN_PROGRESS", replied
+
+    st, review = http_req("POST", f"{EDGE_LB}/gateway/api/ops/reviews", {
+        "contentType": "LAB_TEMPLATE",
+        "contentTitle": "PyTorch 分布式训练模板",
+        "tags": "PyTorch,精选",
+    })
+    assert st == 200 and review.get("status") == "PENDING", review
+    st, approved = http_req("POST", f"{EDGE_LB}/gateway/api/ops/reviews/{review['id']}/approve", {
+        "comment": "实机验收通过并设为精选",
+        "featured": True,
+    })
+    assert st == 200 and approved.get("status") == "APPROVED" and approved.get("featured") is True, approved
+    print(
+        f"[PASS] 7. 业务运营中后台 (lqedu-ops) 实机闭环通过：驾驶舱/公告({len(pub_anns)}条在线)/"
+        f"工单({ticket['ticket_no']}->IN_PROGRESS)/内容审核(APPROVED+featured)"
+    )
+
     print("============================================================")
-    print(" ALL 6 LIVE FULL-STACK ACCEPTANCE CHECKS PASSED!")
+    print(" ALL 7 LIVE FULL-STACK ACCEPTANCE CHECKS PASSED!")
     print("============================================================")
 
 

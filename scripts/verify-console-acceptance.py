@@ -108,11 +108,12 @@ def main():
         assert me.get("username") == "admin", me
         print(f"[PASS] 3. sm-crypto-v2 <-> BC SM2 login OK (roles={me.get('roles')})")
 
-        # 4. Fixed 10 services catalog (console-api & console-web merged) + BASIC inter-service auth encryption/masking
+        # 4. Fixed 11 services catalog (console merged + ops backoffice added) + BASIC inter-service auth encryption/masking
         _, _, svcs = req("GET", "/api/v1/services", token=token)
         svc_list = svcs if isinstance(svcs, list) else svcs.get("items", svcs.get("services", []))
-        assert len(svc_list) == 10, f"Expected 10 services, got {len(svc_list)}"
+        assert len(svc_list) == 11, f"Expected 11 services, got {len(svc_list)}"
         assert not any(s.get("code") == "console-web" for s in svc_list), "console-web should be merged into console-api"
+        assert any(s.get("code") == "ops" for s in svc_list), "ops backoffice service should be in catalog"
         iam_svc = next(s for s in svc_list if "iam" in str(s.get("code", "")))
         _, _, upd = req("PUT", f"/api/v1/services/{iam_svc['code']}", {
             "name": iam_svc["name"],

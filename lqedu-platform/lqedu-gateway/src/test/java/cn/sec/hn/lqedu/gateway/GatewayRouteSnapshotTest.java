@@ -85,7 +85,7 @@ class GatewayRouteSnapshotTest {
     @DisplayName("路由快照包含业务、计算与底座入口")
     void snapshotContainsExpectedRoutes() {
         assertThat(gatewayProperties.getRoutesMap()).containsOnlyKeys(
-                "iam-auth", "iam-admin", "iam-org-domain", "academic", "audit", "lab",
+                "iam-auth", "iam-admin", "iam-org-domain", "academic", "audit", "ops", "lab",
                 "workspaces", "provisioner-jobs", "scheduler", "console-legacy", "console");
     }
 

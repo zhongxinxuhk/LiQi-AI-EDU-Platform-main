@@ -7,13 +7,13 @@ import {
   LayoutDashboard,
   Users,
   BookOpen,
-  FlaskConical,
-  Settings,
+  Building2,
+  Megaphone,
+  Headphones,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Shield,
-  Activity,
   Server,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -32,6 +32,12 @@ const NAV_ITEMS = [
     href: "/admin/dashboard",
   },
   {
+    key: "tenants",
+    icon: Building2,
+    labelKey: "nav.tenants",
+    href: "/admin/tenants",
+  },
+  {
     key: "users",
     icon: Users,
     labelKey: "nav.users",
@@ -47,36 +53,28 @@ const NAV_ITEMS = [
     labelKey: "nav.courses",
     children: [
       { key: "courseList", labelKey: "nav.courseList", href: "/admin/courses" },
-      { key: "templates", labelKey: "nav.templates", href: "/admin/courses/templates" },
-    ],
-  },
-  {
-    key: "experiments",
-    icon: FlaskConical,
-    labelKey: "nav.experiments",
-    children: [
       { key: "expList", labelKey: "nav.expList", href: "/admin/experiments" },
       { key: "expTemplates", labelKey: "nav.expTemplates", href: "/admin/experiments/templates" },
+      { key: "contentReview", labelKey: "nav.contentReview", href: "/admin/content-review" },
     ],
   },
   {
-    key: "resources",
+    key: "announcements",
+    icon: Megaphone,
+    labelKey: "nav.announcements",
+    href: "/admin/announcements",
+  },
+  {
+    key: "tickets",
+    icon: Headphones,
+    labelKey: "nav.tickets",
+    href: "/admin/tickets",
+  },
+  {
+    key: "compute",
     icon: Server,
     labelKey: "nav.resources",
-    children: [
-      { key: "compute", labelKey: "nav.compute", href: "/admin/resources/compute" },
-      { key: "storage", labelKey: "nav.storage", href: "/admin/resources/storage" },
-      { key: "images", labelKey: "nav.images", href: "/admin/resources/images" },
-    ],
-  },
-  {
-    key: "monitoring",
-    icon: Activity,
-    labelKey: "nav.monitoring",
-    children: [
-      { key: "realtime", labelKey: "nav.realtime", href: "/admin/monitoring" },
-      { key: "alerts", labelKey: "nav.alerts", href: "/admin/monitoring/alerts" },
-    ],
+    href: "/admin/resources/compute",
   },
   {
     key: "security",
@@ -85,13 +83,8 @@ const NAV_ITEMS = [
     children: [
       { key: "audit", labelKey: "nav.audit", href: "/admin/security/audit" },
       { key: "compliance", labelKey: "nav.compliance", href: "/admin/security/compliance" },
+      { key: "settings", labelKey: "nav.settings", href: "/admin/settings" },
     ],
-  },
-  {
-    key: "settings",
-    icon: Settings,
-    labelKey: "nav.settings",
-    href: "/admin/settings",
   },
 ] as const;
 
@@ -130,7 +123,7 @@ export function AdminSidebar({ className }: AdminSidebarProps) {
           {!collapsed && (
             <div className="min-w-0">
               <span className="block truncate text-sm font-semibold">FORGE AI LAB</span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">管理控制台</span>
+              <span className="block text-[10px] uppercase tracking-[0.14em] text-muted-foreground">业务运营中后台</span>
             </div>
           )}
         </div>

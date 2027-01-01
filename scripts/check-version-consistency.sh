@@ -21,6 +21,7 @@ services=(
   lqedu-platform/biz/lqedu-academic
   lqedu-platform/biz/lqedu-lab
   lqedu-platform/biz/lqedu-audit
+  lqedu-platform/biz/lqedu-ops
   lqedu-platform/compute/lqedu-scheduler
   lqedu-platform/compute/lqedu-provisioner
   lqedu-platform/compute/lqedu-node-agent

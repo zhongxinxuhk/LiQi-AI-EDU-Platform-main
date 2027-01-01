@@ -27,6 +27,7 @@
         <module>biz/lqedu-academic</module>
         <module>biz/lqedu-lab</module>
         <module>biz/lqedu-audit</module>
+        <module>biz/lqedu-ops</module>
         <module>compute/lqedu-scheduler</module>
         <module>compute/lqedu-provisioner</module>
         <module>compute/lqedu-node-agent</module>
@@ -179,6 +180,11 @@
             <dependency>
                 <groupId>cn.sec.hn.lqedu</groupId>
                 <artifactId>lqedu-audit</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.sec.hn.lqedu</groupId>
+                <artifactId>lqedu-ops</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
