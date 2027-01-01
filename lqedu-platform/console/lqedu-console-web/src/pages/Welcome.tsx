@@ -575,9 +575,9 @@ export default function Welcome() {
       };
     }
 
-    // 无 SLO 时展示平台 11 服务域接入覆盖与实例数
+    // 无 SLO 时展示平台 10 服务域接入覆盖与实例数
     const domainGroups = [
-      { name: '网关与底座', codes: ['gateway', 'console-api', 'console-web', 'teaching-web'] },
+      { name: '网关与基座', codes: ['gateway', 'console-api', 'teaching-web'] },
       { name: '业务控制面', codes: ['iam', 'academic', 'lab', 'audit'] },
       { name: '计算调度面', codes: ['scheduler', 'provisioner', 'node-agent'] },
     ];

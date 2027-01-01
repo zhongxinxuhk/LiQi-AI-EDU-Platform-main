@@ -21,8 +21,7 @@ public final class ServiceCatalog {
             new Entry("scheduler", "调度服务", "HTTP", 8090, "/actuator/health", "作业调度与队列"),
             new Entry("provisioner", "资源供给", "HTTP", 8091, "/actuator/health", "容器与算力供给"),
             new Entry("node-agent", "节点代理", "HTTP", 9100, "/actuator/health", "节点注册与心跳"),
-            new Entry("console-api", "底座 API", "HTTP", 8099, "/api/v1/ping", "配置、任务与监控"),
-            new Entry("console-web", "底座控制台", "HTTP", 8088, "/", "运维控制台前端"),
+            new Entry("console-api", "基座控制服务", "HTTP", 8099, "/api/v1/ping", "基座前后端一体（API :8099 + 控制台 :8088）"),
             new Entry("teaching-web", "教学前端", "HTTP", 3000, "/", "教学门户前端")
     );
 

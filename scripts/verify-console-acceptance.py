@@ -108,10 +108,11 @@ def main():
         assert me.get("username") == "admin", me
         print(f"[PASS] 3. sm-crypto-v2 <-> BC SM2 login OK (roles={me.get('roles')})")
 
-        # 4. Fixed 11 services catalog + BASIC inter-service auth encryption/masking
+        # 4. Fixed 10 services catalog (console-api & console-web merged) + BASIC inter-service auth encryption/masking
         _, _, svcs = req("GET", "/api/v1/services", token=token)
         svc_list = svcs if isinstance(svcs, list) else svcs.get("items", svcs.get("services", []))
-        assert len(svc_list) == 11, f"Expected 11 services, got {len(svc_list)}"
+        assert len(svc_list) == 10, f"Expected 10 services, got {len(svc_list)}"
+        assert not any(s.get("code") == "console-web" for s in svc_list), "console-web should be merged into console-api"
         iam_svc = next(s for s in svc_list if "iam" in str(s.get("code", "")))
         _, _, upd = req("PUT", f"/api/v1/services/{iam_svc['code']}", {
             "name": iam_svc["name"],
@@ -124,7 +125,7 @@ def main():
         }, token=token)
         assert upd.get("auth_type") == "BASIC" and upd.get("has_auth_secret") is True
         assert "acceptance-secret-123" not in json.dumps(upd)
-        print("[PASS] 4. Fixed 11 services catalog + encrypted BASIC auth OK")
+        print("[PASS] 4. Fixed 10 services catalog (console merged) + encrypted BASIC auth OK")
 
         # 5. Built-in 7 IdP channels + custom CAS/LDAP CRUD
         _, _, chs = req("GET", "/api/v1/iam/login-channels", token=token)

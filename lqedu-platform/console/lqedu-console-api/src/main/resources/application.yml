@@ -66,7 +66,7 @@ lqedu:
     console-url: ${LQEDU_REGISTRY_CONSOLE_URL:http://127.0.0.1:8099}
     internal-token: ${LQEDU_CONSOLE_INTERNAL_TOKEN:forge-console-internal-dev-token}
     service-code: console-api
-    service-name: 底座 API
+    service-name: 基座控制服务
     version: ${LQEDU_CONSOLE_VERSION:0.1.0}
     advertise-host: ${LQEDU_REGISTRY_ADVERTISE_HOST:127.0.0.1}
     health-path: /api/v1/ping

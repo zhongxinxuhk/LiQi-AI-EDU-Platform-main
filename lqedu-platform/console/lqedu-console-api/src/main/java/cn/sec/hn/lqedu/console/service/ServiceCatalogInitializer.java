@@ -8,7 +8,8 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * 首次启动补齐 11 个固定服务项；已配置的主机地址保持不变。
+ * 首次启动补齐 10 个固定服务项（基座前后端统一为 console-api）；
+ * 自动清理历史拆分的 console-web 存量记录，已配置的主机地址保持不变。
  */
 @Component
 public class ServiceCatalogInitializer {
@@ -21,6 +22,9 @@ public class ServiceCatalogInitializer {
 
     @EventListener(ApplicationReadyEvent.class)
     public synchronized void ensureCatalog() {
+        // 清理历史拆分的底座控制台前端独立服务项，统一由基座控制服务（console-api）承载
+        jdbc.update("DELETE FROM sys_service WHERE code = 'console-web'");
+
         for (ServiceCatalog.Entry entry : ServiceCatalog.ENTRIES) {
             Integer count = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sys_service WHERE code = ?", Integer.class, entry.code());

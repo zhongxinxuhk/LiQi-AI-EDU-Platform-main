@@ -16,19 +16,28 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * 轻量零依赖 Docker Engine HTTP 客户端：
- * 1) 生产默认直连同宿主机 Unix Domain Socket（/var/run/docker.sock），免安装 docker CLI；
- * 2) 也支持 HTTP/TCP 端点（lqedu.docker.http-url），便于远程代理与单元测试。
+ * 轻量零 JNI 依赖 Docker Engine HTTP 客户端（跨架构兼容 x86_64 / aarch64 / loongarch64）：
+ * 1) 兼容 Ubuntu / Debian / Rocky Linux / openEuler / 银河麒麟 V11 多路径 Unix Socket 自动发现
+ *    （/var/run/docker.sock -> /run/docker.sock -> /var/run/docker/docker.sock -> Podman 兼容 Socket）；
+ * 2) 自动调用 GET /version 协商兼容 API 版本（覆盖 openEuler docker-engine 18.09 v1.39 至 Docker 28+ 及 Podman）；
+ * 3) 同时支持 HTTP/TCP 端点（lqedu.docker.http-url），便于 KYSEC/SELinux 隔离代理与单元测试。
  */
 @Component
 public class DockerEngineClient {
@@ -39,13 +48,30 @@ public class DockerEngineClient {
         }
     }
 
+    private static final double MIN_CLIENT_API = 1.39;
+    private static final double MAX_CLIENT_API = 1.47;
+    private static final long SOCKET_TIMEOUT_MS = 20_000L;
+
+    private static final List<String> FALLBACK_SOCKETS = List.of(
+            "/var/run/docker.sock",
+            "/run/docker.sock",
+            "/var/run/docker/docker.sock",
+            "/run/podman/podman.sock",
+            "/var/run/podman/podman.sock"
+    );
+
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
     private final boolean enabled;
-    private final String socketPath;
+    private final String configuredSocketPath;
     private final String httpUrl;
+
+    private volatile String negotiatedApiPrefix;
+    private volatile String detectedServerApiVersion;
+    private volatile String detectedEnginePlatform;
+    private volatile boolean versionProbed;
 
     @Autowired
     public DockerEngineClient(
@@ -54,7 +80,8 @@ public class DockerEngineClient {
             @Value("${lqedu.docker.http-url:${LQEDU_DOCKER_HTTP_URL:}}") String httpUrl
     ) {
         this.enabled = enabled;
-        this.socketPath = socketPath == null ? "/var/run/docker.sock" : socketPath.trim();
+        this.configuredSocketPath = (socketPath == null || socketPath.isBlank())
+                ? "/var/run/docker.sock" : socketPath.trim();
         this.httpUrl = httpUrl == null ? "" : httpUrl.trim().replaceAll("/+$", "");
     }
 
@@ -62,11 +89,58 @@ public class DockerEngineClient {
         return enabled;
     }
 
+    public List<String> candidateSockets() {
+        Set<String> ordered = new LinkedHashSet<>();
+        ordered.add(configuredSocketPath);
+        ordered.addAll(FALLBACK_SOCKETS);
+        return new ArrayList<>(ordered);
+    }
+
+    public String resolveActiveSocketPath() {
+        for (String candidate : candidateSockets()) {
+            try {
+                if (Files.exists(Path.of(candidate))) {
+                    return candidate;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return configuredSocketPath;
+    }
+
+    public boolean isIsuladOnlyDetected() {
+        if (!httpUrl.isEmpty() || isSocketAvailable()) {
+            return false;
+        }
+        try {
+            return Files.exists(Path.of("/var/run/isulad.sock"));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public String detectRuntimeType() {
+        if (!httpUrl.isEmpty()) {
+            return "http-tcp";
+        }
+        String active = resolveActiveSocketPath();
+        if (Files.exists(Path.of(active))) {
+            if (active.toLowerCase(Locale.ROOT).contains("podman")) {
+                return "podman-compat";
+            }
+            if (detectedEnginePlatform != null && detectedEnginePlatform.toLowerCase(Locale.ROOT).contains("podman")) {
+                return "podman-compat";
+            }
+            return "docker";
+        }
+        return isIsuladOnlyDetected() ? "isulad-unsupported" : "unavailable";
+    }
+
     public String endpointDescriptor() {
         if (!httpUrl.isEmpty()) {
             return httpUrl;
         }
-        return "unix://" + socketPath;
+        return "unix://" + resolveActiveSocketPath();
     }
 
     public boolean isSocketAvailable() {
@@ -76,7 +150,35 @@ public class DockerEngineClient {
         if (!httpUrl.isEmpty()) {
             return true;
         }
-        return Files.exists(Path.of(socketPath));
+        for (String candidate : candidateSockets()) {
+            try {
+                if (Files.exists(Path.of(candidate))) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
+    }
+
+    public Map<String, Object> runtimeDiagnostics() {
+        Map<String, Object> diag = new LinkedHashMap<>();
+        diag.put("containerRuntime", detectRuntimeType());
+        diag.put("activeEndpoint", endpointDescriptor());
+        diag.put("configuredSocket", configuredSocketPath);
+        diag.put("candidateSockets", candidateSockets());
+        diag.put("negotiatedApiVersion", negotiatedApiPrefix != null && negotiatedApiPrefix.startsWith("/v")
+                ? negotiatedApiPrefix.substring(2) : "auto");
+        diag.put("serverApiVersion", detectedServerApiVersion != null ? detectedServerApiVersion : "unknown");
+        diag.put("enginePlatform", detectedEnginePlatform != null ? detectedEnginePlatform : "");
+        diag.put("isuladDetected", isIsuladOnlyDetected());
+        return diag;
+    }
+
+    public Map<String, Object> version() throws IOException {
+        RawResponse resp = rawRequest("GET", "/version", null);
+        ensureSuccess(resp, "读取 Docker Engine 版本失败");
+        return mapper.readValue(resp.body(), new TypeReference<>() {});
     }
 
     public Map<String, Object> info() throws IOException {
@@ -170,6 +272,81 @@ public class DockerEngineClient {
     }
 
     RawResponse request(String method, String path, byte[] jsonBody) throws IOException {
+        ensureApiVersionNegotiated();
+        String prefix = negotiatedApiPrefix == null ? "" : negotiatedApiPrefix;
+        try {
+            return rawRequest(method, prefix + path, jsonBody);
+        } catch (IOException ex) {
+            // 连接异常时重置版本探测状态，待宿主机 Docker 重启后自动重新协商
+            versionProbed = false;
+            negotiatedApiPrefix = "";
+            throw ex;
+        }
+    }
+
+    private void ensureApiVersionNegotiated() {
+        if (versionProbed) {
+            return;
+        }
+        synchronized (this) {
+            if (versionProbed) {
+                return;
+            }
+            try {
+                RawResponse resp = rawRequest("GET", "/version", null);
+                if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                    Map<String, Object> body = mapper.readValue(resp.body(), new TypeReference<>() {});
+                    String serverApi = body.get("ApiVersion") == null ? "" : String.valueOf(body.get("ApiVersion")).trim();
+                    String minApi = body.get("MinAPIVersion") == null ? "" : String.valueOf(body.get("MinAPIVersion")).trim();
+                    if (body.get("Platform") instanceof Map<?, ?> pm && pm.get("Name") != null) {
+                        detectedEnginePlatform = String.valueOf(pm.get("Name"));
+                    }
+                    detectedServerApiVersion = serverApi.isEmpty() ? null : serverApi;
+                    negotiatedApiPrefix = negotiateApiPrefix(serverApi, minApi);
+                } else {
+                    negotiatedApiPrefix = "";
+                }
+            } catch (Exception ignored) {
+                negotiatedApiPrefix = "";
+            } finally {
+                versionProbed = true;
+            }
+        }
+    }
+
+    /**
+     * 动态协商兼容的 Docker Engine API 前缀：
+     * - openEuler docker-engine 18.09 (1.39) -> /v1.39
+     * - 银河麒麟 V11 / Podman 4.x (1.41) -> /v1.41
+     * - Ubuntu/Debian/Rocky Docker 24~27 (1.43~1.47) -> /v1.43~/v1.47
+     * - 未来更高版本引擎（如 ApiVersion=1.50, MinAPIVersion=1.44）-> /v1.47（确保位于 [min, max] 内）
+     */
+    static String negotiateApiPrefix(String serverApiVersion, String minApiVersion) {
+        Double server = parseApiNumber(serverApiVersion);
+        if (server == null) {
+            return "";
+        }
+        Double min = parseApiNumber(minApiVersion);
+        double target = Math.min(server, MAX_CLIENT_API);
+        if (min != null && target < min) {
+            target = Math.min(server, min);
+        }
+        if (target < MIN_CLIENT_API && server >= MIN_CLIENT_API) {
+            target = MIN_CLIENT_API;
+        }
+        return String.format(Locale.ROOT, "/v%.2f", target);
+    }
+
+    private static Double parseApiNumber(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return Double.parseDouble(raw.trim().replaceFirst("^v", ""));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private RawResponse rawRequest(String method, String path, byte[] jsonBody) throws IOException {
         if (!httpUrl.isEmpty()) {
             return requestOverHttp(method, path, jsonBody);
         }
@@ -201,12 +378,18 @@ public class DockerEngineClient {
     }
 
     private RawResponse requestOverUnixSocket(String method, String path, byte[] jsonBody) throws IOException {
-        Path sock = Path.of(socketPath);
+        String activeSocket = resolveActiveSocketPath();
+        Path sock = Path.of(activeSocket);
         if (!Files.exists(sock)) {
-            throw new IOException("未检测到宿主机 Docker Socket：" + socketPath);
+            if (isIsuladOnlyDetected()) {
+                throw new IOException("检测到 openEuler iSulad（/var/run/isulad.sock），请安装启用 docker-engine 或 podman.socket 兼容接口（可运行 scripts/setup-host-docker-compat.sh）");
+            }
+            throw new IOException("未检测到宿主机 Docker/Podman Socket（已依次探测 " + candidateSockets() + "）");
         }
-        try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
+        try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX);
+             Selector selector = Selector.open()) {
             channel.connect(UnixDomainSocketAddress.of(sock));
+
             StringBuilder header = new StringBuilder();
             header.append(method).append(" ").append(path).append(" HTTP/1.1\r\n")
                     .append("Host: localhost\r\n")
@@ -227,10 +410,26 @@ public class DockerEngineClient {
                 channel.write(writeBuf);
             }
 
+            // 切至非阻塞 + Selector 限时读取，防止 SELinux/KYSEC 或容器守护进程卡死阻塞基座线程
+            channel.configureBlocking(false);
+            channel.register(selector, SelectionKey.OP_READ);
             ByteArrayOutputStream raw = new ByteArrayOutputStream();
             ByteBuffer readBuf = ByteBuffer.allocate(8192);
-            int n;
-            while ((n = channel.read(readBuf)) != -1) {
+            long deadline = System.currentTimeMillis() + SOCKET_TIMEOUT_MS;
+            while (true) {
+                long remaining = deadline - System.currentTimeMillis();
+                if (remaining <= 0) {
+                    throw new IOException("读取宿主机容器引擎响应超时（" + (SOCKET_TIMEOUT_MS / 1000) + "s）");
+                }
+                int ready = selector.select(Math.min(remaining, 2000L));
+                if (ready == 0) {
+                    continue;
+                }
+                selector.selectedKeys().clear();
+                int n = channel.read(readBuf);
+                if (n == -1) {
+                    break;
+                }
                 if (n > 0) {
                     raw.write(readBuf.array(), 0, n);
                     readBuf.clear();
@@ -254,8 +453,8 @@ public class DockerEngineClient {
         int statusCode = statusParts.length >= 2 ? Integer.parseInt(statusParts[1].trim()) : 500;
         boolean chunked = false;
         for (int i = 1; i < lines.length; i++) {
-            if (lines[i].toLowerCase().startsWith("transfer-encoding:")
-                    && lines[i].toLowerCase().contains("chunked")) {
+            if (lines[i].toLowerCase(Locale.ROOT).startsWith("transfer-encoding:")
+                    && lines[i].toLowerCase(Locale.ROOT).contains("chunked")) {
                 chunked = true;
             }
         }

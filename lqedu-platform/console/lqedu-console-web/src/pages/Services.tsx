@@ -414,8 +414,8 @@ export default function Services() {
       title: '容器 / LB',
       width: 150,
       render: (_, row) => {
-        if (row.code === 'console-api' || row.code === 'console-web') {
-          return <Tag color="geekblue">宿主机进程</Tag>;
+        if (row.code === 'console-api') {
+          return <Tag color="geekblue">宿主机进程（前后端一体）</Tag>;
         }
         const group = dockerData?.services?.find((s) => s.service === row.code);
         const policy = dockerData?.policies?.find((p) => p.serviceCode === row.code);
@@ -460,7 +460,7 @@ export default function Services() {
         >
           <MonitorOutlined /> 监控
         </a>,
-        ...(row.code !== 'console-api' && row.code !== 'console-web'
+        ...(row.code !== 'console-api'
           ? [
               <a key="docker" onClick={() => openDockerDrawer(row)}>
                 <ContainerOutlined /> 容器/LB

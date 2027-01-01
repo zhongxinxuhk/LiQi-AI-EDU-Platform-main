@@ -44,11 +44,33 @@ export interface DockerNetworkRow {
   containerCount: number;
 }
 
+export interface HostOsCompatInfo {
+  osFamily: string;
+  osName: string;
+  osVersion?: string;
+  arch: string;
+  supported: boolean;
+  supportedDistros: string[];
+  cgroupVersion: string;
+  selinuxMode: string;
+  kysecStatus: string;
+  zeroJniUnixSocket: boolean;
+  containerRuntime: string;
+  activeEndpoint: string;
+  negotiatedApiVersion: string;
+  serverApiVersion: string;
+  enginePlatform?: string;
+  isuladDetected?: boolean;
+  warnings: string[];
+  recommendations: string[];
+}
+
 export interface DockerOverviewResponse {
   enabled: boolean;
   connected: boolean;
   endpoint: string;
   composeProject: string;
+  hostCompatibility?: HostOsCompatInfo;
   message?: string;
   engineVersion?: string;
   hostCpus?: number;

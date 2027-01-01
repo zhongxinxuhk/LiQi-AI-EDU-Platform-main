@@ -284,6 +284,48 @@ export default function DockerOrchestration() {
         </Col>
       </Row>
 
+      {data?.hostCompatibility && (
+        <Card size="small" style={{ marginBottom: 14 }}>
+          <Space wrap size={[8, 6]}>
+            <Tag color={data.hostCompatibility.supported ? 'green' : 'default'}>
+              宿主机：{data.hostCompatibility.osName} ({data.hostCompatibility.arch})
+            </Tag>
+            <Tag color="blue">
+              引擎：{data.hostCompatibility.containerRuntime} · API v
+              {data.hostCompatibility.negotiatedApiVersion || 'auto'}
+            </Tag>
+            <Tag>{data.hostCompatibility.cgroupVersion}</Tag>
+            <Tag color={data.hostCompatibility.selinuxMode === 'enforcing' ? 'orange' : 'default'}>
+              SELinux：{data.hostCompatibility.selinuxMode}
+            </Tag>
+            {data.hostCompatibility.kysecStatus !== 'not-present' && (
+              <Tag
+                color={
+                  data.hostCompatibility.kysecStatus === 'normal' ||
+                  data.hostCompatibility.kysecStatus === 'enforcing'
+                    ? 'orange'
+                    : 'green'
+                }
+              >
+                麒麟 KYSEC：{data.hostCompatibility.kysecStatus}
+              </Tag>
+            )}
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              认证系统：{data.hostCompatibility.supportedDistros.join(' / ')}
+            </Typography.Text>
+          </Space>
+          {(data.hostCompatibility.warnings?.length ?? 0) > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginTop: 10 }}
+              message={data.hostCompatibility.warnings.join(' ')}
+              description={data.hostCompatibility.recommendations?.join(' ')}
+            />
+          )}
+        </Card>
+      )}
+
       {(data?.networks?.length ?? 0) > 0 && (
         <Card size="small" title="Docker 隔离网络拓扑" style={{ marginBottom: 16 }}>
           <Space wrap>

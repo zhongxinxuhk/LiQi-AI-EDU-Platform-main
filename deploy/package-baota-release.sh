@@ -97,6 +97,8 @@ cp "${ROOT_DIR}/deploy/rabbitmq/definitions.json" "${BUNDLE_DIR}/rabbitmq/"
 cp "${ROOT_DIR}/deploy/docker-compose.host-console.yml" "${BUNDLE_DIR}/"
 cp "${ROOT_DIR}/deploy/.env.production.example" "${BUNDLE_DIR}/"
 cp "${ROOT_DIR}/deploy/README.md" "${BUNDLE_DIR}/"
+cp "${ROOT_DIR}/scripts/setup-host-docker-compat.sh" "${BUNDLE_DIR}/scripts/"
+chmod +x "${BUNDLE_DIR}/scripts/setup-host-docker-compat.sh"
 
 cat <<'EOF' > "${BUNDLE_DIR}/scripts/start-console-api.sh"
 #!/usr/bin/env bash

@@ -139,10 +139,14 @@ public class DockerOrchestrationService {
 
     public Map<String, Object> overview() {
         Map<String, DockerServicePolicy> policies = listPolicies();
+        Map<String, Object> hostCompat = new LinkedHashMap<>(HostOsCompatibility.detectLocalHost());
+        hostCompat.putAll(client.runtimeDiagnostics());
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("enabled", client.isEnabled());
         out.put("endpoint", client.endpointDescriptor());
         out.put("composeProject", composeProject);
+        out.put("hostCompatibility", hostCompat);
         out.put("policies", new ArrayList<>(policies.values()));
 
         if (!client.isEnabled()) {
@@ -178,6 +182,9 @@ public class DockerOrchestrationService {
             out.put("engineVersion", info.getOrDefault("ServerVersion", "unknown"));
             out.put("hostCpus", info.getOrDefault("NCPU", 0));
             out.put("hostMemoryBytes", info.getOrDefault("MemTotal", 0L));
+            // 刷新协商后的运行时诊断信息（含真实 Server API 版本与平台名）
+            hostCompat.putAll(client.runtimeDiagnostics());
+            out.put("hostCompatibility", hostCompat);
             out.put("managedContainerCount", managedContainers.size());
             out.put("runningContainerCount", running);
             out.put("retainedStoppedCount", retainedStopped);
@@ -545,10 +552,13 @@ public class DockerOrchestrationService {
         Map<String, Object> hostConfig = inspected.get("HostConfig") instanceof Map<?, ?> m
                 ? new LinkedHashMap<>((Map<String, Object>) m) : new LinkedHashMap<>();
 
-        // 移除会冲突的 Hostname 与宿主机固定端口绑定，保证多副本可在内网无缝并存
+        // 移除会冲突的 Hostname/MacAddress/固定端口绑定，同时兼容 openEuler Docker 18.09 与 Podman
         config.remove("Hostname");
         config.remove("Domainname");
+        config.remove("MacAddress");
+        config.remove("OnBuild");
         hostConfig.remove("PortBindings");
+        hostConfig.remove("ContainerIDFile");
 
         Map<String, String> labels = new LinkedHashMap<>();
         if (config.get("Labels") instanceof Map<?, ?> lm) {

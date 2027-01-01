@@ -40,7 +40,12 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.ha.yml up -d --sc
 ```
 
 ### 方式 D：宿主机基座 + 同机容器化业务负载均衡 + 外置扩展算力节点（`docker-compose.host-console.yml`，推荐生产）
-- **基座直跑宿主机**：`console-api`（`:8099`）与 `console-web`（`:8088`）直接部署在 Linux 宿主机（宝塔/systemd），脱离 Docker 故障域，全机仅宿主机基座进程有权访问 `/var/run/docker.sock`。
+- **多发行版与国产 OS 兼容矩阵**：官方支持 **Ubuntu (20.04/22.04/24.04)**、**Debian (11/12)**、**Rocky Linux (8/9)**、**openEuler (22.03/24.03 LTS)** 与 **银河麒麟高级服务器操作系统 V11 (Kylin V11)**（支持 `x86_64` / `aarch64` / `loongarch64`）。基座采用纯 Java 零 JNI Unix Socket 自动发现多路径 Docker/Podman Socket，并按 `GET /version` 动态协商兼容 API（覆盖 openEuler `docker-engine 18.09` v1.39 至 Docker 28+ 与 Podman）。部署前可先执行一键检测与授权脚本：
+  ```bash
+  bash scripts/setup-host-docker-compat.sh --check          # 巡检 OS/SELinux/KYSEC/Socket/JDK21
+  sudo bash scripts/setup-host-docker-compat.sh --apply     # 自动授权 lqedu 访问 Socket 并写入 systemd drop-in
+  ```
+- **基座直跑宿主机**：`console-api`（`:8099`）与 `console-web`（`:8088`）统一作为「基座控制服务」直接部署在 Linux 宿主机（宝塔/systemd），脱离 Docker 故障域，全机仅宿主机基座进程有权访问容器引擎 Socket。
 - **数据库持久化的弹性扩缩容与秒级顶替**：期望副本数与自动顶替策略保存在基座 SQLite `sys_docker_policy`（**不回写 `.env`**）；容器主动/被动停止时自动启动新副本顶替上线并实时注册，旧容器断网保留供人工提取日志或手动删除。
 - **外置扩展计算资源**：学生 Docker / PVE LXC 实验容器经 Gateway 精细鉴权与配额控制后，由 `provisioner` 通过 `LQEDU_REMOTE_NODE_AGENT_URL` 在独立计算节点创建和托管。
 ```bash

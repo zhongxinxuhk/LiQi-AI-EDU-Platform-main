@@ -767,7 +767,7 @@ INSERT OR IGNORE INTO sys_slo(
     id, service_code, name, metric, target, threshold_ms, window_days, enabled,
     description, created_at, updated_at, version)
 VALUES
-  ('seed-slo-console-api', 'console-api', '底座 API 可用性', 'AVAILABILITY', 0.999, NULL, 30, 1,
+  ('seed-slo-console-api', 'console-api', '基座控制服务可用性', 'AVAILABILITY', 0.999, NULL, 30, 1,
    '主动探测成功率，30 天滚动窗口', datetime('now'), datetime('now'), 0),
   ('seed-slo-iam', 'iam', 'IAM 可用性', 'AVAILABILITY', 0.999, NULL, 30, 1,
    '主动探测成功率，30 天滚动窗口', datetime('now'), datetime('now'), 0);

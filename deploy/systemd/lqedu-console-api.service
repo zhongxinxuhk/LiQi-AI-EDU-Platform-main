@@ -1,5 +1,7 @@
 # FORGE AI LAB 砺器 · 基座控制服务宿主机 systemd 守护进程配置
-# 安装指引（以 root 执行）：
+# 兼容 Ubuntu / Debian / Rocky Linux / openEuler / 银河麒麟 V11 (x86_64 / aarch64 / loongarch64)
+# 推荐先执行：sudo bash scripts/setup-host-docker-compat.sh --apply
+# 手动安装指引（以 root 执行）：
 #   useradd -r -s /sbin/nologin lqedu || true
 #   usermod -aG docker lqedu
 #   mkdir -p /opt/lqedu-console/data && chown -R lqedu:lqedu /opt/lqedu-console
@@ -8,8 +10,8 @@
 
 [Unit]
 Description=FORGE AI LAB Console Control Plane (Host-Native Docker Orchestrator)
-After=network-online.target docker.service
-Wants=network-online.target docker.service
+After=network-online.target docker.service podman.socket
+Wants=network-online.target
 
 [Service]
 Type=simple
@@ -32,7 +34,7 @@ SuccessExitStatus=143
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ReadWritePaths=/opt/lqedu-console/data /var/run/docker.sock
+ReadWritePaths=/opt/lqedu-console/data -/var/run/docker.sock -/run/docker.sock -/var/run/docker/docker.sock -/run/podman/podman.sock
 
 [Install]
 WantedBy=multi-user.target
