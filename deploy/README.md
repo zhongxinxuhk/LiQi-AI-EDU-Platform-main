@@ -88,12 +88,27 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.host-console.yml 
 2. 直接编辑同级 `runtime-config.json`（修改 `backendApiUrl`、`sessionSecret`、`authSm2Seed` 等），按文件修改时间热加载；
 3. 粘贴 [baota-frontend.conf](./nginx/baota-frontend.conf) 开启反代与 JupyterLab WebSocket 升级头。
 
-## 6. 上线前一键验收与生产运维脚本
+## 6. 一键有序启停与全栈实机标准验收
 ```bash
-# 基座专项验收
+# 按 6 阶段严格健康依赖顺序一键拉起宿主机基座 + Docker Compose 全栈集群：
+#   Stage 0: 宿主机基座 (console-api :8099 + console-web :8088)
+#   Stage 1: postgres / redis / rabbitmq / minio / tempo (service_healthy)
+#   Stage 2: iam x2 (Flyway V1..V17 + service_healthy)
+#   Stage 3: academic / audit / scheduler / lab / provisioner (service_healthy)
+#   Stage 4: gateway x2 / frontend x2 (service_healthy)
+#   Stage 5: edge-lb (127.0.0.1:18080 service_healthy)
+bash scripts/stack-up.sh
+
+# 全栈实机运行态标准测试（验证基座 SM2、Docker 集群、双通道自动注册、Redis/RabbitMQ 监控、edge-lb 业务闭环）
+python3 scripts/verify-live-stack.py
+
+# 平滑停止全栈（附加 --clean 同时清理测试数据卷）
+bash scripts/stack-down.sh
+
+# 离线静态/单机基座专项验收
 python3 scripts/verify-console-acceptance.py
 
-# 全栈端到端验收（版本一致性 + 基座实机 + 教学前端 Standalone 实机 + Docker Compose 校验 + 宝塔包归集）
+# 全栈端到端发布验收（版本一致性 + 基座实机 + 教学前端 Standalone + Compose 校验 + 宝塔包归集）
 python3 scripts/verify-platform-e2e.py
 
 # 生产上线后 11 服务实时健康巡检（9 后端 + 2 前端）

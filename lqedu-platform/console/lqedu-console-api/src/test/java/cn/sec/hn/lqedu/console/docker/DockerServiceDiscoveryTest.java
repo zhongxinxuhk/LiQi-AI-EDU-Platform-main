@@ -264,7 +264,7 @@ class DockerServiceDiscoveryTest {
             assertThat(iamAfter.get("endpoint")).isEqualTo("http://172.21.0.99:8081");
             assertThat(iamAfter.get("state")).isEqualTo("UP");
             List<Map<String, Object>> downOld = jdbc.queryForList(
-                    "SELECT state FROM sys_service_instance WHERE instance_key = 'docker:iam:iam111111111'");
+                    "SELECT state FROM sys_service_instance WHERE instance_key = 'iam:iam111111111:8081'");
             assertThat(downOld).hasSize(1);
             assertThat(downOld.get(0).get("state")).isEqualTo("DOWN");
         } finally {

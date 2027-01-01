@@ -381,23 +381,43 @@ public class DockerOrchestrationService {
                     continue;
                 }
                 List<Map<String, Object>> list = entry.getValue();
-                List<Map<String, Object>> running = list.stream().filter(c -> "running".equals(c.get("state"))).toList();
+                // Compose 正在按 depends_on 顺序拉起（created）或容器正在重启（restarting）时绝不误判为故障
+                boolean hasInFlight = list.stream().anyMatch(c -> {
+                    String st = String.valueOf(c.getOrDefault("state", "")).toLowerCase(Locale.ROOT);
+                    return "created".equals(st) || "restarting".equals(st);
+                });
+                if (hasInFlight) {
+                    continue;
+                }
+                List<Map<String, Object>> running = list.stream()
+                        .filter(c -> "running".equalsIgnoreCase(String.valueOf(c.get("state"))))
+                        .toList();
                 if (running.size() >= policy.desiredReplicas()) {
+                    continue;
+                }
+
+                // 仅对真正停止（exited / dead）的容器触发断网保留与秒级顶替，绝不干扰 created/paused 容器
+                List<Map<String, Object>> stoppedList = list.stream()
+                        .filter(c -> {
+                            String st = String.valueOf(c.getOrDefault("state", "")).toLowerCase(Locale.ROOT);
+                            return "exited".equals(st) || "dead".equals(st);
+                        })
+                        .toList();
+                if (stoppedList.isEmpty()) {
                     continue;
                 }
 
                 // 1. 将新停止（尚未标记 retained-）的故障容器断网并重命名保留，等待人工提取或删除
                 List<String> newlyRetained = new ArrayList<>();
-                for (Map<String, Object> stopped : list) {
-                    if (!"running".equals(stopped.get("state"))
-                            && !String.valueOf(stopped.get("name")).startsWith("retained-")) {
+                for (Map<String, Object> stopped : stoppedList) {
+                    if (!String.valueOf(stopped.get("name")).startsWith("retained-")) {
                         disconnectBusinessNetworks(stopped);
                         newlyRetained.add(renameAsRetained(stopped, "stopped"));
                     }
                 }
 
                 // 2. 秒级克隆启动新副本补足期望副本数
-                Map<String, Object> template = !running.isEmpty() ? running.get(0) : list.get(0);
+                Map<String, Object> template = !running.isEmpty() ? running.get(0) : stoppedList.get(0);
                 int deficit = policy.desiredReplicas() - running.size();
                 List<String> spawned = new ArrayList<>();
                 for (int i = 0; i < deficit; i++) {

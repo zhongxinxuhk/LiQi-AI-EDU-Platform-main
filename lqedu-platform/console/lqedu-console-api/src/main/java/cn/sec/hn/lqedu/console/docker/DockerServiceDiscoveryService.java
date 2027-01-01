@@ -233,7 +233,8 @@ public class DockerServiceDiscoveryService {
 
                 Set<String> activeKeys = new LinkedHashSet<>();
                 for (ContainerEndpoint ep : endpoints) {
-                    String instanceKey = "docker:" + code + ":" + ep.shortId();
+                    // 与 RegistryManifestReporter.buildInstanceKey(code, hostname, port) 严格对齐，避免 Push/Pull 重复计数
+                    String instanceKey = code + ":" + ep.shortId() + ":" + port;
                     activeKeys.add(instanceKey);
                     String instHealthUrl = scheme + "://" + ep.ip() + ":" + port + healthPath;
                     jdbc.update("""
@@ -259,12 +260,12 @@ public class DockerServiceDiscoveryService {
                     syncedInstances++;
                 }
 
-                // 将不再运行的旧 docker 发现实例标为 DOWN
-                List<String> existingDockerKeys = jdbc.queryForList("""
+                // 将不再运行的旧容器实例标为 DOWN
+                List<String> existingKeys = jdbc.queryForList("""
                         SELECT instance_key FROM sys_service_instance
                          WHERE service_id = ? AND instance_key LIKE ? AND state <> 'DOWN'
-                        """, String.class, serviceId, "docker:" + code + ":%");
-                for (String oldKey : existingDockerKeys) {
+                        """, String.class, serviceId, code + ":%:" + port);
+                for (String oldKey : existingKeys) {
                     if (!activeKeys.contains(oldKey)) {
                         jdbc.update("""
                                 UPDATE sys_service_instance

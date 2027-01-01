@@ -149,6 +149,23 @@ public class MiddlewareTelemetryService {
 
     public Map<String, Object> collectRedisMetrics() {
         RedisTarget target = resolveRedisTarget();
+        Map<String, Object> primary = probeRedisTarget(target);
+        if (Boolean.TRUE.equals(primary.get("online"))) {
+            return primary;
+        }
+        // 在 macOS Docker Desktop 等宿主机无法直连容器桥接 IP 的环境，自动回退到本地回环地址
+        if (!target.host().equals(defaultRedisHost) || target.port() != defaultRedisPort) {
+            RedisTarget fallback = new RedisTarget(
+                    target.name() + " (回环兜底)", defaultRedisHost, defaultRedisPort, target.password());
+            Map<String, Object> second = probeRedisTarget(fallback);
+            if (Boolean.TRUE.equals(second.get("online"))) {
+                return second;
+            }
+        }
+        return primary;
+    }
+
+    private Map<String, Object> probeRedisTarget(RedisTarget target) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", target.name());
         out.put("endpoint", target.host() + ":" + target.port());
@@ -252,9 +269,25 @@ public class MiddlewareTelemetryService {
         return res;
     }
 
-    @SuppressWarnings("unchecked")
     public Map<String, Object> collectRabbitMqMetrics() {
         RabbitTarget target = resolveRabbitTarget();
+        Map<String, Object> primary = probeRabbitTarget(target);
+        if (Boolean.TRUE.equals(primary.get("online"))) {
+            return primary;
+        }
+        if (!target.httpUrl().equals(defaultMqHttpUrl)) {
+            RabbitTarget fallback = new RabbitTarget(
+                    target.name() + " (回环兜底)", defaultMqHttpUrl, target.username(), target.password());
+            Map<String, Object> second = probeRabbitTarget(fallback);
+            if (Boolean.TRUE.equals(second.get("online"))) {
+                return second;
+            }
+        }
+        return primary;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> probeRabbitTarget(RabbitTarget target) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", target.name());
         out.put("endpoint", target.httpUrl());

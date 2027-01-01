@@ -17,11 +17,11 @@ COPY --chown=lqedu:lqedu ${JAR_FILE} /app/app.jar
 
 USER lqedu
 ENV SERVER_PORT=${SERVICE_PORT}
-ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8 -Dsun.net.inetaddr.ttl=5"
+ENV JAVA_OPTS="-XX:+UseContainerSupport -Xms64m -Xmx256m -Dfile.encoding=UTF-8 -Dsun.net.inetaddr.ttl=5"
 
 EXPOSE ${SERVICE_PORT}
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=4 \
+HEALTHCHECK --interval=5s --timeout=3s --start-period=8s --retries=12 \
   CMD curl -fsS "http://127.0.0.1:${SERVER_PORT}/actuator/health" >/dev/null || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

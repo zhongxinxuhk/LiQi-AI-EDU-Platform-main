@@ -17,7 +17,7 @@ ENV HOSTNAME=0.0.0.0
 
 EXPOSE 3000
 
-HEALTHCHECK --interval=20s --timeout=5s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=12 \
   CMD curl -fsS "http://127.0.0.1:3000/login" >/dev/null || exit 1
 
 CMD ["node", "server.js"]

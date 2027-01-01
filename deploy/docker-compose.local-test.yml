@@ -1,0 +1,11 @@
+# 可选本地测试叠加编排（仅 macOS Docker Desktop 本地调试时由 scripts/stack-up.sh 自动叠加）：
+# Linux 生产宿主机内核直通 lqedu-host-link 桥接 IP，不需要使用此叠加文件。
+# 本文件仅绑定 127.0.0.1 回环地址，绝不对 0.0.0.0 暴露任何中间件端口。
+
+services:
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+  rabbitmq:
+    ports:
+      - "127.0.0.1:15672:15672"

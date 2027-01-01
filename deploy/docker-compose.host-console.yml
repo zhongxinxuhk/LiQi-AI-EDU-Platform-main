@@ -53,8 +53,10 @@ services:
       lqedu.tier: "edge"
       lqedu.role: "load-balancer"
     depends_on:
-      - frontend
-      - gateway
+      gateway:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
     volumes:
       - ./nginx/edge-lb-host.conf:/etc/nginx/nginx.conf:ro
     ports:
@@ -114,9 +116,11 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${LQEDU_MQ_USER:-lqedu}
       RABBITMQ_DEFAULT_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
+    entrypoint: ["/bin/sh", "/usr/local/bin/lqedu-rmq-init.sh"]
     volumes:
       - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
       - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./rabbitmq/init-and-run.sh:/usr/local/bin/lqedu-rmq-init.sh:ro
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -126,17 +130,16 @@ services:
     networks: [lqedu-internal, lqedu-host-link]
 
   minio:
-    image: minio/minio:latest
+    image: bitnamilegacy/minio:latest
     restart: unless-stopped
     labels:
       <<: *managed-labels
       lqedu.tier: "infra"
-    command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${LQEDU_S3_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${LQEDU_S3_PASS:-change-me-in-prod}
     volumes:
-      - minio_data:/data
+      - minio_data:/bitnami/minio/data
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"]
       interval: 15s
@@ -146,6 +149,7 @@ services:
 
   tempo:
     image: grafana/tempo:latest
+    user: "0:0"
     restart: unless-stopped
     labels:
       <<: *managed-labels
@@ -176,15 +180,17 @@ services:
       redis:
         condition: service_healthy
       iam:
-        condition: service_started
+        condition: service_healthy
       academic:
-        condition: service_started
+        condition: service_healthy
       lab:
-        condition: service_started
+        condition: service_healthy
       audit:
-        condition: service_started
+        condition: service_healthy
       scheduler:
-        condition: service_started
+        condition: service_healthy
+      provisioner:
+        condition: service_healthy
     environment:
       <<: *common-env
       SERVER_PORT: 8080
@@ -259,6 +265,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      iam:
+        condition: service_healthy
     environment:
       <<: *common-env
       SERVER_PORT: 8082
@@ -294,6 +302,10 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      academic:
+        condition: service_healthy
+      scheduler:
+        condition: service_healthy
     environment:
       <<: *common-env
       SERVER_PORT: 8083
@@ -326,6 +338,8 @@ services:
       lqedu.loadbalanced: "true"
     depends_on:
       postgres:
+        condition: service_healthy
+      iam:
         condition: service_healthy
     environment:
       <<: *common-env
@@ -392,7 +406,7 @@ services:
       postgres:
         condition: service_healthy
       scheduler:
-        condition: service_started
+        condition: service_healthy
     environment:
       <<: *common-env
       SERVER_PORT: 8091
@@ -421,7 +435,8 @@ services:
       lqedu.tier: "frontend"
       lqedu.loadbalanced: "true"
     depends_on:
-      - gateway
+      gateway:
+        condition: service_healthy
     environment:
       TZ: Asia/Shanghai
       LQEDU_BACKEND_API_URL: http://gateway:8080

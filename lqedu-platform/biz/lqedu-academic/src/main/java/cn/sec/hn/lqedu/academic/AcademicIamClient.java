@@ -1,6 +1,7 @@
 package cn.sec.hn.lqedu.academic;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
@@ -33,10 +34,18 @@ public class AcademicIamClient {
     private final boolean enabled;
     private final RestClient restClient;
 
+    @Autowired
     public AcademicIamClient(
-            RestClient.Builder builder,
             @Value("${lqedu.iam.base-url:http://127.0.0.1:8081}") String iamBaseUrl,
             @Value("${lqedu.iam.enforce-student-check:true}") boolean enabled
+    ) {
+        this(RestClient.builder(), iamBaseUrl, enabled);
+    }
+
+    public AcademicIamClient(
+            RestClient.Builder builder,
+            String iamBaseUrl,
+            boolean enabled
     ) {
         this.enabled = enabled;
         this.restClient = builder.baseUrl(iamBaseUrl).build();

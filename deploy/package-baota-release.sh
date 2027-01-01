@@ -94,6 +94,8 @@ cp "${ROOT_DIR}/deploy/systemd/lqedu-console-api.service" "${BUNDLE_DIR}/systemd
 cp "${ROOT_DIR}/deploy/redis/redis.conf" "${BUNDLE_DIR}/redis/"
 cp "${ROOT_DIR}/deploy/rabbitmq/rabbitmq.conf" "${BUNDLE_DIR}/rabbitmq/"
 cp "${ROOT_DIR}/deploy/rabbitmq/definitions.json" "${BUNDLE_DIR}/rabbitmq/"
+cp "${ROOT_DIR}/deploy/rabbitmq/init-and-run.sh" "${BUNDLE_DIR}/rabbitmq/"
+chmod +x "${BUNDLE_DIR}/rabbitmq/init-and-run.sh"
 cp "${ROOT_DIR}/deploy/docker-compose.host-console.yml" "${BUNDLE_DIR}/"
 cp "${ROOT_DIR}/deploy/.env.production.example" "${BUNDLE_DIR}/"
 cp "${ROOT_DIR}/deploy/README.md" "${BUNDLE_DIR}/"
@@ -106,7 +108,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JAR="$(ls "${DIR}/backend-jars"/lqedu-console-api-*.jar | head -n 1)"
 mkdir -p "${DIR}/logs" "${DIR}/data"
-nohup java -XX:+UseContainerSupport -XX:MaxRAMPercentage=60.0 \
+nohup java -Xms256m -Xmx512m -Dfile.encoding=UTF-8 \
   -jar "$JAR" \
   --server.port="${SERVER_PORT:-8099}" \
   --lqedu.console.db-path="${DIR}/data/lqedu-console-sys.db" \
