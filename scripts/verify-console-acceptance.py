@@ -153,6 +153,7 @@ def main():
             "/api/v1/migrations",
             "/api/v1/logsink/status",
             "/api/v1/middleware",
+            "/api/v1/middleware/metrics",
             "/api/v1/compute/pools",
             "/api/v1/compute/gpu-models",
             "/api/v1/tasks",

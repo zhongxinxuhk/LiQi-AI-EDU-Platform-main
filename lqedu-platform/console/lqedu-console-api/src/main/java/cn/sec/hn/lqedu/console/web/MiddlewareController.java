@@ -2,9 +2,11 @@ package cn.sec.hn.lqedu.console.web;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.audit.AuditService;
+import cn.sec.hn.lqedu.console.middleware.MiddlewareTelemetryService;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
 import cn.sec.hn.lqedu.infrastructure.middleware.MiddlewareHealthService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,13 +39,30 @@ public class MiddlewareController {
     private final SecretCodec secrets;
     private final MiddlewareHealthService healthService;
     private final AuditService audit;
+    private final MiddlewareTelemetryService telemetryService;
 
     public MiddlewareController(JdbcTemplate jdbc, SecretCodec secrets,
                                 MiddlewareHealthService healthService, AuditService audit) {
+        this(jdbc, secrets, healthService, audit, null);
+    }
+
+    @Autowired
+    public MiddlewareController(JdbcTemplate jdbc, SecretCodec secrets,
+                                MiddlewareHealthService healthService, AuditService audit,
+                                MiddlewareTelemetryService telemetryService) {
         this.jdbc = jdbc;
         this.secrets = secrets;
         this.healthService = healthService;
         this.audit = audit;
+        this.telemetryService = telemetryService;
+    }
+
+    @GetMapping("/metrics")
+    public Map<String, Object> metrics() {
+        if (telemetryService == null) {
+            return Map.of("redis", Map.of("online", false), "rabbitmq", Map.of("online", false), "history", List.of());
+        }
+        return telemetryService.collectAndRecord();
     }
 
     @GetMapping

@@ -336,13 +336,100 @@ export interface MiddlewareInput {
   region?: string;
   redisDb?: number;
   rabbitVhost?: string;
+  rabbitManagementUrl?: string;
   project?: string;
   domain?: string;
   pveCluster?: string;
   enabled: boolean;
 }
 
+export interface RedisMetrics {
+  name: string;
+  endpoint: string;
+  online: boolean;
+  latencyMs: number;
+  error?: string;
+  version?: string;
+  uptimeSeconds?: number;
+  connectedClients: number;
+  blockedClients?: number;
+  opsPerSec: number;
+  usedMemoryBytes: number;
+  usedMemoryHuman?: string;
+  maxMemoryBytes: number;
+  maxMemoryHuman?: string;
+  memoryUsagePercent: number;
+  memFragmentationRatio?: number;
+  keyspaceHits?: number;
+  keyspaceMisses?: number;
+  hitRate: number;
+  evictedKeys: number;
+  expiredKeys?: number;
+  totalKeys: number;
+  aofEnabled?: boolean;
+}
+
+export interface RabbitQueueRow {
+  name: string;
+  vhost: string;
+  state: string;
+  messages: number;
+  messagesReady: number;
+  messagesUnacked: number;
+  consumers: number;
+  publishRate: number;
+  deliverRate: number;
+  memoryBytes: number;
+  dlq: boolean;
+}
+
+export interface RabbitMqMetrics {
+  name: string;
+  endpoint: string;
+  online: boolean;
+  latencyMs: number;
+  error?: string;
+  version?: string;
+  erlangVersion?: string;
+  connections: number;
+  channels: number;
+  consumers: number;
+  exchanges?: number;
+  queueCount: number;
+  totalMessages: number;
+  messagesReady: number;
+  messagesUnacked: number;
+  publishRate: number;
+  deliverRate: number;
+  dlqMessages: number;
+  queues: RabbitQueueRow[];
+}
+
+export interface MiddlewareHistoryPoint {
+  time: string;
+  ts: string;
+  redisOnline: boolean;
+  redisOpsPerSec: number;
+  redisHitRate: number;
+  redisMemoryMb: number;
+  redisLatencyMs: number;
+  mqOnline: boolean;
+  mqPublishRate: number;
+  mqDeliverRate: number;
+  mqReadyMessages: number;
+  mqDlqMessages: number;
+}
+
+export interface MiddlewareMetricsResponse {
+  collectedAt: string;
+  redis: RedisMetrics;
+  rabbitmq: RabbitMqMetrics;
+  history: MiddlewareHistoryPoint[];
+}
+
 export const listMiddleware = () => request<MiddlewareRow[]>('/api/v1/middleware');
+export const fetchMiddlewareMetrics = () =>
+  request<MiddlewareMetricsResponse>('/api/v1/middleware/metrics');
 export const createMiddleware = (body: MiddlewareInput) =>
   request<MiddlewareRow>('/api/v1/middleware', { method: 'POST', body: JSON.stringify(body) });
 export const updateMiddleware = (id: string, body: MiddlewareInput) =>

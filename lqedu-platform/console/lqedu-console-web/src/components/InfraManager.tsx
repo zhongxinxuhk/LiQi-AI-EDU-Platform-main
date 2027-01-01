@@ -38,8 +38,10 @@ const stateMeta: Record<string, { text: string; color: string }> = {
   UNKNOWN: { text: '未探测', color: 'orange' },
 };
 
-const readMiddlewareParams = (raw?: string): { redisDb: number; rabbitVhost: string } => {
-  const fallback = { redisDb: 0, rabbitVhost: '/' };
+const readMiddlewareParams = (
+  raw?: string,
+): { redisDb: number; rabbitVhost: string; rabbitManagementUrl: string } => {
+  const fallback = { redisDb: 0, rabbitVhost: '/', rabbitManagementUrl: '' };
   if (!raw) {
     return fallback;
   }
@@ -50,6 +52,8 @@ const readMiddlewareParams = (raw?: string): { redisDb: number; rabbitVhost: str
       redisDb: Number.isInteger(db) && db >= 0 ? db : 0,
       rabbitVhost:
         typeof parsed?.vhost === 'string' && parsed.vhost.trim() ? parsed.vhost : '/',
+      rabbitManagementUrl:
+        typeof parsed?.managementUrl === 'string' ? parsed.managementUrl.trim() : '',
     };
   } catch {
     return fallback;
@@ -142,7 +146,17 @@ export default function InfraManager({
   const [editing, setEditing] = useState<MiddlewareRow>();
 
   const submit = async (values: MiddlewareInput) => {
-    const { bucket, region, redisDb, rabbitVhost, project, domain, pveCluster, ...rest } = values;
+    const {
+      bucket,
+      region,
+      redisDb,
+      rabbitVhost,
+      rabbitManagementUrl,
+      project,
+      domain,
+      pveCluster,
+      ...rest
+    } = values;
     const kind = fixedKind ?? values.kind;
     const payload: MiddlewareInput = {
       ...rest,
@@ -158,7 +172,12 @@ export default function InfraManager({
           ? {
               paramsJson: JSON.stringify(
                 kind === 'RABBITMQ'
-                  ? { vhost: rabbitVhost?.trim() || '/' }
+                  ? {
+                      vhost: rabbitVhost?.trim() || '/',
+                      ...(rabbitManagementUrl?.trim()
+                        ? { managementUrl: rabbitManagementUrl.trim() }
+                        : {}),
+                    }
                   : { db: Number.isInteger(Number(redisDb)) ? Number(redisDb) : 0 },
               ),
             }
@@ -413,14 +432,24 @@ export default function InfraManager({
               <ProFormDependency name={['kind']}>
                 {({ kind }) =>
                   kind === 'RABBITMQ' ? (
-                    <div className="lqedu-field lqedu-field-span-2">
-                      <ProFormText
-                        name="rabbitVhost"
-                        label="Vhost"
-                        placeholder="/"
-                        tooltip="RabbitMQ 虚拟主机，默认 /"
-                      />
-                    </div>
+                    <>
+                      <div className="lqedu-field">
+                        <ProFormText
+                          name="rabbitVhost"
+                          label="Vhost"
+                          placeholder="/"
+                          tooltip="RabbitMQ 虚拟主机，默认 /"
+                        />
+                      </div>
+                      <div className="lqedu-field">
+                        <ProFormText
+                          name="rabbitManagementUrl"
+                          label="管理 API 地址"
+                          placeholder="http://127.0.0.1:15672"
+                          tooltip="可选，用于性能指标采集；留空自动按地址主机派生 :15672"
+                        />
+                      </div>
+                    </>
                   ) : (
                     <div className="lqedu-field lqedu-field-span-2">
                       <ProFormDigit
