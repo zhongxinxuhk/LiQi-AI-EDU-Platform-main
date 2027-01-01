@@ -17,6 +17,12 @@ x-common-env: &common-env
   LQEDU_TRACING_OTLP_ENDPOINT: http://tempo:4318/v1/traces
   LQEDU_CONSOLE_BASE_URL: http://host.docker.internal:8099
   LQEDU_CONSOLE_INTERNAL_TOKEN: ${LQEDU_CONSOLE_INTERNAL_TOKEN:-forge-console-internal-dev-token}
+  # 自动向宿主机基座注册服务地址与多副本实例心跳（Push 通道）
+  LQEDU_REGISTRY_ENABLED: "true"
+  LQEDU_REGISTRY_CONSOLE_URL: http://host.docker.internal:8099
+  LQEDU_REGISTRY_INTERNAL_TOKEN: ${LQEDU_CONSOLE_INTERNAL_TOKEN:-forge-console-internal-dev-token}
+  LQEDU_REGISTRY_ADVERTISE_HOST: auto
+  LQEDU_REGISTRY_HEARTBEAT_MS: "5000"
   # 统一 Redis 分布式缓存与限流标准接入（LQEDU-STD-MW-001）
   LQEDU_REDIS_ENABLED: "true"
   LQEDU_REDIS_HOST: redis
@@ -96,7 +102,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
-    networks: [lqedu-internal]
+    networks: [lqedu-internal, lqedu-host-link]
 
   rabbitmq:
     image: rabbitmq:4-management-alpine
@@ -117,7 +123,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-    networks: [lqedu-internal]
+    networks: [lqedu-internal, lqedu-host-link]
 
   minio:
     image: minio/minio:latest
@@ -189,7 +195,9 @@ services:
       LQEDU_SCHEDULER_URI: http://scheduler:8090
       LQEDU_PROVISIONER_URI: http://provisioner:8091
       LQEDU_CONSOLE_API_URI: http://host.docker.internal:8099
-      LQEDU_REGISTRY_ADVERTISE_HOST: gateway
+      LQEDU_REGISTRY_SERVICE_CODE: gateway
+      LQEDU_REGISTRY_SERVICE_NAME: API 网关
+      LQEDU_REGISTRY_INTERNAL_HOST: gateway
       LQEDU_GATEWAY_RATE_LIMIT_REDIS_ENABLED: "true"
       LQEDU_GATEWAY_RATE_LIMIT_REDIS_HOST: redis
       LQEDU_GATEWAY_RATE_LIMIT_REDIS_PORT: "6379"
@@ -228,7 +236,9 @@ services:
       LQEDU_FLYWAY_ENABLED: "true"
       LQEDU_GATEWAY_URI: http://gateway:8080
       LQEDU_GATEWAY_EVICT_ENABLED: "true"
-      LQEDU_REGISTRY_ADVERTISE_HOST: iam
+      LQEDU_REGISTRY_SERVICE_CODE: iam
+      LQEDU_REGISTRY_SERVICE_NAME: 身份与权限
+      LQEDU_REGISTRY_INTERNAL_HOST: iam
     networks: [lqedu-internal, lqedu-egress, lqedu-host-link]
 
   academic:
@@ -257,7 +267,9 @@ services:
       LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
       LQEDU_FLYWAY_ENABLED: "true"
       LQEDU_IAM_BASE_URL: http://iam:8081
-      LQEDU_REGISTRY_ADVERTISE_HOST: academic
+      LQEDU_REGISTRY_SERVICE_CODE: academic
+      LQEDU_REGISTRY_SERVICE_NAME: 教务服务
+      LQEDU_REGISTRY_INTERNAL_HOST: academic
     networks: [lqedu-internal, lqedu-host-link]
 
   lab:
@@ -292,7 +304,9 @@ services:
       LQEDU_ACADEMIC_BASE_URL: http://academic:8082
       LQEDU_LAB_ENFORCE_ENROLLMENT: "true"
       LQEDU_LAB_EVALUATOR_MODE: SUBPROCESS
-      LQEDU_REGISTRY_ADVERTISE_HOST: lab
+      LQEDU_REGISTRY_SERVICE_CODE: lab
+      LQEDU_REGISTRY_SERVICE_NAME: 实训服务
+      LQEDU_REGISTRY_INTERNAL_HOST: lab
     networks: [lqedu-internal, lqedu-host-link]
 
   audit:
@@ -320,7 +334,9 @@ services:
       LQEDU_DB_USERNAME: ${LQEDU_PG_USER:-lqedu}
       LQEDU_DB_PASSWORD: ${LQEDU_PG_PASSWORD:-change-me-in-prod}
       LQEDU_FLYWAY_ENABLED: "true"
-      LQEDU_REGISTRY_ADVERTISE_HOST: audit
+      LQEDU_REGISTRY_SERVICE_CODE: audit
+      LQEDU_REGISTRY_SERVICE_NAME: 审计服务
+      LQEDU_REGISTRY_INTERNAL_HOST: audit
     networks: [lqedu-internal, lqedu-host-link]
 
   # ==================== 3. 调度与外置算力供给桥接面（连接远端 Docker/PVE 算力机） ====================
@@ -355,7 +371,9 @@ services:
       LQEDU_SCHEDULER_OUTBOX_RABBITMQ_HTTP_URL: http://rabbitmq:15672
       LQEDU_SCHEDULER_OUTBOX_RABBITMQ_USERNAME: ${LQEDU_MQ_USER:-lqedu}
       LQEDU_SCHEDULER_OUTBOX_RABBITMQ_PASSWORD: ${LQEDU_MQ_PASS:-change-me-in-prod}
-      LQEDU_REGISTRY_ADVERTISE_HOST: scheduler
+      LQEDU_REGISTRY_SERVICE_CODE: scheduler
+      LQEDU_REGISTRY_SERVICE_NAME: 调度服务
+      LQEDU_REGISTRY_INTERNAL_HOST: scheduler
     networks: [lqedu-internal, lqedu-host-link]
 
   provisioner:
@@ -385,7 +403,9 @@ services:
       LQEDU_SCHEDULER_URL: http://scheduler:8090
       # 指向外置独立计算节点（Docker Node-Agent / PVE 集群），不在主控机跑实验容器
       LQEDU_NODE_AGENT_URL: ${LQEDU_REMOTE_NODE_AGENT_URL:-http://10.10.0.21:9100}
-      LQEDU_REGISTRY_ADVERTISE_HOST: provisioner
+      LQEDU_REGISTRY_SERVICE_CODE: provisioner
+      LQEDU_REGISTRY_SERVICE_NAME: 资源供给
+      LQEDU_REGISTRY_INTERNAL_HOST: provisioner
     networks: [lqedu-internal, lqedu-egress, lqedu-host-link]
 
   # ==================== 4. 教学三端前端多副本负载均衡池 ====================
@@ -405,7 +425,7 @@ services:
     environment:
       TZ: Asia/Shanghai
       LQEDU_BACKEND_API_URL: http://gateway:8080
-    networks: [lqedu-internal]
+    networks: [lqedu-internal, lqedu-host-link]
 
 networks:
   # 宿主机边缘入口网段：仅 edge-lb 接入并绑定 127.0.0.1:18080

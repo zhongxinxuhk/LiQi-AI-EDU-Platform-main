@@ -74,6 +74,8 @@ export interface ServiceRow {
   auth_username?: string;
   auth_header?: string;
   has_auth_secret?: boolean;
+  address_source?: 'AUTO' | 'MANUAL' | string;
+  internal_endpoint?: string;
   datasources?: ServiceDatasourceBinding[];
 }
 
@@ -83,6 +85,7 @@ export interface ServiceUpdateInput {
   authUsername?: string;
   authSecret?: string;
   authHeader?: string;
+  autoDiscovery?: boolean;
 }
 
 export interface ServiceInstance {
@@ -216,6 +219,14 @@ export const updateServiceHost = (code: string, payload: ServiceUpdateInput) =>
     method: 'PUT',
     body: JSON.stringify(payload),
   });
+export const syncServicesFromDocker = () =>
+  request<{
+    connected: boolean;
+    syncedServices: number;
+    syncedInstances: number;
+    discoveredMiddleware: Array<{ kind: string; name: string; endpoint: string; network: string }>;
+    message?: string;
+  }>('/api/v1/services/sync-docker', { method: 'POST' });
 export const testServiceHost = (code: string, payload: ServiceUpdateInput) =>
   request<ServiceTestResult>(`/api/v1/services/${code}/test`, {
     method: 'POST',

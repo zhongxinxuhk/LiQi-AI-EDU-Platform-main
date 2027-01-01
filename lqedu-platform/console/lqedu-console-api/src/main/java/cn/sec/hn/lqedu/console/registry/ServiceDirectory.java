@@ -27,7 +27,8 @@ public class ServiceDirectory {
             created_at, updated_at, version, app_id, domain, tier, owner,
             git_sha, build_time, api_prefix, openapi_url, health_url,
             metrics_url, event_topics, manifest_json, drift_state, lifecycle,
-            registered_at, auth_type, auth_username, auth_secret_cipher, auth_header
+            registered_at, auth_type, auth_username, auth_secret_cipher, auth_header,
+            address_source, internal_endpoint
             """;
 
     private final JdbcTemplate jdbc;
@@ -96,6 +97,10 @@ public class ServiceDirectory {
         Object authType = view.get("auth_type");
         if (authType == null || String.valueOf(authType).isBlank()) {
             view.put("auth_type", "NONE");
+        }
+        Object addrSource = view.get("address_source");
+        if (addrSource == null || String.valueOf(addrSource).isBlank()) {
+            view.put("address_source", "AUTO");
         }
         Object code = row.get("code");
         view.put("datasources", code == null ? List.of() : datasources.summary(String.valueOf(code)));

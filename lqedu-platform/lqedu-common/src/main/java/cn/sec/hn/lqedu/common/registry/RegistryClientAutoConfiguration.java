@@ -23,7 +23,8 @@ public class RegistryClientAutoConfiguration {
             @Value("${lqedu.registry.service-code:${spring.application.name:unknown}}") String code,
             @Value("${lqedu.registry.service-name:${spring.application.name:unknown}}") String name,
             @Value("${lqedu.registry.version:0.1.0}") String version,
-            @Value("${lqedu.registry.advertise-host:127.0.0.1}") String host,
+            @Value("${lqedu.registry.advertise-host:auto}") String host,
+            @Value("${lqedu.registry.internal-host:}") String internalHost,
             @Value("${lqedu.registry.scheme:http}") String scheme,
             @Value("${lqedu.registry.health-path:/actuator/health}") String healthPath,
             @Value("${lqedu.registry.app-code:platform}") String appCode,
@@ -33,7 +34,7 @@ public class RegistryClientAutoConfiguration {
             @Value("${lqedu.registry.api-prefix:}") String apiPrefix,
             @Value("${lqedu.registry.heartbeat-ms:10000}") long heartbeatMs,
             @Value("${server.port:0}") int port) {
-        return new RegistryManifestReporter(consoleUrl, token, code, name, version, host, scheme,
-                healthPath, appCode, domain, tier, owner, apiPrefix, heartbeatMs, port);
+        return new RegistryManifestReporter(consoleUrl, token, code, name, version, host, internalHost,
+                scheme, healthPath, appCode, domain, tier, owner, apiPrefix, heartbeatMs, port);
     }
 }

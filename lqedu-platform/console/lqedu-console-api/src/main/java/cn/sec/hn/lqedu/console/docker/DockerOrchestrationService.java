@@ -51,11 +51,12 @@ public class DockerOrchestrationService {
     private final AuditService audit;
     private final JdbcTemplate jdbc;
     private final LqeduRabbitPublisher rabbitPublisher;
+    private final DockerServiceDiscoveryService discoveryService;
     private final String composeProject;
     private final boolean autoReconcileEnabled;
 
     public DockerOrchestrationService(DockerEngineClient client, AuditService audit, String composeProject) {
-        this(client, audit, null, null, composeProject, false);
+        this(client, audit, null, null, null, composeProject, false);
     }
 
     public DockerOrchestrationService(
@@ -65,7 +66,7 @@ public class DockerOrchestrationService {
             String composeProject,
             boolean autoReconcileEnabled
     ) {
-        this(client, audit, jdbc, null, composeProject, autoReconcileEnabled);
+        this(client, audit, jdbc, null, null, composeProject, autoReconcileEnabled);
     }
 
     @Autowired
@@ -74,6 +75,7 @@ public class DockerOrchestrationService {
             AuditService audit,
             JdbcTemplate jdbc,
             LqeduRabbitPublisher rabbitPublisher,
+            @Autowired(required = false) DockerServiceDiscoveryService discoveryService,
             @Value("${lqedu.docker.compose-project:${LQEDU_DOCKER_COMPOSE_PROJECT:forge-ai-lab}}") String composeProject,
             @Value("${lqedu.docker.auto-reconcile:${LQEDU_DOCKER_AUTO_RECONCILE:true}}") boolean autoReconcileEnabled
     ) {
@@ -81,6 +83,7 @@ public class DockerOrchestrationService {
         this.audit = audit;
         this.jdbc = jdbc;
         this.rabbitPublisher = rabbitPublisher;
+        this.discoveryService = discoveryService;
         this.composeProject = (composeProject == null || composeProject.isBlank()) ? "forge-ai-lab" : composeProject.trim();
         this.autoReconcileEnabled = autoReconcileEnabled;
     }
@@ -264,6 +267,9 @@ public class DockerOrchestrationService {
             }
         }
 
+        if (discoveryService != null) {
+            discoveryService.syncFromContainersQuietly();
+        }
         audit.record(req, "docker.service.scale", "docker_service", saved.serviceCode(),
                 prev, Map.of("policy", saved, "created", created, "stoppedRetained", stopped));
         Map<String, Object> resp = new LinkedHashMap<>();
@@ -291,6 +297,9 @@ public class DockerOrchestrationService {
                 client.stopContainer(String.valueOf(target.get("id")), 15);
             }
             String retainedName = renameAsRetained(target, "replaced");
+            if (discoveryService != null) {
+                discoveryService.syncFromContainersQuietly();
+            }
             audit.record(req, "docker.container.replace", "docker_container",
                     String.valueOf(target.get("name")),
                     Map.of("oldId", target.get("shortId"), "reason", reason == null ? "" : reason),
@@ -413,6 +422,9 @@ public class DockerOrchestrationService {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "执行自动顶替巡检失败：" + ex.getMessage());
         }
 
+        if (!actions.isEmpty() && discoveryService != null) {
+            discoveryService.syncFromContainersQuietly();
+        }
         return Map.of("ok", true, "recoveredCount", actions.size(), "actions", actions);
     }
 

@@ -303,7 +303,10 @@ CREATE TABLE IF NOT EXISTS sys_service (
                   CHECK (auth_type IN ('NONE','BASIC','TOKEN')),
   auth_username   TEXT,
   auth_secret_cipher TEXT,
-  auth_header     TEXT
+  auth_header     TEXT,
+  address_source  TEXT NOT NULL DEFAULT 'AUTO'
+                  CHECK (address_source IN ('AUTO','MANUAL')),
+  internal_endpoint TEXT
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_service_code

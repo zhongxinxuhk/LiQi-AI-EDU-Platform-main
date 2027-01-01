@@ -139,6 +139,12 @@ public class SchemaMigrationRunner implements InitializingBean {
             if (!columns.contains("auth_header")) {
                 ddl.execute("ALTER TABLE sys_service ADD COLUMN auth_header TEXT");
             }
+            if (!columns.contains("address_source")) {
+                ddl.execute("ALTER TABLE sys_service ADD COLUMN address_source TEXT NOT NULL DEFAULT 'AUTO'");
+            }
+            if (!columns.contains("internal_endpoint")) {
+                ddl.execute("ALTER TABLE sys_service ADD COLUMN internal_endpoint TEXT");
+            }
         }
     }
 

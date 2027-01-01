@@ -8,13 +8,18 @@ import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -23,7 +28,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 可选的服务自注册上报器：启动后上报 manifest，并按心跳续期实例。
- * 只依赖 JDK HttpClient 与 Jackson，避免业务服务为了注册引入额外 Web 客户端。
+ * 支持容器化多副本场景：
+ * - advertiseHost 为 auto/空时自动探测容器非回环 IPv4（宿主机 Linux 路由直达）；
+ * - instanceKey 绑定容器 HOSTNAME / 实例标识，确保多副本互不覆盖；
+ * - 同步上报 internalEndpoint（容器内网 DNS 地址，如 http://iam:8081）。
  */
 public class RegistryManifestReporter {
 
@@ -35,6 +43,7 @@ public class RegistryManifestReporter {
     private final String serviceName;
     private final String version;
     private final String advertiseHost;
+    private final String internalHost;
     private final String scheme;
     private final String healthPath;
     private final String appCode;
@@ -58,6 +67,8 @@ public class RegistryManifestReporter {
     private volatile boolean registered;
     private volatile boolean started;
     private volatile String instanceKey;
+    private volatile String resolvedHost;
+    private volatile String internalEndpoint;
     private volatile String healthUrl;
     private volatile int actualPort;
 
@@ -66,13 +77,23 @@ public class RegistryManifestReporter {
                                     String scheme, String healthPath, String appCode, String domain,
                                     String tier, String owner, String apiPrefix, long heartbeatMs,
                                     int configuredPort) {
+        this(consoleUrl, internalToken, serviceCode, serviceName, version, advertiseHost, "",
+                scheme, healthPath, appCode, domain, tier, owner, apiPrefix, heartbeatMs, configuredPort);
+    }
+
+    public RegistryManifestReporter(String consoleUrl, String internalToken, String serviceCode,
+                                    String serviceName, String version, String advertiseHost,
+                                    String internalHost, String scheme, String healthPath,
+                                    String appCode, String domain, String tier, String owner,
+                                    String apiPrefix, long heartbeatMs, int configuredPort) {
         this.consoleUrl = trimSlash(consoleUrl);
         this.internalToken = internalToken;
         this.serviceCode = serviceCode;
         this.serviceName = serviceName;
         this.version = version;
         this.advertiseHost = advertiseHost;
-        this.scheme = scheme;
+        this.internalHost = internalHost == null ? "" : internalHost.trim();
+        this.scheme = (scheme == null || scheme.isBlank()) ? "http" : scheme.trim();
         this.healthPath = healthPath;
         this.appCode = appCode;
         this.domain = domain;
@@ -95,11 +116,17 @@ public class RegistryManifestReporter {
         actualPort = port > 0 ? port : configuredPort;
         String path = healthPath == null || healthPath.isBlank() ? "/actuator/health"
                 : healthPath.startsWith("/") ? healthPath : "/" + healthPath;
-        healthUrl = scheme + "://" + advertiseHost + ":" + actualPort + path;
-        instanceKey = serviceCode + ":" + advertiseHost + ":" + actualPort;
+        resolvedHost = resolveAdvertiseHost(advertiseHost);
+        String replicaNodeId = resolveReplicaIdentity(resolvedHost);
+        healthUrl = scheme + "://" + resolvedHost + ":" + actualPort + path;
+        instanceKey = buildInstanceKey(serviceCode, replicaNodeId, actualPort);
+        internalEndpoint = !internalHost.isBlank()
+                ? scheme + "://" + internalHost + ":" + actualPort
+                : null;
         started = true;
         scheduler.scheduleWithFixedDelay(this::tick, 0, heartbeatMs, TimeUnit.MILLISECONDS);
-        log.info("Registry reporter enabled for {} ({})", serviceCode, healthUrl);
+        log.info("Registry reporter enabled for {} (instanceKey={}, healthUrl={}, internalEndpoint={})",
+                serviceCode, instanceKey, healthUrl, internalEndpoint);
     }
 
     @EventListener(ContextClosedEvent.class)
@@ -112,6 +139,69 @@ public class RegistryManifestReporter {
             sendHeartbeat("DOWN");
         }
         scheduler.shutdownNow();
+    }
+
+    public static String buildInstanceKey(String serviceCode, String replicaIdentity, int port) {
+        String safeCode = (serviceCode == null || serviceCode.isBlank()) ? "svc" : serviceCode.trim();
+        String safeNode = (replicaIdentity == null || replicaIdentity.isBlank()) ? "127.0.0.1" : replicaIdentity.trim();
+        return safeCode + ":" + safeNode + ":" + port;
+    }
+
+    public static String resolveAdvertiseHost(String configured) {
+        if (configured != null && !configured.isBlank()
+                && !"auto".equalsIgnoreCase(configured.trim())) {
+            return configured.trim();
+        }
+        String detected = detectContainerIpv4();
+        return detected != null ? detected : "127.0.0.1";
+    }
+
+    private static String resolveReplicaIdentity(String fallbackHost) {
+        String envHost = System.getenv("HOSTNAME");
+        if (envHost != null && !envHost.isBlank() && !"localhost".equalsIgnoreCase(envHost.trim())) {
+            return envHost.trim();
+        }
+        try {
+            String localName = InetAddress.getLocalHost().getHostName();
+            if (localName != null && !localName.isBlank() && !"localhost".equalsIgnoreCase(localName.trim())) {
+                return localName.trim();
+            }
+        } catch (Exception ignored) {
+        }
+        return fallbackHost;
+    }
+
+    private static String detectContainerIpv4() {
+        String fallback = null;
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                NetworkInterface iface = ifaces.nextElement();
+                if (!iface.isUp() || iface.isLoopback() || iface.isVirtual()) {
+                    continue;
+                }
+                String ifName = iface.getName() == null ? "" : iface.getName().toLowerCase(Locale.ROOT);
+                if (ifName.startsWith("docker") || ifName.startsWith("br-") || ifName.startsWith("veth")) {
+                    continue;
+                }
+                Enumeration<InetAddress> addrs = iface.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress addr = addrs.nextElement();
+                    if (!(addr instanceof Inet4Address) || addr.isLoopbackAddress() || addr.isLinkLocalAddress()) {
+                        continue;
+                    }
+                    String ip = addr.getHostAddress();
+                    if (addr.isSiteLocalAddress()) {
+                        return ip;
+                    }
+                    if (fallback == null) {
+                        fallback = ip;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return fallback;
     }
 
     private void tick() {
@@ -135,15 +225,18 @@ public class RegistryManifestReporter {
         service.put("owner", owner);
         service.put("version", version);
         service.put("healthUrl", healthUrl);
+        if (internalEndpoint != null) {
+            service.put("internalEndpoint", internalEndpoint);
+        }
         service.put("apiPrefix", apiPrefix);
         service.put("description", serviceName);
         service.put("lifecycle", "ACTIVE");
 
         Map<String, Object> instance = new LinkedHashMap<>();
         instance.put("instanceKey", instanceKey);
-        instance.put("host", advertiseHost);
+        instance.put("host", resolvedHost);
         instance.put("port", actualPort);
-        instance.put("zone", "default");
+        instance.put("zone", internalHost.isBlank() ? "default" : "internal:" + internalHost);
         instance.put("version", version);
         instance.put("healthUrl", healthUrl);
         instance.put("state", "UP");
@@ -155,7 +248,7 @@ public class RegistryManifestReporter {
         if (status >= 200 && status < 300) {
             registered = true;
             warned.set(false);
-            log.info("Registry manifest accepted for {}", serviceCode);
+            log.info("Registry manifest accepted for {} (instanceKey={})", serviceCode, instanceKey);
         } else if (status == 404 || status == 401) {
             warnOnce("Registry manifest rejected for " + serviceCode + " (HTTP " + status + ")");
         } else {
@@ -167,9 +260,9 @@ public class RegistryManifestReporter {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("serviceCode", serviceCode);
         body.put("instanceKey", instanceKey);
-        body.put("host", advertiseHost);
+        body.put("host", resolvedHost);
         body.put("port", actualPort);
-        body.put("zone", "default");
+        body.put("zone", internalHost.isBlank() ? "default" : "internal:" + internalHost);
         body.put("version", version);
         body.put("healthUrl", healthUrl);
         body.put("state", state);

@@ -2,6 +2,7 @@ package cn.sec.hn.lqedu.console.web;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
 import cn.sec.hn.lqedu.console.audit.AuditService;
+import cn.sec.hn.lqedu.console.docker.DockerServiceDiscoveryService;
 import cn.sec.hn.lqedu.console.registry.ServiceDirectory;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
 import cn.sec.hn.lqedu.console.service.ServiceCatalog;
@@ -9,6 +10,7 @@ import cn.sec.hn.lqedu.console.service.ServiceCredentialResolver;
 import cn.sec.hn.lqedu.console.service.ServiceProbeClient;
 import cn.sec.hn.lqedu.console.task.TaskService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,7 +36,8 @@ public class ServiceController {
             String authType,
             String authUsername,
             String authSecret,
-            String authHeader) {
+            String authHeader,
+            Boolean autoDiscovery) {
     }
 
     private final JdbcTemplate jdbc;
@@ -43,21 +46,41 @@ public class ServiceController {
     private final TaskService tasks;
     private final AuditService audit;
     private final SecretCodec secrets;
+    private final DockerServiceDiscoveryService dockerDiscovery;
 
     public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes,
                              ServiceDirectory directory, TaskService tasks,
                              AuditService audit, SecretCodec secrets) {
+        this(jdbc, probes, directory, tasks, audit, secrets, null);
+    }
+
+    @Autowired
+    public ServiceController(JdbcTemplate jdbc, ServiceProbeClient probes,
+                             ServiceDirectory directory, TaskService tasks,
+                             AuditService audit, SecretCodec secrets,
+                             DockerServiceDiscoveryService dockerDiscovery) {
         this.jdbc = jdbc;
         this.probes = probes;
         this.directory = directory;
         this.tasks = tasks;
         this.audit = audit;
         this.secrets = secrets;
+        this.dockerDiscovery = dockerDiscovery;
     }
 
     @GetMapping
     public List<Map<String, Object>> list() {
         return directory.list();
+    }
+
+    @PostMapping("/sync-docker")
+    public Map<String, Object> syncFromDocker(HttpServletRequest http) {
+        if (dockerDiscovery == null) {
+            return Map.of("connected", false, "syncedServices", 0, "syncedInstances", 0);
+        }
+        Map<String, Object> res = dockerDiscovery.syncFromContainers();
+        audit.record(http, "SERVICE_DOCKER_SYNC", "SERVICE", "all", null, res);
+        return res;
     }
 
     @PutMapping("/{code}")
@@ -69,6 +92,20 @@ public class ServiceController {
             throw new ApiException(HttpStatus.NOT_FOUND, "服务不存在");
         }
         Map<String, Object> before = directory.view(existingRow);
+
+        if (Boolean.TRUE.equals(request == null ? null : request.autoDiscovery())) {
+            jdbc.update("""
+                    UPDATE sys_service
+                       SET address_source = 'AUTO', updated_at = datetime('now'), version = version + 1
+                     WHERE code = ?
+                    """, code);
+            if (dockerDiscovery != null) {
+                dockerDiscovery.syncFromContainersQuietly();
+            }
+            Map<String, Object> after = directory.getByCode(code);
+            audit.record(http, "SERVICE_AUTO_DISCOVERY_RESTORE", "SERVICE", code, before, after);
+            return after;
+        }
 
         String host = normalizeHost(request == null ? null : request.host());
         String endpoint = probes.baseUrl(entry, host);
@@ -115,6 +152,7 @@ public class ServiceController {
                    SET endpoint = ?, health_url = ?, enabled = 1, state = 'UNKNOWN',
                        app_version = NULL, last_checked_at = NULL, last_note = NULL,
                        auth_type = ?, auth_username = ?, auth_secret_cipher = ?, auth_header = ?,
+                       address_source = 'MANUAL',
                        updated_at = datetime('now'), version = version + 1
                  WHERE code = ?
                 """, endpoint, healthUrl, authType, authUsername, authSecretCipher, authHeader, code);

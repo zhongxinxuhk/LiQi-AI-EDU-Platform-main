@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.console.middleware;
 
+import cn.sec.hn.lqedu.console.docker.DockerServiceDiscoveryService;
 import cn.sec.hn.lqedu.console.security.SecretCodec;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,6 +52,7 @@ public class MiddlewareTelemetryService {
 
     private final JdbcTemplate jdbc;
     private final SecretCodec secrets;
+    private final DockerServiceDiscoveryService dockerDiscovery;
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
@@ -72,7 +74,7 @@ public class MiddlewareTelemetryService {
             String defaultMqUser,
             String defaultMqPass
     ) {
-        this(null, null, defaultRedisHost, defaultRedisPort, defaultRedisPassword,
+        this(null, null, null, defaultRedisHost, defaultRedisPort, defaultRedisPassword,
                 defaultMqHttpUrl, defaultMqUser, defaultMqPass);
     }
 
@@ -80,6 +82,7 @@ public class MiddlewareTelemetryService {
     public MiddlewareTelemetryService(
             JdbcTemplate jdbc,
             SecretCodec secrets,
+            @Autowired(required = false) DockerServiceDiscoveryService dockerDiscovery,
             @Value("${lqedu.redis.host:${LQEDU_REDIS_HOST:127.0.0.1}}") String defaultRedisHost,
             @Value("${lqedu.redis.port:${LQEDU_REDIS_PORT:6379}}") int defaultRedisPort,
             @Value("${lqedu.redis.password:${LQEDU_REDIS_PASSWORD:}}") String defaultRedisPassword,
@@ -89,6 +92,7 @@ public class MiddlewareTelemetryService {
     ) {
         this.jdbc = jdbc;
         this.secrets = secrets;
+        this.dockerDiscovery = dockerDiscovery;
         this.defaultRedisHost = blankTo(defaultRedisHost, "127.0.0.1");
         this.defaultRedisPort = defaultRedisPort <= 0 ? 6379 : defaultRedisPort;
         this.defaultRedisPassword = defaultRedisPassword == null ? "" : defaultRedisPassword;
@@ -370,6 +374,13 @@ public class MiddlewareTelemetryService {
             } catch (Exception ignored) {
             }
         }
+        if (dockerDiscovery != null) {
+            var discovered = dockerDiscovery.discoverMiddleware("REDIS");
+            if (discovered.isPresent()) {
+                var mw = discovered.get();
+                return new RedisTarget(mw.name(), mw.host(), mw.port(), defaultRedisPassword);
+            }
+        }
         return new RedisTarget("默认 Redis 缓存", defaultRedisHost, defaultRedisPort, defaultRedisPassword);
     }
 
@@ -392,6 +403,13 @@ public class MiddlewareTelemetryService {
                     return new RabbitTarget(String.valueOf(r.getOrDefault("name", "RabbitMQ")), httpUrl, user, pass);
                 }
             } catch (Exception ignored) {
+            }
+        }
+        if (dockerDiscovery != null) {
+            var discovered = dockerDiscovery.discoverMiddleware("RABBITMQ");
+            if (discovered.isPresent()) {
+                var mw = discovered.get();
+                return new RabbitTarget(mw.name(), "http://" + mw.host() + ":" + mw.port(), defaultMqUser, defaultMqPass);
             }
         }
         return new RabbitTarget("默认 RabbitMQ 总线", defaultMqHttpUrl, defaultMqUser, defaultMqPass);

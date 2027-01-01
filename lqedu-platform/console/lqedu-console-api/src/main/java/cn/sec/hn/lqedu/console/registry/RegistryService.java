@@ -33,7 +33,16 @@ public class RegistryService {
                                   String tier, String owner, String gitSha, String buildTime,
                                   String apiPrefix, String openapiUrl, String healthUrl,
                                   String metricsUrl, List<String> eventTopics, String description,
-                                  String lifecycle) {
+                                  String lifecycle, String internalEndpoint) {
+        public ServiceManifest(String code, String name, String appCode, String domain,
+                               String tier, String owner, String gitSha, String buildTime,
+                               String apiPrefix, String openapiUrl, String healthUrl,
+                               String metricsUrl, List<String> eventTopics, String description,
+                               String lifecycle) {
+            this(code, name, appCode, domain, tier, owner, gitSha, buildTime,
+                    apiPrefix, openapiUrl, healthUrl, metricsUrl, eventTopics, description,
+                    lifecycle, null);
+        }
     }
 
     public record ManifestRequest(ServiceManifest service, List<InstancePayload> instances) {
@@ -103,6 +112,7 @@ public class RegistryService {
             }
         }
 
+        String internalEndpoint = clean(service.internalEndpoint());
         Map<String, Object> existing = directory.findRow(code);
         if (existing == null) {
             jdbc.update("""
@@ -110,32 +120,54 @@ public class RegistryService {
                                            health_path, description, domain, tier, owner, git_sha,
                                            build_time, api_prefix, openapi_url, health_url,
                                            metrics_url, event_topics, manifest_json, drift_state,
-                                           lifecycle, registered_at, enabled, state, created_at,
-                                           updated_at, version)
+                                           lifecycle, registered_at, enabled, state, address_source,
+                                           internal_endpoint, created_at, updated_at, version)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                            'IN_SYNC', ?, datetime('now'), 1, 'UNKNOWN', datetime('now'),
-                            datetime('now'), 0)
+                            'IN_SYNC', ?, datetime('now'), 1, 'UNKNOWN', 'AUTO', ?,
+                            datetime('now'), datetime('now'), 0)
                     """, UUID.randomUUID().toString(), appId, code, name, endpoint, protocol, port,
                     healthPath, service.description(), service.domain(), service.tier(),
                     service.owner(), service.gitSha(), service.buildTime(), service.apiPrefix(),
                     service.openapiUrl(), service.healthUrl(), service.metricsUrl(), topics,
-                    manifestJson, lifecycle);
+                    manifestJson, lifecycle, internalEndpoint);
         } else {
-            jdbc.update("""
-                    UPDATE sys_service
-                    SET app_id = ?, name = ?, endpoint = ?, protocol = ?, port = ?,
-                        health_path = ?, description = COALESCE(?, description), domain = ?,
-                        tier = ?, owner = ?, git_sha = ?, build_time = ?, api_prefix = ?,
-                        openapi_url = ?, health_url = ?, metrics_url = ?, event_topics = ?,
-                        manifest_json = ?, drift_state = 'IN_SYNC', lifecycle = ?,
-                        registered_at = datetime('now'), enabled = 1,
-                        updated_at = datetime('now'), version = version + 1
-                    WHERE code = ?
-                    """, appId, name, endpoint, protocol, port, healthPath, service.description(),
-                    service.domain(), service.tier(), service.owner(), service.gitSha(),
-                    service.buildTime(), service.apiPrefix(), service.openapiUrl(),
-                    service.healthUrl(), service.metricsUrl(), topics, manifestJson, lifecycle,
-                    code);
+            boolean manualLocked = "MANUAL".equalsIgnoreCase(String.valueOf(existing.get("address_source")))
+                    && existing.get("endpoint") != null && !String.valueOf(existing.get("endpoint")).isBlank();
+            if (manualLocked) {
+                jdbc.update("""
+                        UPDATE sys_service
+                        SET app_id = ?, name = ?, description = COALESCE(?, description), domain = ?,
+                            tier = ?, owner = ?, git_sha = ?, build_time = ?, api_prefix = ?,
+                            openapi_url = ?, metrics_url = ?, event_topics = ?,
+                            manifest_json = ?, drift_state = 'IN_SYNC', lifecycle = ?,
+                            internal_endpoint = COALESCE(?, internal_endpoint),
+                            registered_at = datetime('now'), enabled = 1,
+                            updated_at = datetime('now'), version = version + 1
+                        WHERE code = ?
+                        """, appId, name, service.description(),
+                        service.domain(), service.tier(), service.owner(), service.gitSha(),
+                        service.buildTime(), service.apiPrefix(), service.openapiUrl(),
+                        service.metricsUrl(), topics, manifestJson, lifecycle, internalEndpoint,
+                        code);
+            } else {
+                jdbc.update("""
+                        UPDATE sys_service
+                        SET app_id = ?, name = ?, endpoint = ?, protocol = ?, port = ?,
+                            health_path = ?, description = COALESCE(?, description), domain = ?,
+                            tier = ?, owner = ?, git_sha = ?, build_time = ?, api_prefix = ?,
+                            openapi_url = ?, health_url = ?, metrics_url = ?, event_topics = ?,
+                            manifest_json = ?, drift_state = 'IN_SYNC', lifecycle = ?,
+                            internal_endpoint = COALESCE(?, internal_endpoint),
+                            address_source = 'AUTO',
+                            registered_at = datetime('now'), enabled = 1,
+                            updated_at = datetime('now'), version = version + 1
+                        WHERE code = ?
+                        """, appId, name, endpoint, protocol, port, healthPath, service.description(),
+                        service.domain(), service.tier(), service.owner(), service.gitSha(),
+                        service.buildTime(), service.apiPrefix(), service.openapiUrl(),
+                        service.healthUrl(), service.metricsUrl(), topics, manifestJson, lifecycle,
+                        internalEndpoint, code);
+            }
         }
 
         String serviceId = String.valueOf(directory.findRow(code).get("id"));

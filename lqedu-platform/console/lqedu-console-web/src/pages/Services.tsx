@@ -60,6 +60,7 @@ import {
   listServices,
   saveServiceDatasources,
   selfCheckServiceDatasources,
+  syncServicesFromDocker,
   testServiceHost,
   updateServiceHost,
   type ServiceDatasourceResponse,
@@ -98,6 +99,43 @@ export default function Services() {
   const [dockerFailover, setDockerFailover] = useState(true);
   const [dockerStrategy, setDockerStrategy] = useState('ROUND_ROBIN');
   const [dockerBusy, setDockerBusy] = useState(false);
+  const [syncingDocker, setSyncingDocker] = useState(false);
+
+  const handleSyncDockerAddresses = async () => {
+    setSyncingDocker(true);
+    try {
+      const res = await syncServicesFromDocker();
+      if (!res.connected) {
+        message.warning(res.message || '宿主机 Docker 未连接');
+      } else {
+        message.success(
+          `已自动同步 ${res.syncedServices} 个服务（${res.syncedInstances} 个实例，${res.discoveredMiddleware.length} 个中间件）`,
+        );
+      }
+      await reloadDocker();
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error((error as Error).message || '同步容器地址失败');
+    } finally {
+      setSyncingDocker(false);
+    }
+  };
+
+  const restoreAutoDiscovery = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      await updateServiceHost(editing.code, { host: editing.host || '', autoDiscovery: true });
+      message.success(`已为 ${editing.name} 恢复容器自动发现`);
+      setOpen(false);
+      await reloadDocker();
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error((error as Error).message || '恢复自动发现失败');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const reloadDocker = async () => {
     try {
@@ -333,11 +371,39 @@ export default function Services() {
               {row.code} · {row.protocol} :{row.port}
               {row.app_version ? ` · v${row.app_version}` : ''}
             </div>
-            <div style={{ fontSize: 12 }}>
-              {row.host ? (
-                <Typography.Text type="secondary" copyable style={{ fontSize: 12 }}>
-                  {row.host}:{row.port}
-                </Typography.Text>
+            <div style={{ fontSize: 12, marginTop: 2 }}>
+              {row.internal_endpoint ? (
+                <>
+                  <Space size={4} wrap>
+                    <Typography.Text copyable style={{ fontSize: 12, fontWeight: 500 }}>
+                      {row.internal_endpoint}
+                    </Typography.Text>
+                    <Tag
+                      color={row.address_source === 'MANUAL' ? 'gold' : 'green'}
+                      bordered={false}
+                      style={{ fontSize: 11, marginInlineEnd: 0 }}
+                    >
+                      {row.address_source === 'MANUAL' ? '手工锁定' : 'Docker 自动'}
+                    </Tag>
+                  </Space>
+                  {row.host ? (
+                    <div style={{ color: '#8c96a8', fontSize: 11 }}>
+                      宿主机直连 {row.host}:{row.port}
+                      {(row.instance_up ?? 0) > 0 ? ` · ${row.instance_up} 实例在线` : ''}
+                    </div>
+                  ) : null}
+                </>
+              ) : row.host ? (
+                <Space size={4} wrap>
+                  <Typography.Text type="secondary" copyable style={{ fontSize: 12 }}>
+                    {row.host}:{row.port}
+                  </Typography.Text>
+                  {row.address_source === 'MANUAL' && (
+                    <Tag color="gold" bordered={false} style={{ fontSize: 11, marginInlineEnd: 0 }}>
+                      手工锁定
+                    </Tag>
+                  )}
+                </Space>
               ) : (
                 <Tag color="error">未配置主机</Tag>
               )}
@@ -487,6 +553,14 @@ export default function Services() {
       title="服务项"
       subTitle="服务目录与实例状态"
       extra={[
+        <Button
+          key="sync-docker"
+          icon={<SyncOutlined />}
+          loading={syncingDocker}
+          onClick={() => void handleSyncDockerAddresses()}
+        >
+          同步容器地址
+        </Button>,
         <Button key="refresh" icon={<ReloadOutlined />} onClick={() => actionRef.current?.reload()}>
           刷新
         </Button>,
@@ -538,9 +612,16 @@ export default function Services() {
         width={520}
         footer={
           <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-            <Button icon={<ThunderboltOutlined />} loading={testing} onClick={runTest}>
-              测试连接
-            </Button>
+            <Space>
+              <Button icon={<ThunderboltOutlined />} loading={testing} onClick={runTest}>
+                测试连接
+              </Button>
+              {editing && editing.code !== 'console-api' && editing.address_source === 'MANUAL' && (
+                <Button icon={<SyncOutlined />} loading={saving} onClick={() => void restoreAutoDiscovery()}>
+                  恢复自动发现
+                </Button>
+              )}
+            </Space>
             <Space>
               <Button onClick={() => setOpen(false)}>取消</Button>
               <Button type="primary" loading={saving} onClick={save}>
