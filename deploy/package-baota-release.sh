@@ -36,7 +36,7 @@ fi
 
 echo "==> 组装宝塔发布目录：${BUNDLE_DIR}"
 rm -rf "${BUNDLE_DIR}"
-mkdir -p "${BUNDLE_DIR}"/{console-html,frontend-standalone,backend-jars,nginx,scripts}
+mkdir -p "${BUNDLE_DIR}"/{console-html,student-web-standalone,ops-web-standalone,teacher-web-standalone,backend-jars,nginx,scripts}
 
 # 1. 基座控制台静态 HTML（直接放宝塔静态站点）
 CONSOLE_DIST="${ROOT_DIR}/lqedu-platform/console/lqedu-console-web/dist"
@@ -46,13 +46,15 @@ if [[ ! -f "${CONSOLE_DIST}/index.html" ]]; then
 fi
 cp -R "${CONSOLE_DIST}/." "${BUNDLE_DIR}/console-html/"
 
-# 2. 教学前端 standalone（直接放宝塔 Node 项目）
-FRONTEND_STANDALONE="${ROOT_DIR}/lqedu-frontend/.next/standalone"
-if [[ ! -f "${FRONTEND_STANDALONE}/server.js" ]]; then
-  echo "ERROR: 缺少 ${FRONTEND_STANDALONE}/server.js，请先构建或传入 --build" >&2
-  exit 1
-fi
-cp -R "${FRONTEND_STANDALONE}/." "${BUNDLE_DIR}/frontend-standalone/"
+# 2. 三端独立前端 standalone（各自可独立部署至宝塔 Node 项目并绑定独立域名）
+for portal in student-web ops-web teacher-web; do
+  PORTAL_STANDALONE="${ROOT_DIR}/lqedu-frontend/apps/${portal}/.next/standalone"
+  if [[ ! -f "${PORTAL_STANDALONE}/server.js" ]]; then
+    echo "ERROR: 缺少 ${PORTAL_STANDALONE}/server.js，请先构建或传入 --build" >&2
+    exit 1
+  fi
+  cp -R "${PORTAL_STANDALONE}/." "${BUNDLE_DIR}/${portal}-standalone/"
+done
 
 # 3. 9 个可执行后端 JAR
 SERVICES=(

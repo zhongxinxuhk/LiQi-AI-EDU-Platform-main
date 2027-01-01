@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 120" role="img" aria-label="FORGE AI LAB 砺器 · 人工智能实验室">
+  <title>FORGE AI LAB 砺器 · 人工智能实验室</title>
+  <defs>
+    <linearGradient id="forge-mark" x1="10" y1="6" x2="90" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B7CF5"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <path d="M50 4 96 30v52L50 108 4 82V30Z" fill="#0E2740"/>
+  <path d="M50 14 86 34v44L50 98 14 78V34Z" fill="url(#forge-mark)"/>
+  <path d="M31 27h43L59 48H48v11h23L57 79H48v18L32 91V27Z" fill="#FFFFFF"/>
+  <text x="116" y="53" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="50" font-weight="900" letter-spacing="1.5" fill="#0E2740">FORGE</text>
+  <text x="118" y="108" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="50" font-weight="900" letter-spacing="2" fill="#0B7CF5">AI</text>
+  <text x="196" y="108" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="50" font-weight="900" letter-spacing="2" fill="#0E2740">LAB</text>
+  <rect x="322" y="72" width="1.5" height="34" fill="#CBD5E1"/>
+  <text x="338" y="106" font-family="PingFang SC, Noto Sans SC, Microsoft YaHei, sans-serif" font-size="16" font-weight="500" letter-spacing="0.5" fill="#64748B">砺器 · 人工智能实验室</text>
+</svg>

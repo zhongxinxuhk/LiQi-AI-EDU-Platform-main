@@ -511,6 +511,46 @@ public class OpsService {
         }
     }
 
+    // ==================== 用户偏好跨端持久化（通知/隐私/收件箱状态） ====================
+
+    public Map<String, String> getUserPreferences(String userId) {
+        if (userId == null || userId.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "缺少用户标识 X-LQEdu-User-Id");
+        }
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT pref_key, pref_value FROM ops.ops_user_preference WHERE user_id = ? ORDER BY pref_key ASC",
+                userId.trim()
+        );
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            result.put(str(row.get("pref_key")), str(row.get("pref_value")));
+        }
+        return result;
+    }
+
+    public Map<String, Object> saveUserPreference(String userId, String prefKey, String prefValue) {
+        if (userId == null || userId.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "缺少用户标识 X-LQEdu-User-Id");
+        }
+        if (prefKey == null || prefKey.isBlank() || prefKey.length() > 120) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "偏好键 prefKey 无效");
+        }
+        String value = prefValue == null ? "{}" : prefValue;
+        String uid = userId.trim();
+        String key = prefKey.trim();
+        int updated = jdbc.update(
+                "UPDATE ops.ops_user_preference SET pref_value = ?, updated_at = NOW() WHERE user_id = ? AND pref_key = ?",
+                value, uid, key
+        );
+        if (updated == 0) {
+            jdbc.update(
+                    "INSERT INTO ops.ops_user_preference (user_id, pref_key, pref_value, updated_at) VALUES (?, ?, ?, NOW())",
+                    uid, key, value
+            );
+        }
+        return Map.of("userId", uid, "prefKey", key, "saved", true, "updatedAt", Instant.now().toString());
+    }
+
     private void publishEvent(String routingKey, Map<String, Object> payload) {
         if (rabbitPublisher != null && rabbitPublisher.isEnabled()) {
             rabbitPublisher.publish(routingKey, null, payload);

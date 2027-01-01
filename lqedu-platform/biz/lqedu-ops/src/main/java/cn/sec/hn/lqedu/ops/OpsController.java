@@ -198,4 +198,23 @@ public class OpsController {
         boolean featured = body != null && Boolean.TRUE.equals(body.get("featured"));
         return ops.toggleFeatured(id, featured);
     }
+
+    // ==================== 用户偏好设置（跨设备同步） ====================
+
+    @GetMapping("/preferences/me")
+    public Map<String, String> myPreferences(
+            @RequestHeader(value = "X-LQEdu-User-Id", required = false) String userId
+    ) {
+        return ops.getUserPreferences(userId);
+    }
+
+    @PutMapping("/preferences/me/{prefKey}")
+    public Map<String, Object> saveMyPreference(
+            @PathVariable String prefKey,
+            @RequestBody Map<String, Object> body,
+            @RequestHeader(value = "X-LQEdu-User-Id", required = false) String userId
+    ) {
+        String value = body == null || body.get("value") == null ? "{}" : String.valueOf(body.get("value"));
+        return ops.saveUserPreference(userId, prefKey, value);
+    }
 }

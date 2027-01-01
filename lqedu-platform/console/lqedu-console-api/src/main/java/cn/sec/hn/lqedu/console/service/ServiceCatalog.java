@@ -23,7 +23,9 @@ public final class ServiceCatalog {
             new Entry("provisioner", "资源供给", "HTTP", 8091, "/actuator/health", "容器与算力供给"),
             new Entry("node-agent", "节点代理", "HTTP", 9100, "/actuator/health", "节点注册与心跳"),
             new Entry("console-api", "基座控制服务", "HTTP", 8099, "/api/v1/ping", "基座前后端一体（API :8099 + 控制台 :8088）"),
-            new Entry("teaching-web", "教学前端", "HTTP", 3000, "/", "教学门户前端")
+            new Entry("student-web", "学生端前端", "HTTP", 3000, "/", "学生学习与实训门户（直达登录）"),
+            new Entry("ops-web", "运营中后台前端", "HTTP", 3001, "/", "业务运营与教务管理工作台（直达登录）"),
+            new Entry("teacher-web", "教师端前端", "HTTP", 3002, "/", "教师授课与批改工作台（直达登录）")
     );
 
     private ServiceCatalog() {

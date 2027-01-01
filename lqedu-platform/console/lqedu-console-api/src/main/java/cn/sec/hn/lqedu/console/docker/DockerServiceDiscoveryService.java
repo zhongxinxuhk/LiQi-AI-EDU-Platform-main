@@ -54,8 +54,10 @@ public class DockerServiceDiscoveryService {
             Map.entry("scheduler", "scheduler"),
             Map.entry("provisioner", "provisioner"),
             Map.entry("node-agent", "node-agent"),
-            Map.entry("frontend", "teaching-web"),
-            Map.entry("teaching-web", "teaching-web")
+            Map.entry("student-web", "student-web"),
+            Map.entry("ops-web", "ops-web"),
+            Map.entry("teacher-web", "teacher-web"),
+            Map.entry("frontend", "student-web")
     );
 
     private final DockerEngineClient client;

@@ -1,0 +1,12 @@
+{
+  "name": "@lqedu/ops-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build && node ../../scripts/prepare-standalone.mjs ops-web",
+    "start": "next start -p 3001",
+    "start:standalone": "PORT=3001 HOSTNAME=0.0.0.0 node .next/standalone/server.js",
+    "lint": "eslint"
+  }
+}

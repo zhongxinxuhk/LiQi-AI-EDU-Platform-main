@@ -1,6 +1,13 @@
-# FORGE AI LAB 砺器 · 教学三端前端（Next.js 16 Standalone）镜像
+# FORGE AI LAB 砺器 · 独立门户前端（Next.js 16 Standalone）统一镜像构建模板
+# 支持通过构建参数 APP_NAME / SERVICE_PORT 独立构建三大门户：
+#   - student-web :3000（学生端）
+#   - ops-web     :3001（业务运营中后台）
+#   - teacher-web :3002（教师端）
 # 构建前请先执行：cd lqedu-frontend && npm run build
 FROM node:22-alpine
+
+ARG APP_NAME=student-web
+ARG SERVICE_PORT=3000
 
 RUN apk add --no-cache curl tzdata \
     && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
@@ -8,16 +15,16 @@ RUN apk add --no-cache curl tzdata \
     && addgroup -S nextjs && adduser -S nextjs -G nextjs
 
 WORKDIR /app
-COPY --chown=nextjs:nextjs lqedu-frontend/.next/standalone/ /app/
+COPY --chown=nextjs:nextjs lqedu-frontend/apps/${APP_NAME}/.next/standalone/ /app/
 
 USER nextjs
 ENV NODE_ENV=production
-ENV PORT=3000
+ENV PORT=${SERVICE_PORT}
 ENV HOSTNAME=0.0.0.0
 
-EXPOSE 3000
+EXPOSE ${SERVICE_PORT}
 
 HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=12 \
-  CMD curl -fsS "http://127.0.0.1:3000/login" >/dev/null || exit 1
+  CMD curl -fsS "http://127.0.0.1:${PORT}/" >/dev/null || exit 1
 
 CMD ["node", "server.js"]

@@ -204,8 +204,8 @@ class DockerServiceDiscoveryTest {
 
             Map<String, Object> summary = discovery.syncFromContainers();
             assertThat(summary.get("connected")).isEqualTo(true);
-            assertThat(summary.get("syncedServices")).isEqualTo(3); // iam, gateway, teaching-web
-            assertThat(summary.get("syncedInstances")).isEqualTo(4); // iam x2, gateway x1, teaching-web x1
+            assertThat(summary.get("syncedServices")).isEqualTo(3); // iam, gateway, student-web
+            assertThat(summary.get("syncedInstances")).isEqualTo(4); // iam x2, gateway x1, student-web x1
 
             // 1. IAM 自动填入优先网段 lqedu-host-link IP (172.21.0.11) 与容器内网 DNS (http://iam:8081)
             Map<String, Object> iam = jdbc.queryForMap(
@@ -216,9 +216,9 @@ class DockerServiceDiscoveryTest {
             assertThat(iam.get("state")).isEqualTo("UP");
             assertThat(iam.get("drift_state")).isEqualTo("IN_SYNC");
 
-            // 2. Next.js frontend 自动映射到 teaching-web
+            // 2. Next.js frontend 自动映射到 student-web
             Map<String, Object> fe = jdbc.queryForMap(
-                    "SELECT endpoint, internal_endpoint, state FROM sys_service WHERE code = 'teaching-web'");
+                    "SELECT endpoint, internal_endpoint, state FROM sys_service WHERE code = 'student-web'");
             assertThat(fe.get("endpoint")).isEqualTo("http://172.21.0.20:3000");
             assertThat(fe.get("internal_endpoint")).isEqualTo("http://frontend:3000");
             assertThat(fe.get("state")).isEqualTo("UP");

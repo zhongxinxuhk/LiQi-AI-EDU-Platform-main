@@ -22,8 +22,8 @@ public class ServiceCatalogInitializer {
 
     @EventListener(ApplicationReadyEvent.class)
     public synchronized void ensureCatalog() {
-        // 清理历史拆分的底座控制台前端独立服务项，统一由基座控制服务（console-api）承载
-        jdbc.update("DELETE FROM sys_service WHERE code = 'console-web'");
+        // 清理历史拆分的底座控制台前端及旧单体教学前端记录，升级为三端独立门户编目
+        jdbc.update("DELETE FROM sys_service WHERE code IN ('console-web', 'teaching-web')");
 
         for (ServiceCatalog.Entry entry : ServiceCatalog.ENTRIES) {
             Integer count = jdbc.queryForObject(

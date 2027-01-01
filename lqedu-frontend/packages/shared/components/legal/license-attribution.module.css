@@ -1,0 +1,79 @@
+/*
+ * 许可证署名样式：颜色与字号全部显式声明，不依赖主题变量。
+ * 目的：在浅色/深色主题、桌面/移动端、全屏工作区下都保持可见。
+ * 禁止在这里加入 opacity、display:none、visibility:hidden 或与背景同色。
+ */
+
+.bar {
+  position: relative;
+  z-index: 60;
+  flex: 0 0 auto;
+  width: 100%;
+  border-top: 1px solid #38bdf8;
+  background: #071a2b;
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 10px;
+  padding: 7px 14px;
+  max-width: 100%;
+}
+
+.brand {
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sep {
+  color: #64748b;
+}
+
+.link {
+  color: #7dd3fc;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.link:hover {
+  color: #bae6fd;
+}
+
+.link:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+.fixed {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2147483647;
+  box-shadow: 0 -2px 12px rgb(2 8 23 / 35%);
+}
+
+.login {
+  grid-column: 1 / -1;
+}
+
+.footer {
+  border-top: 1px solid #1e3a5f;
+}
+
+@media (max-width: 640px) {
+  .inner {
+    gap: 1px 8px;
+    padding: 6px 10px;
+  }
+}

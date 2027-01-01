@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FORGE AI LAB">
+  <title>FORGE AI LAB</title>
+  <defs>
+    <linearGradient id="forge-mark" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B7CF5"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0E2740"/>
+  <path d="M32 6 56 18v28L32 58 8 46V18Z" fill="url(#forge-mark)"/>
+  <path d="M22 18h25L36 30h-8v8h13l-8 10h-5v13l-7 4V18Z" fill="#FFFFFF"/>
+  <circle cx="48" cy="18" r="3" fill="#BAE6FD"/>
+</svg>

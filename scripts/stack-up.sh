@@ -20,7 +20,9 @@ ENV_FILE="${ROOT_DIR}/deploy/.env"
 RUN_DIR="${ROOT_DIR}/.run"
 CONSOLE_JAR="${ROOT_DIR}/lqedu-platform/console/lqedu-console-api/target/lqedu-console-api-0.1.0-exec.jar"
 CONSOLE_DIST="${ROOT_DIR}/lqedu-platform/console/lqedu-console-web/dist"
-FRONTEND_SERVER="${ROOT_DIR}/lqedu-frontend/.next/standalone/server.js"
+STUDENT_WEB_SERVER="${ROOT_DIR}/lqedu-frontend/apps/student-web/.next/standalone/server.js"
+OPS_WEB_SERVER="${ROOT_DIR}/lqedu-frontend/apps/ops-web/.next/standalone/server.js"
+TEACHER_WEB_SERVER="${ROOT_DIR}/lqedu-frontend/apps/teacher-web/.next/standalone/server.js"
 FORCE_BUILD=false
 
 for arg in "$@"; do
@@ -59,8 +61,8 @@ if [[ "$FORCE_BUILD" == "true" || ! -f "${CONSOLE_DIST}/index.html" ]]; then
   (cd "${ROOT_DIR}/lqedu-platform/console/lqedu-console-web" && npm run build)
 fi
 
-if [[ "$FORCE_BUILD" == "true" || ! -f "${FRONTEND_SERVER}" ]]; then
-  echo "==> [BUILD] 编译教学三端前端 (lqedu-frontend)..."
+if [[ "$FORCE_BUILD" == "true" || ! -f "${STUDENT_WEB_SERVER}" || ! -f "${OPS_WEB_SERVER}" || ! -f "${TEACHER_WEB_SERVER}" ]]; then
+  echo "==> [BUILD] 编译三端独立前端 (student-web / ops-web / teacher-web)..."
   (cd "${ROOT_DIR}/lqedu-frontend" && npm run build)
 fi
 
@@ -139,9 +141,9 @@ echo ""
 echo "==> [Stage 1~5/5] 按严格健康依赖顺序拉起 Docker Compose 集群..."
 echo "    1. postgres / redis / rabbitmq / minio / tempo (healthy)"
 echo "    2. iam x2 (Flyway V1..V17 + healthy)"
-echo "    3. academic / audit / scheduler / lab / provisioner (healthy)"
-echo "    4. gateway x2 / frontend x2 (healthy)"
-echo "    5. edge-lb (127.0.0.1:18080 healthy)"
+echo "    3. academic / audit / ops / scheduler / lab / provisioner (healthy)"
+echo "    4. gateway x2 / student-web x2 / ops-web x2 / teacher-web x2 (healthy)"
+echo "    5. edge-lb (127.0.0.1:18080 / 18081 / 18082 healthy)"
 
 COMPOSE_FILES=(-f "${ROOT_DIR}/deploy/docker-compose.host-console.yml")
 if [[ "$(uname -s)" == "Darwin" ]]; then
@@ -149,16 +151,17 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
   echo "    [INFO] 检测到 macOS Docker Desktop，已附加 127.0.0.1 回环监控叠加配置"
 fi
 
-docker compose --env-file "${ENV_FILE}" "${COMPOSE_FILES[@]}" up -d --build --wait --wait-timeout 240
+docker compose --env-file "${ENV_FILE}" "${COMPOSE_FILES[@]}" up -d --build --remove-orphans --wait --wait-timeout 240
 
 echo ""
 echo "============================================================"
 echo " FORGE AI LAB 砺器 · 全栈服务已按标准顺序全部就绪！"
 echo "============================================================"
-echo " 基座控制台 (Host) : http://127.0.0.1:8088  (默认账号 admin / admin)"
-echo " 基座 API   (Host) : http://127.0.0.1:8099"
-echo " 业务统一入口 (LB) : http://127.0.0.1:18080"
-echo " 网关入口     (LB) : http://127.0.0.1:18080/gateway/actuator/health"
-echo " 停止全栈命令      : bash scripts/stack-down.sh"
+echo " 技术运维基座 (Host) : http://127.0.0.1:8088  (API :8099, 账号 admin/admin)"
+echo " 学生端入口   (LB)   : http://127.0.0.1:18080 (直达登录，对应 student-web :3000)"
+echo " 运营中后台   (LB)   : http://127.0.0.1:18081 (直达登录，对应 ops-web :3001)"
+echo " 教师工作台   (LB)   : http://127.0.0.1:18082 (直达登录，对应 teacher-web :3002)"
+echo " 网关入口     (LB)   : http://127.0.0.1:18080/gateway/actuator/health"
+echo " 停止全栈命令        : bash scripts/stack-down.sh"
 echo "============================================================"
 docker compose --env-file "${ENV_FILE}" "${COMPOSE_FILES[@]}" ps

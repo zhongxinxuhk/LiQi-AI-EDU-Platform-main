@@ -88,5 +88,13 @@ class OpsServiceTest {
         // 5. Overview KPIs reflect live data
         Map<String, Object> ov = ops.overview();
         assertThat(ov).containsKeys("tenants", "announcements", "tickets", "reviews", "pendingTodoTotal");
+
+        // 6. User preference cross-device persistence
+        Map<String, Object> savedPref = ops.saveUserPreference("stu-001", "notify_basic", "{\"course\":true,\"lab\":true}");
+        assertThat(savedPref.get("saved")).isEqualTo(true);
+        Map<String, String> prefs = ops.getUserPreferences("stu-001");
+        assertThat(prefs).containsEntry("notify_basic", "{\"course\":true,\"lab\":true}");
+        ops.saveUserPreference("stu-001", "notify_basic", "{\"course\":false,\"lab\":true}");
+        assertThat(ops.getUserPreferences("stu-001")).containsEntry("notify_basic", "{\"course\":false,\"lab\":true}");
     }
 }

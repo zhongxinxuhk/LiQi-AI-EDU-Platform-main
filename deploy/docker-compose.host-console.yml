@@ -44,7 +44,7 @@ x-managed-labels: &managed-labels
   lqedu.project: "forge-ai-lab"
 
 services:
-  # ==================== 0. L7 统一负载均衡入口（仅绑定宿主机回环 127.0.0.1:18080） ====================
+  # ==================== 0. L7 三端独立入口负载均衡器（仅绑定宿主机回环 18080/18081/18082） ====================
   edge-lb:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -55,14 +55,20 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
-      frontend:
+      student-web:
+        condition: service_healthy
+      ops-web:
+        condition: service_healthy
+      teacher-web:
         condition: service_healthy
     volumes:
       - ./nginx/edge-lb-host.conf:/etc/nginx/nginx.conf:ro
     ports:
       - "127.0.0.1:${LQEDU_EDGE_LOCAL_PORT:-18080}:80"
+      - "127.0.0.1:${LQEDU_EDGE_OPS_PORT:-18081}:81"
+      - "127.0.0.1:${LQEDU_EDGE_TEACHER_PORT:-18082}:82"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/lb-health || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/lb-health && wget -q -O /dev/null http://127.0.0.1:81/lb-health && wget -q -O /dev/null http://127.0.0.1:82/lb-health || exit 1"]
       interval: 15s
       timeout: 3s
       retries: 3
@@ -459,23 +465,84 @@ services:
       LQEDU_REGISTRY_INTERNAL_HOST: provisioner
     networks: [lqedu-internal, lqedu-egress, lqedu-host-link]
 
-  # ==================== 4. 教学三端前端多副本负载均衡池 ====================
-  frontend:
+  # ==================== 4. 三端独立前端多副本负载均衡池 ====================
+  student-web:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.frontend
+      args:
+        APP_NAME: student-web
+        SERVICE_PORT: 3000
     restart: unless-stopped
     deploy:
-      replicas: ${LQEDU_FRONTEND_REPLICAS:-2}
+      replicas: ${LQEDU_STUDENT_WEB_REPLICAS:-2}
     labels:
       <<: *managed-labels
       lqedu.tier: "frontend"
+      lqedu.portal: "student"
       lqedu.loadbalanced: "true"
     depends_on:
       gateway:
         condition: service_healthy
     environment:
       TZ: Asia/Shanghai
+      PORT: "3000"
+      LQEDU_PORTAL_ROLE: student
+      LQEDU_SESSION_COOKIE_NAME: lqedu_student_session
+      LQEDU_BACKEND_API_URL: http://gateway:8080
+    networks: [lqedu-internal, lqedu-host-link]
+
+  ops-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+      args:
+        APP_NAME: ops-web
+        SERVICE_PORT: 3001
+    restart: unless-stopped
+    deploy:
+      replicas: ${LQEDU_OPS_WEB_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "frontend"
+      lqedu.portal: "ops"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      gateway:
+        condition: service_healthy
+      ops:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      PORT: "3001"
+      LQEDU_PORTAL_ROLE: admin
+      LQEDU_SESSION_COOKIE_NAME: lqedu_ops_session
+      LQEDU_BACKEND_API_URL: http://gateway:8080
+    networks: [lqedu-internal, lqedu-host-link]
+
+  teacher-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+      args:
+        APP_NAME: teacher-web
+        SERVICE_PORT: 3002
+    restart: unless-stopped
+    deploy:
+      replicas: ${LQEDU_TEACHER_WEB_REPLICAS:-2}
+    labels:
+      <<: *managed-labels
+      lqedu.tier: "frontend"
+      lqedu.portal: "teacher"
+      lqedu.loadbalanced: "true"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      PORT: "3002"
+      LQEDU_PORTAL_ROLE: teacher
+      LQEDU_SESSION_COOKIE_NAME: lqedu_teacher_session
       LQEDU_BACKEND_API_URL: http://gateway:8080
     networks: [lqedu-internal, lqedu-host-link]
 

@@ -28,6 +28,9 @@ services=(
   lqedu-platform/console/lqedu-console-api
   lqedu-platform/console/lqedu-console-web
   lqedu-frontend
+  lqedu-frontend/apps/student-web
+  lqedu-frontend/apps/ops-web
+  lqedu-frontend/apps/teacher-web
 )
 
 errors=0
@@ -53,7 +56,12 @@ while IFS= read -r pom; do
   fi
 done < <(find lqedu-platform -name pom.xml -not -path '*/target/*' | sort)
 
-for pkg in lqedu-frontend/package.json lqedu-platform/console/lqedu-console-web/package.json; do
+for pkg in \
+  lqedu-frontend/package.json \
+  lqedu-frontend/apps/student-web/package.json \
+  lqedu-frontend/apps/ops-web/package.json \
+  lqedu-frontend/apps/teacher-web/package.json \
+  lqedu-platform/console/lqedu-console-web/package.json; do
   if ! grep -q "\"version\": \"${version}\"" "$pkg"; then
     echo "FAIL: $pkg 未使用版本 $version" >&2
     errors=$((errors + 1))

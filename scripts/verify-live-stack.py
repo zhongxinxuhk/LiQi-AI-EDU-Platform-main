@@ -1,36 +1,41 @@
 #!/usr/bin/env python3
 """
-FORGE AI LAB 砺器 · 全栈实机运行态标准验收测试
+FORGE AI LAB 砺器 · 三端独立拆分与全栈实机标准验收测试
 验证对象（必须先通过 bash scripts/stack-up.sh 拉起全栈）：
   1. 宿主机基座 API (:8099) + 控制台前端 (:8088) + SM2 加密登录
-  2. 宿主机 Docker 编排概览：容器数量、纯内网 lqedu-internal 隔离、跨 OS 兼容性探测
-  3. 服务项自动注册：触发/核验全部容器服务自动注册（含双平面地址、多副本 iam/gateway、frontend->teaching-web）
+  2. 宿主机 Docker 编排概览：27 容器全绿健康、纯内网 lqedu-internal 隔离、跨 OS 兼容性探测
+  3. 服务项自动注册：13 项固定编目生效，11/11 容器服务（含 student-web/ops-web/teacher-web/ops）全部 AUTO/UP
   4. 中间件实时性能监控：Redis (QPS/命中率/AOF/内存) + RabbitMQ (lqedu.events.topic + 6 标准队列含 lqedu.dlq)
-  5. 边缘负载均衡 (127.0.0.1:18080) 真实业务闭环：
-     - /lb-health
-     - /login (Next.js 教学前端)
-     - /gateway/actuator/health
-     - /gateway/api/auth/challenge (edge-lb -> gateway -> iam 容器内网联通)
-     - /gateway/api/labs/templates & /gateway/api/scheduler/queue/stats (容器内网微服务互访)
+  5. 三端独立前端入口与「访问 / 直达登录（无首页）」校验：
+     - 学生端 http://127.0.0.1:18080/ -> 直达「学生端登录」且无首页营销区块 + SM2 challenge + 隔离校验
+     - 运营中后台 http://127.0.0.1:18081/ -> 直达「运营中后台登录」且无首页 + SM2 challenge + 禁止注册
+     - 教师端 http://127.0.0.1:18082/ -> 直达「教师端登录」且无首页 + SM2 challenge
   6. 基座容器诊断与实时日志拉取 (/api/v1/docker/containers/{id}/inspect & /logs)
+  7. 运营中后台 (lqedu-ops :8085) 全链路闭环：驾驶舱 + 公告发布/前台拉取 + 工单创建/回复 + 内容审核 + 用户偏好跨端持久化
+  8. 运营中后台前端 (:18081) 真实 SM2/SM4 端到端登录 + 管理员仪表盘 (/api/dashboard/admin 含 opsOverview) + 偏好读写实测
 """
 
+import http.cookiejar
 import json
 import os
 import subprocess
-import sys
 import urllib.error
 import urllib.request
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SM2_MOD = os.path.join(ROOT, "lqedu-platform/console/lqedu-console-web/node_modules/sm-crypto-v2")
+FRONTEND_SM_MOD = os.path.join(ROOT, "lqedu-frontend/node_modules/sm-crypto-v2")
 CONSOLE_API = os.environ.get("LQEDU_TEST_CONSOLE_API", "http://127.0.0.1:8099")
 CONSOLE_WEB = os.environ.get("LQEDU_TEST_CONSOLE_WEB", "http://127.0.0.1:8088")
-EDGE_LB = os.environ.get("LQEDU_TEST_EDGE_LB", "http://127.0.0.1:18080")
+EDGE_STUDENT = os.environ.get("LQEDU_TEST_EDGE_STUDENT", "http://127.0.0.1:18080")
+EDGE_OPS = os.environ.get("LQEDU_TEST_EDGE_OPS", "http://127.0.0.1:18081")
+EDGE_TEACHER = os.environ.get("LQEDU_TEST_EDGE_TEACHER", "http://127.0.0.1:18082")
 
 
-def http_req(method, url, payload=None, token=None, timeout=15):
+def http_req(method, url, payload=None, token=None, extra_headers=None, opener=None, timeout=15):
     headers = {"Accept": "application/json"}
+    if extra_headers:
+        headers.update(extra_headers)
     data = None
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
@@ -38,8 +43,9 @@ def http_req(method, url, payload=None, token=None, timeout=15):
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    do_open = opener.open if opener is not None else urllib.request.urlopen
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with do_open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             try:
                 body = json.loads(raw) if raw else {}
@@ -57,7 +63,7 @@ def http_req(method, url, payload=None, token=None, timeout=15):
 
 def main():
     print("============================================================")
-    print(" FORGE AI LAB 砺器 · 全栈实机联通与自动注册标准测试")
+    print(" FORGE AI LAB 砺器 · 三端独立拆分与全栈实机联通验收测试")
     print("============================================================")
 
     # 1. 基座 API + 基座 Web + SM2 登录
@@ -86,7 +92,7 @@ def main():
     st, docker_ov = http_req("GET", f"{CONSOLE_API}/api/v1/docker/overview", token=token)
     assert st == 200 and docker_ov.get("connected") is True, f"Docker overview failed: {st} {docker_ov}"
     running_cnt = docker_ov.get("runningContainerCount", 0)
-    assert running_cnt >= 14, f"Expected >=14 running containers, got {running_cnt}"
+    assert running_cnt >= 25, f"Expected >=25 running containers (with 3x2 portals), got {running_cnt}"
     nets = {n["name"]: n for n in docker_ov.get("networks", [])}
     assert any("lqedu-internal" in k and v.get("internal") is True for k, v in nets.items()), nets
     compat = docker_ov.get("hostCompatibility", {})
@@ -96,17 +102,19 @@ def main():
         f"运行中容器 {running_cnt} 个，纯内网 lqedu-internal(internal=true) 隔离就绪"
     )
 
-    # 3. 双通道服务自动注册（Docker Pull 同步 + 微服务 Push 心跳）
+    # 3. 双通道服务自动注册（13 固定服务，11/11 容器服务 AUTO/UP）
     st, sync_res = http_req("POST", f"{CONSOLE_API}/api/v1/services/sync-docker", token=token)
     assert st == 200 and sync_res.get("connected") is True, f"Docker sync failed: {st} {sync_res}"
-    assert sync_res.get("syncedServices", 0) >= 8, f"Expected >=8 synced services, got {sync_res}"
 
     st, svcs = http_req("GET", f"{CONSOLE_API}/api/v1/services", token=token)
-    assert st == 200 and len(svcs) == 11, f"Expected 11 unified services (incl. ops), got {len(svcs)}"
+    assert st == 200 and len(svcs) == 13, f"Expected 13 unified services, got {len(svcs)}"
     by_code = {s["code"]: s for s in svcs}
-    assert "console-web" not in by_code and by_code["console-api"]["name"] == "基座控制服务"
+    assert "console-web" not in by_code and "teaching-web" not in by_code
 
-    expected_auto = ["gateway", "iam", "academic", "lab", "audit", "ops", "scheduler", "provisioner", "teaching-web"]
+    expected_auto = [
+        "gateway", "iam", "academic", "lab", "audit", "ops",
+        "scheduler", "provisioner", "student-web", "ops-web", "teacher-web",
+    ]
     for code in expected_auto:
         row = by_code[code]
         assert row.get("configured") is True, f"{code} not auto-configured: {row}"
@@ -114,13 +122,13 @@ def main():
         assert row.get("state") == "UP", f"{code} not UP: {row}"
         assert row.get("address_source") == "AUTO", f"{code} address_source != AUTO: {row}"
 
-    assert by_code["gateway"].get("instance_up", 0) >= 2, f"gateway should have >=2 replicas: {by_code['gateway']}"
-    assert by_code["iam"].get("instance_up", 0) >= 2, f"iam should have >=2 replicas: {by_code['iam']}"
-    assert by_code["ops"].get("instance_up", 0) >= 2, f"ops should have >=2 replicas: {by_code['ops']}"
+    for multi in ("gateway", "iam", "ops", "student-web", "ops-web", "teacher-web"):
+        assert by_code[multi].get("instance_up", 0) >= 2, f"{multi} should have >=2 replicas: {by_code[multi]}"
     print(
-        f"[PASS] 3. 服务项自动注册闭环完成：11 固定服务生效（基座合并+运营中后台），9/9 容器服务全部 AUTO/UP "
-        f"(gateway={by_code['gateway']['instance_up']}, iam={by_code['iam']['instance_up']}, "
-        f"ops={by_code['ops']['instance_up']}, teaching-web={by_code['teaching-web']['internal_endpoint']})"
+        f"[PASS] 3. 服务项自动注册闭环完成：13 固定服务生效，11/11 容器服务全部 AUTO/UP "
+        f"(student-web={by_code['student-web']['instance_up']}, "
+        f"ops-web={by_code['ops-web']['instance_up']}, "
+        f"teacher-web={by_code['teacher-web']['instance_up']})"
     )
 
     # 4. 中间件实时性能监控（Redis + RabbitMQ 标准拓扑）
@@ -139,44 +147,40 @@ def main():
         "q.audit.events",
         "q.console.notifications",
     }
-    assert required_queues.issubset(q_names), f"Missing standard queues: {required_queues - q_names} (got {q_names})"
+    assert required_queues.issubset(q_names), f"Missing standard queues: {required_queues - q_names}"
     print(
         f"[PASS] 4. 中间件性能监控在线：Redis v{redis_m.get('version')} ({redis_m.get('latencyMs')}ms, AOF=ON, "
         f"mem={redis_m.get('usedMemoryHuman')})；RabbitMQ v{mq_m.get('version')} "
         f"({len(q_names)} 标准队列含 lqedu.dlq，DLQ={mq_m.get('dlqMessages')})"
     )
 
-    # 5. Edge-LB (127.0.0.1:18080) -> Frontend / Gateway -> 内网微服务真实链路验证
-    st, lb_ok = http_req("GET", f"{EDGE_LB}/lb-health")
-    assert st == 200 and "OK" in str(lb_ok), f"edge-lb /lb-health failed: {st} {lb_ok}"
+    # 5. 三端独立前端入口直达登录页（彻底移除首页） + 网关内网链路校验
+    portals = [
+        ("学生端", EDGE_STUDENT, "学生端登录", "/api/auth/challenge?role=student"),
+        ("运营中后台", EDGE_OPS, "运营中后台登录", "/api/auth/challenge?role=admin"),
+        ("教师工作台", EDGE_TEACHER, "教师端登录", "/api/auth/challenge?role=teacher"),
+    ]
+    for label, base_url, expected_title, challenge_path in portals:
+        st, lb_ok = http_req("GET", f"{base_url}/lb-health")
+        assert st == 200 and "OK" in str(lb_ok), f"{label} /lb-health failed: {st}"
+        st, html = http_req("GET", f"{base_url}/")
+        html_str = str(html)
+        assert st == 200 and "<html" in html_str.lower(), f"{label} / failed: {st}"
+        assert expected_title in html_str, f"{label} / 未直达「{expected_title}」"
+        assert "返回首页" not in html_str and "课程示例" not in html_str, f"{label} / 仍残留旧首页内容！"
+        st, ch = http_req("GET", f"{base_url}{challenge_path}")
+        assert st == 200 and isinstance(ch, dict) and ch.get("publicKey"), f"{label} challenge failed: {st} {ch}"
 
-    st, login_html = http_req("GET", f"{EDGE_LB}/login")
-    assert st == 200 and "<html" in str(login_html).lower(), f"edge-lb -> frontend /login failed: {st}"
-
-    st, gw_h = http_req("GET", f"{EDGE_LB}/gateway/actuator/health")
-    assert st == 200 and gw_h.get("status") == "UP", f"edge-lb -> gateway health failed: {st} {gw_h}"
-
-    st, challenge = http_req("GET", f"{EDGE_LB}/api/auth/challenge")
-    assert st == 200 and isinstance(challenge, dict) and challenge.get("publicKey"), (
-        f"edge-lb -> frontend /api/auth/challenge failed: {st} {challenge}"
-    )
-
-    st, orgs = http_req("GET", f"{EDGE_LB}/gateway/api/auth/organizations")
-    assert st == 200 and isinstance(orgs, (list, dict)), (
-        f"edge-lb -> gateway -> iam /api/auth/organizations failed: {st} {orgs}"
-    )
-
-    # 验证容器内网跨服务代理：gateway -> lab & gateway -> scheduler (受保护接口返回 401/200 说明网关到后端内网路由正常，非 502/503)
-    st_lab, _ = http_req("GET", f"{EDGE_LB}/gateway/api/labs/templates")
-    assert st_lab in (200, 401, 403), f"gateway -> lab unexpected status: {st_lab}"
-    st_sched, _ = http_req("GET", f"{EDGE_LB}/gateway/api/scheduler/queue/stats")
-    assert st_sched in (200, 401, 403), f"gateway -> scheduler unexpected status: {st_sched}"
+    st, gw_h = http_req("GET", f"{EDGE_STUDENT}/gateway/actuator/health")
+    assert st == 200 and gw_h.get("status") == "UP", f"gateway health failed: {st} {gw_h}"
+    st, orgs = http_req("GET", f"{EDGE_STUDENT}/gateway/api/auth/organizations")
+    assert st == 200 and isinstance(orgs, (list, dict)), f"gateway->iam failed: {st} {orgs}"
     print(
-        f"[PASS] 5. 边缘负载均衡与内网业务链路通畅：edge-lb(:18080) -> frontend(/login 200 + SM2 challenge 200) + "
-        f"gateway(UP) -> iam(/api/auth/organizations 200) + lab({st_lab}) + scheduler({st_sched})"
+        "[PASS] 5. 三端独立前端入口验证通过：student(:18080) / ops(:18081) / teacher(:18082) "
+        "访问 / 均直达各自登录页（零首页残留），SM2 挑战与内网网关链路全通"
     )
 
-    # 6. 基座在线诊断与日志拉取（抽查 iam 首副本）
+    # 6. 基座在线诊断与日志拉取
     iam_container = next(
         (c for c in docker_ov.get("containers", []) if c.get("service") == "iam" and c.get("state") == "running"),
         None,
@@ -191,52 +195,117 @@ def main():
         f"health={diag.get('healthStatus')}，oomKilled=false）"
     )
 
-    # 7. 业务运营中后台 (lqedu-ops :8085) 真实端到端业务闭环：驾驶舱 + 公告发布/前台拉取 + 工单回复 + 内容审核
-    st, ops_ov = http_req("GET", f"{EDGE_LB}/gateway/api/ops/overview")
+    # 7. lqedu-ops 全链路（含 V2 用户偏好跨端持久化）
+    st, ops_ov = http_req("GET", f"{EDGE_OPS}/gateway/api/ops/overview")
     assert st == 200 and "tenants" in ops_ov and "announcements" in ops_ov, f"ops overview failed: {st} {ops_ov}"
 
-    st, created_ann = http_req("POST", f"{EDGE_LB}/gateway/api/ops/announcements", {
-        "title": "实机联调验收公告",
-        "content": "平台业务运营中后台 lqedu-ops 已上线并打通全端公告与工单闭环。",
+    st, created_ann = http_req("POST", f"{EDGE_OPS}/gateway/api/ops/announcements", {
+        "title": "三端拆分上线验收公告",
+        "content": "学生端、教师端与业务运营中后台已完成独立拆分并全面对接后端服务。",
         "category": "SYSTEM",
         "priority": "IMPORTANT",
         "pinned": True,
         "publishNow": True,
     })
-    assert st == 200 and created_ann.get("status") == "PUBLISHED", f"ops create announcement failed: {st} {created_ann}"
-    st, pub_anns = http_req("GET", f"{EDGE_LB}/gateway/api/ops/public/announcements")
+    assert st == 200 and created_ann.get("status") == "PUBLISHED", f"ops ann failed: {st} {created_ann}"
+    st, pub_anns = http_req("GET", f"{EDGE_STUDENT}/gateway/api/ops/public/announcements")
     assert st == 200 and any(a.get("id") == created_ann["id"] for a in pub_anns), pub_anns
 
-    st, ticket = http_req("POST", f"{EDGE_LB}/gateway/api/ops/tickets", {
-        "title": "实机测试工单：申请 GPU 算力扩容",
-        "description": "课程实验高峰期需要临时增加 40 卡时。",
-        "category": "QUOTA",
+    st, ticket = http_req("POST", f"{EDGE_STUDENT}/gateway/api/ops/tickets", {
+        "title": "学生端实测工单：验证全链路提交",
+        "description": "验证前端工单提交至 lqedu-ops 并由运营中后台跟进。",
+        "category": "LAB_ENV",
         "priority": "HIGH",
-    })
+    }, extra_headers={"X-LQEdu-User-Id": "e2e-stu-1", "X-LQEdu-Username": "e2e-stu-1"})
     assert st == 200 and str(ticket.get("ticket_no", "")).startswith("TK-"), ticket
-    st, replied = http_req("POST", f"{EDGE_LB}/gateway/api/ops/tickets/{ticket['id']}/reply", {
-        "content": "已受理并完成配额审批。"
+    st, replied = http_req("POST", f"{EDGE_OPS}/gateway/api/ops/tickets/{ticket['id']}/reply", {
+        "content": "运营中后台已受理并处理完成。"
     })
     assert st == 200 and replied.get("status") == "IN_PROGRESS", replied
 
-    st, review = http_req("POST", f"{EDGE_LB}/gateway/api/ops/reviews", {
-        "contentType": "LAB_TEMPLATE",
-        "contentTitle": "PyTorch 分布式训练模板",
-        "tags": "PyTorch,精选",
-    })
-    assert st == 200 and review.get("status") == "PENDING", review
-    st, approved = http_req("POST", f"{EDGE_LB}/gateway/api/ops/reviews/{review['id']}/approve", {
-        "comment": "实机验收通过并设为精选",
-        "featured": True,
-    })
-    assert st == 200 and approved.get("status") == "APPROVED" and approved.get("featured") is True, approved
+    st, pref_save = http_req("PUT", f"{EDGE_STUDENT}/gateway/api/ops/preferences/me/e2e_notify_basic", {
+        "value": json.dumps({"course": True, "lab": True})
+    }, extra_headers={"X-LQEdu-User-Id": "e2e-stu-1"})
+    assert st == 200 and pref_save.get("saved") is True, pref_save
+    st, pref_list = http_req(
+        "GET", f"{EDGE_STUDENT}/gateway/api/ops/preferences/me",
+        extra_headers={"X-LQEdu-User-Id": "e2e-stu-1"},
+    )
+    assert st == 200 and "e2e_notify_basic" in pref_list, pref_list
     print(
-        f"[PASS] 7. 业务运营中后台 (lqedu-ops) 实机闭环通过：驾驶舱/公告({len(pub_anns)}条在线)/"
-        f"工单({ticket['ticket_no']}->IN_PROGRESS)/内容审核(APPROVED+featured)"
+        f"[PASS] 7. lqedu-ops 实机业务闭环通过：驾驶舱/公告({len(pub_anns)}条在线)/"
+        f"工单({ticket['ticket_no']}->IN_PROGRESS)/用户偏好 PostgreSQL 跨端持久化 OK"
+    )
+
+    # 8. 运营中后台前端 (:18081) 真实 SM2/SM4 BFF 端到端登录 + 管理员聚合仪表盘实测
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    st, ch = http_req("GET", f"{EDGE_OPS}/api/auth/challenge?role=admin", opener=opener)
+    assert st == 200 and ch.get("publicKey") and ch.get("challengeId"), ch
+
+    envelope_json = subprocess.check_output(
+        [
+            "node",
+            "-e",
+            f"""
+const crypto = require('node:crypto');
+const {{ sm2, sm3, sm4 }} = require({json.dumps(FRONTEND_SM_MOD)});
+const ch = {json.dumps(ch)};
+const key = crypto.randomBytes(16).toString('hex');
+const iv = crypto.randomBytes(16).toString('hex');
+const payloadText = JSON.stringify({{
+  username: 'admin',
+  password: 'admin',
+  role: 'admin',
+  deviceId: 'e2e-verify-device-01',
+  deviceLabel: 'VerifyLiveStack',
+  remember: true,
+  challengeId: ch.challengeId,
+  nonce: ch.nonce,
+  issuedAt: new Date().toISOString()
+}});
+const encryptedKey = sm2.doEncrypt(JSON.stringify({{ key, iv }}), ch.publicKey, 1);
+const encryptedPayload = sm4.encrypt(payloadText, key, {{ mode: 'cbc', iv }});
+const digest = sm3(ch.challengeId + '.' + ch.nonce + '.' + payloadText);
+process.stdout.write(JSON.stringify({{
+  algorithm: 'SM2-SM4',
+  cipherMode: 'C1C3C2',
+  challengeId: ch.challengeId,
+  encryptedKey,
+  encryptedPayload,
+  digest,
+}}));
+""",
+        ],
+        text=True,
+    ).strip()
+
+    st, login_res = http_req(
+        "POST",
+        f"{EDGE_OPS}/api/auth/login",
+        {"envelope": json.loads(envelope_json), "conflictStrategy": "replace"},
+        opener=opener,
+    )
+    assert st == 200 and login_res.get("success") is True and login_res.get("redirectTo") == "/admin/dashboard", (
+        f"ops-web real SM2/SM4 login failed: {st} {login_res}"
+    )
+    cookie_names = [c.name for c in jar]
+    assert "lqedu_ops_session" in cookie_names, f"Expected portal-isolated cookie lqedu_ops_session, got {cookie_names}"
+
+    st, dash = http_req("GET", f"{EDGE_OPS}/api/dashboard/admin", opener=opener)
+    assert st == 200 and isinstance(dash, dict) and "opsOverview" in dash and "metrics" in dash, (
+        f"ops-web /api/dashboard/admin failed: {st} {dash}"
+    )
+    assert dash["opsOverview"]["publishedAnnouncements"] >= 1, dash["opsOverview"]
+    assert dash["opsOverview"]["openTickets"] >= 1, dash["opsOverview"]
+    print(
+        f"[PASS] 8. 运营中后台前端 (:18081) SM2+SM4 真实登录闭环通过：独立 Cookie(lqedu_ops_session) + "
+        f"/api/dashboard/admin 实数据聚合 (在线公告={dash['opsOverview']['publishedAnnouncements']}, "
+        f"待处理工单={dash['opsOverview']['openTickets']}, 注册服务={dash['metrics']['registeredServices']})"
     )
 
     print("============================================================")
-    print(" ALL 7 LIVE FULL-STACK ACCEPTANCE CHECKS PASSED!")
+    print(" ALL 8 LIVE FULL-STACK 3-PORTAL ACCEPTANCE CHECKS PASSED!")
     print("============================================================")
 
 

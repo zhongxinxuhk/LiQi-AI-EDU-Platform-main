@@ -1,0 +1,34 @@
+import path from "node:path";
+import type { NextConfig } from "next";
+
+const workspaceRoot = path.join(__dirname, "../..");
+
+const nextConfig: NextConfig = {
+  output: "standalone",
+  outputFileTracingRoot: workspaceRoot,
+  turbopack: {
+    root: workspaceRoot,
+  },
+  env: {
+    LQEDU_PORTAL_ROLE: "student",
+    NEXT_PUBLIC_PORTAL_ROLE: "student",
+    LQEDU_SESSION_COOKIE_NAME: "lqedu_student_session",
+  },
+  poweredByHeader: false,
+  compress: true,
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;
