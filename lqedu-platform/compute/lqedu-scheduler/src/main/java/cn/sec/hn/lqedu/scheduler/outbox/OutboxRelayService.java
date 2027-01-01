@@ -57,7 +57,7 @@ public class OutboxRelayService {
             @Value("${lqedu.scheduler.outbox.rabbitmq-http-url:http://127.0.0.1:15672}") String rabbitmqHttpUrl,
             @Value("${lqedu.scheduler.outbox.rabbitmq-username:lqedu}") String rabbitmqUsername,
             @Value("${lqedu.scheduler.outbox.rabbitmq-password:}") String rabbitmqPassword,
-            @Value("${lqedu.scheduler.outbox.rabbitmq-exchange:amq.topic}") String rabbitmqExchange,
+            @Value("${lqedu.scheduler.outbox.rabbitmq-exchange:${LQEDU_MQ_EXCHANGE:lqedu.events.topic}}") String rabbitmqExchange,
             @Value("${lqedu.scheduler.outbox.webhook-url:}") String webhookUrl,
             @Value("${lqedu.scheduler.outbox.batch-size:25}") int batchSize,
             @Value("${lqedu.scheduler.outbox.max-retries:5}") int maxRetries
@@ -190,9 +190,11 @@ public class OutboxRelayService {
             throw new IllegalStateException("RABBITMQ_HTTP 模式未配置 rabbitmq-http-url");
         }
         String endpoint = rabbitmqHttpUrl + "/api/exchanges/%2F/" + rabbitmqExchange + "/publish";
+        String routingKey = row.eventType().startsWith("scheduler.")
+                ? row.eventType() : "scheduler." + row.eventType();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("properties", Map.of("content_type", "application/json", "delivery_mode", 2));
-        body.put("routing_key", row.eventType());
+        body.put("routing_key", routingKey);
         body.put("payload", row.payload());
         body.put("payload_encoding", "string");
 

@@ -2,6 +2,15 @@ name: forge-ai-lab
 
 x-tracing-env: &tracing-env
   LQEDU_TRACING_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+  LQEDU_REDIS_ENABLED: "true"
+  LQEDU_REDIS_HOST: redis
+  LQEDU_REDIS_PORT: "6379"
+  LQEDU_REDIS_PASSWORD: ${LQEDU_REDIS_PASSWORD:-}
+  LQEDU_MQ_ENABLED: "true"
+  LQEDU_MQ_HTTP_URL: http://rabbitmq:15672
+  LQEDU_MQ_EXCHANGE: ${LQEDU_MQ_EXCHANGE:-lqedu.events.topic}
+  LQEDU_MQ_USER: ${LQEDU_MQ_USER:-lqedu}
+  LQEDU_MQ_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
   TZ: Asia/Shanghai
 
 services:
@@ -29,10 +38,11 @@ services:
     image: redis:7-alpine
     container_name: lqedu-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
     ports:
       - "6379:6379"
     volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
       - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -48,6 +58,10 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${LQEDU_MQ_USER:-lqedu}
       RABBITMQ_DEFAULT_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - rabbitmq_data:/var/lib/rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -387,6 +401,7 @@ networks:
 volumes:
   pg_data:
   redis_data:
+  rabbitmq_data:
   minio_data:
   tempo_data:
   console_data:

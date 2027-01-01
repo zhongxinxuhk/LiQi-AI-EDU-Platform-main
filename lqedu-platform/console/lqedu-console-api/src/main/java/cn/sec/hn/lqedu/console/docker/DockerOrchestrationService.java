@@ -1,6 +1,8 @@
 package cn.sec.hn.lqedu.console.docker;
 
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.common.mq.LqeduRabbitPublisher;
+import cn.sec.hn.lqedu.common.mq.MqTopologyStandard;
 import cn.sec.hn.lqedu.console.audit.AuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -48,11 +50,22 @@ public class DockerOrchestrationService {
     private final DockerEngineClient client;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
+    private final LqeduRabbitPublisher rabbitPublisher;
     private final String composeProject;
     private final boolean autoReconcileEnabled;
 
     public DockerOrchestrationService(DockerEngineClient client, AuditService audit, String composeProject) {
-        this(client, audit, null, composeProject, false);
+        this(client, audit, null, null, composeProject, false);
+    }
+
+    public DockerOrchestrationService(
+            DockerEngineClient client,
+            AuditService audit,
+            JdbcTemplate jdbc,
+            String composeProject,
+            boolean autoReconcileEnabled
+    ) {
+        this(client, audit, jdbc, null, composeProject, autoReconcileEnabled);
     }
 
     @Autowired
@@ -60,12 +73,14 @@ public class DockerOrchestrationService {
             DockerEngineClient client,
             AuditService audit,
             JdbcTemplate jdbc,
+            LqeduRabbitPublisher rabbitPublisher,
             @Value("${lqedu.docker.compose-project:${LQEDU_DOCKER_COMPOSE_PROJECT:forge-ai-lab}}") String composeProject,
             @Value("${lqedu.docker.auto-reconcile:${LQEDU_DOCKER_AUTO_RECONCILE:true}}") boolean autoReconcileEnabled
     ) {
         this.client = client;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.rabbitPublisher = rabbitPublisher;
         this.composeProject = (composeProject == null || composeProject.isBlank()) ? "forge-ai-lab" : composeProject.trim();
         this.autoReconcileEnabled = autoReconcileEnabled;
     }
@@ -383,6 +398,9 @@ public class DockerOrchestrationService {
                 audit.record(req, "docker.autofailover.recovered", "docker_service", svc,
                         Map.of("runningBefore", running.size()), item);
                 recordFailoverAlertEvent(svc, spawned, newlyRetained);
+                if (rabbitPublisher != null && rabbitPublisher.isEnabled()) {
+                    rabbitPublisher.publish(MqTopologyStandard.RK_CONSOLE_DOCKER_FAILOVER, null, item);
+                }
             }
         } catch (IOException ex) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "执行自动顶替巡检失败：" + ex.getMessage());

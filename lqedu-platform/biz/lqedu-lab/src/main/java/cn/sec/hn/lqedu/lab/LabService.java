@@ -1,6 +1,10 @@
 package cn.sec.hn.lqedu.lab;
 
+import cn.sec.hn.lqedu.common.cache.CacheKeyStandard;
+import cn.sec.hn.lqedu.common.cache.LqeduRedisClient;
 import cn.sec.hn.lqedu.common.error.ApiException;
+import cn.sec.hn.lqedu.common.mq.LqeduRabbitPublisher;
+import cn.sec.hn.lqedu.common.mq.MqTopologyStandard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -79,9 +83,21 @@ public class LabService {
     private final LabAuditClient audit;
     private final LabSandboxEvaluator sandboxEvaluator;
     private final LabAcademicClient academicClient;
+    private final LqeduRedisClient redisClient;
+    private final LqeduRabbitPublisher rabbitPublisher;
 
     public LabService(LabRepository repo, LabSchedulerClient scheduler, LabAuditClient audit) {
-        this(repo, scheduler, audit, new LabSandboxEvaluator("SUBPROCESS", "docker", "python:3.12-alpine", "python3", 8L), null);
+        this(repo, scheduler, audit, new LabSandboxEvaluator("SUBPROCESS", "docker", "python:3.12-alpine", "python3", 8L), null, null, null);
+    }
+
+    public LabService(
+            LabRepository repo,
+            LabSchedulerClient scheduler,
+            LabAuditClient audit,
+            LabSandboxEvaluator sandboxEvaluator,
+            LabAcademicClient academicClient
+    ) {
+        this(repo, scheduler, audit, sandboxEvaluator, academicClient, null, null);
     }
 
     @Autowired
@@ -90,13 +106,17 @@ public class LabService {
             LabSchedulerClient scheduler,
             LabAuditClient audit,
             LabSandboxEvaluator sandboxEvaluator,
-            LabAcademicClient academicClient
+            LabAcademicClient academicClient,
+            LqeduRedisClient redisClient,
+            LqeduRabbitPublisher rabbitPublisher
     ) {
         this.repo = repo;
         this.scheduler = scheduler;
         this.audit = audit;
         this.sandboxEvaluator = sandboxEvaluator;
         this.academicClient = academicClient;
+        this.redisClient = redisClient;
+        this.rabbitPublisher = rabbitPublisher;
     }
 
     // ==================== 实验模板与用例 ====================
@@ -299,6 +319,13 @@ public class LabService {
         LabRepository.LabSubmission updated = requireSubmission(submissionId);
         audit.recordEvent(updated.userId(), "LAB_SUBMIT", "submission:" + submissionId,
                 "templateId=" + updated.templateId());
+        if (rabbitPublisher != null && rabbitPublisher.isEnabled()) {
+            rabbitPublisher.publish(MqTopologyStandard.RK_LAB_SUBMISSION_SUBMITTED, null, Map.of(
+                    "submissionId", submissionId.toString(),
+                    "templateId", updated.templateId().toString(),
+                    "userId", updated.userId().toString()
+            ));
+        }
         return updated;
     }
 
@@ -342,6 +369,7 @@ public class LabService {
         LabRepository.LabSubmission graded = requireSubmission(submissionId);
         audit.recordEvent(graded.userId(), "LAB_EVALUATE", "submission:" + submissionId,
                 "score=" + score + "/" + maxScore);
+        invalidateLeaderboardAndNotifyGraded(graded, score, maxScore);
         return new EvaluationResponse(graded, score, maxScore, results);
     }
 
@@ -355,7 +383,24 @@ public class LabService {
         String evaluator = isBlank(req.evaluator()) ? "teacher" : req.evaluator().trim();
         repo.updateSubmissionGrade(submissionId, req.score(), submission.maxScore(),
                 evaluator, trimOrNull(req.feedback()), Instant.now());
-        return requireSubmission(submissionId);
+        LabRepository.LabSubmission updated = requireSubmission(submissionId);
+        invalidateLeaderboardAndNotifyGraded(updated, req.score(), submission.maxScore());
+        return updated;
+    }
+
+    private void invalidateLeaderboardAndNotifyGraded(LabRepository.LabSubmission graded, int score, int maxScore) {
+        if (redisClient != null && redisClient.isEnabled()) {
+            redisClient.delete(CacheKeyStandard.labLeaderboard(graded.templateId().toString()));
+        }
+        if (rabbitPublisher != null && rabbitPublisher.isEnabled()) {
+            rabbitPublisher.publish(MqTopologyStandard.RK_LAB_SUBMISSION_GRADED, null, Map.of(
+                    "submissionId", graded.id().toString(),
+                    "templateId", graded.templateId().toString(),
+                    "userId", graded.userId().toString(),
+                    "score", score,
+                    "maxScore", maxScore
+            ));
+        }
     }
 
     public List<Map<String, Object>> listGrades(UUID userId, UUID templateId) {

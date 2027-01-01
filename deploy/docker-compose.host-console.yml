@@ -17,6 +17,17 @@ x-common-env: &common-env
   LQEDU_TRACING_OTLP_ENDPOINT: http://tempo:4318/v1/traces
   LQEDU_CONSOLE_BASE_URL: http://host.docker.internal:8099
   LQEDU_CONSOLE_INTERNAL_TOKEN: ${LQEDU_CONSOLE_INTERNAL_TOKEN:-forge-console-internal-dev-token}
+  # 统一 Redis 分布式缓存与限流标准接入（LQEDU-STD-MW-001）
+  LQEDU_REDIS_ENABLED: "true"
+  LQEDU_REDIS_HOST: redis
+  LQEDU_REDIS_PORT: "6379"
+  LQEDU_REDIS_PASSWORD: ${LQEDU_REDIS_PASSWORD:-}
+  # 统一 RabbitMQ 事件总线标准接入（LQEDU-STD-MW-001）
+  LQEDU_MQ_ENABLED: "true"
+  LQEDU_MQ_HTTP_URL: http://rabbitmq:15672
+  LQEDU_MQ_EXCHANGE: ${LQEDU_MQ_EXCHANGE:-lqedu.events.topic}
+  LQEDU_MQ_USER: ${LQEDU_MQ_USER:-lqedu}
+  LQEDU_MQ_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
   TZ: Asia/Shanghai
 
 x-host-gateway: &host-gateway
@@ -75,8 +86,10 @@ services:
     labels:
       <<: *managed-labels
       lqedu.tier: "infra"
-    command: ["redis-server", "--appendonly", "yes"]
+      lqedu.middleware: "cache"
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
     volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
       - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -91,9 +104,14 @@ services:
     labels:
       <<: *managed-labels
       lqedu.tier: "infra"
+      lqedu.middleware: "mq"
     environment:
       RABBITMQ_DEFAULT_USER: ${LQEDU_MQ_USER:-lqedu}
       RABBITMQ_DEFAULT_PASS: ${LQEDU_MQ_PASS:-change-me-in-prod}
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 15s
@@ -197,6 +215,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       <<: *common-env
       SERVER_PORT: 8081
@@ -255,6 +277,10 @@ services:
       lqedu.loadbalanced: "true"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     environment:
       <<: *common-env
@@ -399,5 +425,6 @@ networks:
 volumes:
   pg_data:
   redis_data:
+  rabbitmq_data:
   minio_data:
   tempo_data:

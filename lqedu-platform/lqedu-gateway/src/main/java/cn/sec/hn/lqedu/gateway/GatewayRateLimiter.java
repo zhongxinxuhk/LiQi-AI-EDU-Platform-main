@@ -1,5 +1,6 @@
 package cn.sec.hn.lqedu.gateway;
 
+import cn.sec.hn.lqedu.common.cache.CacheKeyStandard;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -42,7 +43,7 @@ public class GatewayRateLimiter {
     public boolean tryAcquire(String key, int requestsPerMinute) {
         int limit = Math.max(1, requestsPerMinute);
         if (redisEnabled) {
-            Long count = tryRedisIncr("lqedu:rl:" + key + ":" + (System.currentTimeMillis() / 60_000L));
+            Long count = tryRedisIncr(CacheKeyStandard.gatewayRateLimit(key, System.currentTimeMillis() / 60_000L));
             if (count != null) {
                 return count <= limit;
             }

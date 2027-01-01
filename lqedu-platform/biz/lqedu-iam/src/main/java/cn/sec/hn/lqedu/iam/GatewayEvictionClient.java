@@ -1,7 +1,12 @@
 package cn.sec.hn.lqedu.iam;
 
+import cn.sec.hn.lqedu.common.cache.CacheKeyStandard;
+import cn.sec.hn.lqedu.common.cache.LqeduRedisClient;
+import cn.sec.hn.lqedu.common.mq.LqeduRabbitPublisher;
+import cn.sec.hn.lqedu.common.mq.MqTopologyStandard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -10,13 +15,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * IAM 主动通知 API 网关失效用户令牌缓存的轻量客户端：
- * 在账号冻结、角色提权、域主转让、首次归属机构域等触发 token_version 递增的场景下，
- * 立即调用 POST /api/gateway/token-version/evict/{userId} 实现毫秒级全网踢下线。
- * 采用短超时 fail-open 策略，网关不可达时绝不阻塞 IAM 主事务提交。
+ * IAM 实时会话驱逐三联动客户端（LQEDU-STD-MW-001）：
+ * 1) 立即 DEL 共享 Redis 令牌缓存（lqedu:iam:tv:{userId}），多副本网关秒级一致生效；
+ * 2) 向 RabbitMQ lqedu.events.topic 广播 iam.user.evicted 标准事件（供多副本网关与审计异步订阅）；
+ * 3) 可选 HTTP 直连网关 /api/gateway/token-version/evict/{userId} 兜底。
  */
 @Component
 public class GatewayEvictionClient {
@@ -26,21 +32,46 @@ public class GatewayEvictionClient {
     private final boolean enabled;
     private final String gatewayBaseUrl;
     private final HttpClient httpClient;
+    private final LqeduRedisClient redisClient;
+    private final LqeduRabbitPublisher rabbitPublisher;
 
+    public GatewayEvictionClient(boolean enabled, String gatewayBaseUrl) {
+        this(enabled, gatewayBaseUrl, null, null);
+    }
+
+    @Autowired
     public GatewayEvictionClient(
             @Value("${lqedu.gateway.evict-enabled:false}") boolean enabled,
-            @Value("${lqedu.gateway.base-url:${LQEDU_GATEWAY_URI:http://127.0.0.1:8080}}") String gatewayBaseUrl
+            @Value("${lqedu.gateway.base-url:${LQEDU_GATEWAY_URI:http://127.0.0.1:8080}}") String gatewayBaseUrl,
+            LqeduRedisClient redisClient,
+            LqeduRabbitPublisher rabbitPublisher
     ) {
         this.enabled = enabled;
         this.gatewayBaseUrl = gatewayBaseUrl == null ? "" : gatewayBaseUrl.replaceAll("/+$", "");
+        this.redisClient = redisClient;
+        this.rabbitPublisher = rabbitPublisher;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(800))
                 .build();
     }
 
     public boolean evictUser(UUID userId) {
-        if (!enabled || userId == null || gatewayBaseUrl.isEmpty()) {
+        if (userId == null) {
             return false;
+        }
+        boolean anyDone = false;
+        if (redisClient != null && redisClient.isEnabled()) {
+            anyDone |= redisClient.delete(CacheKeyStandard.iamTokenVersion(userId.toString()));
+        }
+        if (rabbitPublisher != null && rabbitPublisher.isEnabled()) {
+            anyDone |= rabbitPublisher.publish(
+                    MqTopologyStandard.RK_IAM_USER_EVICTED,
+                    null,
+                    Map.of("userId", userId.toString(), "reason", "token_version_changed_or_frozen")
+            );
+        }
+        if (!enabled || gatewayBaseUrl.isEmpty()) {
+            return anyDone;
         }
         try {
             HttpRequest req = HttpRequest.newBuilder(
@@ -53,10 +84,10 @@ public class GatewayEvictionClient {
             if (!ok) {
                 log.warn("网关令牌缓存驱逐返回非 2xx: userId={}, status={}", userId, resp.statusCode());
             }
-            return ok;
+            return ok || anyDone;
         } catch (Exception ex) {
             log.debug("网关令牌缓存驱逐跳过（网关未就绪）: userId={}, reason={}", userId, ex.getMessage());
-            return false;
+            return anyDone;
         }
     }
 }

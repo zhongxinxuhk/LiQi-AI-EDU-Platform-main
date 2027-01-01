@@ -1,0 +1,148 @@
+{
+  "rabbit_version": "4.0.0",
+  "vhosts": [
+    { "name": "/" }
+  ],
+  "exchanges": [
+    {
+      "name": "lqedu.events.topic",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "lqedu.dlx.direct",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "lqedu.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "q.gateway.token-evict",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 600000,
+        "x-dead-letter-exchange": "lqedu.dlx.direct",
+        "x-dead-letter-routing-key": "dlq"
+      }
+    },
+    {
+      "name": "q.lab.evaluation",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 1800000,
+        "x-dead-letter-exchange": "lqedu.dlx.direct",
+        "x-dead-letter-routing-key": "dlq"
+      }
+    },
+    {
+      "name": "q.provisioner.jobs",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 1800000,
+        "x-dead-letter-exchange": "lqedu.dlx.direct",
+        "x-dead-letter-routing-key": "dlq"
+      }
+    },
+    {
+      "name": "q.audit.events",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 86400000,
+        "x-dead-letter-exchange": "lqedu.dlx.direct",
+        "x-dead-letter-routing-key": "dlq"
+      }
+    },
+    {
+      "name": "q.console.notifications",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 3600000,
+        "x-dead-letter-exchange": "lqedu.dlx.direct",
+        "x-dead-letter-routing-key": "dlq"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "lqedu.dlx.direct",
+      "vhost": "/",
+      "destination": "lqedu.dlq",
+      "destination_type": "queue",
+      "routing_key": "dlq",
+      "arguments": {}
+    },
+    {
+      "source": "lqedu.events.topic",
+      "vhost": "/",
+      "destination": "q.gateway.token-evict",
+      "destination_type": "queue",
+      "routing_key": "iam.user.#",
+      "arguments": {}
+    },
+    {
+      "source": "lqedu.events.topic",
+      "vhost": "/",
+      "destination": "q.gateway.token-evict",
+      "destination_type": "queue",
+      "routing_key": "iam.role.#",
+      "arguments": {}
+    },
+    {
+      "source": "lqedu.events.topic",
+      "vhost": "/",
+      "destination": "q.lab.evaluation",
+      "destination_type": "queue",
+      "routing_key": "lab.submission.#",
+      "arguments": {}
+    },
+    {
+      "source": "lqedu.events.topic",
+      "vhost": "/",
+      "destination": "q.provisioner.jobs",
+      "destination_type": "queue",
+      "routing_key": "scheduler.job.#",
+      "arguments": {}
+    },
+    {
+      "source": "lqedu.events.topic",
+      "vhost": "/",
+      "destination": "q.audit.events",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "arguments": {}
+    },
+    {
+      "source": "lqedu.events.topic",
+      "vhost": "/",
+      "destination": "q.console.notifications",
+      "destination_type": "queue",
+      "routing_key": "console.#",
+      "arguments": {}
+    }
+  ]
+}
