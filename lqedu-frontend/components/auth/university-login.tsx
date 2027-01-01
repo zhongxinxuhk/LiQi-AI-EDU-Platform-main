@@ -183,6 +183,7 @@ export function UniversityLogin({
     }
 
     beginNavigationFeedback("oauth-login");
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- OAuth 授权跳转需完整浏览器重定向以触发后端 302
     window.location.href = target;
   }
 

@@ -75,7 +75,10 @@ export default function StudentDashboardClient() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const handleStartLab = async (templateId: string, title: string) => {

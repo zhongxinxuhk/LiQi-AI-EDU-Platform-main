@@ -106,7 +106,10 @@ export default function LabContent() {
   }, []);
 
   useEffect(() => {
-    void loadLive();
+    const timer = setTimeout(() => {
+      void loadLive();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadLive]);
 
   const handleStart = async (tpl: LiveTemplate) => {

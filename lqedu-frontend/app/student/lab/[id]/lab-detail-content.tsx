@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import {
@@ -30,6 +30,7 @@ import {
   Server,
   Sparkles,
   TerminalSquare,
+  Trophy,
   ExternalLink,
 } from "lucide-react";
 
@@ -72,10 +73,44 @@ const STEP_STYLE = {
   pending: "border-border bg-muted/30 text-muted-foreground",
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface LeaderboardItem {
+  rank: number;
+  userId: string;
+  submissionId: string;
+  score: number;
+  maxScore: number;
+  passRatio: number;
+}
+
 export default function LabDetailContent({ experiment }: { experiment: LabExperiment }) {
   const [selectedWorkbench, setSelectedWorkbench] = useState<WorkbenchType>(() =>
     getDefaultWorkbench(experiment)
   );
+  const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
+
+  useEffect(() => {
+    if (!UUID_RE.test(experiment.id)) return;
+    let active = true;
+    async function fetchLeaderboard() {
+      try {
+        const res = await fetch(`/api/labs/templates/${encodeURIComponent(experiment.id)}/leaderboard?limit=5`, {
+          cache: "no-store",
+        });
+        if (res.ok && active) {
+          const data = (await res.json()) as LeaderboardItem[];
+          setLeaderboard(Array.isArray(data) ? data : []);
+        }
+      } catch {
+        // non-blocking leaderboard
+      }
+    }
+    void fetchLeaderboard();
+    return () => {
+      active = false;
+    };
+  }, [experiment.id]);
 
   const TypeIcon = TYPE_ICON[experiment.type];
   const selected = useMemo(
@@ -285,6 +320,32 @@ export default function LabDetailContent({ experiment }: { experiment: LabExperi
               ))}
             </CardContent>
           </Card>
+
+          {leaderboard.length > 0 && (
+            <Card className="bg-card/90 shadow-sm">
+              <CardHeader className="border-b">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Trophy className="size-4 text-amber-500" />
+                  实训成绩榜 Top 5
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 pt-3 text-xs">
+                {leaderboard.map((item) => (
+                  <div key={item.submissionId} className="flex items-center justify-between rounded-md border bg-background/80 px-2.5 py-1.5">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={item.rank <= 3 ? "default" : "outline"} className="h-5 w-5 justify-center p-0 text-[10px]">
+                        {item.rank}
+                      </Badge>
+                      <span className="font-mono text-muted-foreground">{item.userId.slice(0, 8)}</span>
+                    </div>
+                    <span className="font-semibold">
+                      {item.score}/{item.maxScore} ({Math.round(item.passRatio * 100)}%)
+                    </span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </aside>
       </div>
     </div>
