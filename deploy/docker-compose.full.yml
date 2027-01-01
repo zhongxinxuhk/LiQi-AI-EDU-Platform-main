@@ -34,6 +34,11 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     networks: [lqedu-net]
 
   rabbitmq:
@@ -46,6 +51,11 @@ services:
     ports:
       - "5672:5672"
       - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     networks: [lqedu-net]
 
   minio:
@@ -61,6 +71,11 @@ services:
       - "9001:9001"
     volumes:
       - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     networks: [lqedu-net]
 
   tempo:
@@ -123,11 +138,18 @@ services:
     container_name: lqedu-gateway
     restart: unless-stopped
     depends_on:
-      - iam
-      - academic
-      - lab
-      - audit
-      - scheduler
+      redis:
+        condition: service_healthy
+      iam:
+        condition: service_started
+      academic:
+        condition: service_started
+      lab:
+        condition: service_started
+      audit:
+        condition: service_started
+      scheduler:
+        condition: service_started
     environment:
       <<: *tracing-env
       SERVER_PORT: 8080
@@ -266,6 +288,8 @@ services:
     restart: unless-stopped
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     environment:
       <<: *tracing-env

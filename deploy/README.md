@@ -10,14 +10,17 @@ docker compose -f docker-compose.infra.yml up -d
 
 ### 方式 B：全栈容器化（基础设施 + 9 个 Java 微服务 + 基座控制台 + 教学前端）
 ```bash
-# 1. 构建前后端产物
+# 1. 准备生产密钥环境文件（务必替换所有默认密钥）
+cp deploy/.env.production.example deploy/.env
+
+# 2. 构建前后端产物
 mvn -f lqedu-platform/pom.xml package -DskipTests
 (cd lqedu-platform/console/lqedu-console-web && npm run build)
 (cd lqedu-frontend && npm run build)
 
-# 2. 启动全栈服务（自动启用 W3C traceparent -> Tempo OTLP/HTTP 4318）
+# 3. 启动全栈服务（自动开启 Redis 分布式限流、令牌版本核验、Outbox RabbitMQ 中继、W3C 链路追踪）
 cd deploy
-docker compose -f docker-compose.full.yml up -d --build
+docker compose --env-file .env -f docker-compose.full.yml up -d --build
 ```
 - **Tempo OTLP/HTTP 追踪端点**：`http://127.0.0.1:4318/v1/traces`
 - 后端任意服务设置环境变量即可自动将 W3C `traceparent` 链路汇聚到 Tempo（满足 ACR-31）：
@@ -60,11 +63,17 @@ docker compose -f docker-compose.full.yml up -d --build
 2. 直接编辑同级 `runtime-config.json`（修改 `backendApiUrl`、`sessionSecret`、`authSm2Seed` 等），按文件修改时间热加载；
 3. 粘贴 [baota-frontend.conf](./nginx/baota-frontend.conf) 开启反代与 JupyterLab WebSocket 升级头。
 
-## 6. 上线前一键验收
+## 6. 上线前一键验收与生产运维脚本
 ```bash
 # 基座专项验收
 python3 scripts/verify-console-acceptance.py
 
-# 全栈端到端验收（版本一致性 + 基座实机 + 教学前端 Standalone 实机 + Docker Compose 校验）
+# 全栈端到端验收（版本一致性 + 基座实机 + 教学前端 Standalone 实机 + Docker Compose 校验 + 宝塔包归集）
 python3 scripts/verify-platform-e2e.py
+
+# 生产上线后 11 服务实时健康巡检（9 后端 + 2 前端）
+./scripts/healthcheck-stack.sh
+
+# PostgreSQL 自动化压缩备份与 14 天滚动留存（建议写入 crontab 每日凌晨执行）
+./scripts/backup-postgres.sh
 ```
